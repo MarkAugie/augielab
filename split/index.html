@@ -261,6 +261,9 @@
   .actions button { margin: 0; font-family: Inter, sans-serif; font-weight: 700; letter-spacing: .02em; font-size: 1.1rem; padding: 1rem 1.4rem; }
   button.ghost { color: #eef2ff; background: rgba(255,255,255,.08); border: 1px solid rgba(200,210,255,.45); box-shadow: none; }
   .savepic { margin-top: .8rem; font-size: .95rem; color: #aeb8de; }
+  .sendvia { margin-top: .9rem; font-size: 1rem; color: #4A3E2E; }
+  .sendvia a { color: #1F5FA8; font-weight: 700; text-decoration: none; padding: 4px 2px; }
+  .sendvia a:hover { text-decoration: underline; }
   .savepic a { color: var(--glow); font-weight: 600; }
   #home { position: fixed; top: 14px; left: 16px; z-index: 25; padding: .55rem 1rem; font-size: 1.05rem; font-weight: 600; color: #e8ecff; text-decoration: none;
     background: rgba(10,14,40,.7); border: 1px solid rgba(160,190,255,.45); border-radius: 999px; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
@@ -392,7 +395,8 @@
       <button id="share" type="button">📮 Send a postcard</button>
       <button id="again" type="button" class="ghost">Split again</button>
     </div>
-    <p class="savepic"><a href="#" id="savePic">⬇ Save the postcard picture</a> to attach it to an email</p>
+    <p class="sendvia">Or send the story: <a href="#" id="viaWA" target="_blank" rel="noopener">WhatsApp</a> · <a href="#" id="viaSMS">Text message</a> · <a href="#" id="viaEmail">Email</a> · <a href="#" id="viaCopy">Copy</a></p>
+    <p class="savepic"><a href="#" id="savePic">⬇ Save the postcard picture</a> to attach it yourself</p>
     <p class="proof" id="proof"></p>
   </div>
 </section>
@@ -610,7 +614,7 @@
   pollHealth(); setInterval(pollHealth, 6000);
   // a real needle never sits perfectly still
   setInterval(() => { if (live.ok && !document.hidden) { setG1(live.speed * (1 + (Math.random() - .5) * .04)); setG2(Math.min(100, live.buf + (Math.random() - .5) * 1.5)); } }, 1400);
-  fetch('/api/splits').then(r => r.json()).then(j => { if (j.ok) { total = j.total; paintTally(); } }).catch(() => {});
+  fetch('/api/splits').then(r => r.json()).then(j => { if (j.ok && Number.isFinite(j.total)) { total = j.total; paintTally(); } }).catch(() => {});
 
   /* ---------- the light experiment (single photon, half-silvered mirror) ---------- */
   const lab = $('lab'), lc = lab.getContext('2d'), cap = $('labCap');
@@ -737,7 +741,7 @@
     last.id = '#' + (hex.length > 4 ? hex.slice(0, 4) + '-' + hex.slice(4) : hex);
     $('uid').textContent = last.id;
     $('uidLink').style.display = q.where === 'home' ? '' : 'none';
-    $('nth').textContent = total !== null ? `That was universe number ${fmt(total)} split on AugieLab.` : '';
+    $('nth').textContent = Number.isFinite(total) ? `That was universe number ${fmt(total)} split on AugieLab.` : '';
     $('proof').innerHTML = q.where === 'home'
       ? `Quantum reading: <b>${q.value}</b> (${pickA ? 'even → A' : 'odd → B'}), measured just now from particles of light by the Crypta Labs QCicada in Mark's home lab near Portland, Oregon.`
       : q.quantum
@@ -883,11 +887,11 @@
     c.fillText(`Universe ${last.id} · ${date}`, col, 540);
     c.fillStyle = '#9fe8ff'; c.font = '600 26px Inter, sans-serif';
     c.fillText('Split your own: augielab.dev/split', col, 588);
-    return new Promise(r => cv.toBlob(r, 'image/png'));
+    return new Promise(r => cv.toBlob(r, 'image/jpeg', 0.86));
   }
   function download(blob) {
     const url = URL.createObjectURL(blob), aEl = document.createElement('a');
-    aEl.href = url; aEl.download = 'universe-postcard.png'; document.body.appendChild(aEl); aEl.click(); aEl.remove();
+    aEl.href = url; aEl.download = 'universe-postcard.jpg'; document.body.appendChild(aEl); aEl.click(); aEl.remove();
     setTimeout(() => URL.revokeObjectURL(url), 5000);
     toast('Postcard saved to your Downloads folder. Attach it to an email or text!');
   }
@@ -895,16 +899,32 @@
     e.preventDefault(); if (!last) return;
     try { download(await makePostcard()); window.labTrack && labTrack('share'); } catch (err) { toast('Couldn’t make the postcard on this device, sorry.'); }
   });
+  const story = () => `A particle of light chose "${last.mine}" for me. In another universe, another me got "${last.theirs}". Split your own: https://augielab.dev/split/`;
+  $('viaWA').addEventListener('click', (e) => { if (!last) return e.preventDefault(); e.currentTarget.href = 'https://wa.me/?text=' + encodeURIComponent(story()); window.labTrack && labTrack('share'); });
+  $('viaSMS').addEventListener('click', (e) => {
+    e.preventDefault(); if (!last) return;
+    const ios = /iP(hone|ad|od)/.test(navigator.userAgent);
+    location.href = 'sms:' + (ios ? '&' : '?') + 'body=' + encodeURIComponent(story()); window.labTrack && labTrack('share');
+  });
+  $('viaEmail').addEventListener('click', (e) => {
+    e.preventDefault(); if (!last) return;
+    location.href = 'mailto:?subject=' + encodeURIComponent('I split the universe') + '&body=' + encodeURIComponent(story()); window.labTrack && labTrack('share');
+  });
+  $('viaCopy').addEventListener('click', async (e) => {
+    e.preventDefault(); if (!last) return;
+    try { await navigator.clipboard.writeText(story()); toast('Copied. Paste it into any message.'); } catch (err) { toast('Couldn’t copy on this device.'); }
+  });
   $('share').addEventListener('click', async () => {
     if (!last) return;
     const btn = $('share'); btn.disabled = true;
     try {
       const blob = await makePostcard();
-      const file = new File([blob], 'universe-postcard.png', { type: 'image/png' });
-      const text = `A particle of light chose "${last.mine}" for me. Another me got "${last.theirs}". Split your own universe:`;
+      const file = new File([blob], 'universe-postcard.jpg', { type: 'image/jpeg' });
       window.labTrack && labTrack('share');
+      // Share only the picture: WhatsApp and Android Messages often stall when a picture and text are shared together.
+      // The postcard itself already says "Split your own: augielab.dev/split".
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        await navigator.share({ files: [file], title: 'I split the universe', text: text + ' https://augielab.dev/split/' });
+        await navigator.share({ files: [file] });
       } else {
         download(blob);
       }
