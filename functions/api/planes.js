@@ -22,7 +22,7 @@ async function cached(ctx, key, ttl, make) {
 }
 async function getJson(url, init = {}) {
   const r = await fetch(url, { ...init, headers: { ...UA, ...(init.headers || {}) }, signal: AbortSignal.timeout(5000) });
-  if (!r.ok) throw new Error('HTTP ' + r.status);
+  if (!r.ok) throw new Error('HTTP ' + r.status + ' ' + (await r.text().catch(() => '')).slice(0, 80).replace(/\s+/g, ' '));
   return r.json();
 }
 
@@ -64,6 +64,7 @@ export async function onRequestGet(ctx) {
   if (!isFinite(lat) || !isFinite(lon) || Math.abs(lat) > 85 || Math.abs(lon) > 180) return out({ ok: false, error: 'where' }, 0, 400);
   lat = (Math.round(lat * 20) / 20).toFixed(2); lon = (Math.round(lon * 20) / 20).toFixed(2);
   const dist = [12, 18, 30, 55, 105].find(d => d >= want + 4) || 105;
+  const why = [];
   return cached(ctx, `planes/${lat}/${lon}/${dist}`, 4, async () => {
     for (const s of SOURCES) {
       try {
@@ -76,8 +77,8 @@ export async function onRequestGet(ctx) {
           lat: a.lat, lon: a.lon, cat: a.category || '', seen: num(a.seen_pos) ?? num(a.seen) ?? 0, mil: !!(a.dbFlags & 1),
         }));
         return out({ ok: true, src: s.name, home: s.home, now: Date.now(), ac }, 4);
-      } catch (e) { /* try the next feed */ }
+      } catch (e) { why.push(`${s.name}: ${e.message}`); /* try the next feed */ }
     }
-    return out({ ok: false, error: 'feeds' }, 0, 502);
+    return out({ ok: false, error: 'feeds', why }, 0, 503);
   });
 }
