@@ -101,6 +101,7 @@
         <button class="btn" id="tagBtn" type="button">Tags</button>
         <button class="btn" id="gndBtn" type="button">Ground</button>
         <button class="btn" id="sndBtn" type="button">🔇 Sound</button>
+        <button class="btn" id="demoBtn" type="button">Demo</button>
       </div>
     </div>
 
@@ -124,6 +125,8 @@
   <p>Next to each blip, like a real controller's screen: the call sign on top, then the altitude in hundreds of feet (<b>035</b> = 3,500 ft) with ↑ climbing or ↓ descending, and the ground speed in knots. Tap a blip for the full story: the airline and aircraft, where it's flying to, and exactly where to look in the sky to see it.</p>
   <h3>Alerts</h3>
   <p>A green "Look up!" banner appears when a plane passes close and low over the center. A flashing red banner means a plane is squawking an emergency code (7700 emergency, 7600 radio failure, 7500 hijack). Those are rare.</p>
+  <h3>Demo mode</h3>
+  <p>If the live feed can't be reached, the scope switches to <b>DEMO</b>: pretend airliners arriving and leaving PDX on realistic paths, jets crossing high overhead, small planes circling Hillsboro and a helicopter over downtown. Everything in demo mode is labeled as pretend. The <b>Demo</b> button turns it on or off by hand.</p>
   <h3>Your location</h3>
   <p>The scope starts over the Portland, Oregon area. "Center on me" uses your device's location; it's rounded to about 3 miles before asking for aircraft and is never stored anywhere but your own device.</p>
 </template>
@@ -166,10 +169,21 @@
   // ---------------- data
   async function poll() {
     if (standby || document.hidden) return;
+    if (demoForced) return ingest(demoData(), true);
     try {
       const r = await fetch(`/api/planes?lat=${center.lat.toFixed(3)}&lon=${center.lon.toFixed(3)}&dist=${range}`);
       const d = await r.json(); if (!d.ok) throw new Error(d.error);
-      fails = 0; src = d.src; $('srcLink').textContent = d.src; $('srcLink').href = d.home; $('via').textContent = d.via ? ', fetched through the AugieLab home lab Raspberry Pi' : '';
+      if (demo) { demo = false; T.clear(); sel = null; }
+      fails = 0; ingest(d, false);
+    } catch (e) {
+      fails++;
+      if (fails >= 2) { if (!demo) { demo = true; T.clear(); sel = null; } ingest(demoData(), true); }
+      else setStatus(false);
+    }
+  }
+  function ingest(d, isDemo) {
+    {
+      src = d.src; if (!isDemo) { $('srcLink').textContent = d.src; $('srcLink').href = d.home; } $('via').textContent = d.via ? ', fetched through the AugieLab home lab Raspberry Pi' : '';
       const now = performance.now(); const seen = new Set();
       for (const a of d.ac) {
         if (!a.hex) continue; seen.add(a.hex);
@@ -179,16 +193,69 @@
       }
       for (const [k, t] of T) if (!seen.has(k)) { t.gone++; if (t.gone > 3) { T.delete(k); if (sel === k) sel = null; } }
       lastData = Date.now(); drawList(); if (sel) drawInfo(false); checkAlerts();
-      setStatus(true);
-    } catch (e) { fails++; setStatus(false); }
+      setStatus(true, isDemo);
+    }
   }
-  function setStatus(ok) {
+  function setStatus(ok, isDemo) {
     const n = [...T.values()].filter(visible).length;
+    $('demoBtn').classList.toggle('on', !!isDemo);
+    if (isDemo) { $('status').innerHTML = `<span class="dot off"></span><b style="color:var(--amber)">DEMO</b> · ${n} pretend planes · ${demoForced ? 'tap Demo for live' : 'live feed offline'}`; return; }
     $('status').innerHTML = ok ? `<span class="dot"></span>LIVE · <b>${n}</b> target${n === 1 ? '' : 's'} · ${esc(center.name || '')}` : `<span class="dot off"></span>${fails > 2 ? 'Feed not answering, retrying…' : 'Reconnecting…'}`;
   }
   const visible = t => (ground || t.alt !== 'ground') && Math.hypot(t.x, t.y) <= range * 1.02;
   const label = t => t.flight || t.r || t.hex.toUpperCase();
   const emer = t => t.em || ['7500', '7600', '7700'].includes(t.sq);
+
+  // ---------------- demo mode: pretend traffic flying realistic Portland patterns
+  let demo = false, demoForced = false; const DEMO = []; let demoT = 0;
+  const PDX = [45.5887, -122.5975], HIO = [45.5404, -122.9498];
+  const dLL = (lat, lon, b, nm) => [lat + nm * Math.cos(b * Math.PI / 180) / 60, lon + nm * Math.sin(b * Math.PI / 180) / 60 / Math.cos(lat * Math.PI / 180)];
+  const bearTo = (a, b) => (Math.atan2((b[1] - a[1]) * Math.cos(a[0] * Math.PI / 180), b[0] - a[0]) * 180 / Math.PI + 360) % 360;
+  const nmTo = (a, b) => Math.hypot((b[1] - a[1]) * Math.cos(a[0] * Math.PI / 180), b[0] - a[0]) * 60;
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  const AIR = [['ASA', 'B39M', 'BOEING 737 MAX 9'], ['QXE', 'E75L', 'EMBRAER ERJ-175'], ['SWA', 'B38M', 'BOEING 737 MAX 8'], ['UAL', 'A320', 'AIRBUS A-320'], ['DAL', 'A321', 'AIRBUS A-321'],
+    ['AAL', 'A321', 'AIRBUS A-321'], ['SKW', 'CRJ9', 'CANADAIR CRJ-900'], ['FDX', 'B763', 'BOEING 767-300'], ['HAL', 'A21N', 'AIRBUS A-321neo'], ['ASA', 'B739', 'BOEING 737-900'], ['UPS', 'B752', 'BOEING 757-200']];
+  let hexN = 0xd0000;
+  function spawn(kind) {
+    const a = pick(AIR), p = { hex: 'demo' + (hexN++).toString(16), kind, t: a[1], desc: a[2], r: 'N' + (100 + Math.floor(Math.random() * 899)) + pick(['AS', 'QX', 'WN', 'UA', 'DL', 'NK']), sq: String(1000 + Math.floor(Math.random() * 6000)), em: '' };
+    p.flight = a[0] + (Math.floor(Math.random() * 2900) + 100);
+    if (kind === 'arr') { const from = pick([280, 290, 300, 260]); [p.lat, p.lon] = dLL(PDX[0], PDX[1], from, 45 + Math.random() * 10); p.alt = 11000; p.gs = 280; }
+    if (kind === 'dep') { [p.lat, p.lon] = PDX; p.alt = 200; p.gs = 160; p.trk = 100; p.out = pick([40, 90, 150, 200, 330]); }
+    if (kind === 'over') { const b = Math.random() * 360; [p.lat, p.lon] = dLL(center.lat, center.lon, b, 58); p.trk = (b + 180 + (Math.random() * 40 - 20)) % 360; p.alt = pick([31000, 33000, 35000, 37000, 39000]); p.gs = 440 + Math.random() * 50; }
+    if (kind === 'ga') { p.flight = 'N' + (100 + Math.floor(Math.random() * 899)) + pick(['SP', 'TX', 'MC', 'AB']); p.t = pick(['C172', 'PA28', 'SR22']); p.desc = { C172: 'CESSNA 172', PA28: 'PIPER CHEROKEE', SR22: 'CIRRUS SR22' }[p.t]; p.r = p.flight; p.sq = '1200';
+      p.ang = Math.random() * 360; p.alt = 1600 + Math.random() * 1400; p.gs = 95; }
+    if (kind === 'heli') { p.flight = pick(['LIFE2', 'N911PD', 'KGW8']); p.t = 'EC35'; p.desc = 'EUROCOPTER EC-135'; p.r = p.flight; p.sq = '1200';
+      [p.lat, p.lon] = dLL(45.515, -122.68, Math.random() * 360, 3); p.alt = 1100; p.gs = 110; p.trk = Math.random() * 360; }
+    DEMO.push(p); return p;
+  }
+  function demoData() {
+    const now = Date.now(), dt = demoT ? Math.min(10, (now - demoT) / 1000) : 0; demoT = now;
+    if (!DEMO.length) { for (let i = 0; i < 3; i++) { const p = spawn('arr'); [p.lat, p.lon] = dLL(PDX[0], PDX[1], 285, 12 + i * 11); } for (let i = 0; i < 2; i++) { const p = spawn('dep'); [p.lat, p.lon] = dLL(PDX[0], PDX[1], 100, 4 + i * 6); p.alt = 3000 + i * 4000; p.gs = 230; }
+      for (let i = 0; i < 4; i++) { const p = spawn('over'); [p.lat, p.lon] = dLL(center.lat, center.lon, Math.random() * 360, 10 + Math.random() * 40); } spawn('ga'); spawn('ga'); spawn('heli'); }
+    for (let i = DEMO.length - 1; i >= 0; i--) {
+      const p = DEMO[i]; let done = false;
+      if (p.kind === 'arr') {                        // fly to a point 12 nm west of PDX, then down the glide slope to runway 10
+        const fix = dLL(PDX[0], PDX[1], 280, 12), d = nmTo([p.lat, p.lon], PDX);
+        const tgt = nmTo([p.lat, p.lon], fix) > 1.5 && d > 11 ? fix : PDX;
+        p.trk = bearTo([p.lat, p.lon], tgt); const want = tgt === PDX ? Math.max(0, d * 318) : Math.min(11000, 3500 + (d - 12) * 300);
+        p.vr = Math.max(-1800, Math.min(0, (want - p.alt) * 2)); p.alt = Math.max(0, p.alt + p.vr * dt / 60); p.gs = Math.max(140, Math.min(280, 140 + d * 6));
+        if (d < 0.4) done = true;
+      } else if (p.kind === 'dep') {
+        if (p.alt > 2500) p.trk += Math.max(-3 * dt, Math.min(3 * dt, ((p.out - p.trk + 540) % 360) - 180));
+        p.vr = p.alt < 16000 ? 2200 : 800; p.alt = Math.min(24000, p.alt + p.vr * dt / 60); p.gs = Math.min(320, p.gs + 2 * dt);
+        if (nmTo([p.lat, p.lon], [center.lat, center.lon]) > 62) done = true;
+      } else if (p.kind === 'over') { p.vr = 0; if (nmTo([p.lat, p.lon], [center.lat, center.lon]) > 62) done = true; }
+      else if (p.kind === 'ga') { p.ang = (p.ang + dt * 1.2) % 360; const c = dLL(HIO[0], HIO[1], p.ang, 3.5); p.trk = (p.ang + 90) % 360; p.lat = c[0]; p.lon = c[1]; p.vr = 0; }
+      else if (p.kind === 'heli') { p.trk = (p.trk + (Math.random() * 10 - 5) * dt / 5 + 360) % 360; if (nmTo([p.lat, p.lon], [45.515, -122.68]) > 5) p.trk = bearTo([p.lat, p.lon], [45.515, -122.68]); p.vr = 0; }
+      if (p.kind !== 'ga') { const [la, lo] = dLL(p.lat, p.lon, p.trk, p.gs * dt / 3600); p.lat = la; p.lon = lo; }
+      if (done) DEMO.splice(i, 1);
+    }
+    const count = k => DEMO.filter(p => p.kind === k).length;
+    if (count('arr') < 4 && Math.random() < .12) spawn('arr'); if (count('dep') < 3 && Math.random() < .1) spawn('dep'); if (count('over') < 5 && Math.random() < .1) spawn('over');
+    return { ok: true, src: 'demo', home: '#', ac: DEMO.map(p => ({ hex: p.hex, flight: p.flight, r: p.r, t: p.t, desc: p.desc, op: '', year: '', alt: Math.round(p.alt / 25) * 25, gs: p.gs, trk: p.trk, vr: p.vr || 0, sq: p.sq, em: '', lat: p.lat, lon: p.lon, seen: 0 })) };
+  }
+  $('demoBtn').addEventListener('click', () => { demoForced = !demoForced; demo = demoForced; T.clear(); DEMO.length = 0; demoT = 0; sel = null; fails = 0; poll(); touch(); });
+  if (qs.has('demo')) demoForced = demo = true;
 
   // ---------------- drawing
   const cv = $('scope'), ctx = cv.getContext('2d'); let S = 600, R = 280, DPR = 1;
@@ -307,7 +374,8 @@
     const vr = t.vr == null ? '' : Math.abs(t.vr) < 200 ? 'level' : (t.vr > 0 ? '↑ climbing ' : '↓ descending ') + Math.abs(Math.round(t.vr / 50) * 50).toLocaleString() + ' ft/min';
     const sqm = SQUAWK[t.sq] ? ` (${SQUAWK[t.sq]})` : '';
     const keep = fresh ? '' : (box.querySelector('.extra') || {}).outerHTML || '';
-    box.innerHTML = `<h2>SELECTED TARGET</h2><div class="cs" style="${emer(t) ? 'color:var(--red)' : ''}">${esc(label(t))}</div>
+    const isDemo = String(sel).startsWith('demo');
+    box.innerHTML = `<h2>SELECTED TARGET${isDemo ? ' · <span style="color:var(--amber)">DEMO PLANE (pretend)</span>' : ''}</h2><div class="cs" style="${emer(t) ? 'color:var(--red)' : ''}">${esc(label(t))}</div>
       <div class="who">${esc(who) || 'Unknown aircraft'}</div>
       <dl>
         <dt>Altitude</dt><dd>${t.alt === 'ground' ? 'on the ground' : altFt == null ? 'unknown' : altFt.toLocaleString() + ' ft' + (altFt >= 18000 ? ` (FL${Math.round(altFt / 100)})` : '')}</dd>
@@ -320,8 +388,8 @@
       </dl>
       ${look ? `<div class="lookup">👀 ${look}</div>` : ''}
       ${keep || '<div class="extra"></div>'}
-      <div class="links"><a href="https://globe.adsb.fi/?icao=${encodeURIComponent(t.hex)}" target="_blank" rel="noopener">Track on the adsb.fi map ↗</a></div>`;
-    if (fresh) loadExtras(sel, t);
+      ${isDemo ? '' : `<div class="links"><a href="https://globe.adsb.fi/?icao=${encodeURIComponent(t.hex)}" target="_blank" rel="noopener">Track on the adsb.fi map ↗</a></div>`}`;
+    if (fresh && !String(sel).startsWith('demo')) loadExtras(sel, t);
   }
   async function loadExtras(h, t) {
     const set = html => { if (sel !== h) return; const ex = $('info').querySelector('.extra'); if (ex) ex.innerHTML += html; };
