@@ -563,6 +563,13 @@
       <span class="state">Live · quantum</span>
     </a>
 
+    <a class="unit live" href="/chess/">
+      <span class="led" aria-hidden="true"></span>
+      <span class="tape">Chess replay</span>
+      <span class="desc">Drop in your GameKnot game. Stockfish replays it like a TV broadcast: blunders, brilliant moves, a momentum graph, and "find the better move" quizzes.</span>
+      <span class="state">Live</span>
+    </a>
+
     <a class="unit live" href="/puzzle/">
       <span class="led" aria-hidden="true"></span>
       <span class="tape">Picture shuffle</span>
@@ -644,7 +651,7 @@
     { name: 'Game night', accent: '#25B85C' },
     { name: 'Everyday tools and fun', accent: '#D98A0B' },
   ];
-  const TOPICS = ['GPU clusters', 'Uses AI', 'Quantum', 'Surveying', 'Physics', 'Math & patterns', 'Dominoes', 'Cards', 'Art & music', 'Everyday'];
+  const TOPICS = ['GPU clusters', 'Uses AI', 'Quantum', 'Surveying', 'Physics', 'Math & patterns', 'Dominoes', 'Cards', 'Chess', 'Art & music', 'Everyday'];
   const APPS = [
     // ---------- AI infrastructure ----------
     { s: 0, href: '/cluster/', name: 'Cluster triage sim', tags: ['GPU clusters'],
@@ -739,6 +746,9 @@
     { s: 3, href: '/bridge/', name: 'The quantum dealer', tags: ['Cards', 'Quantum'],
       why: 'Bridge deals worth talking about.',
       text: 'Truly shuffled bridge deals with a full hand record: high-card points, shape, losing tricks, and the odds of anything unusual. Ask for slam hands, freak distributions or a Yarborough. Print the record, copy it in PBN, or open the deal in Bridge Base Online.' },
+    { s: 3, href: '/chess/', name: 'Chess replay', tags: ['Chess'],
+      why: 'Where did that chess game go wrong?',
+      text: 'Download your games from GameKnot (or any site) as a PGN file and drop it in. Stockfish, the world\'s strongest chess engine, runs right in your browser and checks every move. Watch the game replay with an eval bar, a momentum graph and colored badges for blunders, mistakes and brilliant sacrifices, with plain-English notes on what went wrong. Then try to find the better move yourself. Keeps your record against each opponent, and nothing is uploaded.' },
     { s: 3, href: '/puzzle/', name: 'Picture shuffle', tags: ['Everyday'],
       why: 'Your own photo, cut up and scrambled.',
       text: 'Pick a photo, or use one made for you, and choose 12, 20 or 30 pieces. Swap them back into place against the clock. Pieces that fit together join up and move as a group. Your photo stays on your phone. Fun with grandkids.' },
