@@ -227,7 +227,7 @@
       <div class="field" id="pCertRow" hidden><span class="lbl">The stick's certificate (signed by that authority)</span><code id="pCert"></code></div>
       <div class="verdict wait" id="pCertVerdict" hidden></div>
     </div>
-    <p class="small">How it works: the stick signs with a private key that never leaves it. The public key above can only confirm signatures, never make them, so a matching signature means these exact bytes came out of this exact stick. The owner of a Crypta Labs stick can also set up their own certificate authority and give the stick a certificate, vouching that its key belongs to a genuine QCicada that owner provisioned. (The Crypta Labs key inside the stick is used only to check firmware updates.) This stick's certificate hasn't been set up yet; once it is, the owner's public key will be shown here so you can check that last link too.</p>
+    <p class="small">How it works: the stick signs with a private key that never leaves it. The public key above can only confirm signatures, never make them, so a matching signature means these exact bytes came out of this exact stick. The owner of a Crypta Labs stick can also set up their own certificate authority and give the stick a certificate, vouching that its key belongs to a genuine QCicada that owner provisioned. (The Crypta Labs key inside the stick is used only to check firmware updates.) This stick got its certificate on November 30, 2026. The owner's public key and the certificate appear above, so your browser checks that last link too.</p>
   </div>
 
   <h2>Myth-busters</h2>
@@ -440,8 +440,8 @@
   const toHex = (b) => Array.from(b, (v) => v.toString(16).padStart(2, '0')).join('');
   const group = (h) => h.replace(/(.{8})/g, '$1 ').trim();
   let signed = null, data = null, flipped = -1;
-  // Owner's certificate authority public key (raw P-256 point, hex). Empty until the stick's certificate is written.
-  const CA_PUB = '';
+  // Owner's certificate authority public key (raw P-256 point, hex). Certificate written to QC0000000465 on 2026-11-30.
+  const CA_PUB = '04bf5233c519c01eb5da1c3b05380f54c492607fb72fbd2db6354c9181f9737e606d68c2f965b4fc8bd19a2c0953a812c9b8f2a298d3570abf342d0f64367b50e7';
   async function checkCert() {
     const v = $('pCertVerdict');
     if (!CA_PUB) return;
