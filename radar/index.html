@@ -80,6 +80,23 @@
   .standby { position: absolute; inset: 14px; border-radius: 50%; display: none; place-items: center; text-align: center; background: rgba(0,0,0,.7); cursor: pointer;
     font: 700 1.2rem "IBM Plex Mono", monospace; color: var(--amber); }
   .standby.on { display: grid; }
+  .replay { display: none; margin: 12px auto 0; max-width: 820px; background: var(--panel); border: 1px solid var(--amber); border-radius: 14px; padding: 14px; }
+  .replay.on { display: block; }
+  .rp-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  .rp-title { font: 700 .85rem "IBM Plex Mono", monospace; letter-spacing: .14em; color: var(--amber); }
+  .rp-clock { font: 700 1.6rem "IBM Plex Mono", monospace; color: var(--amber); text-shadow: 0 0 10px rgba(255,201,74,.4); }
+  .rp-chap { color: var(--dim); font: 600 .95rem "IBM Plex Sans", sans-serif; }
+  .rp-caps { margin-top: 10px; font-family: "IBM Plex Sans", sans-serif; }
+  .rp-caps p { font-size: 1.15rem; line-height: 1.45; color: #E9FBEF; padding: 8px 0 8px 12px; border-left: 3px solid var(--amber); }
+  .rp-caps p + p { font-size: .98rem; color: var(--dim); border-left-color: rgba(255,201,74,.3); }
+  .rp-caps p b { color: var(--amber); font-family: "IBM Plex Mono", monospace; font-weight: 600; }
+  .rp-ctl { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+  .rp-ctl input[type=range] { flex: 1 1 220px; accent-color: #FFC94A; height: 28px; }
+  .rp-note { margin-top: 10px; color: var(--dim); font: 500 .85rem "IBM Plex Sans", sans-serif; }
+  .hist button.hbtn { display: block; width: 100%; text-align: left; margin-top: 8px; padding: 12px; border-radius: 12px; cursor: pointer; background: #0A1E12; border: 1px solid var(--line); color: var(--g); font-family: "IBM Plex Sans", sans-serif; }
+  .hist button.hbtn:hover { border-color: var(--amber); }
+  .hist button.hbtn b { display: block; font: 700 1.1rem "IBM Plex Mono", monospace; color: var(--amber); }
+  .hist button.hbtn span { color: #CFEAD8; font-size: .95rem; }
   @media (max-width: 960px) { .main { grid-template-columns: 1fr; } }
   @media (max-width: 520px) { html { font-size: 17px; } .bezel { padding: 8px; } .glass, .standby { inset: 8px; } }
 </style>
@@ -95,6 +112,20 @@
       <div class="bezel"><canvas id="scope" aria-label="Radar scope showing nearby aircraft"></canvas><div class="glass"></div>
         <div class="standby" id="standby">RADAR ON STANDBY<br><span style="font-size:.85rem;color:var(--dim)">tap to resume</span></div></div>
       <div class="alert" id="alert"></div>
+      <div class="replay" id="replay">
+        <div class="rp-top"><span class="rp-title" id="rpTitle">HISTORY REPLAY</span><span class="rp-chap" id="rpChap"></span></div>
+        <div class="rp-clock" id="rpClock"></div>
+        <div class="rp-caps" id="rpCaps"></div>
+        <div class="rp-ctl">
+          <button class="btn" id="rpPrev" type="button" aria-label="Previous chapter">⏮</button>
+          <button class="btn" id="rpPlay" type="button" aria-label="Pause">⏸</button>
+          <button class="btn" id="rpNext" type="button" aria-label="Next chapter">⏭</button>
+          <span class="seg" id="rpSpeed"><button class="btn" data-x="5">5×</button><button class="btn" data-x="15">15×</button><button class="btn" data-x="30">30×</button><button class="btn" data-x="60">60×</button></span>
+          <input type="range" id="rpScrub" min="0" max="1000" value="0" aria-label="Replay timeline">
+          <button class="btn" id="rpExit" type="button">✕ Back to live</button>
+        </div>
+        <div class="rp-note" id="rpNote"></div>
+      </div>
       <div class="controls">
         <span class="seg" id="ranges"><button class="btn" data-r="5">5 NM</button><button class="btn" data-r="10">10</button><button class="btn" data-r="25">25</button><button class="btn" data-r="50">50</button></span>
         <button class="btn" id="meBtn" type="button">📍 Center on me</button>
@@ -107,6 +138,11 @@
 
     <div class="side">
       <div class="card info" id="info"><h2>SELECTED TARGET</h2><p class="empty">Tap a blip on the scope, or a flight in the list.</p></div>
+      <div class="card hist"><h2>HISTORY REPLAYS</h2>
+        <p class="empty" style="font-size:.92rem">Two famous nights over Portland, re-created on the scope from the official records.</p>
+        <button class="hbtn" type="button" data-replay="cooper"><b>D.B. COOPER · NOV 24, 1971</b><span>The hijacking of Northwest 305 from PDX: the ransom in Seattle, then south into the night with the rear stairs down.</span></button>
+        <button class="hbtn" type="button" data-replay="ua173"><b>UNITED 173 · DEC 28, 1978</b><span>A DC-8 circles southeast of PDX with a landing-gear worry while its fuel runs out. Ten people died; it changed how every airline crew works together.</span></button>
+      </div>
       <div class="card"><h2 id="listHead">TARGETS</h2><div class="list" id="list"><p class="empty">Listening for transponders…</p></div></div>
     </div>
   </div>
@@ -127,6 +163,8 @@
   <p>A green "Look up!" banner appears when a plane passes close and low over the center. A flashing red banner means a plane is squawking an emergency code (7700 emergency, 7600 radio failure, 7500 hijack). Those are rare.</p>
   <h3>Demo mode</h3>
   <p>If the live feed can't be reached, the scope switches to <b>DEMO</b>: pretend airliners arriving and leaving PDX on realistic paths, jets crossing high overhead, small planes circling Hillsboro and a helicopter over downtown. Everything in demo mode is labeled as pretend. The <b>Demo</b> button turns it on or off by hand.</p>
+  <h3>History replays</h3>
+  <p>Two famous nights over Portland, re-created on the scope: the D.B. Cooper hijacking (November 24, 1971) and United 173 (December 28, 1978). Times, altitudes, headings and positions come from the FBI and NTSB records; anything not on record is estimated and said so on screen. Captions tell the story as the clock runs, 5 to 60 times faster than real time. Skip between chapters with ⏮ ⏭, or drag the timeline.</p>
   <h3>Your location</h3>
   <p>The scope starts over the Portland, Oregon area. "Center on me" uses your device's location; it's rounded to about 3 miles before asking for aircraft and is never stored anywhere but your own device.</p>
 </template>
@@ -142,6 +180,7 @@
   const LANDMARKS = [
     { n: 'PDX', lat: 45.5887, lon: -122.5975, k: 'apt' }, { n: 'HIO', lat: 45.5404, lon: -122.9498, k: 'apt' }, { n: 'TTD', lat: 45.5494, lon: -122.4013, k: 'apt' },
     { n: 'UAO', lat: 45.2474, lon: -122.7701, k: 'apt' }, { n: 'VUO', lat: 45.6205, lon: -122.6565, k: 'apt' }, { n: 'MT HOOD', lat: 45.3736, lon: -121.6959, k: 'mtn' },
+    { n: 'SEA', lat: 47.4490, lon: -122.3093, k: 'apt' }, { n: 'MT ST HELENS', lat: 46.1912, lon: -122.1944, k: 'mtn' }, { n: 'MT RAINIER', lat: 46.8523, lon: -121.7603, k: 'mtn' },
   ];
   const AIRLINES = { AAL: 'American Airlines', ASA: 'Alaska Airlines', QXE: 'Horizon Air (Alaska)', SWA: 'Southwest Airlines', UAL: 'United Airlines', DAL: 'Delta Air Lines',
     SKW: 'SkyWest', FDX: 'FedEx', UPS: 'UPS', JBU: 'JetBlue', FFT: 'Frontier', NKS: 'Spirit', HAL: 'Hawaiian', ACA: 'Air Canada', WJA: 'WestJet', CPZ: 'Compass',
@@ -161,14 +200,14 @@
   const COMP = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
   const compass = b => COMP[Math.round(b / 22.5) % 16];
   function nowPos(t, at) {                     // dead-reckon from the last report
-    const dt = Math.min(20, (at - t.fixAt) / 1000);
+    const dt = Math.min(20, (at - t.fixAt) / 1000) * (t.drMul == null ? 1 : t.drMul);
     if (t.gs == null || t.trk == null || t.alt === 'ground') return [t.x, t.y];
     const d = t.gs * dt / 3600, a = t.trk * Math.PI / 180; return [t.x + d * Math.sin(a), t.y + d * Math.cos(a)];
   }
 
   // ---------------- data
   async function poll() {
-    if (standby || document.hidden) return;
+    if (standby || document.hidden || REPLAY) return;
     if (demoForced) return ingest(demoData(), true);
     try {
       const r = await fetch(`/api/planes?lat=${center.lat.toFixed(3)}&lon=${center.lon.toFixed(3)}&dist=${range}`);
@@ -189,11 +228,11 @@
         if (!a.hex) continue; seen.add(a.hex);
         const [x, y] = toXY(a.lat, a.lon); let t = T.get(a.hex);
         if (!t) { t = { hist: [], paintAt: -1e9, px: null }; T.set(a.hex, t); }
-        Object.assign(t, a, { x, y, fixAt: now - (a.seen || 0) * 1000, gone: 0 });
+        Object.assign(t, a, { x, y, fixAt: now - (a.seen || 0) * 1000, gone: 0, drMul: a.drMul == null ? 1 : a.drMul });
       }
       for (const [k, t] of T) if (!seen.has(k)) { t.gone++; if (t.gone > 3) { T.delete(k); if (sel === k) sel = null; } }
-      lastData = Date.now(); drawList(); if (sel) drawInfo(false); checkAlerts();
-      setStatus(true, isDemo);
+      lastData = Date.now(); drawList(); if (sel) drawInfo(false); if (!REPLAY) checkAlerts();
+      if (!REPLAY) setStatus(true, isDemo);
     }
   }
   function setStatus(ok, isDemo) {
@@ -202,7 +241,7 @@
     if (isDemo) { $('status').innerHTML = `<span class="dot off"></span><b style="color:var(--amber)">DEMO</b> · ${n} pretend planes · ${demoForced ? 'tap Demo for live' : 'live feed offline'}`; return; }
     $('status').innerHTML = ok ? `<span class="dot"></span>LIVE · <b>${n}</b> target${n === 1 ? '' : 's'} · ${esc(center.name || '')}` : `<span class="dot off"></span>${fails > 2 ? 'Feed not answering, retrying…' : 'Reconnecting…'}`;
   }
-  const visible = t => (ground || t.alt !== 'ground') && Math.hypot(t.x, t.y) <= range * 1.02;
+  const visible = t => (ground || REPLAY || t.alt !== 'ground') && Math.hypot(t.x, t.y) <= range * 1.02;
   const label = t => t.flight || t.r || t.hex.toUpperCase();
   const emer = t => t.em || ['7500', '7600', '7700'].includes(t.sq);
 
@@ -257,6 +296,183 @@
   $('demoBtn').addEventListener('click', () => { demoForced = !demoForced; demo = demoForced; T.clear(); DEMO.length = 0; demoT = 0; sel = null; fails = 0; poll(); touch(); });
   if (qs.has('demo')) demoForced = demo = true;
 
+  // ---------------- history replays, re-created from the official records
+  let REPLAY = null;
+  const hms = s => { const [h, m, x] = s.split(':').map(Number); return h * 3600 + m * 60 + (x || 0); };
+  const LL = (b, nm, from = PDX) => dLL(from[0], from[1], b, nm);
+  const SEA = [47.4490, -122.3093];
+  function buildTrack(pts) {                    // points with t (or none: spaced by distance between timed neighbors)
+    const P = pts.map(p => ({ ...p, t: p.t != null ? hms(p.t) : null, lat: p.at[0], lon: p.at[1] }));
+    for (let i = 0; i < P.length; i++) {
+      if (P[i].t != null) continue; let j = i; while (P[j].t == null) j++;
+      const a = P[i - 1]; let tot = 0; const seg = [];
+      for (let k = i; k <= j; k++) { const d = nmTo([P[k - 1].lat, P[k - 1].lon], [P[k].lat, P[k].lon]); seg.push(d); tot += d; }
+      let acc = 0; for (let k = i; k < j; k++) { acc += seg[k - i]; P[k].t = a.t + (P[j].t - a.t) * acc / (tot || 1); }
+    }
+    return P;
+  }
+  function at(track, clock) {                   // interpolated position, track and climb at a moment
+    if (clock < track[0].t || clock > track[track.length - 1].t) return null;
+    let i = 0; while (i < track.length - 2 && track[i + 1].t < clock) i++;
+    const a = track[i], b = track[i + 1], f = b.t > a.t ? (clock - a.t) / (b.t - a.t) : 0;
+    const alt = a.alt === 'ground' || b.alt === 'ground' ? (f < .5 ? a.alt : b.alt) : a.alt == null || b.alt == null ? null : a.alt + (b.alt - a.alt) * f;
+    const moving = nmTo([a.lat, a.lon], [b.lat, b.lon]) > .05;
+    return { lat: a.lat + (b.lat - a.lat) * f, lon: a.lon + (b.lon - a.lon) * f, alt: alt === 'ground' ? 'ground' : alt == null ? null : Math.round(alt / 50) * 50,
+      trk: moving ? bearTo([a.lat, a.lon], [b.lat, b.lon]) : null, gs: moving ? (a.gs + (b.gs - a.gs) * f) : 0,
+      vr: typeof a.alt === 'number' && typeof b.alt === 'number' && b.t > a.t ? (b.alt - a.alt) / ((b.t - a.t) / 60) : 0 };
+  }
+  // Puget Sound holding loops for Flight 305 (the exact pattern isn't on record)
+  const LOOP = []; { const N = [47.66, -122.44], S2 = [47.30, -122.52]; for (let k = 0; k < 9; k++) LOOP.push({ at: [S2[0], S2[1] - .05], gs: 200 }, { at: [N[0], N[1] - .06], gs: 200 }, { at: [N[0], N[1] + .06], gs: 200 }, { at: [S2[0], S2[1] + .05], gs: 200 }); }
+  const OLM = [46.97, -122.90], BTG = [45.7475, -122.5926], UBG = [45.355, -122.975], JUMP = [45.96, -122.646];
+  const HISTORIES = {
+    cooper: {
+      title: 'D.B. COOPER · NORTHWEST ORIENT 305', date: 'WED NOV 24 1971', start: '14:46:00', end: '20:38:00',
+      note: 'Re-created from FBI and published accounts. Times and the route south (airway Victor 23) are on record; the exact Seattle holding pattern and altitudes before Seattle are not, so those altitudes show as ---. Escort positions are illustrative.',
+      chapters: [
+        { name: 'Takeoff from Portland', t: '14:46:00', c: PDX, r: 25 },
+        { name: 'Circling over Puget Sound', t: '15:08:00', c: [47.45, -122.42], r: 50 },
+        { name: 'On the ground at Sea-Tac', t: '17:36:00', c: SEA, r: 10 },
+        { name: 'South into the night', t: '19:38:00', c: [46.72, -122.55], r: 50 },
+        { name: 'The jump', t: '20:07:00', c: [45.92, -122.62], r: 25 },
+      ],
+      planes: [{ hex: 'hist305', flight: 'NWA305', t: 'B721', desc: 'BOEING 727-51 · N467US', r: 'N467US', year: '',
+        track: buildTrack([
+          { t: '14:46:00', at: PDX, alt: 'ground', gs: 0 }, { t: '14:50:00', at: PDX, alt: 'ground', gs: 0 }, { t: '14:52:30', at: [45.66, -122.70], alt: null, gs: 220 },
+          { t: '14:58:00', at: [46.05, -122.79], alt: null, gs: 290 }, { t: '15:13:00', at: [47.22, -122.50], alt: null, gs: 260 },
+          ...LOOP.map((p, i) => i === LOOP.length - 1 ? { ...p, t: '17:30:00' } : p),
+          { t: '17:35:30', at: [47.56, -122.31], alt: null, gs: 160 }, { t: '17:39:00', at: SEA, alt: 'ground', gs: 0 },
+          { t: '19:40:00', at: SEA, alt: 'ground', gs: 0 }, { t: '19:44:00', at: [47.28, -122.42], alt: 6000, gs: 165 },
+          { t: '19:52:00', at: OLM, alt: 10000, gs: 170 }, { t: '20:13:00', at: JUMP, alt: 10000, gs: 170 },
+          { t: '20:17:30', at: BTG, alt: 10000, gs: 170 }, { t: '20:27:00', at: UBG, alt: 10000, gs: 170 }, { t: '20:38:00', at: [44.92, -123.06], alt: 10000, gs: 170 },
+        ]),
+        notes: [['19:40:00', 'Gear down, flaps 15°, cabin unpressurized, rear airstair open, as Cooper ordered.'], ['20:13:00', 'The tail just pitched up: believed to be the moment Cooper jumped.'], ['20:14:00', 'Cooper is no longer aboard. The crew won\'t know for sure until Reno.']] }],
+      escorts: true,
+      marks: [{ at: '20:13:00', lat: 45.958, lon: -122.563, label: 'JUMP ZONE? (FBI 1st estimate)', zone: 4 }, { at: '20:34:00', lat: 45.715, lon: -122.765, label: 'TENA BAR · $ FOUND 1980 (approx.)' }],
+      caps: [
+        ['14:46:00', 'The day before Thanksgiving. A man calling himself <b>Dan Cooper</b> boards Northwest Orient Flight 305, a Boeing 727, at Portland.'],
+        ['14:50:00', 'Takeoff on schedule for the 30-minute hop to Seattle: 37 passengers, including Cooper, and a crew of six.'],
+        ['14:58:00', 'Cooper hands flight attendant Florence Schaffner a note. He has a bomb. He wants <b>$200,000</b>, four parachutes, and a fuel truck waiting in Seattle.'],
+        ['15:15:00', 'Over Puget Sound the jet circles for about two hours while the FBI gathers the money and parachutes. Many passengers have no idea they\'ve been hijacked.'],
+        ['17:24:00', 'Word reaches the cockpit: the parachutes are at Sea-Tac.'],
+        ['17:39:00', 'Landing at Sea-Tac, parked on a dimly lit spot away from the terminal. (Accounts put the landing between 5:39 and 5:46.)'],
+        ['17:55:00', 'The money arrives: 10,000 twenty-dollar bills. The passengers are let go. Flight attendant Tina Mucklow carries the bag, then the parachutes, aboard.'],
+        ['18:40:00', 'Refueling drags on; it takes three fuel trucks. Cooper cuts the canopy from a reserve chute to bundle the money.'],
+        ['19:40:00', 'Takeoff with Cooper and four crew: Captain William Scott, First Officer Bill Rataczak, Flight Engineer Harold Anderson and Tina Mucklow. Orders: Mexico City via a fuel stop in Reno, 10,000 ft or lower, gear down, flaps 15°, unpressurized, rear airstair open.'],
+        ['19:46:00', 'Two <b>F-106</b> fighters from McChord and a <b>T-33</b> trainer trail behind, weaving to stay out of sight.'],
+        ['19:52:00', 'Captain Scott follows the airway called <b>Victor 23</b> south, at about 170 knots, near the slowest the jet can safely fly with gear and flaps down.'],
+        ['20:00:00', 'A cockpit warning light: <b>the rear airstair is down.</b> The crew offers help over the intercom. Cooper says no.'],
+        ['20:13:00', 'The tail pitches up and the pilots re-trim to level flight. This is believed to be the moment Cooper jumped, into rain and darkness over southwest Washington.'],
+        ['20:18:00', 'The FBI\'s first estimate put the landing zone near <b>Ariel and Lake Merwin</b>. Later theories point to La Center, or the Washougal River area.'],
+        ['20:34:00', 'Flight 305 flies on and lands in <b>Reno</b> later that night, airstair still down. Cooper, the money and two parachutes are gone. In 1980 an 8-year-old found about $6,000 of the ransom on <b>Tena Bar</b> along the Columbia. Cooper has never been identified.'],
+      ],
+    },
+    ua173: {
+      title: 'UNITED AIRLINES 173', date: 'THU DEC 28 1978', start: '17:04:00', end: '18:17:30',
+      note: 'Re-created from the NTSB accident report (AAR-79-7): times, altitudes, headings and the reported positions (for example "13 nm south, heading west-southwest"). The holding triangle\'s exact corners are estimated between those reports. In memory of the ten people who died.',
+      chapters: [
+        { name: 'Arriving from Denver', t: '17:04:00', c: PDX, r: 25 },
+        { name: 'A landing-gear worry', t: '17:11:00', c: PDX, r: 25 },
+        { name: 'Holding southeast of PDX', t: '17:15:00', c: PDX, r: 25 },
+        { name: 'The fuel runs out', t: '18:01:00', c: PDX, r: 25 },
+        { name: 'The last minutes', t: '18:12:00', c: PDX, r: 10 },
+      ],
+      planes: [{ hex: 'hist173', flight: 'UAL173', t: 'DC86', desc: 'McDONNELL DOUGLAS DC-8-61 · N8082U', r: 'N8082U', year: '',
+        track: buildTrack([
+          { t: '17:04:00', at: LL(112, 37), alt: 11000, gs: 250 }, { t: '17:05:47', at: LL(110, 32), alt: 10000, gs: 240 }, { t: '17:07:55', at: LL(105, 24), alt: 8000, gs: 220 },
+          { t: '17:09:40', at: LL(100, 18), alt: 6500, gs: 210 }, { t: '17:12:20', at: LL(97, 12), alt: 5200, gs: 180 }, { t: '17:14:43', at: LL(124, 13), alt: 5000, gs: 170 },
+          { at: LL(112, 19), alt: 5000, gs: 170 }, { at: LL(135, 16), alt: 5000, gs: 170 }, { at: LL(145, 5), alt: 5000, gs: 170 }, { at: LL(188, 18), alt: 5000, gs: 170 },
+          { at: LL(135, 16), alt: 5000, gs: 170 }, { at: LL(145, 5), alt: 5000, gs: 170 }, { t: '17:50:47', at: LL(188, 18), alt: 5000, gs: 170 },
+          { at: LL(135, 16), alt: 5000, gs: 170 }, { t: '18:01:34', at: LL(145, 5), alt: 5000, gs: 170 },
+          { t: '18:06:19', at: LL(193, 18), alt: 5000, gs: 170 }, { t: '18:07:12', at: LL(200, 19), alt: 5000, gs: 170 }, { t: '18:09:21', at: LL(190, 13), alt: 5000, gs: 175 },
+          { t: '18:10:47', at: LL(175, 10), alt: 4600, gs: 170 }, { t: '18:12:42', at: LL(140, 8.5), alt: 4000, gs: 160 }, { t: '18:13:50', at: LL(125, 8.2), alt: 3200, gs: 150 },
+          { t: '18:15:00', at: [45.5225, -122.4997], alt: 'ground', gs: 0 },
+        ]),
+        notes: [['17:12:20', 'Gear down, flaps 15. Holding at 5,000 ft, about 170 knots.'], ['18:06:40', 'Engine No. 4 has flamed out.'], ['18:13:21', 'Engines 1 and 2 have flamed out.'], ['18:15:00', 'Crashed. 10 of 189 aboard died.']] }],
+      marks: [{ at: '18:15:00', lat: 45.5225, lon: -122.4997, label: 'CRASH SITE · NE 157TH & E BURNSIDE' }],
+      caps: [
+        ['17:04:00', 'Evening, two days after Christmas. <b>United 173</b>, a DC-8 from Denver with <b>189 people</b> aboard, nears Portland.'],
+        ['17:05:47', 'The crew checks in with Portland Approach at 10,000 feet and is cleared for a visual approach to runway 28.'],
+        ['17:11:00', 'Gear down at about 8,000 ft: a loud thump and a yaw. Only the nose-gear green light comes on.'],
+        ['17:12:20', '"We got a gear problem." The crew asks to hold at 5,000 ft, about 170 knots, to sort it out.'],
+        ['17:14:43', 'Approach sends them to orbit <b>southeast of the airport</b>, in a triangle that stays within about 20 miles.'],
+        ['17:38:00', 'The crew radios United maintenance in San Francisco. All attention is on the landing gear and getting the cabin ready.'],
+        ['17:40:47', 'The captain reports about <b>7,000 lb of fuel</b> and plans 15 to 20 more minutes of holding.'],
+        ['17:46:52', 'Fuel: <b>5,000 lb</b>. The fuel-pump lights start to blink.'],
+        ['17:50:20', 'The captain asks for 15 more minutes. The flight engineer warns that will run them low on fuel.'],
+        ['17:56:53', 'Fuel: <b>4,000 lb</b>. The flight engineer goes back to check on the cabin.'],
+        ['18:02:22', 'About <b>3,000 lb</b>. They tell Approach they\'ll land on runway 28L in about five minutes.'],
+        ['18:06:19', 'The cabin is ready. Seconds later the first officer reports engine <b>No. 4</b> is losing power. It flames out.'],
+        ['18:07:12', 'About 19 miles out, they turn for the airport. The fuel for engine No. 3 reads zero.'],
+        ['18:13:21', 'Engines <b>1 and 2</b> flame out. The captain says they can\'t reach Troutdale or the field.'],
+        ['18:13:50', '<b>Mayday.</b> The first officer tells the tower the engines are flaming out and they won\'t make the airport. It is the last radio call.'],
+        ['18:15:00', 'The DC-8 comes down in woods near <b>NE 157th Avenue and East Burnside</b>, about 6 miles southeast of PDX. There is no fire. <b>Ten people die; 179 survive.</b>'],
+        ['18:16:00', 'The landing gear was down and locked all along. The NTSB found the captain, absorbed in the gear problem, lost track of the fuel, and the crew didn\'t press their warnings hard enough. The answer was <b>crew resource management</b>: everyone in the cockpit speaks up. United started the first CRM training in 1981; today it\'s standard worldwide. In memory of the ten, including flight engineer Forrest "Frosty" Mendenhall and lead flight attendant Joan Wheeler.'],
+      ],
+    },
+  };
+  for (const H of Object.values(HISTORIES)) {
+    H.t0 = hms(H.start); H.t1 = hms(H.end); H.chapters.forEach(c => c.ts = hms(c.t)); H.caps = H.caps.map(([t, x]) => [hms(t), x]);
+    H.marks = H.marks.map(m => ({ ...m, at: hms(m.at) })); H.planes.forEach(p => p.notes = p.notes.map(([t, x]) => [hms(t), x]));
+  }
+  const clockText = (H, c) => { const h = Math.floor(c / 3600), m = Math.floor(c / 60) % 60, x = Math.floor(c) % 60; return `${H.date} · ${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')}:${String(x).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'} ${H.date.includes('1971') || H.date.includes('1978') ? 'PST' : ''}`; };
+  function startReplay(key) {
+    const H = HISTORIES[key]; REPLAY = { H, clock: H.t0, speed: 15, playing: true, chap: -1, last: performance.now(), lastCap: -1, marks: H.marks };
+    T.clear(); sel = null; $('alert').className = 'alert'; $('demoBtn').classList.remove('on');
+    $('replay').classList.add('on'); $('rpTitle').textContent = 'HISTORY REPLAY · ' + H.title; $('rpNote').textContent = H.note;
+    $('rpCaps').innerHTML = ''; setSpeed(15); $('rpPlay').textContent = '⏸';
+    $('status').innerHTML = `<span class="dot off"></span><b style="color:var(--amber)">REPLAY</b> · ${H.date.slice(4)}`;
+    document.querySelectorAll('#ranges .btn,#meBtn,#demoBtn').forEach(b => b.disabled = true);
+    $('replay').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); touch();
+    window.labTrack && labTrack('run', 1);
+  }
+  function stopReplay() {
+    REPLAY = null; $('replay').classList.remove('on'); T.clear(); sel = null; center = store.get('center', null) || HOME;
+    document.querySelectorAll('#ranges .btn,#meBtn,#demoBtn').forEach(b => b.disabled = false);
+    $('info').innerHTML = '<h2>SELECTED TARGET</h2><p class="empty">Tap a blip on the scope, or a flight in the list.</p>';
+    setRange(store.get('range', 10)); poll();
+  }
+  function setSpeed(x) { if (!REPLAY) return; REPLAY.speed = x; document.querySelectorAll('#rpSpeed .btn').forEach(b => b.classList.toggle('on', +b.dataset.x === x)); }
+  function replayTick() {
+    const R0 = REPLAY; if (!R0) return; const H = R0.H, nowp = performance.now();
+    if (R0.playing) R0.clock = Math.min(H.t1, R0.clock + (nowp - R0.last) / 1000 * R0.speed);
+    R0.last = nowp; if (R0.clock >= H.t1) { R0.playing = false; $('rpPlay').textContent = '▶'; }
+    // chapter: center and range
+    let ci = 0; H.chapters.forEach((c, i) => { if (R0.clock >= c.ts) ci = i; });
+    if (ci !== R0.chap) { R0.chap = ci; const c = H.chapters[ci]; center = { lat: c.c[0], lon: c.c[1], name: c.name }; range = c.r;
+      document.querySelectorAll('#ranges .btn').forEach(b => b.classList.toggle('on', +b.dataset.r === range)); for (const t of T.values()) { t.hist = []; t.px = null; } }
+    $('rpChap').textContent = `Chapter ${ci + 1} of ${H.chapters.length}: ${H.chapters[ci].name}`;
+    $('rpClock').textContent = clockText(H, R0.clock);
+    if (document.activeElement !== $('rpScrub')) $('rpScrub').value = Math.round((R0.clock - H.t0) / (H.t1 - H.t0) * 1000);
+    // captions: newest first, plus the two before
+    let k = -1; H.caps.forEach(([t], i) => { if (R0.clock >= t) k = i; });
+    if (k !== R0.lastCap) { R0.lastCap = k; $('rpCaps').innerHTML = H.caps.slice(Math.max(0, k - 2), k + 1).reverse().map(([t, x]) => `<p><b>${clockText(H, t).split(' · ')[1].replace(/:\d\d (?=[AP]M)/, ' ')}</b> · ${x}</p>`).join(''); }
+    // aircraft
+    const ac = [];
+    for (const p of H.planes) { const q = at(p.track, R0.clock); if (!q) continue;
+      let note = ''; p.notes.forEach(([t, x]) => { if (R0.clock >= t) note = x; });
+      ac.push({ hex: p.hex, flight: p.flight, r: p.r, t: p.t, desc: p.desc, year: p.year, op: '', sq: '', em: '', seen: 0, ...q, note, drMul: R0.playing ? R0.speed : 0 }); }
+    if (H.escorts && R0.clock >= hms('19:45:00') && R0.clock <= H.t1) {
+      [['F106 #1', 150, 2.2], ['F106 #2', 190, -2.6], ['T-33', 260, 1.2]].forEach(([n, lag, side], i) => {
+        const q = at(H.planes[0].track, R0.clock - lag); if (!q || q.trk == null) return; const w = Math.sin((R0.clock + i * 40) / 45) * side;
+        const [la, lo] = dLL(q.lat, q.lon, (q.trk + 90) % 360, w);
+        ac.push({ hex: 'histesc' + i, flight: n.replace(' ', ''), r: '', t: n.startsWith('F') ? 'F106' : 'T33', desc: n.startsWith('F') ? 'CONVAIR F-106 DELTA DART (escort)' : 'LOCKHEED T-33 (escort)',
+          year: '', op: '', sq: '', em: '', seen: 0, lat: la, lon: lo, alt: q.alt == null ? null : q.alt + (i - 1) * 500, gs: q.gs, trk: q.trk, vr: 0, drMul: R0.playing ? R0.speed : 0,
+          note: 'Escort aircraft. Their exact positions aren\'t on record; shown trailing and weaving, as described.' }); });
+    }
+    ingest({ ok: true, src: 'history', home: '#', ac }, true);
+    $('status').innerHTML = `<span class="dot off"></span><b style="color:var(--amber)">REPLAY</b> · ${esc(H.chapters[ci].name)}`;
+  }
+  setInterval(() => { if (REPLAY) replayTick(); }, 250);
+  document.querySelectorAll('[data-replay]').forEach(b => b.addEventListener('click', () => startReplay(b.dataset.replay)));
+  $('rpExit').addEventListener('click', stopReplay);
+  $('rpPlay').addEventListener('click', () => { if (!REPLAY) return; if (REPLAY.clock >= REPLAY.H.t1) { REPLAY.clock = REPLAY.H.t0; REPLAY.chap = -1; T.clear(); }
+    REPLAY.playing = !REPLAY.playing; $('rpPlay').textContent = REPLAY.playing ? '⏸' : '▶'; touch(); });
+  document.querySelectorAll('#rpSpeed .btn').forEach(b => b.addEventListener('click', () => { setSpeed(+b.dataset.x); touch(); }));
+  const jumpTo = c => { REPLAY.clock = c; REPLAY.chap = -1; REPLAY.lastCap = -2; T.clear(); replayTick(); touch(); };
+  $('rpNext').addEventListener('click', () => { if (!REPLAY) return; const n = REPLAY.H.chapters.find(c => c.ts > REPLAY.clock + 1); if (n) jumpTo(n.ts); });
+  $('rpPrev').addEventListener('click', () => { if (!REPLAY) return; const ch = REPLAY.H.chapters; let i = ch.length - 1; while (i > 0 && ch[i].ts > REPLAY.clock - 5) i--; jumpTo(ch[i].ts); });
+  $('rpScrub').addEventListener('input', e => { if (!REPLAY) return; const H = REPLAY.H; jumpTo(H.t0 + (H.t1 - H.t0) * (+e.target.value / 1000)); });
+
   // ---------------- drawing
   const cv = $('scope'), ctx = cv.getContext('2d'); let S = 600, R = 280, DPR = 1;
   function size() { DPR = Math.min(2, devicePixelRatio || 1); const w = cv.clientWidth; cv.width = cv.height = Math.round(w * DPR); S = cv.width; R = S / 2 - 6 * DPR; }
@@ -284,6 +500,15 @@
       g.strokeStyle = 'rgba(92,255,138,.4)'; g.fillStyle = 'rgba(92,255,138,.45)'; g.lineWidth = 1.2 * DPR; g.beginPath();
       if (L.k === 'apt') { g.arc(sx, sy, 4 * DPR, 0, 7); g.moveTo(sx - 7 * DPR, sy); g.lineTo(sx + 7 * DPR, sy); } else { g.moveTo(sx, sy - 6 * DPR); g.lineTo(sx + 6 * DPR, sy + 5 * DPR); g.lineTo(sx - 6 * DPR, sy + 5 * DPR); g.closePath(); }
       g.stroke(); g.fillText(L.n, sx + 7 * DPR, sy - 6 * DPR);
+    }
+    // history replay markers
+    if (REPLAY) for (const M of REPLAY.marks) {
+      if (REPLAY.clock < M.at) continue; const [x, y] = toXY(M.lat, M.lon); if (Math.hypot(x, y) > range) continue; const [sx, sy] = px(x, y), r = 7 * DPR;
+      g.strokeStyle = 'rgba(255,201,74,.95)'; g.lineWidth = 2 * DPR; g.beginPath(); g.moveTo(sx - r, sy - r); g.lineTo(sx + r, sy + r); g.moveTo(sx + r, sy - r); g.lineTo(sx - r, sy + r); g.stroke();
+      if (M.zone) { g.setLineDash([4 * DPR, 4 * DPR]); g.beginPath(); g.arc(sx, sy, M.zone / range * R, 0, 7); g.stroke(); g.setLineDash([]); }
+      g.fillStyle = 'rgba(255,201,74,.95)'; g.font = `600 ${11 * DPR}px "IBM Plex Mono", monospace`;
+      const lw = g.measureText(M.label).width, left = sx + 10 * DPR + lw > S / 2 + R * .92;
+      g.fillText(M.label, left ? sx - 10 * DPR - lw : sx + 10 * DPR, sy + 16 * DPR);
     }
     // ground clutter near the center, lit by the beam
     for (const c of clutter) { const d = ((ang - c.a * 57.3) % 360 + 360) % 360; const k = Math.max(0, 1 - d / 140) * (.25 + c.s * .35);
@@ -374,8 +599,8 @@
     const vr = t.vr == null ? '' : Math.abs(t.vr) < 200 ? 'level' : (t.vr > 0 ? '↑ climbing ' : '↓ descending ') + Math.abs(Math.round(t.vr / 50) * 50).toLocaleString() + ' ft/min';
     const sqm = SQUAWK[t.sq] ? ` (${SQUAWK[t.sq]})` : '';
     const keep = fresh ? '' : (box.querySelector('.extra') || {}).outerHTML || '';
-    const isDemo = String(sel).startsWith('demo');
-    box.innerHTML = `<h2>SELECTED TARGET${isDemo ? ' · <span style="color:var(--amber)">DEMO PLANE (pretend)</span>' : ''}</h2><div class="cs" style="${emer(t) ? 'color:var(--red)' : ''}">${esc(label(t))}</div>
+    const isDemo = String(sel).startsWith('demo'), isHist = String(sel).startsWith('hist');
+    box.innerHTML = `<h2>SELECTED TARGET${isDemo ? ' · <span style="color:var(--amber)">DEMO PLANE (pretend)</span>' : isHist ? ' · <span style="color:var(--amber)">RE-CREATION</span>' : ''}</h2><div class="cs" style="${emer(t) ? 'color:var(--red)' : ''}">${esc(label(t))}</div>
       <div class="who">${esc(who) || 'Unknown aircraft'}</div>
       <dl>
         <dt>Altitude</dt><dd>${t.alt === 'ground' ? 'on the ground' : altFt == null ? 'unknown' : altFt.toLocaleString() + ' ft' + (altFt >= 18000 ? ` (FL${Math.round(altFt / 100)})` : '')}</dd>
@@ -386,10 +611,11 @@
         ${t.r ? `<dt>Tail no.</dt><dd>${esc(t.r)}${t.year ? ` · built ${esc(t.year)}` : ''}</dd>` : ''}
         ${t.sq ? `<dt>Squawk</dt><dd>${esc(t.sq)}${sqm}</dd>` : ''}
       </dl>
-      ${look ? `<div class="lookup">👀 ${look}</div>` : ''}
+      ${look && !isHist ? `<div class="lookup">👀 ${look}</div>` : ''}
       ${keep || '<div class="extra"></div>'}
-      ${isDemo ? '' : `<div class="links"><a href="https://globe.adsb.fi/?icao=${encodeURIComponent(t.hex)}" target="_blank" rel="noopener">Track on the adsb.fi map ↗</a></div>`}`;
-    if (fresh && !String(sel).startsWith('demo')) loadExtras(sel, t);
+      ${t.note ? `<div class="lookup">${t.note}</div>` : ''}
+      ${isDemo || isHist ? '' : `<div class="links"><a href="https://globe.adsb.fi/?icao=${encodeURIComponent(t.hex)}" target="_blank" rel="noopener">Track on the adsb.fi map ↗</a></div>`}`;
+    if (fresh && !/^(demo|hist)/.test(String(sel))) loadExtras(sel, t);
   }
   async function loadExtras(h, t) {
     const set = html => { if (sel !== h) return; const ex = $('info').querySelector('.extra'); if (ex) ex.innerHTML += html; };
