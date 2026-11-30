@@ -110,7 +110,7 @@
     </div>
   </div>
 
-  <p class="foot">Live aircraft data: <a id="srcLink" href="https://adsb.fi" target="_blank" rel="noopener">adsb.fi</a> (free community ADS-B network, personal non-commercial use), with backups from
+  <p class="foot">Live aircraft data: <a id="srcLink" href="https://adsb.fi" target="_blank" rel="noopener">adsb.fi</a> (free community ADS-B network, personal non-commercial use)<span id="via"></span>, with backups from
     <a href="https://airplanes.live" target="_blank" rel="noopener">airplanes.live</a> and <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a> (ODbL).
     Routes: adsb.lol. Photos: <a href="https://www.planespotters.net" target="_blank" rel="noopener">Planespotters.net</a>. Positions run a few seconds behind real time. Not for navigation.</p>
 </div>
@@ -169,7 +169,7 @@
     try {
       const r = await fetch(`/api/planes?lat=${center.lat.toFixed(3)}&lon=${center.lon.toFixed(3)}&dist=${range}`);
       const d = await r.json(); if (!d.ok) throw new Error(d.error);
-      fails = 0; src = d.src; $('srcLink').textContent = d.src; $('srcLink').href = d.home;
+      fails = 0; src = d.src; $('srcLink').textContent = d.src; $('srcLink').href = d.home; $('via').textContent = d.via ? ', fetched through the AugieLab home lab Raspberry Pi' : '';
       const now = performance.now(); const seen = new Set();
       for (const a of d.ac) {
         if (!a.hex) continue; seen.add(a.hex);

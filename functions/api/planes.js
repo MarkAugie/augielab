@@ -65,10 +65,7 @@ export async function onRequestGet(ctx) {
   lat = (Math.round(lat * 20) / 20).toFixed(2); lon = (Math.round(lon * 20) / 20).toFixed(2);
   const dist = [12, 18, 30, 55, 105].find(d => d >= want + 4) || 105;
   const why = [];
-  return cached(ctx, `planes/${lat}/${lon}/${dist}`, 4, async () => {
-    for (const s of SOURCES) {
-      try {
-        const d = await getJson(s.url(lat, lon, dist));
+  const slim = (d, s) => {
         const list = d.ac || d.aircraft || [];
         const ac = list.filter(a => num(a.lat) != null && num(a.lon) != null).map(a => ({
           hex: String(a.hex || '').replace(/^~/, ''), flight: String(a.flight || '').trim(), r: a.r || '', t: a.t || '', desc: a.desc || '', op: a.ownOp || '', year: a.year || '',
@@ -76,8 +73,23 @@ export async function onRequestGet(ctx) {
           vr: num(a.baro_rate) ?? num(a.geom_rate), sq: a.squawk || '', em: a.emergency && a.emergency !== 'none' ? a.emergency : '',
           lat: a.lat, lon: a.lon, cat: a.category || '', seen: num(a.seen_pos) ?? num(a.seen) ?? 0, mil: !!(a.dbFlags & 1),
         }));
-        return out({ ok: true, src: s.name, home: s.home, now: Date.now(), ac }, 4);
-      } catch (e) { why.push(`${s.name}: ${e.message}`); /* try the next feed */ }
+        return out({ ok: true, src: s.name, home: s.home, via: s.via || '', now: Date.now(), ac }, 4);
+  };
+  return cached(ctx, `planes/${lat}/${lon}/${dist}`, 4, async () => {
+    // 1) through the home Raspberry Pi (the feeds refuse cloud servers but accept a home connection)
+    const env = ctx.env || {};
+    if (env.QRNG_KEY) {
+      try {
+        const base = (env.QRNG_URL || 'https://qrng.augielab.dev').replace(/\/$/, '');
+        const d = await getJson(`${base}/planes?lat=${lat}&lon=${lon}&dist=${dist}`, { headers: { 'X-QRNG-Key': String(env.QRNG_KEY).trim() } });
+        if (d.ok && d.data) { const s = SOURCES.find(x => x.name === d.src) || SOURCES[0]; return slim(d.data, { ...s, via: 'home lab' }); }
+        why.push('home lab: ' + (d.error || 'no data') + (d.why ? ' (' + d.why.join('; ') + ')' : ''));
+      } catch (e) { why.push('home lab: ' + e.message); }
+    }
+    // 2) straight to the feeds
+    for (const s of SOURCES) {
+      try { return slim(await getJson(s.url(lat, lon, dist)), s); }
+      catch (e) { why.push(`${s.name}: ${e.message}`); }
     }
     return out({ ok: false, error: 'feeds', why }, 0, 503);
   });
