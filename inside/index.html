@@ -223,6 +223,9 @@
       <div class="field"><span class="lbl">The stick's signature (ECDSA P-256)</span><code id="pSig"></code></div>
       <div class="field"><span class="lbl">The stick's public key · <span id="pWho"></span></span><code id="pKey"></code></div>
       <div class="verdict wait" id="pVerdict">Checking…</div>
+      <div class="field" id="pCaRow" hidden><span class="lbl">The owner's certificate authority public key</span><code id="pCa"></code></div>
+      <div class="field" id="pCertRow" hidden><span class="lbl">The stick's certificate (signed by that authority)</span><code id="pCert"></code></div>
+      <div class="verdict wait" id="pCertVerdict" hidden></div>
     </div>
     <p class="small">How it works: the stick signs with a private key that never leaves it. The public key above can only confirm signatures, never make them, so a matching signature means these exact bytes came out of this exact stick. The owner of a Crypta Labs stick can also set up their own certificate authority and give the stick a certificate, vouching that its key belongs to a genuine QCicada that owner provisioned. (The Crypta Labs key inside the stick is used only to check firmware updates.) This stick's certificate hasn't been set up yet; once it is, the owner's public key will be shown here so you can check that last link too.</p>
   </div>
@@ -437,6 +440,32 @@
   const toHex = (b) => Array.from(b, (v) => v.toString(16).padStart(2, '0')).join('');
   const group = (h) => h.replace(/(.{8})/g, '$1 ').trim();
   let signed = null, data = null, flipped = -1;
+  // Owner's certificate authority public key (raw P-256 point, hex). Empty until the stick's certificate is written.
+  const CA_PUB = '';
+  async function checkCert() {
+    const v = $('pCertVerdict');
+    if (!CA_PUB) return;
+    $('pCaRow').hidden = false; $('pCa').textContent = group(CA_PUB);
+    $('pCertRow').hidden = false; $('pCert').textContent = group(signed.certificate || '');
+    v.hidden = false;
+    try {
+      const cert = hexToBytes(signed.certificate || '');
+      if (cert.length !== 64 || cert.every((x) => x === 0)) throw new Error('none');
+      const [maj, min] = String(signed.hw_info || '').replace('CICADA-QRNG-', '').split('.').map(Number);
+      const msg = new Uint8Array(8 + 64), dv = new DataView(msg.buffer);
+      dv.setUint16(0, 0, true); msg[2] = maj; msg[3] = min;
+      dv.setUint32(4, Number(String(signed.serial).replace('QC', '')), true);
+      msg.set(hexToBytes(signed.pub_key), 8);
+      const ca = await crypto.subtle.importKey('raw', hexToBytes(CA_PUB), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
+      const ok = await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, ca, cert, msg);
+      v.className = 'verdict ' + (ok ? 'ok' : 'no');
+      v.textContent = ok
+        ? `✓ Certificate valid. The owner's certificate authority vouches that this public key belongs to QCicada ${signed.serial}, hardware ${maj}.${min}. That closes the last link: authority → stick → these bytes.`
+        : '✗ The certificate does not match this stick’s key, serial and hardware revision.';
+    } catch (e) {
+      v.className = 'verdict no'; v.textContent = e.message === 'none' ? 'This stick has no certificate yet.' : 'Your browser couldn’t check the certificate.';
+    }
+  }
   async function verify() {
     const v = $('pVerdict');
     try {
@@ -472,6 +501,7 @@
       $('pWho').textContent = `QCicada ${j.serial || ''}`;
       $('tamper').disabled = false; $('restore').disabled = true;
       await verify();
+      await checkCert();
       if (window.labTrack) labTrack('proof');
     } catch (e) {
       $('pVerdict').className = 'verdict no';
