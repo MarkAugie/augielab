@@ -202,8 +202,14 @@
       <label class="rules"><input type="checkbox" id="rule50" checked> Double-blank (0|0) counts <b>50</b></label>
     </div>
     <div class="card">
-      <h2>Enter the tiles you're stuck with</h2>
-      <button class="btn photo" id="photo-count">📷 Snap a photo of my leftovers</button>
+      <h2>⚡ Instant dot count</h2>
+      <p class="help" style="margin:0 0 10px">The fast way at the table: snap your leftovers and your phone counts the dots itself in about a second. No AI, no internet. Dot sets only.</p>
+      <div id="dcMT"></div>
+      <label class="rules"><input type="checkbox" id="dcBlank"> I'm also holding the double blank (0|0)</label>
+    </div>
+    <div class="card">
+      <h2>Or enter the exact tiles</h2>
+      <button class="btn photo" id="photo-count">📷 Have Claude read each tile (slower)</button>
       <button class="btn pick" id="pick-count">🖼️ Or choose a saved photo</button>
       <input type="file" accept="image/*" capture="environment" id="file-count" hidden>
       <input type="file" accept="image/*" id="gal-count" hidden>
@@ -297,10 +303,13 @@
   <p>Each photo replaces the tiles on that screen. Lay your tiles flat, spread out a little, in good light without glare, and take a picture from straight above. Claude (an AI from Anthropic) reads the dots or numbers and fills in your hand. Any tile it wasn't sure about gets a gold <strong>check</strong> label. Always look the tiles over: if one is wrong, tap it to remove it and tap in the right one. Set the <strong>Dots / Numbers</strong> switch to match your set first. The photo is only used to read the tiles and isn't saved.</p>
   <h3>Check my set</h3>
   <p>Spread the set face up in a few piles and photograph each pile. Every photo adds to the same check, so the app can tell which of the 91 tiles it hasn't seen. A tile seen in two photos is marked gold: either it was photographed twice, or one tile was misread (or there's a tile from another set mixed in). <strong>Undo last photo</strong> takes back a photo you didn't mean to add, and you can tap any box on the chart to fix it by hand.</p>
+  <h3>Instant dot count</h3>
+  <p>For scoring you only need the total number of dots, not which tiles you hold. So the phone looks for small, round spots that are darker than the light tile face around them, and puts a green ring on each one. It takes about a second, works with no internet, and the photo never leaves your phone. If it misses a dot, tap it; if it rings something that isn't a dot, tap the ring. A blank half has no dots, so tick the box if you're holding the double blank. Works with dot sets, not number sets.</p>
   <h3>What were the odds?</h3>
   <p>When you count your leftovers, the app works out how many of all the possible hands with that many tiles (from a full Double-12 set) would total as much as yours, or as little. It's exact math, not a guess.</p>
 </template>
 
+<script src="/lab/dotcount.js"></script>
 <script>
 (() => {
   const $ = id => document.getElementById(id);
@@ -414,8 +423,9 @@
   engineSel.value = store.get('engine', 12);
   engineSel.addEventListener('change', () => { store.set('engine', +engineSel.value); if (!$('result').hidden) runSolve(); });
 
+  let src = 'tiles', instant = 0, dc = null;     // where the leftover total comes from: tapped tiles or the instant photo count
   const open = makeEntry('open', () => { $('result').hidden = true; });
-  const count = makeEntry('count', updateTotal);
+  const count = makeEntry('count', () => { src = 'tiles'; updateTotal(); });
 
   function trainHTML(sol, hand, engine) {
     const s = TS(), used = new Set(sol.path.map(p => p[0]));
@@ -447,13 +457,23 @@
   // ================= Count view =================
   $('rule50').checked = store.get('rule50', true);
   $('rule50').addEventListener('change', () => { store.set('rule50', $('rule50').checked); updateTotal(); });
+  function currentTotal() { return src === 'photo' ? instant + ($('dcBlank').checked && rule50() ? 50 : 0) : points(count.hand); }
   function updateTotal() {
+    if (src === 'photo') {
+      const z = $('dcBlank').checked;
+      $('total').textContent = currentTotal();
+      $('totalNote').textContent = `${instant} dot${instant === 1 ? '' : 's'} counted from your photo${z ? (rule50() ? ' + 50 for the double-blank' : ' (double-blank counts 0)') : ''}`;
+      $('odds').textContent = '';
+      return;
+    }
     const h = count.hand; $('total').textContent = points(h);
     const z = h.some(t => t[0] === 0 && t[1] === 0) && rule50();
     $('totalNote').textContent = `${h.length} tile${h.length === 1 ? '' : 's'}${z ? ' (includes 50 for the double-blank)' : ''}`;
     $('odds').textContent = oddsText(h);
   }
   updateTotal();
+  dc = DotCount.mount($('dcMT'), { onCount(n) { instant = n; src = 'photo'; updateTotal(); } });
+  $('dcBlank').addEventListener('change', () => { if (src === 'photo') updateTotal(); });
 
   // ================= Scoreboard =================
   let game = store.get('game', { players: [], scores: {} });   // scores[player][engine] = number
@@ -501,7 +521,7 @@
   $('send').addEventListener('click', () => {
     const p = $('sendWho').value, r = $('sendRound').value;
     if (!p) { $('msg-send').textContent = 'Add players on the Scoreboard tab first.'; return; }
-    game.scores[p] = game.scores[p] || {}; game.scores[p][r] = points(count.hand); saveGame();
+    game.scores[p] = game.scores[p] || {}; game.scores[p][r] = currentTotal(); saveGame();
     window.labTrack && labTrack('count', 1);
     $('msg-send').textContent = `Added ${points(count.hand)} to ${p}, round ${r}|${r}.`;
   });

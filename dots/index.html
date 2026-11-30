@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Domino Dot Counter · AugieLab</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="description" content="Snap the dominoes left in a hand and your phone counts the dots in about a second. No internet needed. Plus a simple score keeper for two or more players.">
+<meta property="og:title" content="Domino Dot Counter">
+<meta property="og:description" content="Snap the dominoes left in a hand. Your phone counts the dots in about a second, and keeps score.">
+<meta property="og:url" content="https://augielab.dev/dots/">
+<meta name="theme-color" content="#1E7F4F">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700;9..144,800&family=IBM+Plex+Mono:wght@600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root { --paper: #F4F1E8; --card: #FFFFFF; --ink: #1E2328; --dim: #4F5862; --line: #DCD4C2; --green: #1E7F4F; --red: #B3122B; --gold: #C98A0B; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { font-size: 20px; background: var(--paper); -webkit-text-size-adjust: 100%; }
+  body { min-height: 100vh; color: var(--ink); font-family: "IBM Plex Sans", system-ui, sans-serif; line-height: 1.45; padding: 14px 14px 110px; }
+  .wrap { max-width: 760px; margin: 0 auto; }
+  .top a { color: var(--dim); text-decoration: none; font-weight: 600; }
+  h1 { font: 800 clamp(1.9rem, 7vw, 3rem)/1.05 "Fraunces", Georgia, serif; margin: 10px 0 4px; }
+  h1 span { color: var(--green); }
+  .sub { color: var(--dim); font-size: 1.05rem; }
+  .card { background: var(--card); border: 2px solid var(--line); border-radius: 16px; padding: 16px; margin-top: 14px; }
+  h2 { font: 700 1.2rem "IBM Plex Sans", sans-serif; margin-bottom: 8px; }
+  .help { color: var(--dim); font-size: .95rem; }
+  .total { font: 800 clamp(3.4rem, 16vw, 5.5rem)/1 "Fraunces", Georgia, serif; color: var(--green); }
+  .totalrow { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+  label.opt { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-size: 1rem; }
+  label.opt input { width: 22px; height: 22px; }
+  .btn { font: 700 1rem "IBM Plex Sans", sans-serif; padding: 11px 16px; border-radius: 12px; border: 2px solid var(--ink); background: var(--card); color: var(--ink); cursor: pointer; }
+  .btn.go { background: var(--green); border-color: var(--green); color: #fff; }
+  .btn.small { padding: 7px 12px; font-size: .9rem; }
+  .btn.red { background: var(--red); border-color: var(--red); color: #fff; }
+  button:focus-visible, input:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+  .players { display: grid; gap: 10px; margin-top: 8px; }
+  .pl { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 12px; background: #EEF5EF; }
+  .pl.lead { outline: 3px solid var(--green); }
+  .pl input { font: 700 1.1rem "IBM Plex Sans", sans-serif; padding: 8px 10px; border-radius: 10px; border: 2px solid #BFD6C6; min-width: 0; width: 100%; background: #fff; }
+  .pl b { font: 700 1.6rem "IBM Plex Mono", monospace; min-width: 2.4em; text-align: right; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; align-items: center; }
+  .target input { font: 700 1.05rem "IBM Plex Mono", monospace; width: 5em; padding: 7px; border-radius: 10px; border: 2px solid var(--ink); text-align: center; }
+  .banner { margin-top: 12px; padding: 12px 14px; border-radius: 12px; background: #FFF4D6; border: 2px solid var(--gold); font-weight: 700; font-size: 1.1rem; }
+  .log { margin-top: 10px; color: var(--dim); font-size: .95rem; }
+  @media (max-width: 520px) { html { font-size: 18px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><a href="/">← AugieLab</a></div>
+  <h1>Domino <span>Dot Counter</span></h1>
+  <p class="sub">Snap the dominoes left in a hand. Your phone counts the dots in about a second, no internet needed.</p>
+
+  <div class="card">
+    <div class="totalrow"><div class="total" id="total">0</div><div class="help" id="note">Snap a photo to count.</div></div>
+    <label class="opt"><input type="checkbox" id="round5"> <span>Round to the nearest 5 <span class="help">(many Draw and Block games score this way)</span></span></label>
+  </div>
+
+  <div class="card">
+    <h2>📷 Count the dots</h2>
+    <p class="help" style="margin-bottom:10px">Lay the tiles flat, face up, a little apart. Shoot from straight above in good light.</p>
+    <div id="dc"></div>
+  </div>
+
+  <div class="card">
+    <h2>Keep score</h2>
+    <p class="help">Tap a player's <b>+ points</b> to give them the count above.</p>
+    <div class="players" id="players"></div>
+    <div class="row">
+      <button class="btn small" id="addP" type="button">+ Add a player</button>
+      <span class="target">Play to <input id="target" inputmode="numeric" pattern="[0-9]*"> points</span>
+    </div>
+    <div class="banner" id="banner" hidden></div>
+    <div class="row">
+      <button class="btn small" id="undo" type="button">↶ Undo last score</button>
+      <button class="btn small" id="newGame" type="button">New game</button>
+    </div>
+    <div class="log" id="log"></div>
+  </div>
+</div>
+
+<template id="explain">
+  <h2>What's happening?</h2>
+  <p>At the end of a hand, you score the dots left in someone's hand. Counting them by eye is slow, so your phone does it.</p>
+  <h3>How the phone finds the dots</h3>
+  <p>It looks at the photo two ways. First, for small round spots clearly darker than the light tile face around them. Second, for dark "holes" in the light tile faces that don't reach the table. A dot found either way gets a green ring; one found both ways counts once. Long thin shapes (the line across the middle of a tile, tile edges) and patches the wrong size are skipped. The whole thing takes about a tenth of a second and happens on your phone: the photo is never uploaded.</p>
+  <h3>Fixing a count</h3>
+  <p>Look at the rings. A missed dot? Tap it to add a blue ring. A ring on a scratch or the metal spinner? Tap the ring to remove it. "Fewer" and "More" make it pickier or more eager. Glare and steep angles cause most misses, so shoot from straight above.</p>
+  <h3>Scoring</h3>
+  <p>Many Draw and Block games give the winner of a hand the dots left in the other hands, rounded to the nearest 5, and play to 100 or 150. Use whatever your house rules say. Scores are saved on this device.</p>
+  <h3>Mexican Train</h3>
+  <p>The same counter is built into the <a href="/mt/" style="color:#FFD36E">Mexican Train helper</a>, where the count goes straight onto the 13-round scoreboard.</p>
+</template>
+
+<script src="/lab/dotcount.js"></script>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem('dots-' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem('dots-' + k, JSON.stringify(v)); } catch (e) {} },
+  };
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  let raw = 0, have = false;
+  let G = store.get('game', { players: [{ name: 'Me', score: 0 }, { name: 'Partner', score: 0 }], log: [], target: 100 });
+  $('round5').checked = store.get('round5', false);
+  const pts = () => $('round5').checked ? Math.round(raw / 5) * 5 : raw;
+  function showTotal() {
+    $('total').textContent = have ? pts() : 0;
+    $('note').textContent = have ? `${raw} dot${raw === 1 ? '' : 's'} counted${$('round5').checked && pts() !== raw ? `, rounded to ${pts()}` : ''}` : 'Snap a photo to count.';
+    drawPlayers();
+  }
+  DotCount.mount($('dc'), { onCount(n) { raw = n; have = true; showTotal(); } });
+  $('round5').addEventListener('change', () => { store.set('round5', $('round5').checked); showTotal(); });
+
+  function save() { store.set('game', G); drawPlayers(); }
+  function drawPlayers() {
+    const top = Math.max(...G.players.map(p => p.score));
+    $('players').innerHTML = G.players.map((p, i) => `<div class="pl ${p.score === top && top > 0 ? 'lead' : ''}">
+      <input value="${esc(p.name)}" data-i="${i}" aria-label="Player name">
+      <b>${p.score}</b>
+      <button class="btn go small" data-add="${i}" type="button" ${have ? '' : 'disabled'}>+ ${have ? pts() : 'points'}</button></div>`).join('');
+    $('players').querySelectorAll('input').forEach(inp => inp.addEventListener('change', () => { G.players[+inp.dataset.i].name = inp.value.trim() || 'Player'; save(); }));
+    $('players').querySelectorAll('[data-add]').forEach(b => b.addEventListener('click', () => {
+      const p = G.players[+b.dataset.add], n = pts(); p.score += n; G.log.push({ i: +b.dataset.add, n }); save();
+      $('log').textContent = `Gave ${n} to ${p.name}.`;
+    }));
+    $('target').value = G.target || '';
+    const win = G.target && G.players.find(p => p.score >= G.target);
+    $('banner').hidden = !win; if (win) $('banner').textContent = `🏆 ${win.name} reached ${G.target}! Start a new game when you're ready.`;
+  }
+  $('addP').addEventListener('click', () => { G.players.push({ name: 'Player ' + (G.players.length + 1), score: 0 }); save(); });
+  $('target').addEventListener('change', () => { G.target = parseInt($('target').value, 10) || 0; save(); });
+  $('undo').addEventListener('click', () => { const l = G.log.pop(); if (l && G.players[l.i]) { G.players[l.i].score -= l.n; $('log').textContent = `Took back ${l.n} from ${G.players[l.i].name}.`; } save(); });
+  const ng = $('newGame');
+  ng.addEventListener('click', () => {
+    if (!ng.dataset.sure) { ng.dataset.sure = 1; ng.textContent = 'Tap again to start over'; ng.classList.add('red'); setTimeout(() => { delete ng.dataset.sure; ng.textContent = 'New game'; ng.classList.remove('red'); }, 3500); return; }
+    delete ng.dataset.sure; ng.textContent = 'New game'; ng.classList.remove('red');
+    G.players.forEach(p => p.score = 0); G.log = []; save(); $('log').textContent = 'New game started.';
+  });
+  showTotal();
+})();
+</script>
+<script src="/lab/explain.js" defer></script>
+<script src="/lab/track.js" defer></script>
+</body>
+</html>
