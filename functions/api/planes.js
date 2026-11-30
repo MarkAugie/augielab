@@ -1,0 +1,83 @@
+// GET /api/planes?lat=&lon=&dist=      -> live aircraft near a point (ADS-B, a few seconds old)
+// GET /api/planes?route=CALL&lat=&lon=  -> where a flight is coming from / going to
+// GET /api/planes?photo=HEX              -> a photo of that aircraft (Planespotters.net)
+// Free community feeds, personal non-commercial use, credited on the page. Answers are cached a few
+// seconds at Cloudflare, so many people watching the same area cost the feeds one request.
+const UA = { 'user-agent': 'augielab.dev radar scope (personal, non-commercial)', accept: 'application/json' };
+const SOURCES = [
+  { name: 'adsb.fi', home: 'https://adsb.fi', url: (a, o, d) => `https://opendata.adsb.fi/api/v3/lat/${a}/lon/${o}/dist/${d}` },
+  { name: 'airplanes.live', home: 'https://airplanes.live', url: (a, o, d) => `https://api.airplanes.live/v2/point/${a}/${o}/${d}` },
+  { name: 'adsb.lol', home: 'https://adsb.lol', url: (a, o, d) => `https://api.adsb.lol/v2/lat/${a}/lon/${o}/dist/${d}` },
+];
+const out = (o, ttl = 0, status = 200) => new Response(JSON.stringify(o), {
+  status, headers: { 'content-type': 'application/json', 'cache-control': ttl ? `public, max-age=${ttl}` : 'no-store', 'access-control-allow-origin': '*' },
+});
+const num = v => (typeof v === 'number' && isFinite(v) ? v : null);
+
+async function cached(ctx, key, ttl, make) {
+  const cache = caches.default; const req = new Request('https://cache.augielab.dev/' + key);
+  const hit = await cache.match(req); if (hit) return hit;
+  const res = await make(); if (res.status === 200) ctx.waitUntil(cache.put(req, res.clone()));
+  return res;
+}
+async function getJson(url, init = {}) {
+  const r = await fetch(url, { ...init, headers: { ...UA, ...(init.headers || {}) }, signal: AbortSignal.timeout(5000) });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.json();
+}
+
+export async function onRequestGet(ctx) {
+  const u = new URL(ctx.request.url); const p = u.searchParams;
+
+  if (p.has('photo')) {
+    const hex = (p.get('photo') || '').toLowerCase();
+    if (!/^[0-9a-f]{6}$/.test(hex)) return out({ ok: false }, 0, 400);
+    return cached(ctx, 'photo/' + hex, 86400, async () => {
+      try {
+        const d = await getJson(`https://api.planespotters.net/pub/photos/hex/${hex}`);
+        const ph = d && d.photos && d.photos[0];
+        if (!ph) return out({ ok: true, photo: null }, 86400);
+        return out({ ok: true, photo: { src: (ph.thumbnail_large || ph.thumbnail || {}).src, link: ph.link, by: ph.photographer } }, 86400);
+      } catch (e) { return out({ ok: false }, 0, 502); }
+    });
+  }
+
+  if (p.has('route')) {
+    const call = (p.get('route') || '').toUpperCase().trim(); const lat = +p.get('lat'), lon = +p.get('lon');
+    if (!/^[A-Z0-9]{2,8}$/.test(call) || !isFinite(lat) || !isFinite(lon)) return out({ ok: false }, 0, 400);
+    return cached(ctx, 'route/' + call, 3600, async () => {
+      try {
+        const d = await getJson('https://api.adsb.lol/api/0/routeset', {
+          method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ planes: [{ callsign: call, lat: +lat.toFixed(2), lng: +lon.toFixed(2) }] }),
+        });
+        const r = Array.isArray(d) ? d[0] : null;
+        if (!r || !Array.isArray(r._airports) || r._airports.length < 2) return out({ ok: true, route: null }, 3600);
+        const aps = r._airports.map(a => ({ iata: a.iata || a.icao || '', name: a.name || '', city: a.location || '' }));
+        return out({ ok: true, route: { airports: aps, plausible: r.plausible !== 0 && r.plausible !== false } }, 3600);
+      } catch (e) { return out({ ok: true, route: null }, 300); }
+    });
+  }
+
+  // live aircraft: round the center (privacy + shared cache) and pad the radius to cover the scope
+  let lat = +p.get('lat'), lon = +p.get('lon'), want = +p.get('dist') || 10;
+  if (!isFinite(lat) || !isFinite(lon) || Math.abs(lat) > 85 || Math.abs(lon) > 180) return out({ ok: false, error: 'where' }, 0, 400);
+  lat = (Math.round(lat * 20) / 20).toFixed(2); lon = (Math.round(lon * 20) / 20).toFixed(2);
+  const dist = [12, 18, 30, 55, 105].find(d => d >= want + 4) || 105;
+  return cached(ctx, `planes/${lat}/${lon}/${dist}`, 4, async () => {
+    for (const s of SOURCES) {
+      try {
+        const d = await getJson(s.url(lat, lon, dist));
+        const list = d.ac || d.aircraft || [];
+        const ac = list.filter(a => num(a.lat) != null && num(a.lon) != null).map(a => ({
+          hex: String(a.hex || '').replace(/^~/, ''), flight: String(a.flight || '').trim(), r: a.r || '', t: a.t || '', desc: a.desc || '', op: a.ownOp || '', year: a.year || '',
+          alt: a.alt_baro === 'ground' ? 'ground' : num(a.alt_baro) ?? num(a.alt_geom), gs: num(a.gs), trk: num(a.track) ?? num(a.true_heading) ?? num(a.mag_heading),
+          vr: num(a.baro_rate) ?? num(a.geom_rate), sq: a.squawk || '', em: a.emergency && a.emergency !== 'none' ? a.emergency : '',
+          lat: a.lat, lon: a.lon, cat: a.category || '', seen: num(a.seen_pos) ?? num(a.seen) ?? 0, mil: !!(a.dbFlags & 1),
+        }));
+        return out({ ok: true, src: s.name, home: s.home, now: Date.now(), ac }, 4);
+      } catch (e) { /* try the next feed */ }
+    }
+    return out({ ok: false, error: 'feeds' }, 0, 502);
+  });
+}

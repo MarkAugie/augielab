@@ -614,6 +614,13 @@
       <span class="state">Live · quantum</span>
     </a>
 
+    <a class="unit live" href="/radar/">
+      <span class="led" aria-hidden="true"></span>
+      <span class="tape">Radar scope</span>
+      <span class="desc">The real planes overhead right now on a sweeping green radar scope, with call signs. Tap a blip for the flight, the aircraft, its route and where to look in the sky.</span>
+      <span class="state">Live · real planes</span>
+    </a>
+
     <a class="unit live" href="/norad/">
       <span class="led" aria-hidden="true"></span>
       <span class="tape">Strategic display</span>
@@ -658,7 +665,7 @@
     { name: 'Game night', accent: '#25B85C' },
     { name: 'Everyday tools and fun', accent: '#D98A0B' },
   ];
-  const TOPICS = ['GPU clusters', 'Uses AI', 'Quantum', 'Surveying', 'Physics', 'Math & patterns', 'Dominoes', 'Cards', 'Chess', 'Art & music', 'Everyday'];
+  const TOPICS = ['GPU clusters', 'Uses AI', 'Quantum', 'Surveying', 'Physics', 'Math & patterns', 'Dominoes', 'Cards', 'Chess', 'Aviation', 'Art & music', 'Everyday'];
   const APPS = [
     // ---------- AI infrastructure ----------
     { s: 0, href: '/cluster/', name: 'Cluster triage sim', tags: ['GPU clusters'],
@@ -775,6 +782,9 @@
     { s: 4, href: '/ss/', name: 'Early or late?', tags: ['Everyday', 'Math & patterns'],
       why: 'Social Security: claim early, or wait until 70?',
       text: 'Nobody knows how long they will live, so this rolls 10,000 random lifetimes from the official life tables and counts who collects more. It handles couples and survivor benefits, and you can add investment growth. A clear picture of the bet, not financial advice.' },
+    { s: 4, href: '/radar/', name: 'Radar scope', tags: ['Aviation', 'Everyday'],
+      why: 'What is that plane flying over the house?',
+      text: 'An old-school green radar scope with a sweeping beam, showing the real aircraft around Portland (or around you) right now, a few seconds behind live. Each plane lights up as the beam passes and fades like real phosphor, with a controller-style tag: call sign, altitude and speed. Tap one for the airline, aircraft type and photo, where it is flying from and to, and exactly where to look in the sky. A "Look up!" banner pops up when one passes low overhead.' },
     { s: 4, href: '/norad/', name: 'Strategic display', tags: ['Everyday'],
       why: 'A Cold War command-center big board.',
       text: 'A glowing green NORAD-style display. Watch the 72-minute timeline from the book Nuclear War: A Scenario unfold, or relive the night in 1983 when Soviet officer Stanislav Petrov saw five "incoming missiles" on his screen and decided they were a false alarm.' },
