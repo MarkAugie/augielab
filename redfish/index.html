@@ -29,33 +29,33 @@
   button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px solid var(--info); outline-offset: 2px; }
 
   header.top { display: flex; justify-content: space-between; align-items: flex-end; gap: 14px; flex-wrap: wrap; }
-  .brand a { color: var(--dim); text-decoration: none; font-size: .85rem; font-weight: 600; }
+  .brand a { color: var(--dim); text-decoration: none; font-size: max(15px, .85rem); font-weight: 600; }
   .brand h1 { font: 700 clamp(1.6rem, 3.2vw, 2.2rem)/1.1 "IBM Plex Sans Condensed", sans-serif; }
   .brand h1 span { color: var(--cyan); }
   .brand .sub { color: var(--dim); font-size: .95rem; max-width: 70ch; }
   .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
   .card h2 { font: 700 1.02rem "IBM Plex Sans", sans-serif; margin-bottom: 10px; display: flex; justify-content: space-between; gap: 8px; align-items: center; flex-wrap: wrap; }
-  .card h2 .muted { font-weight: 500; font-size: .82rem; color: var(--dim); }
+  .card h2 .muted { font-weight: 500; font-size: max(15px, .82rem); color: var(--dim); }
 
   .target { margin-top: 14px; display: grid; grid-template-columns: 1.3fr 1fr 1.3fr 1fr 1fr 1fr; gap: 10px; align-items: end; }
-  .target label, .opts label { font-size: .74rem; color: var(--dim); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; display: block; }
+  .target label, .opts label { font-size: max(15px, .74rem); color: var(--dim); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; display: block; }
   .target label input, .target label select { margin-top: 4px; width: 100%; }
   .opts { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 12px; align-items: center; }
   .opts label { display: flex; gap: 7px; align-items: center; text-transform: none; letter-spacing: 0; font-size: .9rem; color: #C8D4E2; font-weight: 500; cursor: pointer; }
   .opts input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--cyan); }
-  .vnote { color: var(--faint); font-size: .8rem; margin-top: 8px; }
+  .vnote { color: var(--faint); font-size: max(15px, .8rem); margin-top: 8px; }
   #fleetBox { margin-top: 10px; } #fleetBox textarea { min-height: 70px; }
 
   .main { display: grid; grid-template-columns: minmax(260px, .55fr) minmax(0, 1.45fr); gap: 14px; margin-top: 14px; align-items: start; }
   .main > * { min-width: 0; }
   #q { width: 100%; font-family: "IBM Plex Sans", sans-serif; }
   .groups { margin-top: 10px; max-height: 78vh; overflow-y: auto; padding-right: 4px; }
-  .grp { margin-top: 12px; font: 700 .72rem "IBM Plex Sans", sans-serif; letter-spacing: .12em; text-transform: uppercase; color: var(--faint); }
+  .grp { margin-top: 12px; font: 700 max(15px, .72rem) "IBM Plex Sans", sans-serif; letter-spacing: .12em; text-transform: uppercase; color: var(--faint); }
   .task { display: block; width: 100%; text-align: left; margin-top: 6px; padding: 10px 12px; font-weight: 600; }
-  .task small { display: block; color: var(--dim); font-weight: 500; font-size: .8rem; }
+  .task small { display: block; color: var(--dim); font-weight: 500; font-size: max(15px, .8rem); }
   .task.on { border-color: var(--cyan); box-shadow: 0 0 0 2px rgba(63,214,224,.25); }
   .task.pb { border-left: 3px solid var(--warn); }
-  .task .risk { float: right; font: 700 .64rem "IBM Plex Mono", monospace; padding: 2px 6px; border-radius: 4px; background: rgba(255,82,99,.18); color: #FFB3BC; }
+  .task .risk { float: right; font: 700 max(15px, .64rem) "IBM Plex Mono", monospace; padding: 2px 6px; border-radius: 4px; background: rgba(255,82,99,.18); color: #FFB3BC; }
 
   .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
   .tabs button.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
@@ -63,16 +63,16 @@
   .tdesc { color: #C8D4E2; margin-top: 4px; }
   .danger { margin-top: 10px; padding: 9px 12px; border-radius: 9px; background: rgba(255,82,99,.08); border: 1px solid rgba(255,82,99,.4); color: #FFC9D0; font-size: .9rem; }
   .cmd { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: start; background: #05080B; border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px; margin-top: 8px; }
-  .cmd pre { white-space: pre-wrap; word-break: break-all; font: 400 .84rem/1.55 "IBM Plex Mono", monospace; color: #CFE3F5; }
+  .cmd pre { white-space: pre-wrap; word-break: break-all; font: 400 max(15px, .84rem)/1.55 "IBM Plex Mono", monospace; color: #CFE3F5; }
   .cmd .c { color: var(--faint); }
-  .cmd .lbl { display: block; color: var(--dim); font: 600 .78rem "IBM Plex Sans", sans-serif; margin-bottom: 3px; word-break: normal; }
-  .cmd button { font-size: .76rem; padding: 5px 9px; }
+  .cmd .lbl { display: block; color: var(--dim); font: 600 max(15px, .78rem) "IBM Plex Sans", sans-serif; margin-bottom: 3px; word-break: normal; }
+  .cmd button { font-size: max(15px, .76rem); padding: 5px 9px; }
   .cmd .btns { display: flex; flex-direction: column; gap: 6px; }
   .cmd .run { border-color: rgba(63,214,224,.5); color: var(--cyan); }
-  .cmd pre.out { tab-size: 22; grid-column: 1 / -1; margin-top: 4px; padding: 10px 12px; border-radius: 8px; background: #0B1A14; border: 1px solid #1E5A3D; color: #B8F0CF; font-size: .8rem; max-height: 340px; overflow: auto; word-break: normal; white-space: pre-wrap; }
+  .cmd pre.out { tab-size: 22; grid-column: 1 / -1; margin-top: 4px; padding: 10px 12px; border-radius: 8px; background: #0B1A14; border: 1px solid #1E5A3D; color: #B8F0CF; font-size: max(15px, .8rem); max-height: 340px; overflow: auto; word-break: normal; white-space: pre-wrap; }
   .demobar { margin-top: 12px; padding: 10px 14px; border-radius: 10px; background: rgba(63,214,224,.07); border: 1px solid rgba(63,214,224,.35); color: #BDEFF3; font-size: .92rem; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: space-between; }
-  .exp { margin-top: 8px; color: var(--dim); font-size: .86rem; }
-  .exp code { color: #9FB3C8; font-size: .8rem; }
+  .exp { margin-top: 8px; color: var(--dim); font-size: max(15px, .86rem); }
+  .exp code { color: #9FB3C8; font-size: max(15px, .8rem); }
   .gotchas { margin-top: 14px; }
   .got { margin-top: 8px; padding: 10px 13px; border-radius: 9px; background: rgba(255,178,36,.07); border: 1px solid rgba(255,178,36,.32); color: #F3DDB0; font-size: .92rem; }
   .got b { color: var(--warn); }
@@ -80,11 +80,15 @@
   .setup { margin-top: 12px; }
   .pbstep { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); }
   .pbstep h4 { font-size: 1rem; } .pbstep h4 span { color: var(--cyan); font-family: "IBM Plex Mono", monospace; margin-right: 6px; }
-  footer { margin-top: 18px; color: var(--faint); font-size: .8rem; line-height: 1.55; } footer a { color: var(--dim); }
+  footer { margin-top: 18px; color: var(--faint); font-size: max(15px, .8rem); line-height: 1.55; } footer a { color: var(--dim); }
   [hidden] { display: none !important; }
   @media (max-width: 1150px) { .target { grid-template-columns: 1fr 1fr 1fr; } }
   @media (max-width: 900px) { .main { grid-template-columns: 1fr; } .groups { max-height: none; } }
-  @media (max-width: 560px) { html { font-size: 16px; } .target { grid-template-columns: 1fr 1fr; } .cmd pre { font-size: .76rem; } }
+  @media (max-width: 560px) { html { font-size: 18px; } .target { grid-template-columns: 1fr 1fr; } .cmd pre { font-size: max(15px, .76rem); } }
+
+  /* phone readability (site review, Dec 2026): big back link, 16px form fields so iPhone doesn't zoom */
+  .brand a { font-size: 1.05rem; }
+  @media (max-width: 720px) { html { font-size: 18px; } input, select, textarea { font-size: max(16px, 1em) !important; } }
 </style>
 </head>
 <body data-explain-bottom="16">
@@ -114,7 +118,7 @@
       <label><input type="checkbox" id="fleet"> Fleet mode: run on many BMCs</label>
       <label><input type="checkbox" id="c17"> ipmitool cipher suite 17 (<code>-C 17</code>)</label>
     </div>
-    <div id="fleetBox" hidden><label style="font-size:.74rem;color:var(--dim);font-weight:700;letter-spacing:.06em;text-transform:uppercase">BMC hosts, one per line (saved as bmcs.txt in the commands)</label><textarea id="hosts" placeholder="gpu-r1-n01-bmc&#10;gpu-r1-n02-bmc&#10;gpu-r1-n03-bmc"></textarea></div>
+    <div id="fleetBox" hidden><label style="font-size:max(15px, .74rem);color:var(--dim);font-weight:700;letter-spacing:.06em;text-transform:uppercase">BMC hosts, one per line (saved as bmcs.txt in the commands)</label><textarea id="hosts" placeholder="gpu-r1-n01-bmc&#10;gpu-r1-n02-bmc&#10;gpu-r1-n03-bmc"></textarea></div>
     <p class="vnote" id="vnote"></p>
     <div class="demobar"><span>🧪 <b>Just looking?</b> Every command has a <b>▶ Demo</b> button that shows what a demo HGX H100 BMC would return (it has a failed fan, a failed power supply and a GPU missing from the OS for you to find). Nothing is actually sent anywhere.</span><button id="demoTarget">Fill in a demo target</button></div>
   </section>
@@ -395,7 +399,7 @@ ${body}`;
         const used = fn ? (ref === 'selclear' ? (iface === 'ip' ? 'ip' : 'rf') : 'host') : (t[iface] && t[iface](c).length ? iface : t.rf(c).length ? 'rf' : 'ip');
         let rows = fn ? fn(c) : t[used](c);
         const body = rows.map(([l, cmd], ri) => { copyables[n] = wrapFleet(c, cmd); return cmdBlock(c, l, cmd, n++, t ? `${ref}|${used}|${ri}` : ''); }).join('');
-        return `<div class="pbstep"><h4><span>${si + 1}</span>${esc(title)}${t && t.risk ? ' <span class="risk" style="float:none;margin-left:6px;font:700 .64rem IBM Plex Mono,monospace;padding:2px 6px;border-radius:4px;background:rgba(255,82,99,.18);color:#FFB3BC">DISRUPTIVE</span>' : ''}</h4>${body}${t && t.got[0] ? `<div class="got"><b>Gotcha:</b> ${t.got[0]}</div>` : ''}</div>`;
+        return `<div class="pbstep"><h4><span>${si + 1}</span>${esc(title)}${t && t.risk ? ' <span class="risk" style="float:none;margin-left:6px;font:700 max(15px, .64rem) IBM Plex Mono,monospace;padding:2px 6px;border-radius:4px;background:rgba(255,82,99,.18);color:#FFB3BC">DISRUPTIVE</span>' : ''}</h4>${body}${t && t.got[0] ? `<div class="got"><b>Gotcha:</b> ${t.got[0]}</div>` : ''}</div>`;
       }).join('') + `<p class="exp" style="margin-top:14px">Tabs above each task choose Redfish / ipmitool / Python; playbook steps use your current choice where it exists.</p>`;
     } else {
       const t = T.find(x => x.id === cur) || T[0];

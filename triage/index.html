@@ -30,26 +30,26 @@
   input { font-weight: 500; }
 
   header.top { display: flex; justify-content: space-between; align-items: flex-end; gap: 14px; flex-wrap: wrap; }
-  .brand a { color: var(--dim); text-decoration: none; font-size: .85rem; font-weight: 600; }
+  .brand a { color: var(--dim); text-decoration: none; font-size: max(15px, .85rem); font-weight: 600; }
   .brand h1 { font: 700 clamp(1.6rem, 3.2vw, 2.2rem)/1.1 "IBM Plex Sans Condensed", sans-serif; }
   .brand h1 span { color: var(--ok); }
   .brand .sub { color: var(--dim); font-size: .95rem; max-width: 62ch; }
-  .priv { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 10px; border: 1px solid #1E5A3D; background: rgba(52,213,138,.07); color: #A9EBC9; font-size: .85rem; }
+  .priv { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 10px; border: 1px solid #1E5A3D; background: rgba(52,213,138,.07); color: #A9EBC9; font-size: max(15px, .85rem); }
 
   .main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 14px; margin-top: 14px; align-items: start; }
   .main > * { min-width: 0; }
   .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
   .card + .card { margin-top: 14px; }
   .card h2 { font: 700 1.02rem "IBM Plex Sans", sans-serif; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
-  .card h2 .muted { font-weight: 500; font-size: .82rem; color: var(--dim); }
+  .card h2 .muted { font-weight: 500; font-size: max(15px, .82rem); color: var(--dim); }
 
   .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   .bar select { max-width: 100%; }
   .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
-  .fields label { font-size: .75rem; color: var(--dim); font-weight: 600; letter-spacing: .05em; text-transform: uppercase; display: block; }
+  .fields label { font-size: max(15px, .75rem); color: var(--dim); font-weight: 600; letter-spacing: .05em; text-transform: uppercase; display: block; }
   .fields input { width: 100%; margin-top: 3px; }
-  textarea { width: 100%; min-height: 330px; margin-top: 10px; resize: vertical; background: #05080B; color: #D3DFEB; border: 1px solid var(--line); border-radius: 10px; padding: 12px; font: 400 .8rem/1.5 "IBM Plex Mono", monospace; white-space: pre; }
-  .hintline { color: var(--faint); font-size: .8rem; margin-top: 6px; }
+  textarea { width: 100%; min-height: 330px; margin-top: 10px; resize: vertical; background: #05080B; color: #D3DFEB; border: 1px solid var(--line); border-radius: 10px; padding: 12px; font: 400 max(15px, .8rem)/1.5 "IBM Plex Mono", monospace; white-space: pre; }
+  .hintline { color: var(--faint); font-size: max(15px, .8rem); margin-top: 6px; }
 
   /* verdict */
   .verdict { border-radius: 12px; padding: 16px 18px; border: 1px solid var(--line); background: var(--panel); }
@@ -58,13 +58,13 @@
   .verdict.warn { border-color: rgba(90,184,255,.5); background: linear-gradient(180deg, rgba(90,184,255,.1), rgba(90,184,255,.02)); }
   .verdict.ok { border-color: rgba(52,213,138,.5); background: linear-gradient(180deg, rgba(52,213,138,.1), rgba(52,213,138,.02)); }
   .vtop { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
-  .vcat { font: 700 .74rem "IBM Plex Mono", monospace; letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
+  .vcat { font: 700 max(15px, .74rem) "IBM Plex Mono", monospace; letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
   .vhead { font: 700 clamp(1.25rem, 2.4vw, 1.6rem)/1.2 "IBM Plex Sans Condensed", sans-serif; margin-top: 4px; }
   .vsub { color: #C8D4E2; margin-top: 6px; font-size: .95rem; }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-  .chip { font: 600 .76rem "IBM Plex Mono", monospace; padding: 4px 8px; border-radius: 6px; background: rgba(255,255,255,.06); border: 1px solid var(--line); color: #C8D4E2; }
+  .chip { font: 600 max(15px, .76rem) "IBM Plex Mono", monospace; padding: 4px 8px; border-radius: 6px; background: rgba(255,255,255,.06); border: 1px solid var(--line); color: #C8D4E2; }
   .chip b { color: var(--ink); }
-  .conf { font: 700 .8rem "IBM Plex Mono", monospace; padding: 5px 9px; border-radius: 7px; white-space: nowrap; }
+  .conf { font: 700 max(15px, .8rem) "IBM Plex Mono", monospace; padding: 5px 9px; border-radius: 7px; white-space: nowrap; }
   .conf.hi { background: rgba(52,213,138,.15); color: var(--ok); } .conf.md { background: rgba(255,178,36,.15); color: var(--warn); }
 
   /* findings */
@@ -72,29 +72,29 @@
   .find { display: grid; grid-template-columns: auto 1fr; gap: 10px; padding: 10px 12px; border-radius: 10px; background: var(--panel2); border: 1px solid var(--line); text-align: left; width: 100%; }
   .find:hover { border-color: #3C5168; }
   .find > span:last-child { min-width: 0; } .find p, .find .ev { font-weight: 400; } .find b { font-weight: 700; }
-  .sev { font: 700 .68rem "IBM Plex Mono", monospace; padding: 3px 6px; border-radius: 5px; height: fit-content; letter-spacing: .04em; }
+  .sev { font: 700 max(15px, .68rem) "IBM Plex Mono", monospace; padding: 3px 6px; border-radius: 5px; height: fit-content; letter-spacing: .04em; }
   .sev.crit { background: var(--crit); color: #fff; } .sev.high { background: var(--warn); color: #241600; } .sev.warn { background: var(--info); color: #04121F; } .sev.info { background: #34404D; color: #C8D4E2; }
-  .find b { font-size: .95rem; } .find .cat { color: var(--dim); font-size: .78rem; font-weight: 600; margin-left: 6px; }
-  .find p { color: #C8D4E2; font-size: .86rem; margin-top: 3px; }
-  .find .ev { font: 400 .74rem/1.4 "IBM Plex Mono", monospace; color: #9FB3C8; margin-top: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .find .cnt { color: var(--faint); font: 600 .74rem "IBM Plex Mono", monospace; }
+  .find b { font-size: .95rem; } .find .cat { color: var(--dim); font-size: max(15px, .78rem); font-weight: 600; margin-left: 6px; }
+  .find p { color: #C8D4E2; font-size: max(15px, .86rem); margin-top: 3px; }
+  .find .ev { font: 400 max(15px, .74rem)/1.4 "IBM Plex Mono", monospace; color: #9FB3C8; margin-top: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .find .cnt { color: var(--faint); font: 600 max(15px, .74rem) "IBM Plex Mono", monospace; }
   .find.cons { opacity: .72; }
 
   /* action tabs */
   .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
   .tabs button.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
-  .out { position: relative; margin-top: 10px; background: #05080B; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; font: 400 .82rem/1.55 "IBM Plex Mono", monospace; white-space: pre-wrap; color: #D3DFEB; max-height: 420px; overflow: auto; }
+  .out { position: relative; margin-top: 10px; background: #05080B; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; font: 400 max(15px, .82rem)/1.55 "IBM Plex Mono", monospace; white-space: pre-wrap; color: #D3DFEB; max-height: 420px; overflow: auto; }
   .out.prose { font: 400 .95rem/1.6 "IBM Plex Sans", sans-serif; }
   .out .c { color: var(--faint); }
-  .copy { position: sticky; float: right; top: 0; font-size: .8rem; padding: 6px 10px; }
+  .copy { position: sticky; float: right; top: 0; font-size: max(15px, .8rem); padding: 6px 10px; }
   .cmdrow { display: flex; gap: 8px; align-items: flex-start; padding: 5px 0; border-bottom: 1px solid #141D27; }
   .cmdrow:last-child { border-bottom: 0; }
   .cmdrow code { flex: 1; white-space: pre-wrap; word-break: break-all; color: #CFE3F5; }
-  .cmdrow .why { word-break: normal; display: block; color: var(--faint); font-family: "IBM Plex Sans", sans-serif; font-size: .8rem; }
-  .cmdrow button { font-size: .75rem; padding: 4px 8px; }
+  .cmdrow .why { word-break: normal; display: block; color: var(--faint); font-family: "IBM Plex Sans", sans-serif; font-size: max(15px, .8rem); }
+  .cmdrow button { font-size: max(15px, .75rem); padding: 4px 8px; }
 
   /* annotated log */
-  .logv { font: 400 .76rem/1.5 "IBM Plex Mono", monospace; background: #05080B; border: 1px solid var(--line); border-radius: 10px; max-height: 420px; overflow: auto; padding: 6px 0; }
+  .logv { font: 400 max(15px, .76rem)/1.5 "IBM Plex Mono", monospace; background: #05080B; border: 1px solid var(--line); border-radius: 10px; max-height: 420px; overflow: auto; padding: 6px 0; }
   .logv div { white-space: pre; padding: 0 12px 0 0; display: flex; }
   .logv .ln { color: #3A4A5B; width: 3.6em; text-align: right; padding-right: 10px; flex: none; user-select: none; }
   .logv .crit { background: rgba(255,59,92,.16); color: #FFC2CC; } .logv .high { background: rgba(255,178,36,.12); color: #FFE2A8; }
@@ -105,15 +105,19 @@
   details.lib { margin-top: 14px; }
   details.lib summary { cursor: pointer; font-weight: 700; list-style: none; }
   details.lib summary::before { content: "▸ "; color: var(--dim); } details.lib[open] summary::before { content: "▾ "; }
-  table.sig { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: .86rem; }
+  table.sig { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: max(15px, .86rem); }
   table.sig th { text-align: left; color: var(--dim); font-weight: 600; border-bottom: 1px solid var(--line); padding: 6px 6px; }
   table.sig td { padding: 6px; border-bottom: 1px solid #1A2531; vertical-align: top; color: #C8D4E2; }
   table.sig td.k { font-family: "IBM Plex Mono", monospace; white-space: nowrap; color: var(--ink); }
-  footer { margin-top: 18px; color: var(--faint); font-size: .8rem; line-height: 1.55; }
+  footer { margin-top: 18px; color: var(--faint); font-size: max(15px, .8rem); line-height: 1.55; }
   footer a { color: var(--dim); }
   @media (max-width: 1100px) { .main { grid-template-columns: 1fr; } .main > div { display: contents; } .main .card, .main .verdict { margin-top: 0 !important; min-width: 0; }
     #cPaste { order: 1; } #verdict { order: 2; } #cAct { order: 3; } #cFind { order: 4; } #cLog { order: 5; } }
-  @media (max-width: 640px) { html { font-size: 16px; } .fields { grid-template-columns: 1fr; } textarea { min-height: 240px; font-size: .72rem; } .logv { font-size: .68rem; } table.sig { font-size: .78rem; } }
+  @media (max-width: 640px) { html { font-size: 18px; } .fields { grid-template-columns: 1fr; } textarea { min-height: 240px; font-size: max(15px, .72rem); } .logv { font-size: max(15px, .68rem); } table.sig { font-size: max(15px, .78rem); } }
+
+  /* phone readability (site review, Dec 2026): big back link, 16px form fields so iPhone doesn't zoom */
+  .brand a { font-size: 1.05rem; }
+  @media (max-width: 720px) { html { font-size: 18px; } input, select, textarea { font-size: max(16px, 1em) !important; } }
 </style>
 </head>
 <body data-explain-bottom="16">
@@ -545,7 +549,7 @@ BKM candidate:  ${t.name} → ${t.why.split('.')[0]}.`;
     if (tab === 'cmds') {
       const C = commands(r);
       A.className = 'out';
-      A.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px"><span class="c" style="font-family:IBM Plex Sans,sans-serif;font-size:.82rem">Filled in for this node. $BMC_USER and &lt;placeholders&gt; are yours to set.</span><button data-copy="all">Copy all</button></div>` + C.map(([c, w], i) => `<div class="cmdrow"><code>${esc(c)}${w ? `<span class="why">${esc(w)}</span>` : ''}</code>${c.startsWith('#') ? '' : `<button data-copy="${i}">Copy</button>`}</div>`).join('');
+      A.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px"><span class="c" style="font-family:IBM Plex Sans,sans-serif;font-size:max(15px, .82rem)">Filled in for this node. $BMC_USER and &lt;placeholders&gt; are yours to set.</span><button data-copy="all">Copy all</button></div>` + C.map(([c, w], i) => `<div class="cmdrow"><code>${esc(c)}${w ? `<span class="why">${esc(w)}</span>` : ''}</code>${c.startsWith('#') ? '' : `<button data-copy="${i}">Copy</button>`}</div>`).join('');
       A.querySelectorAll('[data-copy]').forEach(b => b.onclick = () => copy(b, b.dataset.copy === 'all' ? C.filter(c => !c[0].startsWith('#')).map(c => c[0]).join('\n') : C[+b.dataset.copy][0]));
     } else {
       const txt = tab === 'reply' ? reply(r) : note(r);
