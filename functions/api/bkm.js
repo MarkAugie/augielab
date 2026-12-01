@@ -68,13 +68,13 @@ async function underCap(env) {
     await DB.prepare('CREATE TABLE IF NOT EXISTS bkm_use (day TEXT PRIMARY KEY, n INTEGER)').run();
     const row = await DB.prepare(`INSERT INTO bkm_use (day, n) VALUES (?1, 1) ON CONFLICT (day) DO UPDATE SET n = n + 1 RETURNING n`).bind(today()).first();
     return !row || row.n <= cap;
-  } catch (e) { return true; }
+  } catch (e) { return false; }  // if the counter fails, stop rather than spend
 }
 
 export async function onRequestPost({ request, env }) {
   if (!env.ANTHROPIC_API_KEY) return json({ ok: false, error: 'setup' }, 503);
   const origin = request.headers.get('origin') || '';
-  if (origin && !/^https:\/\/([a-z0-9-]+\.)?augielab\.(dev|pages\.dev)$/.test(origin)) return json({ ok: false, error: 'origin' }, 403);
+  if (!/^https:\/\/([a-z0-9-]+\.)?augielab\.(dev|pages\.dev)$/.test(origin)) return json({ ok: false, error: 'origin' }, 403);
   const body = await request.json().catch(() => null);
   const text = body && typeof body.text === 'string' ? redact(body.text).trim() : '';
   if (text.length < 80) return json({ ok: false, error: 'short' }, 400);

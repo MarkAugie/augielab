@@ -10,7 +10,7 @@ const SOURCES = [
   { name: 'adsb.lol', home: 'https://adsb.lol', url: (a, o, d) => `https://api.adsb.lol/v2/lat/${a}/lon/${o}/dist/${d}` },
 ];
 const out = (o, ttl = 0, status = 200) => new Response(JSON.stringify(o), {
-  status, headers: { 'content-type': 'application/json', 'cache-control': ttl ? `public, max-age=${ttl}` : 'no-store', 'access-control-allow-origin': '*' },
+  status, headers: { 'content-type': 'application/json', 'cache-control': ttl ? `public, max-age=${ttl}` : 'no-store' },
 });
 const num = v => (typeof v === 'number' && isFinite(v) ? v : null);
 
@@ -28,6 +28,8 @@ async function getJson(url, init = {}) {
 
 export async function onRequestGet(ctx) {
   const u = new URL(ctx.request.url); const p = u.searchParams;
+  // only our own radar page may ask (browsers send this header on every request; scripts usually don't)
+  if (ctx.request.headers.get('sec-fetch-site') !== 'same-origin') return out({ ok: false, error: 'origin' }, 0, 403);
 
   if (p.has('photo')) {
     const hex = (p.get('photo') || '').toLowerCase();
@@ -37,7 +39,10 @@ export async function onRequestGet(ctx) {
         const d = await getJson(`https://api.planespotters.net/pub/photos/hex/${hex}`);
         const ph = d && d.photos && d.photos[0];
         if (!ph) return out({ ok: true, photo: null }, 86400);
-        return out({ ok: true, photo: { src: (ph.thumbnail_large || ph.thumbnail || {}).src, link: ph.link, by: ph.photographer } }, 86400);
+        const https = v => (typeof v === 'string' && /^https:\/\//.test(v) ? v : '');
+        const src = https((ph.thumbnail_large || ph.thumbnail || {}).src);
+        if (!src) return out({ ok: true, photo: null }, 86400);
+        return out({ ok: true, photo: { src, link: https(ph.link) || 'https://www.planespotters.net/', by: String(ph.photographer || '').slice(0, 80) } }, 86400);
       } catch (e) { return out({ ok: false }, 0, 502); }
     });
   }
@@ -67,8 +72,8 @@ export async function onRequestGet(ctx) {
   const why = [];
   const slim = (d, s) => {
         const list = d.ac || d.aircraft || [];
-        const ac = list.filter(a => num(a.lat) != null && num(a.lon) != null).map(a => ({
-          hex: String(a.hex || '').replace(/^~/, ''), flight: String(a.flight || '').trim(), r: a.r || '', t: a.t || '', desc: a.desc || '', op: a.ownOp || '', year: a.year || '',
+        const ac = list.filter(a => num(a.lat) != null && num(a.lon) != null && /^~?[0-9a-f]{6}$/i.test(String(a.hex || ''))).map(a => ({
+          hex: String(a.hex).replace(/^~/, '').toLowerCase(), flight: String(a.flight || '').trim(), r: a.r || '', t: a.t || '', desc: a.desc || '', op: a.ownOp || '', year: a.year || '',
           alt: a.alt_baro === 'ground' ? 'ground' : num(a.alt_baro) ?? num(a.alt_geom), gs: num(a.gs), trk: num(a.track) ?? num(a.true_heading) ?? num(a.mag_heading),
           vr: num(a.baro_rate) ?? num(a.geom_rate), sq: a.squawk || '', em: a.emergency && a.emergency !== 'none' ? a.emergency : '',
           lat: a.lat, lon: a.lon, cat: a.category || '', seen: num(a.seen_pos) ?? num(a.seen) ?? 0, mil: !!(a.dbFlags & 1),

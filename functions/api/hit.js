@@ -1,7 +1,7 @@
 // POST /api/hit  {page, kind, n, ref}  -> adds to a daily counter in D1 (binding: DB).
 // Stores only: day, page, kind, country, referring website, count. Nothing personal.
 const PAGES = ['/', '/split/', '/darts/', '/passwords/', '/dice/', '/pomodoro/', '/opscon/', '/jukebox/', '/monkeys/', '/future/', '/glitch/', '/train/', '/nopeek/', '/mexican/', '/dominoes/', '/benford/', '/fibonacci/', '/refinery/', '/muons/', '/gps/', '/chaos/', '/coast/', '/lightning/', '/mt/', '/showdown/', '/puzzle/', '/bridge/', '/ss/', '/triplets/', '/feelings/', '/norad/', '/cluster/', '/triage/', '/bkm/', '/redfish/', '/scanner/', '/traverse/', '/inside/', '/chess/', '/dots/', '/radar/'];
-const KINDS = ['view', 'split', 'darts', 'password', 'roll', 'flip', 'lotto', 'round', 'minute', 'kkeys', 'phrase', 'guess', 'deal', 'hand', 'draw', 'kdigits', 'kbytes', 'muon', 'fix', 'kdots', 'flame', 'measure', 'growth', 'kparticles', 'solve', 'count', 'kbits', 'puzzle', 'solved', 'deal', 'klives', 'named', 'photo', 'run', 'shift', 'analyze', 'bkm', 'bkmsave', 'quiz', 'cmd', 'demo', 'guide', 'drive', 'blunder', 'traverse', 'export', 'look', 'proof', 'share', 'dots'];
+const KINDS = ['view', 'split', 'darts', 'password', 'roll', 'flip', 'lotto', 'round', 'minute', 'kkeys', 'phrase', 'guess', 'deal', 'hand', 'draw', 'kdigits', 'kbytes', 'muon', 'fix', 'kdots', 'flame', 'measure', 'growth', 'kparticles', 'solve', 'count', 'kbits', 'puzzle', 'solved', 'klives', 'named', 'photo', 'run', 'shift', 'analyze', 'bkm', 'bkmsave', 'quiz', 'cmd', 'demo', 'guide', 'drive', 'blunder', 'traverse', 'export', 'look', 'proof', 'share', 'dots'];
 let ready = false;
 
 export async function ensureTable(db) {
@@ -25,7 +25,12 @@ export async function onRequestPost({ request, env }) {
     const page = PAGES.includes(b.page) ? b.page : null;
     const kind = KINDS.includes(b.kind) ? b.kind : null;
     if (!page || !kind) return done;
-    const n = Math.min(100000, Math.max(1, parseInt(b.n, 10) || 1));
+    // Only our own pages may count, and each beacon (sent every 8 s at most) gets a sensible ceiling.
+    const origin = request.headers.get('origin') || '';
+    const sameSite = request.headers.get('sec-fetch-site') === 'same-origin';
+    if (!sameSite && !/^https:\/\/([a-z0-9-]+\.)?augielab\.(dev|pages\.dev)$/.test(origin)) return done;
+    const ceiling = kind === 'view' ? 1 : kind[0] === 'k' ? 5000 : 500;
+    const n = Math.min(ceiling, Math.max(1, parseInt(b.n, 10) || 1));
     const country = (request.cf && request.cf.country) || '??';
     let ref = '';
     if (kind === 'view' && b.ref) {

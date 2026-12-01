@@ -25,7 +25,7 @@ const json = (obj, status = 200) => new Response(JSON.stringify(obj), {
 async function ask(env, path) {
   const base = (env.QRNG_URL || 'https://qrng.augielab.dev').replace(/\/$/, '');
   const res = await fetch(base + path, {
-    headers: { 'X-QRNG-Key': env.QRNG_KEY },
+    headers: { 'X-QRNG-Key': String(env.QRNG_KEY).trim() },
     signal: AbortSignal.timeout(TIMEOUT_MS),
     cf: { cacheTtl: 0, cacheEverything: false },
   });

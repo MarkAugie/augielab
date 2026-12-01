@@ -64,14 +64,14 @@ async function underCap(env) {
     const row = await DB.prepare(`INSERT INTO photo_use (day, n) VALUES (?1, 1)
       ON CONFLICT (day) DO UPDATE SET n = n + 1 RETURNING n`).bind(today()).first();
     return !row || row.n <= cap;
-  } catch (e) { return true; }
+  } catch (e) { return false; }  // if the counter fails, stop rather than spend
 }
 
 export async function onRequestPost({ request, env }) {
   if (!env.ANTHROPIC_API_KEY) return json({ ok: false, error: 'setup' }, 503);
 
   const origin = request.headers.get('origin') || '';
-  if (origin && !/^https:\/\/([a-z0-9-]+\.)?augielab\.(dev|pages\.dev)$/.test(origin)) return json({ ok: false, error: 'origin' }, 403);
+  if (!/^https:\/\/([a-z0-9-]+\.)?augielab\.(dev|pages\.dev)$/.test(origin)) return json({ ok: false, error: 'origin' }, 403);
 
   const body = await request.json().catch(() => null);
   const image = body && typeof body.image === 'string' ? body.image.replace(/^data:image\/\w+;base64,/, '') : '';
@@ -105,7 +105,7 @@ export async function onRequestPost({ request, env }) {
   if (!r.ok) {
     const detail = await r.text().catch(() => '');
     const error = r.status === 401 ? 'key' : /credit|billing/i.test(detail) ? 'credit' : 'api';
-    return json({ ok: false, error, status: r.status, detail: detail.slice(0, 300) }, 502);
+    return json({ ok: false, error, status: r.status }, 502);
   }
   const data = await r.json().catch(() => null);
   await recordUse(env, (data && data.model) || env.MT_MODEL || MODEL_DEFAULT, data && data.usage);
