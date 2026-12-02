@@ -203,6 +203,8 @@
   <p>Full training keeps the weights, their gradients and two running averages for the optimizer: about 16 bytes per parameter, 8 times the 16-bit model. On top of that come the activations and the output scores for every word in the vocabulary. LoRA freezes the model and trains a small add-on, so it needs barely more than serving.</p>
   <h3>Which GPU?</h3>
   <p>The list shows how many of each GPU you'd need in one server. If it needs more than 8, it has to span several servers, which is a different (and pricier) setup.</p>
+  <h3>Thanks</h3>
+  <p>Idea from my friend Aaron.</p>
 </template>
 
 <script>
