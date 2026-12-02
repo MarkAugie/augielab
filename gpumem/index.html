@@ -180,7 +180,7 @@
 
       <section class="card" aria-labelledby="h-gpu">
         <h2 id="h-gpu">4 · Which GPUs can hold it?</h2>
-        <p class="note" style="margin:0 0 12px">When one GPU isn't enough, the model is split across the GPUs in one server (tensor parallel): over NVLink on data-center GPUs, over the slower PCIe bus on the A10, RTX A6000 and RTX 5090. Tap a GPU to see how far you can push it.</p>
+        <p class="note" style="margin:0 0 12px">When one GPU isn't enough, the model is split across the GPUs in one server (tensor parallel): over NVLink on data-center GPUs, over the slower PCIe bus on the A10 and RTX 5090, and mostly PCIe on the RTX A6000 (an NVLink bridge links only two cards). Tap a GPU to see how far you can push it.</p>
         <div class="gpus" id="gpus"></div>
         <div class="pickbox" id="pickbox"></div>
       </section>
@@ -257,6 +257,7 @@
     if (MODELS.some(m => m.id === q.get('m'))) S.model = q.get('m');
     if (['infer', 'lora', 'full'].includes(q.get('job'))) S.mode = q.get('job');
     if (['16', '8', '4'].includes(q.get('w'))) S.prec = q.get('w');
+    else { const mm = MODELS.find(x => x.id === S.model); if (mm && mm.native) S.prec = mm.native; }
     if (['2', '1'].includes(q.get('kv'))) S.kvp = q.get('kv');
     const c = +q.get('ctx'); if (c >= CTX_MIN && c <= CTX_MAX) S.ctx = Math.round(c);
     const b = +q.get('b'); if (b >= 1 && b <= B_MAX) S.batch = Math.round(b);
@@ -383,7 +384,8 @@
     $('prec').style.opacity = S.mode === 'full' ? .45 : 1;
     segs();
   }
-  sel.onchange = () => { S.model = sel.value; const m = model(); S.prec = m.native || '16'; if (m.ctx && S.ctx > m.ctx) S.ctx = Math.min(S.ctx, m.ctx); sync(); render(); track(); };
+  sel.onchange = () => { const was = model(); S.model = sel.value; const m = model();
+    if (m.native) S.prec = m.native; else if (was.native && S.prec === was.native) S.prec = '16'; if (m.ctx && S.ctx > m.ctx) S.ctx = Math.min(S.ctx, m.ctx); sync(); render(); track(); };
   for (const k of ['P', 'L', 'H', 'KV', 'D', 'hid', 'vocab']) $('c' + k).addEventListener('input', e => { const v = parseFloat(e.target.value); if (v > 0) { S.custom[k] = v; render(); } });
   $('ctx').addEventListener('input', e => { S.ctx = ctxFromPos(+e.target.value); $('ctxOut').textContent = fmtTok(S.ctx); render(); });
   $('batch').addEventListener('input', e => { S.batch = batchFromPos(+e.target.value); $('batchOut').textContent = S.batch; render(); });
@@ -440,7 +442,7 @@
       if (m.act) co += ` MoE note: only ${m.act} B parameters work on each word, but all ${m.P} B must sit in memory.`;
     } else if (S.mode === 'full') {
       co = `<b>Full training needs 8× the model before any data goes in.</b> Each parameter carries its BF16 weight, a gradient, an FP32 master copy and Adam's two running averages: 16 bytes instead of 2. Big runs spread this over many servers (ZeRO/FSDP).`;
-      if (r.act > r.weights + r.extra) co += ` <b>Here the activations are the biggest part</b> (${fmtTok(S.ctx)} tokens × ${S.batch} sequences). Shorter sequences or a smaller batch bring them down.`;
+      if (r.act + r.logits > r.weights + r.extra) co += ` <b>Here the activations and output scores are the biggest part</b> (${fmtTok(S.ctx)} tokens × ${S.batch} sequences). Shorter sequences or a smaller batch bring them down.`;
     } else {
       co = `<b>LoRA is cheap:</b> the model is frozen and only a small add-on (about 0.3% of the size) is trained.${S.prec === '4' ? ' With a 4-bit base this is QLoRA, the usual way to fine-tune big models on one GPU.' : ''}`;
     }
@@ -458,7 +460,8 @@
       if (m.attn !== 'swa') L.push(`KV       = ${fmtN(kvBytes(m, 1, kvB))} B × ${fmtN(S.ctx)} tokens × ${S.batch} requests`);
       L.push(`         = ${fmtGB(GB(r.kv))}`);
     } else {
-      L.push(`weights     = ${fmtN(+(m.P * 1e9).toFixed(0))} params × ${r.bw === 4.25 / 8 ? '0.53' : r.bw} B = ${fmtGB(GB(r.weights))}`);
+      if (S.mode === 'lora' && S.prec === '4' && m.keep16) L.push(`weights     = ${(m.P - m.keep16).toFixed(2)} B params × 0.53 B + ${m.keep16} B params × 2 B (BF16)`, `            = ${fmtGB(GB(r.weights))}`);
+      else L.push(`weights     = ${fmtN(+(m.P * 1e9).toFixed(0))} params × ${r.bw === 4.25 / 8 ? '0.53' : r.bw} B = ${fmtGB(GB(r.weights))}`);
       if (S.mode === 'full') L.push(`grads+Adam  = params × 14 B (2 grad + 4 master + 4 m + 4 v) = ${fmtGB(GB(r.extra))}`);
       else L.push(`LoRA        = 0.3% of params × 16 B = ${fmtGB(GB(r.extra))}`);
       L.push(`activations = ${fmtN(S.ctx)} tokens × ${S.batch} seqs × ${m.hid} hidden × (2 B × ${m.L} layers + 34 B)`, `            = ${fmtGB(GB(r.act))}   (rough)`);
