@@ -116,7 +116,7 @@
         <input id="lBal" type="number" min="0" step="0.01" inputmode="decimal" placeholder="200.00">
         <button class="primary">Set balance</button>
       </form>
-      <p class="label" style="margin-top:12px">An estimate: Lambda doesn't let programs read the credit balance, so this adds up each instance's hourly price for the time it's seen running (checked whenever this page is open, every minute). The true number is at cloud.lambda.ai under Settings → Billing → Credits; type it in above now and then to stay in step. Filesystems bill too, even with nothing running. This page only reads from Lambda; it can't start or stop anything.</p>
+      <p class="label" style="margin-top:12px">An estimate: Lambda doesn't let programs read the credit balance, so this adds up each healthy instance's hourly price for the time it's seen running (checked every minute while this page is open, and every 5 minutes by the Pi). Lambda's Billing page (cloud.lambda.com → Settings → Billing → Credits) is the official number, but it's updated weekly, so re-enter it right after a billing cycle. Prices are before sales tax. Filesystems bill too, even with nothing running. Only GET requests go to Lambda; this can't start or stop anything.</p>
     </section>
 
     <section class="card">
@@ -224,7 +224,8 @@
   async function loadLambda(post) {
     let d;
     try {
-      const r = await fetch('/api/lambda?key=' + encodeURIComponent(key), post ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(post), cache: 'no-store' } : { cache: 'no-store' });
+      const auth = { authorization: 'Bearer ' + key };   // the password goes in a header, not the address
+      const r = await fetch('/api/lambda', post ? { method: 'POST', headers: { 'content-type': 'application/json', ...auth }, body: JSON.stringify(post), cache: 'no-store' } : { headers: auth, cache: 'no-store' });
       d = await r.json();
     } catch (e) { d = { ok: false, error: 'net' }; }
     paintLambda(d);
@@ -233,11 +234,12 @@
     const setup = $('lSetup');
     if (!d.ok && d.error === 'nolambdakey') {
       setup.hidden = false; $('lGrid').hidden = true; $('lForm').hidden = true;
-      setup.innerHTML = 'Not connected yet. Make an API key at cloud.lambda.ai → API keys, then in Cloudflare: Workers &amp; Pages → augielab → Settings → Variables and Secrets → add a <b>Secret</b> named <b>LAMBDA_API_KEY</b>, and redeploy.';
+      setup.innerHTML = 'Not connected yet. Make an API key at cloud.lambda.com → API keys, then in Cloudflare: Workers &amp; Pages → augielab → Settings → Variables and Secrets → add a <b>Secret</b> named <b>LAMBDA_API_KEY</b>, and redeploy.';
       $('lLive').innerHTML = ''; $('lRecent').innerHTML = ''; return;
     }
     if (!d.ok) { setup.hidden = false; setup.textContent = 'Couldn’t check Lambda just now. It will try again in a minute.'; return; }
     setup.hidden = !d.error; $('lGrid').hidden = false; $('lForm').hidden = false;
+    if (!d.error && d.tz_bad) { setup.hidden = false; setup.textContent = 'The TZ setting isn’t a valid time zone; using America/Los_Angeles.'; }
     if (d.error) setup.textContent = d.error === 'key' ? 'Lambda refused the API key. Check the LAMBDA_API_KEY secret in Cloudflare.' : 'Lambda didn’t answer this time; showing the last numbers.';
     $('lLeft').textContent = d.remaining === null ? 'Set it ↓' : usd(d.remaining);
     $('lLeft').style.color = d.remaining === null ? '' : d.remaining < 20 ? 'var(--red, #FF5263)' : d.remaining < 60 ? 'var(--amber)' : '';
@@ -247,23 +249,23 @@
     const inst = d.live.filter(x => x.kind === 'inst'), fs = d.live.filter(x => x.kind === 'fs');
     let h = '';
     if (!inst.length) h += '<div class="lrow ok">✓ <b>No instances running.</b> Nothing is using GPU credits right now.</div>';
-    const hr = new Date().getHours(), night = hr >= (d.night_hour || 22) || hr < 5, lim = (d.alert_hours || 4) * 3600e3;
+    const night = !!d.night_now, lim = (d.alert_hours ?? 4) * 3600e3;   // night comes from the server, in the TZ setting
     for (const x of inst) {
       const up = Date.now() - x.first_seen, long = up > lim, bad = long || night;
       h += `<div class="lrow ${bad ? 'bad' : 'warn'}">${night ? '🌙 ' : long ? '⚠ ' : '● '}<b>${esc2(x.name)}</b> · ${esc2(x.type)} · ${esc2(x.region)}<br>`
         + `${usd(x.rate)}/hour · running at least ${dur(up)} · about ${usd(x.cost)} so far`
-        + (night ? `<br><b>Still running tonight. Forgot it? Overnight that's about ${usd(x.rate * 10)}.</b>` : long ? `<br><b>Running over ${d.alert_hours || 4} hours. Terminate it in the Lambda console if you're done.</b>` : '') + '</div>';
+        + (night ? `<br><b>Still running tonight. Forgot it? Overnight that's about ${usd(x.rate * 10)}.</b>` : long ? `<br><b>Running over ${d.alert_hours ?? 4} hours. Terminate it in the Lambda console if you're done.</b>` : '') + '</div>';
     }
     for (const x of fs) h += `<div class="lrow warn">🗄 <b>Filesystem ${esc2(x.name)}</b> · ${esc2(x.region)} · ${x.info.gib} GiB used · about ${usd(x.rate * 24 * 30)}/month. It bills while it exists, even if no instance uses it.</div>`;
     if (d.fs_error) h += '<div class="lrow warn">Couldn’t list filesystems this time; check the Storage page in the Lambda console.</div>';
     $('lLive').innerHTML = h;
     $('lAlerts').className = 'lrow ' + (d.alerts_on ? 'ok' : 'warn');
     $('lAlerts').innerHTML = d.alerts_on
-      ? `<span>📱 <b>Phone alerts on</b> (ntfy): ${d.alert_hours || 4}+ hours running, still running after ${((d.night_hour || 22) + 11) % 12 + 1} PM, credits under $60 and $20.</span><button class="primary" type="button" id="lTest">Send a test alert</button>`
+      ? `<span>📱 <b>Phone alerts on</b> (ntfy): ${d.alert_hours ?? 4}+ hours running, still running after ${((d.night_hour ?? 22) + 11) % 12 + 1} PM, credits under $60 and $20.</span><button class="primary" type="button" id="lTest">Send a test alert</button>`
       : '<span>📱 <b>Phone alerts off.</b> To turn on: install the free ntfy app, subscribe to a private channel name, and add it in Cloudflare as a Secret named <b>NTFY_TOPIC</b> (then Retry deployment).</span>';
     if ($('lTest')) $('lTest').onclick = async () => {
       $('lTest').disabled = true; $('lTest').textContent = 'Sending…';
-      let ok = false; try { ok = (await (await fetch('/api/lambda?key=' + encodeURIComponent(key), { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"test":true}' })).json()).ok; } catch (e) {}
+      let ok = false; try { ok = (await (await fetch('/api/lambda', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + key }, body: '{"test":true}' })).json()).ok; } catch (e) {}
       $('lTest').textContent = ok ? 'Sent ✓ check your phone' : 'Didn’t send. Check the channel name';
     };
     $('lRecent').innerHTML = d.recent.length ? '<p class="label" style="margin-top:14px">Recently finished:</p>' + d.recent.filter(x => x.kind === 'inst').slice(0, 5).map(x =>

@@ -70,6 +70,7 @@
   .toast .app { font-size: .8rem; color: #555; display: flex; justify-content: space-between; margin-bottom: 2px; }
   .toast b { display: block; font-size: 1.05rem; }
   @keyframes slide { from { transform: translateY(-30px); opacity: 0; } to { transform: none; opacity: 1; } }
+  @media (max-width: 720px) { #toasts { top: auto; bottom: 74px; } }
   @media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
   @media (max-width: 720px) { body { padding: 12px 12px 110px; } .card { padding: 15px; } }
 </style>
@@ -80,7 +81,7 @@
   <a class="home" href="/">← AugieLab</a>
   <h1>GPU Credit <span>Watch</span></h1>
   <p class="sub">A status page for GPU cloud credits: what's running, what it costs per hour, how much credit is left, and a loud warning before a forgotten instance eats the budget. One glance, no console login.</p>
-  <span class="demo-tag">DEMO · pretend account, example prices</span>
+  <span class="demo-tag">DEMO · pretend account · Lambda's listed prices, Dec 2026, before tax</span>
 
   <div class="layout">
     <!-- the dashboard, exactly as the real one looks -->
@@ -88,7 +89,7 @@
       <h2>Credits</h2>
       <div class="grid">
         <div><div class="label">Estimated credits left</div><div class="big" id="left">$200.00</div></div>
-        <div><div class="label">Spent so far</div><div class="big" id="spent">$0.00</div></div>
+        <div><div class="label" id="spentLbl">Spent so far</div><div class="big" id="spent">$0.00</div></div>
         <div><div class="label">Burning right now</div><div class="big" id="burn">$0/h</div></div>
         <div><div class="label">Pretend time</div><div class="big clock" id="clock">9:00 AM</div></div>
       </div>
@@ -104,7 +105,7 @@
       <div class="btns"><button class="btn go" type="button" id="story">▶ The forgotten H100s (about 1 minute)</button></div>
       <div class="steplbl">Or do it yourself</div>
       <div class="btns">
-        <button class="btn" type="button" data-launch="a10">Launch 1× A10</button>
+        <button class="btn" type="button" data-launch="a100">Launch 1× A100</button>
         <button class="btn" type="button" data-launch="h100">Launch 1× H100</button>
         <button class="btn" type="button" data-launch="h100x8">Launch 8× H100</button>
         <button class="btn" type="button" id="mkfs">Create a 500 GiB filesystem</button>
@@ -123,18 +124,18 @@
   <section class="card how">
     <h2>How the real one works</h2>
     <p>The real version runs on my own account and stays private. Same screen, real numbers:</p>
-    <div class="flow"><span>GPU cloud API</span><i>→</i><span>Cloudflare function, every minute</span><i>→</i><span>small database</span><i>→</i><span>this page, any phone</span></div>
+    <div class="flow"><span>GPU cloud API</span><i>→</i><span>Cloudflare function, every few minutes</span><i>→</i><span>small database</span><i>→</i><span>this page, any phone</span></div>
     <ol>
-      <li>Every minute it asks the cloud's public API two questions: which instances are running (each comes with its price per hour), and which storage filesystems exist (they bill even when nothing is running).</li>
-      <li>For each instance it saw running at two checks in a row, it adds the price for the time in between, and saves the total in a small database.</li>
-      <li>You type in your real credit balance once from the billing page. The page subtracts what it has counted since then, and turns amber, then red, as the credits run low or an instance runs long.</li>
+      <li>Every 5 minutes (every minute while the page is open) it asks the cloud's public API two questions: which instances are running (each comes with its price per hour), and which storage filesystems exist (they bill even when nothing is running).</li>
+      <li>Each instance is charged its hourly price from when it became healthy (Lambda reports that time), then for the time between checks. The running total lives in a small database.</li>
+      <li>You type in your real credit balance from the billing page (it's updated weekly, so best right after a billing cycle). The page subtracts what it has counted since then, and turns amber, then red, as the credits run low or an instance runs long.</li>
       <li><b>Phone alerts</b> when nobody's looking: the same checks run every 5 minutes on their own, and push a notification (free <a href="https://ntfy.sh">ntfy</a> app) once each: an instance running 4 hours, anything still running after 10 PM, and credits under $60 and $20.</li>
       <li>It is <b>read only</b>: it only ever sends GET requests, so it can't launch or stop anything, even by mistake. The API key lives in a Cloudflare secret, never in the page.</li>
     </ol>
-    <p style="margin-top:10px">Why an estimate? The cloud API lists what's running and its price, but not the credit balance itself. The billing page always has the exact number; this page is the quick look that warns you in time.</p>
+    <p style="margin-top:10px">Why an estimate? The cloud API lists what's running and its price, but not the credit balance itself. The billing page is the official number, updated weekly, and prices there add sales tax; this page is the quick look that warns you in time.</p>
     <pre class="code">// the whole conversation with the cloud API: two read-only calls
-const instances   = await get('/instances');     // [{ name, status, instance_type: { price_cents_per_hour } }]
-const filesystems = await get('/file-systems');  // [{ name, bytes_used }]
+const instances   = await get('/instances');    // [{ name, status, first_healthy, instance_type: { price_cents_per_hour } }]
+const filesystems = await get('/filesystems');  // [{ name, bytes_used }]
 for (const i of instances) if (i.status === 'active')
   cost += (minutesSinceLastCheck / 60) * i.instance_type.price_cents_per_hour / 100;</pre>
     <p style="margin-top:12px">Code, README and setup guide: <a href="https://github.com/MarkAugie/gpu-credit-watch" id="ghlink">github.com/MarkAugie/gpu-credit-watch</a>, including a one-file command-line version for a terminal (<span class="mono">lambda_burn.py</span>).</p>
@@ -144,13 +145,13 @@ for (const i of instances) if (i.status === 'active')
 <template id="explain">
   <h2>What's happening here?</h2>
   <p>Renting GPUs in the cloud costs money by the hour, and an 8-GPU server can cost over $20 an hour. The classic mistake is forgetting to shut one down: it keeps billing all night.</p>
-  <p>This page shows, at a glance, what's running, what it costs per hour, how much credit is left, and warns in red when something has run for hours. The real version reads my own cloud account every minute. This demo uses a pretend account so you can launch and stop servers yourself and speed up time.</p>
+  <p>This page shows, at a glance, what's running, what it costs per hour, how much credit is left, and warns in red when something has run for hours. The real version reads my own cloud account every few minutes. This demo uses a pretend account so you can launch and stop servers yourself and speed up time.</p>
   <h3>Try the story</h3>
-  <p>"The forgotten H100s" plays a day where someone tests on a small GPU, then launches eight big ones and forgets them. Watch the burn rate jump, the warning turn red, and the credits drain.</p>
+  <p>"The forgotten H100s" plays an afternoon where someone tests on a small GPU, then at 5 PM launches eight big ones and goes home. Watch the burn rate jump, the warning turn red, and the credits drain.</p>
   <h3>The pop-ups</h3>
   <p>The white notifications that slide in are what the real version sends to my phone, so I find out even when I'm not looking at the page.</p>
   <h3>Is it real money?</h3>
-  <p>No. Everything in the demo is pretend, and the prices are examples. The real version is read only: it can look at the account but can't start or stop anything.</p>
+  <p>No. Everything in the demo is pretend, and the prices are the ones Lambda listed in December 2026 (before tax). The real version is read only: it can look at the account but can't start or stop anything.</p>
 </template>
 
 <script>
@@ -159,22 +160,24 @@ for (const i of instances) if (i.status === 'active')
   const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const usd = v => '$' + v.toFixed(2);
   const track = k => { if (window.labTrack) labTrack(k); };
-  // Example prices (dollars per hour) for the demo only.
+  // Prices from Lambda's pricing page (lambda.com/pricing, December 2026, per GPU-hour, before sales tax).
   const TYPES = {
-    a10:    { label: '1× A10 (24 GB)', rate: 0.75 },
-    h100:   { label: '1× H100 (80 GB)', rate: 2.49 },
-    h100x8: { label: '8× H100 (80 GB SXM)', rate: 23.92 },
+    a100:   { label: '1× A100 (40 GB)', rate: 1.99 },
+    h100:   { label: '1× H100 (80 GB)', rate: 4.59 },
+    h100x8: { label: '8× H100 (80 GB)', rate: 36.72 },
   };
-  const FS_RATE = 0.20 / 720;   // dollars per GiB-hour (example: $0.20 per GiB-month)
+  const FS_RATE = 0.20 / 720;   // dollars per GiB-hour (Lambda's example rate: $0.20 per GiB-month)
   const START = 200, ALERT_H = 4, NIGHT = 22;
   const simHour = mins => Math.floor((9 * 60 + mins) / 60) % 24;
   const isNight = mins => { const h = simHour(mins); return h >= NIGHT || h < 5; };
+  const narrow = () => innerWidth <= 720;
   // The same alerts the real version sends to a phone with ntfy, shown as a pretend notification.
   function phone(title, body) {
     const t = document.createElement('div'); t.className = 'toast';
     t.innerHTML = `<div class="app"><span>📱 ntfy · GPU Credit Watch</span><span>${fmtClock(S.t)}</span></div><b>${esc(title)}</b>${esc(body)}`;
     $('toasts').prepend(t); setTimeout(() => t.remove(), 7000);
-    while ($('toasts').children.length > 3) $('toasts').lastChild.remove();
+    const max = narrow() ? 1 : 3;   // on a phone: one at a time, at the bottom, so the numbers stay visible
+    while ($('toasts').children.length > max) $('toasts').lastChild.remove();
     log('📱 Phone alert sent: ' + title, 'w');
   }
 
@@ -183,7 +186,7 @@ for (const i of instances) if (i.status === 'active')
     S = { t: 0, spent: 0, inst: [], fs: [], log: [], n: 0, story: null, lowWarned: false, lowWarned2: false, outWarned: false };
     if ($('toasts')) $('toasts').innerHTML = '';
     log('Pretend account opened with $200.00 of credits.');
-    draw();
+    rowsKey = ''; draw();
   }
   const fmtClock = mins => { const m = Math.floor(9 * 60 + mins), d = Math.floor(m / 1440), h = Math.floor(m / 60) % 24, mm = m % 60;
     return `${((h + 11) % 12) + 1}:${String(mm).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}${d ? ` +${d}d` : ''}`; };
@@ -203,45 +206,62 @@ for (const i of instances) if (i.status === 'active')
   function mkfs(name) { S.n++; S.fs.push({ id: S.n, name: name || `data-${S.n}`, gib: 500, cost: 0, start: S.t }); log(`Created filesystem ${name || 'data-' + S.n} (500 GiB used).`); draw(); }
   function rmfs(id) { const f = S.fs.find(x => x.id === id); if (!f) return; S.fs = S.fs.filter(x => x !== f); log(`Deleted filesystem ${f.name}. It cost about ${usd(f.cost)}.`); draw(); }
 
-  // Advance pretend time by dm minutes.
+  // Advance pretend time by dm minutes, in steps of at most one minute so events land on time.
   function step(dm) {
-    if (S.spent >= START) return;
+    while (dm > 1e-9) { const d = Math.min(1, dm); stepOnce(d); dm -= d; }
+  }
+  function stepOnce(dm) {
     for (const i of S.inst) { const c = i.rate * dm / 60; i.cost += c; S.spent += c; }
     for (const f of S.fs) { const c = f.gib * FS_RATE * dm / 60; f.cost += c; S.spent += c; }
     S.t += dm;
-    // alerts, stamped with the new time (once each, like the real version)
+    // alerts, once each, like the real version
     for (const i of S.inst) {
       if (!i.longSent && S.t - i.start >= ALERT_H * 60) { i.longSent = true;
         phone(`${i.name} has run ${ALERT_H} hours`, `${i.label}, ${usd(i.rate)}/hour, about ${usd(i.cost)} so far. Terminate it if you're done.`); }
-      if (!i.nightSent && isNight(S.t)) { i.nightSent = true;
-        phone(`Still running tonight: ${i.name}`, `${i.label} at ${usd(i.rate)}/hour. Forgot it? Overnight that's about ${usd(i.rate * 10)}.`); }
+      if (!i.nightSent && isNight(S.t) && S.t - i.start >= 60) { i.nightSent = true;
+        const left = START - S.spent, burn = S.inst.reduce((a, x) => a + x.rate, 0);
+        phone(`Still running tonight: ${i.name}`, `${i.label} at ${usd(i.rate)}/hour. Forgot it? ` + (left < i.rate * 10 ? `At this rate the credits run out in about ${dur(Math.max(0, left) / burn * 60)}.` : `Overnight that's about ${usd(i.rate * 10)}.`)); }
     }
     const left = START - S.spent;
     if (!S.lowWarned && left < 60) { S.lowWarned = true; phone('GPU credits under $60.00', `About ${usd(Math.max(0, left))} left, burning ${usd(S.inst.reduce((a, i) => a + i.rate, 0))}/hour.`); }
     if (!S.lowWarned2 && left < 20) { S.lowWarned2 = true; phone('GPU credits under $20.00', 'After the credits run out, it bills the card on file.'); }
-    if (!S.outWarned && left <= 0) { S.outWarned = true; S.spent = START; log('✗ Credits used up. From here on it would bill the credit card on file.', 'e'); }
+    if (!S.outWarned && left <= 0) { S.outWarned = true; log('✗ Credits used up. From here on it bills the credit card on file.', 'e'); }
     if (S.story) S.story();
   }
 
+  // Rows are rebuilt only when the list or a row's color changes; the numbers update in place,
+  // so the Terminate and Delete buttons stay put (and keep keyboard focus) while time runs.
+  let rowsKey = '';
   function draw() {
-    const left = Math.max(0, START - S.spent), burn = S.inst.reduce((s, i) => s + i.rate, 0) + S.fs.reduce((s, f) => s + f.gib * FS_RATE, 0);
-    $('left').textContent = usd(left);
+    const left = START - S.spent, burn = S.inst.reduce((s, i) => s + i.rate, 0) + S.fs.reduce((s, f) => s + f.gib * FS_RATE, 0);
+    const out = left <= 0, night = isNight(S.t);
+    $('left').textContent = usd(Math.max(0, left));
     $('left').style.color = left < 20 ? 'var(--red)' : left < 60 ? 'var(--amber)' : '';
     $('spent').textContent = usd(S.spent);
+    $('spentLbl').textContent = out ? `Spent so far (${usd(S.spent - START)} on the card)` : 'Spent so far';
     $('burn').textContent = burn ? usd(burn) + '/h' : '$0/h';
     $('clock').textContent = fmtClock(S.t);
-    let h = '';
-    if (!S.inst.length) h += '<div class="row ok"><span class="t">✓ <b>No instances running.</b> Nothing is using GPU credits right now.</span></div>';
-    for (const i of S.inst) {
-      const up = S.t - i.start, long = up >= ALERT_H * 60, night = isNight(S.t);
-      const hoursLeft = i.rate ? left / burn : Infinity;
-      h += `<div class="row ${long || night ? 'bad' : 'warn'}"><span class="t">${night ? '🌙' : long ? '⚠' : '●'} <b>${esc(i.name)}</b> · ${esc(i.label)}<br>${usd(i.rate)}/hour · running ${dur(up)} · about ${usd(i.cost)} so far`
-        + (night ? `<br><b>Still running tonight. Forgot it?</b> At this rate the credits last about ${dur(hoursLeft * 60)}.`
-          : long ? `<br><b>Running over ${ALERT_H} hours.</b> At this rate the credits last about ${dur(hoursLeft * 60)}.` : '') + `</span>`
-        + `<button class="btn stop" type="button" data-stop="${i.id}">Terminate</button></div>`;
+    const state = i => { const up = S.t - i.start; return out ? 'out' : (night && up >= 60) ? 'night' : up >= ALERT_H * 60 ? 'long' : 'run'; };
+    const key = S.inst.map(i => i.id + state(i)).join() + '|' + S.fs.map(f => f.id).join();
+    if (key !== rowsKey) {
+      rowsKey = key;
+      let h = '';
+      if (!S.inst.length) h += '<div class="row ok"><span class="t">✓ <b>No instances running.</b> Nothing is using GPU credits right now.</span></div>';
+      for (const i of S.inst) { const st = state(i);
+        h += `<div class="row ${st === 'run' ? 'warn' : 'bad'}"><span class="t">${st === 'night' ? '🌙' : st === 'run' ? '●' : '⚠'} <b>${esc(i.name)}</b> · ${esc(i.label)}<br><span data-l2="${i.id}"></span><span data-l3="${i.id}"></span></span>`
+          + `<button class="btn stop" type="button" data-stop="${i.id}">Terminate</button></div>`; }
+      for (const f of S.fs) h += `<div class="row warn"><span class="t">🗄 <b>Filesystem ${esc(f.name)}</b> · ${f.gib} GiB used · about ${usd(f.gib * FS_RATE * 720)}/month. It bills even when nothing is running.</span><button class="btn stop" type="button" data-rmfs="${f.id}">Delete</button></div>`;
+      $('live').innerHTML = h;
     }
-    for (const f of S.fs) h += `<div class="row warn"><span class="t">🗄 <b>Filesystem ${esc(f.name)}</b> · ${f.gib} GiB used · about ${usd(f.gib * FS_RATE * 720)}/month. It bills even when nothing is running.</span><button class="btn stop" type="button" data-rmfs="${f.id}">Delete</button></div>`;
-    $('live').innerHTML = h;
+    for (const i of S.inst) {
+      const up = S.t - i.start, st = state(i), l2 = $('live').querySelector(`[data-l2="${i.id}"]`), l3 = $('live').querySelector(`[data-l3="${i.id}"]`);
+      if (!l2) continue;
+      l2.textContent = `${usd(i.rate)}/hour · running ${dur(up)} · about ${usd(i.cost)} so far`;
+      const lasts = left > 0 && burn ? ` At this rate the credits last about ${dur(left / burn * 60)}.` : '';
+      l3.innerHTML = st === 'out' ? '<br><b>Credits used up.</b> This is now billing the card on file.'
+        : st === 'night' ? `<br><b>Still running tonight. Forgot it?</b>${lasts}`
+        : st === 'long' ? `<br><b>Running over ${ALERT_H} hours.</b>${lasts}` : '';
+    }
     $('log').innerHTML = S.log.map(e => `<div class="${e.cls || ''}">${fmtClock(e.at)} · ${esc(e.text)}</div>`).join('');
   }
   $('live').addEventListener('click', e => {
@@ -261,22 +281,21 @@ for (const i of instances) if (i.status === 'active')
   });
   let lastReal = performance.now();
   setInterval(() => {
-    const now = performance.now(), dt = (now - lastReal) / 1000; lastReal = now;
+    const now = performance.now(), dt = Math.min(2, (now - lastReal) / 1000); lastReal = now;
     if (!speed || document.hidden) return;
     step(dt * speed / 60);
     draw();
   }, 250);
 
-  // The story: test on an A10, keep data on a filesystem, then forget 8 H100s overnight.
+  // The story: test on an A100, keep data on a filesystem, then forget 8 H100s overnight.
   $('story').onclick = () => {
     reset(); track('story');
     S.t = 5 * 60;   // the story starts at 2 PM, so the evening alerts happen before the credits run out
     log('Story: a normal afternoon of testing, then a big training run.');
     const plan = [
-      [300, () => { launch('a10', 'quick-test'); mkfs('datasets'); }],
+      [300, () => { launch('a100', 'quick-test'); mkfs('datasets'); }],
       [400, () => stop(S.inst.find(i => i.name === 'quick-test')?.id)],
-      [480, () => launch('h100x8', 'big-training')],
-      [490, () => log('(It\'s 5 PM. Someone goes home and forgets big-training is still running…)', 'w')],
+      [480, () => { launch('h100x8', 'big-training'); log('(It\'s 5 PM. Someone goes home and forgets big-training is still running…)', 'w'); }],
     ];
     let k = 0;
     S.story = () => { while (k < plan.length && S.t >= plan[k][0]) plan[k++][1](); };
