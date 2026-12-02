@@ -5,8 +5,15 @@ function sameKey(a, b) {
   if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
   let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0;
 }
-// Dollars per million tokens [input, output]. Unknown models show no cost.
-const PRICES = { 'claude-opus-5-5': [4, 20] };
+// Dollars per million tokens [input, output], from Anthropic's pricing page (checked 2026-12-02).
+// Matched by prefix, so dated model IDs (e.g. claude-sonnet-5-5-2026...) still get a price. Unknown models show no cost.
+const PRICES = {
+  'claude-fable-5-2': [8, 40], 'claude-mythos-5-2': [8, 40],
+  'claude-opus-5-5': [4, 20], 'claude-opus-5': [5, 25],
+  'claude-sonnet-5-5': [2, 10], 'claude-sonnet-5': [2, 10],
+  'claude-haiku-5-5': [0.1, 0.5], 'claude-haiku-4-5': [1, 5],
+};
+const priceOf = m => { const k = Object.keys(PRICES).sort((a, b) => b.length - a.length).find(k => m === k || (m || '').startsWith(k + '-')); return k ? PRICES[k] : null; };
 const json = (obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 
 export async function onRequestGet({ request, env }) {
@@ -29,7 +36,7 @@ export async function onRequestGet({ request, env }) {
   try {
     await DB.prepare('CREATE TABLE IF NOT EXISTS api_use (day TEXT, model TEXT, photos INTEGER, tin INTEGER, tout INTEGER, PRIMARY KEY (day, model))').run();
     api = (await q(`SELECT day, model, photos, tin, tout FROM api_use`)).map(r => {
-      const p = PRICES[r.model]; return Object.assign(r, { cost: p ? (r.tin * p[0] + r.tout * p[1]) / 1e6 : null });
+      const p = priceOf(r.model); return Object.assign(r, { cost: p ? (r.tin * p[0] + r.tout * p[1]) / 1e6 : null });
     });
   } catch (e) {}
   return json({ ok: true, today: t, since, totals, todayRows, daily, countries, refs, api });

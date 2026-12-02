@@ -73,7 +73,7 @@
     </div>
 
     <section class="card">
-      <h2>Claude API use (Mexican Train photos + Ticket-to-BKM)</h2>
+      <h2>Claude API use (Mexican Train photos, Ticket-to-BKM, Broken Node coach)</h2>
       <div class="grid">
         <div><div class="label">AI calls today</div><div class="big" id="pToday">0</div></div>
         <div><div class="label">Cost today</div><div class="big" id="cToday">$0.00</div></div>
@@ -187,12 +187,13 @@
     $('aAll').textContent = fmt(sum(d.totals, r => r.kind !== 'view' && r.kind !== 'minute' && r.kind !== 'kkeys' && r.kind !== 'kdots' && r.kind !== 'kparticles' && r.kind !== 'kbits'));
 
     // photo reading costs
-    const api = d.api || [], money = v => v === null ? '?' : '$' + (v < 1 ? v.toFixed(3) : v.toFixed(2));
-    const tot = rows => rows.reduce((a, r) => ({ n: a.n + r.photos, c: a.c === null || r.cost === null ? null : a.c + r.cost }), { n: 0, c: 0 });
+    // Totals add up every priced row; if a model has no known price, the total gets a "+" (at least this much).
+    const api = d.api || [], money = (v, unk) => '$' + (v < 1 ? v.toFixed(3) : v.toFixed(2)) + (unk ? '+' : '');
+    const tot = rows => rows.reduce((a, r) => ({ n: a.n + r.photos, c: a.c + (r.cost || 0), unk: a.unk || r.cost === null }), { n: 0, c: 0, unk: false });
     const tA = tot(api), tT = tot(api.filter(r => r.day === d.today));
-    $('pToday').textContent = fmt(tT.n); $('cToday').textContent = money(tT.c);
-    $('pAll').textContent = fmt(tA.n); $('cAll').textContent = money(tA.c);
-    $('cAvg').textContent = tA.n && tA.c !== null ? '$' + (tA.c / tA.n).toFixed(3) : '–';
+    $('pToday').textContent = fmt(tT.n); $('cToday').textContent = money(tT.c, tT.unk);
+    $('pAll').textContent = fmt(tA.n); $('cAll').textContent = money(tA.c, tA.unk);
+    $('cAvg').textContent = tA.n ? '$' + (tA.c / tA.n).toFixed(3) + (tA.unk ? '+' : '') : '–';
 
     // popularity bars, by visits
     const rows = Object.entries(PROJECTS).map(([path, p]) => {
