@@ -49,6 +49,15 @@
   button.primary { background: var(--ink); color: #12161B; border-color: var(--ink); }
   button:focus-visible, input:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
   .msg { margin-top: 12px; color: var(--amber); }
+  /* Lambda credits */
+  .lrow { padding: 12px 14px; border-radius: 12px; border: 1px solid #2A3440; margin-top: 10px; font-size: 1.05rem; }
+  .lrow b { font-size: 1.1rem; }
+  .lrow.ok { border-color: #1F6B47; background: rgba(52,213,138,.07); }
+  .lrow.warn { border-color: #6B4A12; background: rgba(255,178,36,.08); }
+  .lrow.bad { border-color: #7A2A33; background: rgba(255,82,99,.10); }
+  .lset { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 14px; }
+  .lset input { min-height: 48px; width: 140px; font-size: 1.1rem; padding: 8px 12px; border-radius: 10px; border: 1px solid #2A3440; background: #0D1218; color: #fff; }
+  .lset button { min-height: 48px; }
   .foot { margin-top: 30px; display: flex; gap: 12px; flex-wrap: wrap; align-items: center; color: var(--dim); font-size: .92rem; }
   [hidden] { display: none !important; }
   @media (max-width: 600px) { html { font-size: 17px; } .bar { grid-template-columns: 1fr auto; } .bar .track { grid-column: 1 / -1; order: 3; } }
@@ -82,6 +91,25 @@
         <div><div class="label">Average per call</div><div class="big" id="cAvg">–</div></div>
       </div>
       <p class="label" style="margin-top:12px" id="apiNote">Worked out from the token counts Claude reports for each call. Your exact bill is at console.anthropic.com under Usage and Cost. Counting started Nov 26, 2026.</p>
+    </section>
+
+    <section class="card" id="lambdaCard">
+      <h2>Lambda Cloud credits</h2>
+      <div id="lSetup" class="msg" hidden></div>
+      <div class="grid" id="lGrid">
+        <div><div class="label">Estimated credits left</div><div class="big" id="lLeft">–</div></div>
+        <div><div class="label">Spent since you set the balance</div><div class="big" id="lSpent">–</div></div>
+        <div><div class="label">Burning right now</div><div class="big" id="lBurn">–</div></div>
+        <div><div class="label">Last checked</div><div class="big" id="lWhen" style="font-size:1.6rem">–</div></div>
+      </div>
+      <div id="lLive"></div>
+      <div id="lRecent"></div>
+      <form class="lset" id="lForm">
+        <label for="lBal" class="label">Credit balance from Lambda's Billing page: $</label>
+        <input id="lBal" type="number" min="0" step="0.01" inputmode="decimal" placeholder="200.00">
+        <button class="primary">Set balance</button>
+      </form>
+      <p class="label" style="margin-top:12px">An estimate: Lambda doesn't let programs read the credit balance, so this adds up each instance's hourly price for the time it's seen running (checked whenever this page is open, every minute). The true number is at cloud.lambda.ai under Settings → Billing → Credits; type it in above now and then to stay in step. Filesystems bill too, even with nothing running. This page only reads from Lambda; it can't start or stop anything.</p>
     </section>
 
     <section class="card">
@@ -177,7 +205,59 @@
     }
     $('login').hidden = true; $('dash').hidden = false;
     paint(data);
+    loadLambda();
   }
+
+  // ---------- Lambda credits ----------
+  const usd = v => '$' + v.toFixed(2);
+  const ago = ms => { const m = Math.round((Date.now() - ms) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : Math.floor(m / 60) + ' h ' + (m % 60) + ' min ago'; };
+  const dur = ms => { const m = Math.max(0, Math.round(ms / 60000)); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + (m % 60) + ' min'; };
+  const esc2 = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  async function loadLambda(post) {
+    let d;
+    try {
+      const r = await fetch('/api/lambda?key=' + encodeURIComponent(key), post ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(post), cache: 'no-store' } : { cache: 'no-store' });
+      d = await r.json();
+    } catch (e) { d = { ok: false, error: 'net' }; }
+    paintLambda(d);
+  }
+  function paintLambda(d) {
+    const setup = $('lSetup');
+    if (!d.ok && d.error === 'nolambdakey') {
+      setup.hidden = false; $('lGrid').hidden = true; $('lForm').hidden = true;
+      setup.innerHTML = 'Not connected yet. Make an API key at cloud.lambda.ai → API keys, then in Cloudflare: Workers &amp; Pages → augielab → Settings → Variables and Secrets → add a <b>Secret</b> named <b>LAMBDA_API_KEY</b>, and redeploy.';
+      $('lLive').innerHTML = ''; $('lRecent').innerHTML = ''; return;
+    }
+    if (!d.ok) { setup.hidden = false; setup.textContent = 'Couldn’t check Lambda just now. It will try again in a minute.'; return; }
+    setup.hidden = !d.error; $('lGrid').hidden = false; $('lForm').hidden = false;
+    if (d.error) setup.textContent = d.error === 'key' ? 'Lambda refused the API key. Check the LAMBDA_API_KEY secret in Cloudflare.' : 'Lambda didn’t answer this time; showing the last numbers.';
+    $('lLeft').textContent = d.remaining === null ? 'Set it ↓' : usd(d.remaining);
+    $('lLeft').style.color = d.remaining === null ? '' : d.remaining < 20 ? 'var(--red, #FF5263)' : d.remaining < 60 ? 'var(--amber)' : '';
+    $('lSpent').textContent = d.remaining === null ? usd(d.spent_total) : usd(d.spent_since_balance);
+    $('lBurn').textContent = d.burn_per_hour > 0 ? usd(d.burn_per_hour) + '/h' : '$0/h';
+    $('lWhen').textContent = d.last_check ? ago(d.last_check) : '–';
+    const inst = d.live.filter(x => x.kind === 'inst'), fs = d.live.filter(x => x.kind === 'fs');
+    let h = '';
+    if (!inst.length) h += '<div class="lrow ok">✓ <b>No instances running.</b> Nothing is using GPU credits right now.</div>';
+    for (const x of inst) {
+      const up = Date.now() - x.first_seen, long = up > 4 * 3600e3;
+      h += `<div class="lrow ${long ? 'bad' : 'warn'}">${long ? '⚠ ' : '● '}<b>${esc2(x.name)}</b> · ${esc2(x.type)} · ${esc2(x.region)}<br>`
+        + `${usd(x.rate)}/hour · running at least ${dur(up)} · about ${usd(x.cost)} so far`
+        + (long ? '<br><b>Running over 4 hours. Terminate it in the Lambda console if you\'re done.</b>' : '') + '</div>';
+    }
+    for (const x of fs) h += `<div class="lrow warn">🗄 <b>Filesystem ${esc2(x.name)}</b> · ${esc2(x.region)} · ${x.info.gib} GiB used · about ${usd(x.rate * 24 * 30)}/month. It bills while it exists, even if no instance uses it.</div>`;
+    if (d.fs_error) h += '<div class="lrow warn">Couldn’t list filesystems this time; check the Storage page in the Lambda console.</div>';
+    $('lLive').innerHTML = h;
+    $('lRecent').innerHTML = d.recent.length ? '<p class="label" style="margin-top:14px">Recently finished:</p>' + d.recent.filter(x => x.kind === 'inst').slice(0, 5).map(x =>
+      `<div class="label">${esc2(x.name)} · ${esc2(x.type)} · ${dur(x.last_seen - x.first_seen)} · about ${usd(x.cost)}</div>`).join('') : '';
+  }
+  $('lForm').onsubmit = e => {
+    e.preventDefault();
+    const v = parseFloat($('lBal').value);
+    if (!(v >= 0)) return;
+    $('lBal').value = '';
+    loadLambda({ balance: v });
+  };
 
   function paint(d) {
     const sum = (rows, f) => rows.filter(f).reduce((s, r) => s + r.n, 0);
