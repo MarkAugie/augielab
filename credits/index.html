@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>GPU Credit Watch (demo) · AugieLab</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="description" content="A live status page for GPU cloud credits: what's running, what it costs per hour, how much credit is left, and a red warning before a forgotten instance burns through the budget. Interactive demo with a pretend account.">
+<meta property="og:title" content="GPU Credit Watch">
+<meta property="og:description" content="See what your GPU cloud account is spending, at a glance, without logging in to the console. Try the demo.">
+<meta property="og:url" content="https://augielab.dev/credits/">
+<meta name="theme-color" content="#0A0E13">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+  :root { --bg: #0A0E13; --panel: #111821; --panel2: #16202B; --line: #24313F; --ink: #E8EEF5; --dim: #9AABBE; --faint: #6C7C8E;
+    --ok: #34D58A; --amber: #FFB224; --red: #FF5263; --acc: #5AB8FF; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { background: var(--bg); font-size: 18px; -webkit-text-size-adjust: 100%; }
+  body { color: var(--ink); font-family: "IBM Plex Sans", system-ui, sans-serif; line-height: 1.5; padding: 14px 14px 110px; }
+  [hidden] { display: none !important; }
+  .wrap { max-width: 1100px; margin: 0 auto; }
+  a.home { color: var(--dim); text-decoration: none; font-weight: 600; display: inline-block; padding: 6px 0; min-height: 44px; }
+  h1 { font: 700 clamp(1.9rem, 5vw, 2.6rem)/1.1 "IBM Plex Sans Condensed", sans-serif; margin-top: 4px; }
+  h1 span { color: var(--ok); }
+  .sub { color: var(--dim); max-width: 66ch; margin-top: 6px; }
+  h2 { font: 700 1.4rem/1.2 "IBM Plex Sans Condensed", sans-serif; margin-bottom: 10px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 18px; margin-top: 16px; }
+  .demo-tag { display: inline-block; font: 700 .85rem "IBM Plex Mono", monospace; color: #071018; background: var(--amber); padding: 3px 10px; border-radius: 8px; margin-top: 10px; }
+  .layout { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+  @media (max-width: 900px) { .layout { grid-template-columns: minmax(0, 1fr); } .layout .ctl { order: -1; } }
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  .label { font-size: max(15px, .88rem); color: var(--dim); }
+  .big { font: 600 clamp(1.8rem, 6vw, 2.5rem)/1.1 "IBM Plex Mono", monospace; margin-top: 4px; }
+  .row { padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); margin-top: 10px; font-size: 1.05rem; display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+  .row .t { flex: 1 1 240px; }
+  .row b { font-size: 1.1rem; }
+  .row.ok { border-color: #1F6B47; background: rgba(52,213,138,.07); }
+  .row.warn { border-color: #6B4A12; background: rgba(255,178,36,.08); }
+  .row.bad { border-color: #7A2A33; background: rgba(255,82,99,.11); }
+  .btn { min-height: 50px; padding: 10px 16px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel2); color: var(--ink); font: 600 1rem "IBM Plex Sans", sans-serif; cursor: pointer; }
+  .btn:hover { border-color: var(--acc); }
+  .btn.go { background: var(--ok); color: #06140D; border-color: transparent; }
+  .btn.stop { border-color: #7A2A33; color: #FFC7CD; }
+  .btns { display: flex; flex-wrap: wrap; gap: 10px; }
+  .ctl .steplbl { font-weight: 700; color: var(--dim); text-transform: uppercase; letter-spacing: .05em; font-size: max(15px, .8rem); margin: 14px 0 8px; }
+  .ctl .steplbl:first-child { margin-top: 0; }
+  .toggle { display: inline-flex; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; flex-wrap: wrap; }
+  .toggle button { min-height: 48px; padding: 8px 14px; background: var(--panel2); color: var(--dim); border: 0; font: 600 1rem "IBM Plex Sans", sans-serif; cursor: pointer; }
+  .toggle button[aria-pressed=true] { background: #1E2F45; color: #fff; box-shadow: inset 0 0 0 2px var(--acc); }
+  .log { margin-top: 10px; font: 500 15px/1.5 "IBM Plex Mono", monospace; color: #C8D4E2; max-height: 260px; overflow: auto; }
+  .log div { padding: 4px 0; border-bottom: 1px solid #18222D; }
+  .log .w { color: var(--amber); } .log .e { color: #FF9AA5; }
+  .clock { font: 700 1.6rem "IBM Plex Mono", monospace; }
+  .how ol { padding-left: 1.3em; } .how li + li { margin-top: 8px; }
+  .how code, .mono { font-family: "IBM Plex Mono", monospace; font-size: .92em; background: rgba(255,255,255,.06); padding: 1px 6px; border-radius: 6px; }
+  pre.code { margin-top: 10px; padding: 14px; border-radius: 12px; background: #05080B; border: 1px solid #1B2733; font: 500 15px/1.5 "IBM Plex Mono", monospace; color: #CFE3D6; overflow-x: auto; }
+  .flow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0; }
+  .flow span { padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel2); font-weight: 600; }
+  .flow i { color: var(--faint); font-style: normal; }
+  a { color: var(--acc); }
+  :focus-visible { outline: 3px solid #FFD36E; outline-offset: 2px; }
+  @media (max-width: 720px) { body { padding: 12px 12px 110px; } .card { padding: 15px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="home" href="/">← AugieLab</a>
+  <h1>GPU Credit <span>Watch</span></h1>
+  <p class="sub">A status page for GPU cloud credits: what's running, what it costs per hour, how much credit is left, and a loud warning before a forgotten instance eats the budget. One glance, no console login.</p>
+  <span class="demo-tag">DEMO · pretend account, example prices</span>
+
+  <div class="layout">
+    <!-- the dashboard, exactly as the real one looks -->
+    <section class="card" aria-label="Status">
+      <h2>Credits</h2>
+      <div class="grid">
+        <div><div class="label">Estimated credits left</div><div class="big" id="left">$200.00</div></div>
+        <div><div class="label">Spent so far</div><div class="big" id="spent">$0.00</div></div>
+        <div><div class="label">Burning right now</div><div class="big" id="burn">$0/h</div></div>
+        <div><div class="label">Pretend time</div><div class="big clock" id="clock">9:00 AM</div></div>
+      </div>
+      <div id="live"></div>
+      <div class="label" style="margin-top:14px">What happened</div>
+      <div class="log" id="log" aria-live="polite"></div>
+    </section>
+
+    <!-- demo controls -->
+    <section class="card ctl" aria-label="Demo controls">
+      <h2>Try it</h2>
+      <div class="steplbl">Play a story</div>
+      <div class="btns"><button class="btn go" type="button" id="story">▶ The forgotten H100s (1 minute)</button></div>
+      <div class="steplbl">Or do it yourself</div>
+      <div class="btns">
+        <button class="btn" type="button" data-launch="a10">Launch 1× A10</button>
+        <button class="btn" type="button" data-launch="h100">Launch 1× H100</button>
+        <button class="btn" type="button" data-launch="h100x8">Launch 8× H100</button>
+        <button class="btn" type="button" id="mkfs">Create a 500 GiB filesystem</button>
+      </div>
+      <div class="steplbl">Time speed</div>
+      <div class="toggle" role="group" aria-label="Time speed">
+        <button type="button" data-speed="0">Pause</button>
+        <button type="button" data-speed="600" aria-pressed="true">1 hour / 6 s</button>
+        <button type="button" data-speed="3600">1 hour / second</button>
+      </div>
+      <div class="steplbl">Start over</div>
+      <div class="btns"><button class="btn" type="button" id="reset">Reset to $200</button></div>
+    </section>
+  </div>
+
+  <section class="card how">
+    <h2>How the real one works</h2>
+    <p>The real version runs on my own account and stays private. Same screen, real numbers:</p>
+    <div class="flow"><span>GPU cloud API</span><i>→</i><span>Cloudflare function, every minute</span><i>→</i><span>small database</span><i>→</i><span>this page, any phone</span></div>
+    <ol>
+      <li>Every minute it asks the cloud's public API two questions: which instances are running (each comes with its price per hour), and which storage filesystems exist (they bill even when nothing is running).</li>
+      <li>For each instance it saw running at two checks in a row, it adds the price for the time in between, and saves the total in a small database.</li>
+      <li>You type in your real credit balance once from the billing page. The page subtracts what it has counted since then, and turns amber, then red, as the credits run low or an instance runs long.</li>
+      <li>It is <b>read only</b>: it only ever sends GET requests, so it can't launch or stop anything, even by mistake. The API key lives in a Cloudflare secret, never in the page.</li>
+    </ol>
+    <p style="margin-top:10px">Why an estimate? The cloud API lists what's running and its price, but not the credit balance itself. The billing page always has the exact number; this page is the quick look that warns you in time.</p>
+    <pre class="code">// the whole conversation with the cloud API: two read-only calls
+const instances   = await get('/instances');     // [{ name, status, instance_type: { price_cents_per_hour } }]
+const filesystems = await get('/file-systems');  // [{ name, bytes_used }]
+for (const i of instances) if (i.status === 'active')
+  cost += (minutesSinceLastCheck / 60) * i.instance_type.price_cents_per_hour / 100;</pre>
+    <p style="margin-top:12px">Code: <a href="https://github.com/MarkAugie/augielab/blob/main/functions/api/lambda.js" id="ghlink">the function on GitHub</a> · plus a one-file command-line version for a terminal (<span class="mono">lambda_burn.py</span>).</p>
+  </section>
+</div>
+
+<template id="explain">
+  <h2>What's happening here?</h2>
+  <p>Renting GPUs in the cloud costs money by the hour, and an 8-GPU server can cost over $20 an hour. The classic mistake is forgetting to shut one down: it keeps billing all night.</p>
+  <p>This page shows, at a glance, what's running, what it costs per hour, how much credit is left, and warns in red when something has run for hours. The real version reads my own cloud account every minute. This demo uses a pretend account so you can launch and stop servers yourself and speed up time.</p>
+  <h3>Try the story</h3>
+  <p>"The forgotten H100s" plays a day where someone tests on a small GPU, then launches eight big ones and forgets them. Watch the burn rate jump, the warning turn red, and the credits drain.</p>
+  <h3>Is it real money?</h3>
+  <p>No. Everything in the demo is pretend, and the prices are examples. The real version is read only: it can look at the account but can't start or stop anything.</p>
+</template>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const usd = v => '$' + v.toFixed(2);
+  const track = k => { if (window.labTrack) labTrack(k); };
+  // Example prices (dollars per hour) for the demo only.
+  const TYPES = {
+    a10:    { label: '1× A10 (24 GB)', rate: 0.75 },
+    h100:   { label: '1× H100 (80 GB)', rate: 2.49 },
+    h100x8: { label: '8× H100 (80 GB SXM)', rate: 23.92 },
+  };
+  const FS_RATE = 0.20 / 720;   // dollars per GiB-hour (example: $0.20 per GiB-month)
+  const START = 200, ALERT_H = 4;
+
+  let S;
+  function reset() {
+    S = { t: 0, spent: 0, inst: [], fs: [], log: [], n: 0, story: null, lowWarned: false, outWarned: false };
+    log('Pretend account opened with $200.00 of credits.');
+    draw();
+  }
+  const fmtClock = mins => { const m = Math.floor(9 * 60 + mins), d = Math.floor(m / 1440), h = Math.floor(m / 60) % 24, mm = m % 60;
+    return `${((h + 11) % 12) + 1}:${String(mm).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}${d ? ` +${d}d` : ''}`; };
+  const dur = mins => { const m = Math.round(mins); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
+  function log(text, cls) { S.log.unshift({ at: S.t, text, cls }); S.log = S.log.slice(0, 40); }
+
+  function launch(kind, name) {
+    const ty = TYPES[kind]; S.n++;
+    S.inst.push({ id: S.n, name: name || `test-${S.n}`, kind, label: ty.label, rate: ty.rate, start: S.t, cost: 0 });
+    log(`Launched ${name || 'test-' + S.n} (${ty.label}, ${usd(ty.rate)}/h).`); track('launch'); draw();
+  }
+  function stop(id) {
+    const i = S.inst.find(x => x.id === id); if (!i) return;
+    S.inst = S.inst.filter(x => x !== i);
+    log(`Terminated ${i.name} after ${dur(S.t - i.start)}. It cost about ${usd(i.cost)}.`); draw();
+  }
+  function mkfs(name) { S.n++; S.fs.push({ id: S.n, name: name || `data-${S.n}`, gib: 500, cost: 0, start: S.t }); log(`Created filesystem ${name || 'data-' + S.n} (500 GiB used).`); draw(); }
+  function rmfs(id) { const f = S.fs.find(x => x.id === id); if (!f) return; S.fs = S.fs.filter(x => x !== f); log(`Deleted filesystem ${f.name}. It cost about ${usd(f.cost)}.`); draw(); }
+
+  // Advance pretend time by dm minutes.
+  function step(dm) {
+    if (S.spent >= START) return;
+    for (const i of S.inst) { const c = i.rate * dm / 60; i.cost += c; S.spent += c;
+      if (S.t - i.start < ALERT_H * 60 && S.t + dm - i.start >= ALERT_H * 60) log(`⚠ ${i.name} has been running ${ALERT_H} hours.`, 'w'); }
+    for (const f of S.fs) { const c = f.gib * FS_RATE * dm / 60; f.cost += c; S.spent += c; }
+    S.t += dm;
+    const left = START - S.spent;
+    if (!S.lowWarned && left < 60) { S.lowWarned = true; log('⚠ Less than $60 of credits left.', 'w'); }
+    if (!S.outWarned && left <= 0) { S.outWarned = true; S.spent = START; log('✗ Credits used up. From here on it would bill the credit card on file.', 'e'); }
+    if (S.story) S.story();
+  }
+
+  function draw() {
+    const left = Math.max(0, START - S.spent), burn = S.inst.reduce((s, i) => s + i.rate, 0) + S.fs.reduce((s, f) => s + f.gib * FS_RATE, 0);
+    $('left').textContent = usd(left);
+    $('left').style.color = left < 20 ? 'var(--red)' : left < 60 ? 'var(--amber)' : '';
+    $('spent').textContent = usd(S.spent);
+    $('burn').textContent = burn ? usd(burn) + '/h' : '$0/h';
+    $('clock').textContent = fmtClock(S.t);
+    let h = '';
+    if (!S.inst.length) h += '<div class="row ok"><span class="t">✓ <b>No instances running.</b> Nothing is using GPU credits right now.</span></div>';
+    for (const i of S.inst) {
+      const up = S.t - i.start, long = up >= ALERT_H * 60;
+      const hoursLeft = i.rate ? left / burn : Infinity;
+      h += `<div class="row ${long ? 'bad' : 'warn'}"><span class="t">${long ? '⚠' : '●'} <b>${esc(i.name)}</b> · ${esc(i.label)}<br>${usd(i.rate)}/hour · running ${dur(up)} · about ${usd(i.cost)} so far`
+        + (long ? `<br><b>Running over ${ALERT_H} hours.</b> At this rate the credits last about ${dur(hoursLeft * 60)}.` : '') + `</span>`
+        + `<button class="btn stop" type="button" data-stop="${i.id}">Terminate</button></div>`;
+    }
+    for (const f of S.fs) h += `<div class="row warn"><span class="t">🗄 <b>Filesystem ${esc(f.name)}</b> · ${f.gib} GiB used · about ${usd(f.gib * FS_RATE * 720)}/month. It bills even when nothing is running.</span><button class="btn stop" type="button" data-rmfs="${f.id}">Delete</button></div>`;
+    $('live').innerHTML = h;
+    $('log').innerHTML = S.log.map(e => `<div class="${e.cls || ''}">${fmtClock(e.at)} · ${esc(e.text)}</div>`).join('');
+  }
+  $('live').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.stop) stop(+b.dataset.stop);
+    if (b.dataset.rmfs) rmfs(+b.dataset.rmfs);
+  });
+  document.querySelectorAll('[data-launch]').forEach(b => b.onclick = () => launch(b.dataset.launch));
+  $('mkfs').onclick = () => mkfs();
+  $('reset').onclick = () => reset();
+
+  // Speed: pretend seconds per real second.
+  let speed = 600;
+  document.querySelectorAll('[data-speed]').forEach(b => b.onclick = () => {
+    speed = +b.dataset.speed;
+    document.querySelectorAll('[data-speed]').forEach(x => x.setAttribute('aria-pressed', x === b));
+  });
+  let lastReal = performance.now();
+  setInterval(() => {
+    const now = performance.now(), dt = (now - lastReal) / 1000; lastReal = now;
+    if (!speed || document.hidden) return;
+    step(dt * speed / 60);
+    draw();
+  }, 250);
+
+  // The story: test on an A10, keep data on a filesystem, then forget 8 H100s overnight.
+  $('story').onclick = () => {
+    reset(); track('story');
+    const plan = [
+      [0, () => { launch('a10', 'quick-test'); mkfs('datasets'); }],
+      [100, () => stop(S.inst.find(i => i.name === 'quick-test')?.id)],
+      [120, () => launch('h100x8', 'big-training')],
+      [125, () => log('(Someone goes home and forgets big-training is still running…)', 'w')],
+    ];
+    let k = 0;
+    S.story = () => { while (k < plan.length && S.t >= plan[k][0]) plan[k++][1](); };
+    S.story();
+    const fast = document.querySelector('[data-speed="600"]'); fast.click();
+    if (innerWidth <= 900) document.querySelector('[aria-label="Status"]').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  reset();
+})();
+</script>
+<script src="/lab/explain.js" defer></script>
+<script src="/lab/track.js" defer></script>
+</body>
+</html>
