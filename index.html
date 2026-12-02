@@ -373,6 +373,12 @@
       <span class="desc">Type the BMC once; get copy-ready Redfish, ipmitool, Python and host commands for power, logs, sensors, inventory, boot and virtual media, plus recovery playbooks.</span>
       <span class="state">Live</span>
     </a>
+    <a class="unit live" href="/gpumem/">
+      <span class="led" aria-hidden="true"></span>
+      <span class="tape">GPU memory calculator</span>
+      <span class="desc">Will this model fit? Weights, KV cache and training memory for real models (Llama, Qwen, DeepSeek, gpt-oss), and how many B300, B200, H200 or H100 GPUs it takes.</span>
+      <span class="state">Live</span>
+    </a>
 
     <div class="blank" role="heading" aria-level="2">Quantum experiments</div>
 
@@ -680,6 +686,9 @@
     { s: 0, href: '/redfish/', name: 'Out-of-band commands', tags: ['GPU clusters'],
       why: 'Talk to a dead server through its back door.',
       text: 'Every big server has a tiny side computer (the BMC) that works even when the server is frozen or off. This tool writes the exact commands to power-cycle it, read its hardware logs and sensors, check inventory, change the boot order, or mount a rescue disk, in Redfish, ipmitool, Python and more. It knows each vendor\'s quirks and has recovery playbooks. Press a ▶ Demo button to try it on a pretend broken server with six hidden problems.' },
+    { s: 0, href: '/gpumem/', name: 'GPU memory calculator', tags: ['GPU clusters'],
+      why: 'Will this AI model fit on that GPU?',
+      text: 'Pick a model like Llama 70B or DeepSeek, how precisely to store it, how long the conversations are and how many people use it at once. It adds up the model itself, the KV cache (the model\'s short-term memory, which most calculators forget) and the headroom, then shows which GPUs can hold it and how many you\'d need. It also covers fine-tuning and full training, and uses each model\'s real design.' },
     // ---------- Quantum ----------
     { s: 1, href: '/inside/', name: 'Inside the lab', tags: ['Quantum', 'Physics'],
       why: 'A real quantum random number generator, live, in a home lab near Portland, Oregon.',

@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>GPU Memory Calculator · AugieLab</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="description" content="Will this model fit? Pick a model, precision, context length and batch size. See the memory for weights, KV cache and training, and which GPUs can hold it: B300, B200, H200, GH200, H100, A100 and more.">
+<meta property="og:title" content="GPU Memory Calculator">
+<meta property="og:description" content="Weights + KV cache + headroom, and which GPUs can hold it. With the KV cache most calculators forget.">
+<meta property="og:url" content="https://augielab.dev/gpumem/">
+<meta name="theme-color" content="#0A0E13">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+  :root { --bg: #0A0E13; --panel: #111821; --panel2: #16202B; --line: #24313F; --ink: #E8EEF5; --dim: #9AABBE; --faint: #6C7C8E;
+    --ok: #34D58A; --warn: #FFB224; --bad: #FF5263;
+    --w: #5AB8FF; --kv: #B68CFF; --act: #FFB224; --res: #3A4757; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { background: var(--bg); font-size: 18px; -webkit-text-size-adjust: 100%; }
+  body { color: var(--ink); font-family: "IBM Plex Sans", system-ui, sans-serif; line-height: 1.5; min-height: 100vh; padding: 14px 14px 110px; }
+  .wrap { max-width: 1180px; margin: 0 auto; }
+  .brand a { color: var(--dim); text-decoration: none; font-size: 1.05rem; font-weight: 600; }
+  .brand h1 { font: 700 clamp(1.8rem, 4vw, 2.5rem)/1.1 "IBM Plex Sans Condensed", sans-serif; margin-top: 6px; }
+  .brand h1 span { color: var(--kv); }
+  .brand .sub { color: var(--dim); max-width: 64ch; margin-top: 6px; }
+  .grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 16px; margin-top: 18px; align-items: start; }
+  @media (max-width: 960px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 18px; }
+  .card + .card { margin-top: 16px; }
+  .card h2 { font: 700 1.15rem "IBM Plex Sans Condensed", sans-serif; letter-spacing: .02em; margin-bottom: 12px; }
+  label.lbl, .lbl { display: block; font-size: max(15px, .8rem); color: var(--dim); font-weight: 600; letter-spacing: .05em; text-transform: uppercase; margin: 16px 0 8px; }
+  .lbl:first-of-type { margin-top: 0; }
+  select, input[type=number] { width: 100%; font: 600 1rem "IBM Plex Sans", sans-serif; color: var(--ink); background: var(--panel2);
+    border: 1px solid var(--line); border-radius: 10px; padding: 12px; min-height: 50px; }
+  .facts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .chip { font: 600 max(15px, .78rem) "IBM Plex Mono", monospace; padding: 5px 9px; border-radius: 7px; background: rgba(255,255,255,.05); border: 1px solid var(--line); color: #C8D4E2; }
+  .chip.hl { border-color: #5B3FA0; color: #D9C6FF; background: rgba(182,140,255,.08); }
+  .seg { display: flex; flex-wrap: wrap; gap: 8px; }
+  .seg button { flex: 1 1 auto; min-height: 48px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel2);
+    color: var(--ink); font: 600 1rem "IBM Plex Sans", sans-serif; cursor: pointer; }
+  .seg button[aria-pressed=true] { background: #1E2F45; border-color: var(--w); color: #fff; box-shadow: inset 0 0 0 1px var(--w); }
+  .seg button small { display: block; font-size: max(14px, .72rem); color: var(--dim); font-weight: 500; }
+  .row { display: flex; align-items: center; gap: 12px; }
+  .row output { font: 700 1.15rem "IBM Plex Mono", monospace; min-width: 6.5ch; text-align: right; color: #fff; }
+  input[type=range] { flex: 1; height: 44px; accent-color: var(--kv); }
+  .quick { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .quick button { min-height: 40px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--dim);
+    font: 600 max(15px, .8rem) "IBM Plex Mono", monospace; cursor: pointer; }
+  .quick button:hover, .quick button.on { color: #fff; border-color: var(--kv); }
+  .custom { display: none; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+  .custom.show { display: grid; }
+  .custom label { font-size: max(15px, .78rem); color: var(--dim); display: block; margin-bottom: 4px; }
+  .warn { margin-top: 10px; padding: 10px 12px; border-radius: 10px; border: 1px solid #6B4A12; background: rgba(255,178,36,.08); color: #FFD58A; font-size: max(15px, .88rem); display: none; }
+  .warn.show { display: block; }
+
+  .total { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  .total .big { font: 700 clamp(2.6rem, 8vw, 3.6rem)/1 "IBM Plex Sans Condensed", sans-serif; }
+  .total .unit { font: 600 1.3rem "IBM Plex Sans Condensed", sans-serif; color: var(--dim); }
+  .total .what { color: var(--dim); }
+  .bar { display: flex; height: 34px; border-radius: 9px; overflow: hidden; margin: 14px 0 10px; background: #0D131A; border: 1px solid var(--line); }
+  .bar div { height: 100%; transition: width .35s ease; min-width: 0; }
+  .legend { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; font-size: 1rem; }
+  .legend .k { display: flex; align-items: center; gap: 9px; color: #C9D5E2; }
+  .legend .k i { width: 14px; height: 14px; border-radius: 4px; flex: none; }
+  .legend .v { font: 600 1rem "IBM Plex Mono", monospace; text-align: right; }
+  .note { color: var(--dim); font-size: max(15px, .88rem); margin-top: 10px; }
+  .callout { margin-top: 12px; padding: 12px 14px; border-radius: 12px; border: 1px solid #3D2C66; background: rgba(182,140,255,.07); color: #DCCDFC; font-size: .95rem; }
+  .callout b { color: #fff; }
+
+  .gpus { display: grid; gap: 8px; }
+  .gpu { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 12px 14px; border-radius: 12px;
+    border: 1px solid var(--line); background: var(--panel2); cursor: pointer; text-align: left; color: var(--ink); font: inherit; width: 100%; }
+  .gpu:hover { border-color: #3A4C60; }
+  .gpu.pick { border-color: var(--kv); box-shadow: inset 0 0 0 1px var(--kv); }
+  .gpu .nm { font-weight: 700; font-size: 1.02rem; }
+  .gpu .nm small { color: var(--dim); font-weight: 500; font-size: max(15px, .82rem); margin-left: 6px; }
+  .gpu .ans { font: 700 1rem "IBM Plex Mono", monospace; text-align: right; white-space: nowrap; }
+  .gpu .ans.ok { color: var(--ok); } .gpu .ans.mid { color: var(--warn); } .gpu .ans.no { color: var(--bad); }
+  .gpu .meter { grid-column: 1 / -1; height: 8px; border-radius: 99px; background: #0D131A; overflow: hidden; }
+  .gpu .meter b { display: block; height: 100%; border-radius: 99px; }
+  .gpu .sub2 { grid-column: 1 / -1; color: var(--dim); font-size: max(15px, .82rem); }
+  .tag { display: inline-block; font: 700 max(14px, .7rem) "IBM Plex Mono", monospace; padding: 2px 7px; border-radius: 6px; margin-left: 6px; vertical-align: 2px; }
+  .tag.best { background: rgba(52,213,138,.15); color: var(--ok); border: 1px solid #1E5A3D; }
+  .tag.home { background: rgba(90,184,255,.12); color: var(--w); border: 1px solid #234B6E; }
+
+  .pickbox { margin-top: 14px; padding: 14px; border-radius: 12px; background: #0E151D; border: 1px solid var(--line); }
+  .pickbox h3 { font: 700 1.05rem "IBM Plex Sans Condensed", sans-serif; margin-bottom: 8px; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+  .kpi { padding: 10px 12px; border-radius: 10px; background: var(--panel2); border: 1px solid var(--line); }
+  .kpi .n { font: 700 1.35rem "IBM Plex Mono", monospace; }
+  .kpi .t { color: var(--dim); font-size: max(15px, .82rem); }
+
+  details { margin-top: 16px; }
+  summary { cursor: pointer; font-weight: 700; min-height: 44px; display: flex; align-items: center; }
+  .math { font: 500 max(15px, .82rem)/1.65 "IBM Plex Mono", monospace; color: #C8D4E2; background: #070B10; border: 1px solid var(--line); border-radius: 10px; padding: 14px; overflow-x: auto; white-space: pre; margin-top: 8px; }
+  .tools { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+  .btn { min-height: 46px; padding: 10px 16px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel2); color: var(--ink); font: 600 1rem "IBM Plex Sans", sans-serif; cursor: pointer; }
+  .btn:hover { border-color: var(--kv); }
+  .foot { color: var(--faint); font-size: max(15px, .82rem); margin-top: 22px; max-width: 80ch; }
+  .foot a { color: var(--dim); }
+  :focus-visible { outline: 3px solid #FFD36E; outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { .bar div { transition: none; } }
+  @media (max-width: 720px) { body { padding: 12px 12px 110px; } .card { padding: 15px; } }
+</style>
+</head>
+<body data-explain-bottom="16">
+<div class="wrap">
+  <header class="brand">
+    <a href="/">← AugieLab</a>
+    <h1>GPU Memory <span>Calculator</span></h1>
+    <p class="sub">Will this model fit? Pick a model, a precision, a context length and how many requests run at once. See where the memory goes, including the KV cache most calculators leave out, and which GPUs can hold it.</p>
+  </header>
+
+  <div class="grid">
+    <div>
+      <section class="card" aria-labelledby="h-model">
+        <h2 id="h-model">1 · Model</h2>
+        <label class="lbl" for="model">Pick a model</label>
+        <select id="model"></select>
+        <div class="facts" id="facts"></div>
+        <div class="custom" id="custom">
+          <div><label for="cP">Parameters (billions)</label><input type="number" id="cP" min="0.1" step="0.1" value="13"></div>
+          <div><label for="cL">Layers</label><input type="number" id="cL" min="1" step="1" value="40"></div>
+          <div><label for="cH">Query heads</label><input type="number" id="cH" min="1" step="1" value="40"></div>
+          <div><label for="cKV">KV heads</label><input type="number" id="cKV" min="1" step="1" value="8"></div>
+          <div><label for="cD">Head size</label><input type="number" id="cD" min="16" step="16" value="128"></div>
+          <div><label for="chid">Hidden size</label><input type="number" id="chid" min="64" step="64" value="5120"></div>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="h-set">
+        <h2 id="h-set">2 · How you'll run it</h2>
+        <span class="lbl" id="l-mode">Job</span>
+        <div class="seg" id="mode" role="group" aria-labelledby="l-mode">
+          <button type="button" data-v="infer">Serve it<small>inference</small></button>
+          <button type="button" data-v="lora">Fine-tune<small>LoRA / QLoRA</small></button>
+          <button type="button" data-v="full">Full training<small>all weights</small></button>
+        </div>
+        <span class="lbl" id="l-prec">Weights precision</span>
+        <div class="seg" id="prec" role="group" aria-labelledby="l-prec">
+          <button type="button" data-v="16">FP16 / BF16<small>2 bytes</small></button>
+          <button type="button" data-v="8">FP8<small>1 byte</small></button>
+          <button type="button" data-v="4">4-bit<small>≈0.53 byte</small></button>
+        </div>
+        <span class="lbl" id="l-kvp">KV cache precision</span>
+        <div class="seg" id="kvp" role="group" aria-labelledby="l-kvp">
+          <button type="button" data-v="2">FP16<small>2 bytes</small></button>
+          <button type="button" data-v="1">FP8<small>1 byte</small></button>
+        </div>
+        <label class="lbl" for="ctx">Context length (tokens per request)</label>
+        <div class="row"><input type="range" id="ctx" min="0" max="100" step="1"><output id="ctxOut" for="ctx"></output></div>
+        <div class="quick" id="ctxQuick"></div>
+        <div class="warn" id="ctxWarn"></div>
+        <label class="lbl" for="batch" id="batchLbl">Requests at once (batch)</label>
+        <div class="row"><input type="range" id="batch" min="0" max="100" step="1"><output id="batchOut" for="batch"></output></div>
+        <div class="quick" id="batchQuick"></div>
+      </section>
+    </div>
+
+    <div>
+      <section class="card" aria-labelledby="h-res" aria-live="polite">
+        <h2 id="h-res">3 · Memory needed</h2>
+        <div class="total"><span class="big" id="tot">0</span><span class="unit">GB</span><span class="what" id="totWhat"></span></div>
+        <div class="bar" id="bar" role="img" aria-label="Memory breakdown"></div>
+        <div class="legend" id="legend"></div>
+        <div class="callout" id="callout"></div>
+        <details>
+          <summary>Show the math</summary>
+          <div class="math" id="math"></div>
+        </details>
+        <div class="tools">
+          <button class="btn" type="button" id="share">Copy a link to this setup</button>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="h-gpu">
+        <h2 id="h-gpu">4 · Which GPUs can hold it?</h2>
+        <p class="note" style="margin:0 0 12px">GPUs in one server are linked by NVLink (up to 8), so the model is split across them (tensor parallel). Tap a GPU to see how far you can push it.</p>
+        <div class="gpus" id="gpus"></div>
+        <div class="pickbox" id="pickbox"></div>
+      </section>
+    </div>
+  </div>
+
+  <p class="foot">Estimates, not guarantees. 1 GB = 1,000,000,000 bytes. Each GPU keeps 10% free for the CUDA context, the serving engine and short-lived working memory (the same headroom vLLM leaves by default). Model shapes are from each model's published config file. Training numbers assume the Adam optimizer, mixed precision and gradient checkpointing, and leave out multi-node tricks like ZeRO/FSDP sharding across servers. Everything runs in your browser.</p>
+</div>
+
+<template id="explain">
+  <h2>What's happening here?</h2>
+  <p>To run an AI model, its numbers have to sit in the GPU's own memory. This page adds up what has to fit and checks it against real GPUs.</p>
+  <h3>Weights: the model itself</h3>
+  <p>A "70B" model has about 70 billion numbers. At 16-bit precision each takes 2 bytes, so 70 billion × 2 = about 140 GB, before it has read a single word. FP8 halves that; 4-bit quarters it, with a small loss in quality.</p>
+  <h3>KV cache: the model's short-term memory</h3>
+  <p>As the model reads your conversation, it saves two small lists of numbers (a "key" and a "value") for every word, in every layer, so it doesn't have to re-read everything for each new word. That's the KV cache. It grows with the length of the conversation and with how many people are using the GPU at once. With long conversations and many users, it can be bigger than the model itself. Most "will it fit" answers online forget it.</p>
+  <h3>Why newer models need less</h3>
+  <p>Modern models share one key/value set across several attention heads (called GQA), which shrinks the cache 4 to 16 times. DeepSeek goes further and compresses it (MLA). gpt-oss only remembers the last 128 words in half of its layers. The calculator uses each model's real design.</p>
+  <h3>Training needs much more</h3>
+  <p>Full training keeps the weights, their gradients and two running averages for the optimizer: about 16 bytes per parameter, 8 times the 16-bit model. LoRA freezes the model and trains a small add-on, so it needs barely more than serving.</p>
+  <h3>Which GPU?</h3>
+  <p>The list shows how many of each GPU you'd need in one server. If it needs more than 8, it has to span several servers, which is a different (and pricier) setup.</p>
+</template>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  // Model shapes from each model's published config.json (Hugging Face). P = total parameters (billions).
+  // attn: 'gqa' (K and V per KV head), 'mla' (DeepSeek: one compressed latent of kvLatent numbers per layer),
+  //       'swa' (gpt-oss: every other layer only keeps the last `win` tokens).
+  const MODELS = [
+    { id: 'llama8',   name: 'Llama 3.1 8B',          P: 8.03,  L: 32,  H: 32,  KV: 8,  D: 128, hid: 4096,  ctx: 131072, attn: 'gqa' },
+    { id: 'qwen32',   name: 'Qwen3 32B',             P: 32.8,  L: 64,  H: 64,  KV: 8,  D: 128, hid: 5120,  ctx: 40960,  attn: 'gqa' },
+    { id: 'llama70',  name: 'Llama 3.3 70B',         P: 70.6,  L: 80,  H: 64,  KV: 8,  D: 128, hid: 8192,  ctx: 131072, attn: 'gqa' },
+    { id: 'gptoss',   name: 'gpt-oss-120b (MoE)',    P: 116.8, act: 5.1, L: 36, H: 64, KV: 8, D: 64, hid: 2880, ctx: 131072, attn: 'swa', win: 128, swaLayers: 18 },
+    { id: 'qwen235',  name: 'Qwen3 235B-A22B (MoE)', P: 235,   act: 22,  L: 94,  H: 64,  KV: 4,  D: 128, hid: 4096,  ctx: 40960,  attn: 'gqa' },
+    { id: 'llama405', name: 'Llama 3.1 405B',        P: 405.9, L: 126, H: 128, KV: 8,  D: 128, hid: 16384, ctx: 131072, attn: 'gqa' },
+    { id: 'dsv3',     name: 'DeepSeek-V3 / R1 (MoE)', P: 671,  act: 37,  L: 61,  H: 128, KV: 128, D: 128, hid: 7168, ctx: 163840, attn: 'mla', kvLatent: 512 + 64, kDim: 192, vDim: 128 },
+    { id: 'custom',   name: 'Custom model…' },
+  ];
+  // Memory per GPU in GB as sold. Max GPUs that share one NVLink server.
+  const GPUS = [
+    { id: 'b300',  name: 'B300',          mem: 288, note: 'Blackwell Ultra' },
+    { id: 'b200',  name: 'B200',          mem: 180, note: 'Blackwell' },
+    { id: 'h200',  name: 'H200',          mem: 141, note: 'Hopper' },
+    { id: 'gh200', name: 'GH200',         mem: 96,  note: 'Grace Hopper', max: 1, why: 'one per Grace Hopper machine' },
+    { id: 'h100',  name: 'H100',          mem: 80,  note: 'Hopper' },
+    { id: 'a100',  name: 'A100 80 GB',    mem: 80,  note: 'Ampere' },
+    { id: 'a6000', name: 'RTX A6000',     mem: 48,  note: 'workstation', max: 4, why: 'usually up to 4 per machine' },
+    { id: 'a100s', name: 'A100 40 GB',    mem: 40,  note: 'Ampere' },
+    { id: 'r5090', name: 'RTX 5090',      mem: 32,  note: 'desktop', max: 1, home: true, why: 'my workstation has one' },
+    { id: 'a10',   name: 'A10',           mem: 24,  note: 'entry' },
+  ];
+  const RESERVE = 0.10;               // fraction of each GPU kept free
+  const BYTES_W = { 16: 2, 8: 1, 4: 4.25 / 8 };  // 4-bit: 4 bits + group scales ≈ 4.25 bits
+  const CTX_MIN = 512, CTX_MAX = 1048576, B_MAX = 256;
+  const ctxFromPos = p => Math.round(Math.exp(Math.log(CTX_MIN) + (Math.log(CTX_MAX) - Math.log(CTX_MIN)) * p / 100) / 256) * 256 || CTX_MIN;
+  const posFromCtx = c => Math.round(100 * (Math.log(c) - Math.log(CTX_MIN)) / (Math.log(CTX_MAX) - Math.log(CTX_MIN)));
+  const batchFromPos = p => Math.max(1, Math.round(Math.exp(Math.log(B_MAX) * p / 100)));
+  const posFromBatch = b => Math.round(100 * Math.log(b) / Math.log(B_MAX));
+  const fmtTok = n => n >= 1048576 ? (n / 1048576).toFixed(n % 1048576 ? 1 : 0) + 'M' : n >= 1024 ? Math.round(n / 1024) + 'K' : String(n);
+  const GB = b => b / 1e9;
+  const fmtGB = g => g >= 1000 ? (g / 1000).toFixed(2) + ' TB' : g >= 100 ? g.toFixed(0) + ' GB' : g >= 10 ? g.toFixed(1) + ' GB' : g.toFixed(2) + ' GB';
+  const fmtN = n => n.toLocaleString('en-US');
+
+  const S = { model: 'llama70', mode: 'infer', prec: '16', kvp: '2', ctx: 8192, batch: 1, gpu: 'h100',
+              custom: { P: 13, L: 40, H: 40, KV: 8, D: 128, hid: 5120 } };
+  // restore from link
+  try {
+    const q = new URLSearchParams(location.hash.slice(1));
+    if (MODELS.some(m => m.id === q.get('m'))) S.model = q.get('m');
+    if (['infer', 'lora', 'full'].includes(q.get('job'))) S.mode = q.get('job');
+    if (['16', '8', '4'].includes(q.get('w'))) S.prec = q.get('w');
+    if (['2', '1'].includes(q.get('kv'))) S.kvp = q.get('kv');
+    const c = +q.get('ctx'); if (c >= CTX_MIN && c <= CTX_MAX) S.ctx = Math.round(c);
+    const b = +q.get('b'); if (b >= 1 && b <= B_MAX) S.batch = Math.round(b);
+    if (GPUS.some(g => g.id === q.get('gpu'))) S.gpu = q.get('gpu');
+    const cu = (q.get('c') || '').split(',').map(Number);
+    if (cu.length === 6 && cu.every(v => isFinite(v) && v > 0)) Object.assign(S.custom, { P: cu[0], L: cu[1], H: cu[2], KV: cu[3], D: cu[4], hid: cu[5] });
+  } catch (e) {}
+
+  const model = () => {
+    const m = MODELS.find(x => x.id === S.model);
+    if (m.id !== 'custom') return m;
+    const c = S.custom;
+    return { id: 'custom', name: 'Custom model', P: c.P, L: Math.round(c.L), H: Math.round(c.H), KV: Math.round(Math.min(c.KV, c.H)), D: Math.round(c.D), hid: Math.round(c.hid), ctx: 0, attn: 'gqa' };
+  };
+
+  // ---------- the math ----------
+  // KV cache bytes for one request of `ctx` tokens
+  function kvBytes(m, ctx, kvB) {
+    if (m.attn === 'mla') return m.L * m.kvLatent * ctx * kvB;
+    if (m.attn === 'swa') {
+      const full = m.L - m.swaLayers;
+      return 2 * m.KV * m.D * kvB * (full * ctx + m.swaLayers * Math.min(ctx, m.win));
+    }
+    return 2 * m.L * m.KV * m.D * ctx * kvB;
+  }
+  // what the cache would be without the sharing/compression trick (every query head keeps its own K and V)
+  function kvBytesNaive(m, ctx, kvB) {
+    if (m.attn === 'mla') return m.L * m.H * (m.kDim + m.vDim) * ctx * kvB;
+    return 2 * m.L * m.H * m.D * ctx * kvB;
+  }
+  function calc(st = S, mOverride) {
+    const m = mOverride || model();
+    const P = m.P * 1e9, ctx = st.ctx, b = st.batch, kvB = +st.kvp;
+    const r = { m, parts: [] };
+    if (st.mode === 'infer') {
+      const bw = BYTES_W[st.prec];
+      r.weights = P * bw;
+      r.kv = kvBytes(m, ctx, kvB) * b;
+      r.act = 0;
+      r.extra = 0;
+      r.bw = bw;
+    } else {
+      // training: activations kept per layer with gradient checkpointing (one hidden-size vector per token per layer, 2 bytes),
+      // plus one layer being recomputed at a time (~34 bytes per token per hidden unit, Korthikanti et al. 2022, with flash attention).
+      const tok = ctx * b;
+      r.act = tok * m.hid * (2 * m.L + 34);
+      r.kv = 0;
+      if (st.mode === 'full') {
+        r.weights = P * 2;            // BF16 weights
+        r.extra = P * 14;             // BF16 gradients (2) + FP32 master weights (4) + Adam m and v (4 + 4)
+        r.bw = 2;
+      } else {
+        const bw = BYTES_W[st.prec];
+        r.weights = P * bw;           // frozen base model (4-bit = QLoRA)
+        r.extra = P * 0.003 * 16;     // adapters ≈ 0.3% of the model, trained in full mixed precision (16 bytes each)
+        r.bw = bw;
+      }
+    }
+    r.total = r.weights + r.kv + r.act + r.extra;
+    return r;
+  }
+  function gpusNeeded(total, g) {
+    const usable = g.mem * 1e9 * (1 - RESERVE);
+    const raw = Math.ceil(total / usable);
+    const max = g.max || 8;
+    for (const n of [1, 2, 4, 8]) if (n >= raw && n <= max) return { n, usable, util: total / (n * g.mem * 1e9) };
+    return { n: 0, usable, raw, util: total / (max * g.mem * 1e9), max };
+  }
+  // how far can a given GPU setup go? (inference)
+  function headroom(g, n) {
+    const m = model();
+    const usable = n * g.mem * 1e9 * (1 - RESERVE);
+    const w = calc().weights;
+    const free = usable - w;
+    if (free <= 0) return { free };
+    const kvB = +S.kvp;
+    // max requests at the chosen context
+    const per = kvBytes(m, S.ctx, kvB);
+    const maxBatch = Math.floor(free / per);
+    // max context for the chosen batch (search: kv grows monotonically with ctx)
+    let lo = 0, hi = 4194304;
+    while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (kvBytes(m, mid, kvB) * S.batch <= free) lo = mid; else hi = mid; }
+    const tokens = Math.floor(free / kvBytes(m, 1, kvB));   // total tokens cached across all users (exact for gqa/mla)
+    return { free, maxBatch, maxCtx: lo, tokens };
+  }
+
+  // ---------- UI ----------
+  const sel = $('model');
+  MODELS.forEach(m => { const o = document.createElement('option'); o.value = m.id; o.textContent = m.name; sel.appendChild(o); });
+  [['ctxQuick', [4096, 8192, 32768, 131072, 1048576], 'ctx', fmtTok], ['batchQuick', [1, 8, 32, 64, 256], 'batch', String]].forEach(([id, vals, key, f]) => {
+    const box = $(id);
+    vals.forEach(v => { const bt = document.createElement('button'); bt.type = 'button'; bt.textContent = f(v); bt.dataset.v = v;
+      bt.onclick = () => { S[key] = v; sync(); render(); }; box.appendChild(bt); });
+  });
+  function segs() {
+    for (const [id, key] of [['mode', 'mode'], ['prec', 'prec'], ['kvp', 'kvp']]) {
+      $(id).querySelectorAll('button').forEach(bt => {
+        bt.setAttribute('aria-pressed', bt.dataset.v === S[key]);
+        bt.onclick = () => { S[key] = bt.dataset.v; sync(); render(); };
+      });
+    }
+  }
+  function sync() {
+    sel.value = S.model;
+    $('custom').classList.toggle('show', S.model === 'custom');
+    for (const k of ['P', 'L', 'H', 'KV', 'D', 'hid']) $('c' + k).value = S.custom[k];
+    $('ctx').value = posFromCtx(S.ctx); $('batch').value = posFromBatch(S.batch);
+    $('ctxOut').textContent = fmtTok(S.ctx); $('batchOut').textContent = S.batch;
+    $('ctxQuick').querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.v === S.ctx));
+    $('batchQuick').querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.v === S.batch));
+    $('batchLbl').textContent = S.mode === 'infer' ? 'Requests at once (batch)' : 'Training batch (sequences per step)';
+    // KV precision only matters when serving
+    $('kvp').querySelectorAll('button').forEach(b => b.disabled = S.mode !== 'infer');
+    $('kvp').style.opacity = S.mode === 'infer' ? 1 : .45;
+    $('prec').querySelectorAll('button').forEach(b => b.disabled = S.mode === 'full');
+    $('prec').style.opacity = S.mode === 'full' ? .45 : 1;
+    segs();
+  }
+  sel.onchange = () => { S.model = sel.value; const m = model(); if (m.ctx && S.ctx > m.ctx) S.ctx = Math.min(S.ctx, m.ctx); sync(); render(); track(); };
+  for (const k of ['P', 'L', 'H', 'KV', 'D', 'hid']) $('c' + k).addEventListener('input', e => { const v = parseFloat(e.target.value); if (v > 0) { S.custom[k] = v; render(); } });
+  $('ctx').addEventListener('input', e => { S.ctx = ctxFromPos(+e.target.value); $('ctxOut').textContent = fmtTok(S.ctx); render(); });
+  $('batch').addEventListener('input', e => { S.batch = batchFromPos(+e.target.value); $('batchOut').textContent = S.batch; render(); });
+  $('ctx').addEventListener('change', sync); $('batch').addEventListener('change', sync);
+
+  function facts(m) {
+    const f = [];
+    f.push(`${m.P >= 100 ? m.P.toFixed(0) : m.P} B params`);
+    if (m.act) f.push(`${m.act} B active per word (MoE)`);
+    f.push(`${m.L} layers`);
+    if (m.attn === 'mla') f.push(`MLA: ${m.kvLatent} numbers/layer`);
+    else f.push(`${m.H} heads · ${m.KV} KV heads${m.KV < m.H ? ' (GQA)' : ''}`);
+    if (m.attn === 'swa') f.push(`half the layers see last ${m.win} tokens`);
+    if (m.ctx) f.push(`max ${fmtTok(m.ctx)} context`);
+    $('facts').innerHTML = f.map((t, i) => `<span class="chip${(i === 1 && m.act) || /GQA|MLA|last/.test(t) ? ' hl' : ''}">${t}</span>`).join('');
+  }
+
+  function render() {
+    const m = model(), r = calc();
+    facts(m);
+    const w = $('ctxWarn');
+    if (m.ctx && S.ctx > m.ctx) { w.textContent = `${m.name} is built for up to ${fmtTok(m.ctx)} tokens. Longer contexts need a model that supports them (the math still shows what the memory would be).`; w.classList.add('show'); }
+    else w.classList.remove('show');
+
+    const parts = [
+      { k: S.mode === 'infer' ? `Weights (${{ 16: 'FP16', 8: 'FP8', 4: '4-bit' }[S.prec]})` : S.mode === 'full' ? 'Weights (BF16)' : `Frozen model (${{ 16: 'FP16', 8: 'FP8', 4: '4-bit, QLoRA' }[S.prec]})`, v: r.weights, c: 'var(--w)' },
+    ];
+    if (S.mode === 'infer') parts.push({ k: `KV cache (${fmtTok(S.ctx)} × ${S.batch})`, v: r.kv, c: 'var(--kv)' });
+    if (S.mode === 'full') parts.push({ k: 'Gradients + Adam optimizer', v: r.extra, c: '#FF7A9C' });
+    if (S.mode === 'lora') parts.push({ k: 'LoRA adapters + their optimizer', v: r.extra, c: '#FF7A9C' });
+    if (S.mode !== 'infer') parts.push({ k: 'Activations (checkpointed)', v: r.act, c: 'var(--act)' });
+    const reserve = r.total / (1 - RESERVE) * RESERVE;
+    const all = r.total + reserve;
+    $('tot').textContent = GB(r.total) >= 1000 ? (GB(r.total) / 1000).toFixed(2) : GB(r.total) >= 100 ? GB(r.total).toFixed(0) : GB(r.total).toFixed(1);
+    $('tot').nextElementSibling.textContent = GB(r.total) >= 1000 ? 'TB' : 'GB';
+    $('totWhat').textContent = `+ ${fmtGB(GB(reserve))} headroom = ${fmtGB(GB(all))} of GPU memory`;
+    $('bar').innerHTML = parts.map(p => `<div style="width:${(100 * p.v / all).toFixed(2)}%;background:${p.c}" title="${p.k}"></div>`).join('') +
+      `<div style="width:${(100 * reserve / all).toFixed(2)}%;background:repeating-linear-gradient(45deg,#2A3646 0 6px,#1C2633 6px 12px)" title="Headroom"></div>`;
+    $('bar').setAttribute('aria-label', parts.map(p => `${p.k} ${fmtGB(GB(p.v))}`).join(', ') + `, headroom ${fmtGB(GB(reserve))}`);
+    $('legend').innerHTML = parts.map(p => `<span class="k"><i style="background:${p.c}"></i>${p.k}</span><span class="v">${fmtGB(GB(p.v))}</span>`).join('') +
+      `<span class="k"><i style="background:repeating-linear-gradient(45deg,#2A3646 0 3px,#1C2633 3px 6px)"></i>Headroom (10%)</span><span class="v">${fmtGB(GB(reserve))}</span>`;
+
+    // the "aha" line
+    let co = '';
+    if (S.mode === 'infer') {
+      const naive = kvBytesNaive(m, S.ctx, +S.kvp) * S.batch;
+      const ratio = r.kv / r.weights;
+      if (m.attn === 'gqa' && m.KV < m.H) co = `<b>Sharing saves a lot:</b> ${m.name} shares each key/value set across ${m.H / m.KV} heads (GQA). Without that, this KV cache would be <b>${fmtGB(GB(naive))}</b> instead of ${fmtGB(GB(r.kv))}.`;
+      else if (m.attn === 'mla') co = `<b>Compression saves a lot:</b> DeepSeek squeezes each layer's keys and values into ${m.kvLatent} numbers per token (MLA). Plain attention would need <b>${fmtGB(GB(naive))}</b> here instead of ${fmtGB(GB(r.kv))}.`;
+      else if (m.attn === 'swa') co = `<b>Short memory saves a lot:</b> half of gpt-oss's layers only remember the last ${m.win} tokens. Remembering everything in every layer would take <b>${fmtGB(GB(2 * m.L * m.KV * m.D * S.ctx * +S.kvp * S.batch))}</b> instead of ${fmtGB(GB(r.kv))}.`;
+      if (ratio >= 1) co = `<b>The KV cache is bigger than the model.</b> At ${fmtTok(S.ctx)} tokens × ${S.batch} requests it takes ${fmtGB(GB(r.kv))}, ${ratio.toFixed(1)}× the weights. This is why "it fits" answers that leave it out go wrong. ` + co.replace(/^<b>[^<]*<\/b> /, '');
+      if (m.act) co += ` MoE note: only ${m.act} B parameters work on each word, but all ${m.P} B must sit in memory.`;
+    } else if (S.mode === 'full') {
+      co = `<b>Full training needs 8× the model before any data goes in.</b> Each parameter carries its BF16 weight, a gradient, an FP32 master copy and Adam's two running averages: 16 bytes instead of 2. Big runs spread this over many servers (ZeRO/FSDP).`;
+      if (r.act > r.weights + r.extra) co += ` <b>Here the activations are the biggest part</b> (${fmtTok(S.ctx)} tokens × ${S.batch} sequences). Shorter sequences or a smaller batch bring them down.`;
+    } else {
+      co = `<b>LoRA is cheap:</b> the model is frozen and only a small add-on (about 0.3% of the size) is trained.${S.prec === '4' ? ' With a 4-bit base this is QLoRA, the usual way to fine-tune big models on one GPU.' : ''}`;
+    }
+    $('callout').innerHTML = co;
+
+    // math
+    const kvB = +S.kvp, L = [];
+    if (S.mode === 'infer') {
+      L.push(`weights  = ${fmtN(+(m.P * 1e9).toFixed(0))} params × ${r.bw === 4.25 / 8 ? '4.25 bits (4-bit + scales) ÷ 8' : r.bw + ' bytes'}`);
+      L.push(`         = ${fmtGB(GB(r.weights))}`);
+      if (m.attn === 'mla') L.push(`KV/token = ${m.L} layers × ${m.kvLatent} latent × ${kvB} B = ${fmtN(kvBytes(m, 1, kvB))} bytes`);
+      else if (m.attn === 'swa') L.push(`KV       = 2 (K,V) × ${m.KV} KV heads × ${m.D} dims × ${kvB} B`, `           × (${m.L - m.swaLayers} full layers × ${fmtN(S.ctx)} tokens`, `            + ${m.swaLayers} sliding layers × ${fmtN(Math.min(S.ctx, m.win))} tokens) per request`);
+      else L.push(`KV/token = 2 (K,V) × ${m.L} layers × ${m.KV} KV heads × ${m.D} dims × ${kvB} B`, `         = ${fmtN(kvBytes(m, 1, kvB))} bytes  (${(kvBytes(m, 1, kvB) / 1048576).toFixed(3)} MiB)`);
+      if (m.attn !== 'swa') L.push(`KV       = ${fmtN(kvBytes(m, 1, kvB))} B × ${fmtN(S.ctx)} tokens × ${S.batch} requests`);
+      L.push(`         = ${fmtGB(GB(r.kv))}`);
+    } else {
+      L.push(`weights     = ${fmtN(+(m.P * 1e9).toFixed(0))} params × ${r.bw === 4.25 / 8 ? '0.53' : r.bw} B = ${fmtGB(GB(r.weights))}`);
+      if (S.mode === 'full') L.push(`grads+Adam  = params × 14 B (2 grad + 4 master + 4 m + 4 v) = ${fmtGB(GB(r.extra))}`);
+      else L.push(`LoRA        = 0.3% of params × 16 B = ${fmtGB(GB(r.extra))}`);
+      L.push(`activations = ${fmtN(S.ctx)} tokens × ${S.batch} seqs × ${m.hid} hidden × (2 B × ${m.L} layers + 34 B)`, `            = ${fmtGB(GB(r.act))}`);
+    }
+    L.push(`total    = ${fmtGB(GB(r.total))}   (+10% headroom per GPU)`);
+    $('math').textContent = L.join('\n');
+
+    // GPUs
+    const rows = GPUS.map(g => {
+      const need = gpusNeeded(r.total, g);
+      const ok = need.n > 0;
+      const util = Math.min(1, need.util);
+      let ans, cls;
+      if (ok) { ans = need.n === 1 ? '1× fits ✓' : `${need.n}× needed`; cls = need.n === 1 ? 'ok' : 'mid'; }
+      else { ans = (g.max || 8) === 1 ? "won't fit" : `> ${g.max || 8}× · multi-server`; cls = 'no'; }
+      const sub = ok ? `${need.n} × ${g.mem} GB = ${need.n * g.mem} GB · ${Math.round(util * 100)}% used`
+                     : `needs about ${Math.ceil(r.total / (g.mem * 1e9 * (1 - RESERVE)))} of them${g.why ? ` (${g.why})` : (g.max || 8) === 8 ? ' (more than one 8-GPU server)' : ''}`;
+      return { g, ok, n: need.n, ans, cls, util, sub };
+    });
+    // "cheapest fit" = fewest total GB of GPU among those that fit
+    const fits = rows.filter(x => x.ok).sort((a, b) => a.n * a.g.mem - b.n * b.g.mem);
+    const smallest = fits[0] && fits[0].g.id;
+    $('gpus').innerHTML = rows.map(x => `<button type="button" class="gpu${x.g.id === S.gpu ? ' pick' : ''}" data-g="${x.g.id}" aria-pressed="${x.g.id === S.gpu}">
+        <span class="nm">${x.g.name}<small>${x.g.mem} GB · ${x.g.note}</small>${x.g.id === smallest ? '<span class="tag best">least memory</span>' : ''}${x.g.home ? '<span class="tag home">home lab</span>' : ''}</span>
+        <span class="ans ${x.cls}">${x.ans}</span>
+        <span class="meter"><b style="width:${(x.util * 100).toFixed(1)}%;background:${x.cls === 'ok' ? 'var(--ok)' : x.cls === 'mid' ? 'var(--warn)' : 'var(--bad)'}"></b></span>
+        <span class="sub2">${x.sub}</span></button>`).join('');
+    $('gpus').querySelectorAll('.gpu').forEach(bt => bt.onclick = () => { S.gpu = bt.dataset.g; render(); });
+
+    // pick box
+    const g = GPUS.find(x => x.id === S.gpu), pr = rows.find(x => x.g.id === S.gpu);
+    const n = pr.ok ? pr.n : (g.max || 8);
+    let html = `<h3>${pr.ok ? `${n}× ${g.name}` : `${n}× ${g.name} (the most in one machine)`}: ${fmtN(n * g.mem)} GB</h3>`;
+    if (S.mode === 'infer') {
+      const h = headroom(g, n);
+      if (h.free <= 0) html += `<p class="note" style="margin:0">The weights alone (${fmtGB(GB(calc().weights))}) don't fit in ${fmtN(n * g.mem)} GB with headroom. Try FP8 or 4-bit, or a bigger GPU.</p>`;
+      else html += `<div class="kpis">
+          <div class="kpi"><div class="n">${fmtN(h.maxBatch)}</div><div class="t">requests at once at ${fmtTok(S.ctx)} tokens</div></div>
+          <div class="kpi"><div class="n">${h.maxCtx >= 4194303 ? '4M+' : fmtTok(h.maxCtx)}</div><div class="t">longest context with ${S.batch} request${S.batch > 1 ? 's' : ''}</div></div>
+          <div class="kpi"><div class="n">${fmtGB(GB(h.free))}</div><div class="t">left for the KV cache after weights</div></div>
+        </div>${m.attn === 'swa' ? '' : `<p class="note">That's room for about ${fmtN(h.tokens)} tokens of conversation in total, shared by everyone using it.</p>`}`;
+    } else {
+      html += `<p class="note" style="margin:0">${pr.ok ? `Uses about ${Math.round(pr.util * 100)}% of the memory.` : `Needs about ${Math.ceil(r.total / (g.mem * 1e9 * (1 - RESERVE)))} of these: a multi-server job.`} For training, shorter sequences or a smaller batch shrink the activations; the weights and optimizer don't change.</p>`;
+    }
+    $('pickbox').innerHTML = html;
+    schedSave();
+  }
+
+  // link + tracking
+  function hash() {
+    const q = new URLSearchParams({ m: S.model, job: S.mode, w: S.prec, kv: S.kvp, ctx: S.ctx, b: S.batch, gpu: S.gpu });
+    if (S.model === 'custom') q.set('c', ['P', 'L', 'H', 'KV', 'D', 'hid'].map(k => S.custom[k]).join(','));
+    return q.toString();
+  }
+  let st; function schedSave() { clearTimeout(st); st = setTimeout(() => { try { history.replaceState(null, '', '#' + hash()); } catch (e) {} }, 300); }
+  $('share').onclick = () => {
+    const url = location.origin + location.pathname + '#' + hash(), bt = $('share');
+    const done = () => { bt.textContent = 'Link copied ✓'; setTimeout(() => bt.textContent = 'Copy a link to this setup', 1500); };
+    try { navigator.clipboard.writeText(url).then(done, () => prompt('Copy this link:', url)); } catch (e) { prompt('Copy this link:', url); }
+    if (window.labTrack) labTrack('share', 1);
+  };
+  let tracked = 0; function track() { if (window.labTrack && tracked < 20) { tracked++; labTrack('calc', 1); } }
+  ['ctx', 'batch'].forEach(id => $(id).addEventListener('change', track));
+  document.querySelectorAll('.seg button, .quick button').forEach(b => b.addEventListener('click', track));
+
+  sync(); render();
+  window.__gm = { calc, kvBytes, MODELS, GPUS, S, gpusNeeded, headroom, render, sync };
+})();
+</script>
+<script src="/lab/explain.js" defer></script>
+<script src="/lab/track.js" defer></script>
+</body>
+</html>
