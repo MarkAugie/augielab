@@ -379,6 +379,12 @@
       <span class="desc">Will this model fit? Weights, KV cache and training memory for real models (Llama, Qwen, DeepSeek, gpt-oss), and how many B300, B200, H200 or H100 GPUs it takes.</span>
       <span class="state">Live</span>
     </a>
+    <a class="unit live" href="/broken/">
+      <span class="led" aria-hidden="true"></span>
+      <span class="tape">Broken Node Lab</span>
+      <span class="desc">Triage practice for new GPU-cloud techs: find the log line that matters, sort a ticket queue, then fix a broken H100 node in a fake terminal. Scored, with a senior tech's notes.</span>
+      <span class="state">Live</span>
+    </a>
 
     <div class="blank" role="heading" aria-level="2">Quantum experiments</div>
 
@@ -689,6 +695,9 @@
     { s: 0, href: '/gpumem/', name: 'GPU memory calculator', tags: ['GPU clusters'],
       why: 'Will this AI model fit on that GPU?',
       text: 'Pick a model like Llama 70B or DeepSeek, how precisely to store it, how long the conversations are and how many people use it at once. It adds up the model itself, the KV cache (the model\'s short-term memory, which most calculators forget) and the headroom, then shows which GPUs can hold it and how many you\'d need. It also covers fine-tuning and full training, and uses each model\'s real design.' },
+    { s: 0, href: '/broken/', name: 'Broken Node Lab', tags: ['GPU clusters'],
+      why: 'Hands-on practice for a GPU-cloud support shift.',
+      text: 'Three short games in the order of a real shift. Find the Line: tap the one log line that explains the problem, and learn which scary-looking lines are just noise. Ticket Rush: sort vague customer tickets into customer, software or hardware, and fix or escalate. Broken Node: a pretend terminal on a broken 8-GPU H100 server; run nvidia-smi, dmesg, ipmitool and more, find the cause and make the call. A senior tech explains every case. Built from public NVIDIA documentation; the servers and customers are made up.' },
     // ---------- Quantum ----------
     { s: 1, href: '/inside/', name: 'Inside the lab', tags: ['Quantum', 'Physics'],
       why: 'A real quantum random number generator, live, in a home lab near Portland, Oregon.',

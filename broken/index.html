@@ -1,0 +1,1132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Broken Node Lab · AugieLab</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="description" content="Practice GPU-cloud support triage: spot the log line that matters, sort a queue of customer tickets, then work a broken H100 node in a fake terminal. Scored, with a senior tech's explanation.">
+<meta property="og:title" content="Broken Node Lab">
+<meta property="og:description" content="Find the line, work the ticket queue, fix the broken node. Hands-on GPU triage practice for new support techs.">
+<meta property="og:url" content="https://augielab.dev/broken/">
+<meta name="theme-color" content="#0A0E13">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+  :root { --bg: #0A0E13; --panel: #111821; --panel2: #16202B; --line: #24313F; --ink: #E8EEF5; --dim: #9AABBE; --faint: #6C7C8E;
+    --ok: #34D58A; --warn: #FFB224; --bad: #FF5263; --c1: #5AB8FF; --c2: #FFB224; --c3: #34D58A; --acc: #5AB8FF; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { background: var(--bg); font-size: 18px; -webkit-text-size-adjust: 100%; }
+  body { color: var(--ink); font-family: "IBM Plex Sans", system-ui, sans-serif; line-height: 1.5; min-height: 100vh; padding: 14px 14px 110px; }
+  .wrap { max-width: 1100px; margin: 0 auto; }
+  .brand a.home { color: var(--dim); text-decoration: none; font-size: 1.05rem; font-weight: 600; display: inline-block; padding: 6px 0; min-height: 44px; }
+  .brand h1 { font: 700 clamp(1.9rem, 5vw, 2.6rem)/1.1 "IBM Plex Sans Condensed", sans-serif; margin-top: 4px; }
+  .brand h1 span { color: var(--bad); }
+  .brand .sub { color: var(--dim); max-width: 64ch; margin-top: 6px; }
+  h2 { font: 700 1.5rem/1.2 "IBM Plex Sans Condensed", sans-serif; }
+  [hidden] { display: none !important; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 18px; }
+  .stack > * + * { margin-top: 14px; }
+  .btn { min-height: 52px; padding: 12px 20px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel2); color: var(--ink);
+    font: 600 1.05rem "IBM Plex Sans", sans-serif; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+  .btn:hover { border-color: var(--acc); }
+  .btn.big { min-height: 64px; font-size: 1.25rem; padding: 14px 28px; width: 100%; background: var(--acc); color: #071018; border-color: transparent; }
+  .btn.big:hover { filter: brightness(1.1); }
+  .btn.ghost { background: transparent; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .muted { color: var(--dim); }
+  .small { font-size: max(15px, .85rem); }
+  :focus-visible { outline: 3px solid #FFD36E; outline-offset: 2px; }
+  code, .mono { font-family: "IBM Plex Mono", monospace; }
+
+  /* Home */
+  .modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 18px; }
+  @media (max-width: 900px) { .modes { grid-template-columns: minmax(0, 1fr); } }
+  .mode { display: flex; flex-direction: column; gap: 12px; border-top: 5px solid var(--m); }
+  .mode .num { font: 700 1rem "IBM Plex Mono", monospace; color: var(--m); letter-spacing: .06em; text-transform: uppercase; }
+  .mode h2 { font-size: 1.7rem; }
+  .mode p { color: #C9D5E2; flex: 1; }
+  .mode .best { color: var(--dim); font-size: max(15px, .85rem); }
+  .mode .btn.big { background: var(--m); }
+  .settings { margin-top: 18px; display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; }
+  .toggle { display: inline-flex; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .toggle button { min-height: 50px; padding: 8px 18px; background: var(--panel2); color: var(--dim); border: 0; font: 600 1rem "IBM Plex Sans", sans-serif; cursor: pointer; }
+  .toggle button[aria-pressed=true] { background: #1E2F45; color: #fff; box-shadow: inset 0 0 0 2px var(--c1); }
+  .walk { margin-top: 18px; }
+  .walk ol { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin-top: 10px; }
+  .walk li { font: 600 1rem "IBM Plex Mono", monospace; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel2); }
+  .walk li::after { content: " →"; color: var(--faint); }
+  .walk li:last-child::after { content: ""; }
+  .foot { color: var(--faint); font-size: max(15px, .85rem); margin-top: 22px; max-width: 80ch; }
+  .foot a { color: var(--dim); }
+
+  /* Shared game bits */
+  .bar { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; justify-content: space-between; }
+  .stat { font: 600 1.05rem "IBM Plex Mono", monospace; }
+  .stat b { color: #fff; font-size: 1.2rem; }
+  .clock { height: 10px; border-radius: 6px; background: #0D131A; border: 1px solid var(--line); overflow: hidden; margin-top: 10px; }
+  .clock div { height: 100%; background: var(--acc); width: 100%; transition: width .25s linear; }
+  .clock.low div { background: var(--bad); }
+  .q { font: 600 1.3rem/1.35 "IBM Plex Sans", sans-serif; }
+  .srcl { display: inline-block; font: 600 max(15px, .85rem) "IBM Plex Mono", monospace; color: var(--acc); border: 1px solid var(--line); border-radius: 8px; padding: 3px 9px; margin-bottom: 8px; }
+  .fb { border-radius: 14px; padding: 16px; border: 1px solid; }
+  .fb.good { border-color: #1F6B47; background: rgba(52,213,138,.08); }
+  .fb.bad { border-color: #7A2A33; background: rgba(255,82,99,.08); }
+  .fb.part { border-color: #6B4A12; background: rgba(255,178,36,.08); }
+  .fb h3 { font: 700 1.3rem "IBM Plex Sans Condensed", sans-serif; margin-bottom: 6px; }
+  .fb p + p { margin-top: 8px; }
+  .fb .lbl { font-weight: 700; color: #FFD36E; }
+  .tag { display: inline-block; font: 600 max(15px, .8rem) "IBM Plex Mono", monospace; padding: 2px 8px; border-radius: 6px; background: rgba(255,255,255,.06); border: 1px solid var(--line); color: #C8D4E2; }
+
+  /* Find the Line */
+  .log { border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: #070A0E; }
+  .ll { display: block; width: 100%; text-align: left; font: 500 16px/1.45 "IBM Plex Mono", monospace; color: #C8D4E2; background: transparent;
+    border: 0; border-bottom: 1px solid #141C25; padding: 10px 12px; cursor: pointer; white-space: pre-wrap; word-break: break-word; min-height: 48px; }
+  .ll:last-child { border-bottom: 0; }
+  .ll:hover:not(:disabled) { background: #0F1822; color: #fff; }
+  .ll .ts { color: var(--faint); }
+  .ll:disabled { cursor: default; }
+  .ll.right { background: rgba(52,213,138,.16); color: #fff; box-shadow: inset 5px 0 0 var(--ok); }
+  .ll.wrong { background: rgba(255,82,99,.16); color: #fff; box-shadow: inset 5px 0 0 var(--bad); }
+  .ll.decoy { box-shadow: inset 5px 0 0 var(--warn); }
+
+  /* Ticket Rush */
+  .rushgrid { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 16px; align-items: start; }
+  @media (max-width: 860px) { .rushgrid { grid-template-columns: minmax(0, 1fr); } }
+  .queue { display: flex; flex-direction: column; gap: 8px; }
+  @media (max-width: 860px) { .queue { flex-direction: row; overflow-x: auto; padding-bottom: 4px; } .queue .qi { min-width: 220px; } }
+  .qi { text-align: left; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel2); color: var(--ink); cursor: pointer; font: inherit; min-height: 56px; }
+  .qi.sel { border-color: var(--c2); box-shadow: inset 0 0 0 1px var(--c2); }
+  .qi .s { font-weight: 600; display: block; }
+  .qi .a { font: 500 max(15px, .82rem) "IBM Plex Mono", monospace; color: var(--dim); }
+  .qi .a.late { color: var(--bad); }
+  .qempty { color: var(--dim); padding: 10px; }
+  .tk .from { color: var(--dim); font-weight: 600; }
+  .tk .subj { font: 700 1.45rem/1.25 "IBM Plex Sans Condensed", sans-serif; margin: 4px 0 10px; }
+  .tk .body { font-size: 1.1rem; color: #E1E8F0; }
+  .tk mark { background: rgba(255,211,110,.22); color: #fff; border-radius: 4px; padding: 0 3px; }
+  .choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .choices.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  @media (max-width: 560px) { .choices { grid-template-columns: minmax(0, 1fr); } .choices.two { grid-template-columns: minmax(0, 1fr); } }
+  .choice { min-height: 64px; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel2); color: var(--ink); cursor: pointer;
+    font: 700 1.15rem "IBM Plex Sans", sans-serif; text-align: left; }
+  .choice small { display: block; font: 500 max(15px, .8rem) "IBM Plex Sans", sans-serif; color: var(--dim); margin-top: 2px; }
+  .choice:hover:not(:disabled) { border-color: var(--acc); }
+  .choice[aria-pressed=true] { border-color: var(--acc); background: #1E2F45; box-shadow: inset 0 0 0 1px var(--acc); }
+  .choice:disabled { opacity: .55; cursor: default; }
+  .choice.right { opacity: 1; border-color: var(--ok); box-shadow: inset 0 0 0 2px var(--ok); }
+  .choice.wrong { opacity: 1; border-color: var(--bad); box-shadow: inset 0 0 0 2px var(--bad); }
+  .steplbl { font-weight: 700; color: var(--dim); text-transform: uppercase; letter-spacing: .05em; font-size: max(15px, .8rem); margin-bottom: 8px; }
+  .legend3 { display: grid; gap: 10px; }
+  .legend3 div b { color: #fff; }
+  table.res { width: 100%; border-collapse: collapse; font-size: 1rem; }
+  table.res td, table.res th { padding: 10px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+  table.res th { color: var(--dim); font-size: max(15px, .8rem); text-transform: uppercase; letter-spacing: .05em; }
+  .ok { color: var(--ok); } .no { color: var(--bad); } .pt { color: var(--warn); }
+
+  /* Broken Node */
+  .nodegrid { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 16px; align-items: start; }
+  @media (max-width: 960px) { .nodegrid { grid-template-columns: minmax(0, 1fr); } }
+  .grp { margin-top: 12px; }
+  .grp .gl { font: 600 max(15px, .8rem) "IBM Plex Mono", monospace; color: var(--faint); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 6px; }
+  .cmd { display: block; width: 100%; text-align: left; min-height: 50px; padding: 10px 12px; margin-bottom: 6px; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--panel2); color: #D8F5E6; font: 600 max(15px, .85rem) "IBM Plex Mono", monospace; cursor: pointer; word-break: break-word; }
+  .cmd:hover { border-color: var(--c3); }
+  .cmd.ran { border-color: #1F6B47; }
+  .cmd.ran::after { content: " ✓"; color: var(--ok); }
+  .term { background: #05080B; border: 1px solid #1B2733; border-radius: 14px; overflow: hidden; }
+  .term .tb { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 12px; background: #0D141C; border-bottom: 1px solid #1B2733; font: 600 max(15px, .82rem) "IBM Plex Mono", monospace; color: var(--dim); }
+  .term .tb button { min-height: 40px; padding: 4px 12px; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: var(--dim); font: 600 max(15px, .8rem) "IBM Plex Mono", monospace; cursor: pointer; }
+  .term pre { font: 500 15px/1.45 "IBM Plex Mono", monospace; color: #CFE3D6; padding: 12px; min-height: 340px; max-height: 62vh; overflow: auto; white-space: pre; }
+  .term.wrap pre { white-space: pre-wrap; word-break: break-word; }
+  .term pre .p { color: var(--c3); font-weight: 600; }
+  .term pre .hl { background: rgba(255,211,110,.25); color: #fff; }
+  .term form { display: flex; border-top: 1px solid #1B2733; }
+  .term input { flex: 1; min-width: 0; background: #05080B; color: #fff; border: 0; padding: 14px 12px; font: 500 16px "IBM Plex Mono", monospace; }
+  .term form button { border: 0; border-left: 1px solid #1B2733; background: #0D141C; color: var(--c3); font: 700 1rem "IBM Plex Sans", sans-serif; padding: 0 18px; cursor: pointer; min-height: 50px; }
+  .ticketbox .from { color: var(--dim); font-weight: 600; }
+  .ticketbox .txt { font-size: 1.1rem; margin-top: 4px; }
+  .ticketbox .hist { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: rgba(90,184,255,.08); border: 1px solid #1D4566; color: #CFE6FF; font-size: max(15px, .9rem); }
+  .callpanel h3 { font: 700 1.2rem "IBM Plex Sans Condensed", sans-serif; margin: 6px 0 10px; }
+  .callgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  @media (max-width: 560px) { .callgrid { grid-template-columns: minmax(0, 1fr); } }
+  .score { font: 700 clamp(2.6rem, 9vw, 3.6rem)/1 "IBM Plex Sans Condensed", sans-serif; }
+  .score small { font-size: 1.2rem; color: var(--dim); }
+  .senior { border-left: 5px solid var(--c3); padding: 4px 0 4px 16px; }
+  .senior ol { padding-left: 1.3em; }
+  .senior li + li { margin-top: 8px; }
+  .say { margin-top: 12px; padding: 12px 14px; border-radius: 12px; background: rgba(255,255,255,.04); border: 1px solid var(--line); font-style: italic; color: #DCE5EE; }
+  .cases { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
+  .case { text-align: left; padding: 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel2); color: var(--ink); cursor: pointer; font: inherit; min-height: 72px; }
+  .case:hover { border-color: var(--c3); }
+  .case b { display: block; font-size: 1.08rem; }
+  .case span { color: var(--dim); font-size: max(15px, .85rem); }
+  @media (prefers-reduced-motion: reduce) { .clock div { transition: none; } }
+  @media (max-width: 720px) { body { padding: 12px 12px 110px; } .card { padding: 15px; } }
+</style>
+</head>
+<body data-explain-bottom="16">
+<div class="wrap">
+  <header class="brand">
+    <a class="home" href="/">← AugieLab</a>
+    <h1>Broken Node <span>Lab</span></h1>
+    <p class="sub" id="subline">Practice for new GPU-cloud support techs, in the order of a real shift: spot the log line that matters, work the ticket queue, then fix a broken H100 node.</p>
+  </header>
+
+  <!-- ================= HOME ================= -->
+  <section class="screen" id="s-home" aria-label="Pick a mode">
+    <div class="modes">
+      <div class="card mode" style="--m: var(--c1)">
+        <div class="num">1 · Warm-up</div>
+        <h2>Find the Line</h2>
+        <p>A screen of real-looking log output. Tap the one line that matters: an Xid code, a memory error, a link going down. Some lines only look scary. 8 fast rounds.</p>
+        <div class="best" id="best-line"></div>
+        <a class="btn big" href="#line">Start warm-up</a>
+      </div>
+      <div class="card mode" style="--m: var(--c2)">
+        <div class="num">2 · Queue</div>
+        <h2>Ticket Rush</h2>
+        <p>Vague customer tickets drop into your queue. Sort each one: customer, software or hardware, then fix it yourself or escalate. Missed hardware failures and wrong escalations cost points.</p>
+        <div class="best" id="best-rush"></div>
+        <a class="btn big" href="#rush">Start the queue</a>
+      </div>
+      <div class="card mode" style="--m: var(--c3)">
+        <div class="num">3 · Deep dive</div>
+        <h2>Broken Node</h2>
+        <p>A ticket opens a terminal on the node. Run nvidia-smi, dmesg, ipmitool, ibstat and more, find the cause and make the call: reboot, GPU reset, drain, RMA or escalate. A senior tech explains.</p>
+        <div class="best" id="best-node"></div>
+        <a class="btn big" href="#node">Open a node</a>
+      </div>
+    </div>
+
+    <div class="card settings">
+      <div>
+        <div class="steplbl" id="clock-lbl">Clock</div>
+        <div class="toggle" role="group" aria-labelledby="clock-lbl">
+          <button type="button" id="clock-on" aria-pressed="true">On (shift pace)</button>
+          <button type="button" id="clock-off" aria-pressed="false">Off (practice)</button>
+        </div>
+      </div>
+      <p class="muted small" style="flex:1; min-width: 240px">With the clock off, nothing is timed: take as long as you like and read every explanation. Speed only adds bonus points.</p>
+    </div>
+
+    <div class="card walk">
+      <h2>The layer walk</h2>
+      <p class="muted">The same order every time, for any node problem. Broken Node groups its commands this way.</p>
+      <ol>
+        <li>customer</li><li>OS</li><li>driver</li><li>GPU</li><li>PCIe / NVLink</li><li>network</li><li>BMC / power</li>
+      </ol>
+    </div>
+
+    <p class="foot">Built from public information only: NVIDIA's Xid error documentation and standard Linux, IPMI and InfiniBand tools. The nodes, customers and tickets are made up. Nothing here comes from any company's internal systems. Your scores stay on this device.</p>
+  </section>
+
+  <!-- ================= FIND THE LINE ================= -->
+  <section class="screen stack" id="s-line" hidden aria-label="Find the Line">
+    <div class="card" id="line-intro">
+      <div class="stack">
+        <h2>Find the Line</h2>
+        <p>Each round shows a chunk of a log: kernel messages, the BMC's event log, or a customer's training output. Most of it is everyday noise. <b>Tap the one line that explains the problem.</b></p>
+        <p class="muted">Watch for lines that only look scary: a single corrected error, an "ACPI Error" at boot, or an Xid that is a side effect of the real one.</p>
+        <button class="btn big" type="button" id="line-start" style="--acc: var(--c1)">Start 8 rounds</button>
+      </div>
+    </div>
+    <div id="line-game" hidden class="stack">
+      <div class="card">
+        <div class="bar">
+          <span class="stat">Round <b id="line-n">1</b>/8</span>
+          <span class="stat">Score <b id="line-score">0</b></span>
+          <span class="stat" id="line-time"></span>
+        </div>
+        <div class="clock" id="line-clock"><div></div></div>
+      </div>
+      <div class="card">
+        <span class="srcl" id="line-src"></span>
+        <p class="q" id="line-q"></p>
+      </div>
+      <div id="line-fb" hidden></div>
+      <div class="log" id="line-log" role="list"></div>
+    </div>
+    <div id="line-end" hidden class="card stack"></div>
+  </section>
+
+  <!-- ================= TICKET RUSH ================= -->
+  <section class="screen stack" id="s-rush" hidden aria-label="Ticket Rush">
+    <div class="card" id="rush-intro">
+      <div class="stack">
+        <h2>Ticket Rush</h2>
+        <p>10 tickets come in. For each one, make two quick calls.</p>
+        <div class="legend3">
+          <div><b>Customer:</b> access, how-to, billing, or their own code and data.</div>
+          <div><b>Software:</b> drivers, CUDA, containers, libraries, the OS image, the cloud platform.</div>
+          <div><b>Hardware:</b> anything physical: a GPU, memory, cables, fans, power.</div>
+        </div>
+        <p>Then: <b>Fix it</b> yourself (tier 1 can solve it) or <b>Escalate</b> (another team has to act: hardware, billing, security, engineering).</p>
+        <p class="muted">Scoring: right on both = 20, plus a speed bonus with the clock on. Missing a hardware failure costs 25. Escalating something you could fix costs 10. Hardware tickets you catch can be worked in Broken Node afterward.</p>
+        <button class="btn big" type="button" id="rush-start" style="--acc: var(--c2)">Open the queue</button>
+      </div>
+    </div>
+    <div id="rush-game" hidden class="stack">
+      <div class="card">
+        <div class="bar">
+          <span class="stat">Done <b id="rush-done">0</b>/10</span>
+          <span class="stat">Score <b id="rush-score">0</b></span>
+          <span class="stat" id="rush-waiting"></span>
+        </div>
+      </div>
+      <div class="rushgrid">
+        <div>
+          <div class="steplbl">Queue</div>
+          <div class="queue" id="rush-queue"></div>
+        </div>
+        <div class="stack">
+          <div class="card tk" id="rush-ticket"></div>
+          <div class="card" id="rush-step1">
+            <div class="steplbl">1 · What kind of problem?</div>
+            <div class="choices" id="rush-cat">
+              <button class="choice" type="button" data-v="customer">Customer<small>access, how-to, billing, their code</small></button>
+              <button class="choice" type="button" data-v="software">Software<small>driver, CUDA, container, platform</small></button>
+              <button class="choice" type="button" data-v="hardware">Hardware<small>GPU, memory, cable, fan, power</small></button>
+            </div>
+          </div>
+          <div class="card" id="rush-step2" hidden>
+            <div class="steplbl">2 · Who acts?</div>
+            <div class="choices two" id="rush-act">
+              <button class="choice" type="button" data-v="fix">Fix it<small>tier 1 can solve this</small></button>
+              <button class="choice" type="button" data-v="esc">Escalate<small>another team must act</small></button>
+            </div>
+          </div>
+          <div id="rush-fb" hidden></div>
+        </div>
+      </div>
+    </div>
+    <div id="rush-end" hidden class="card stack"></div>
+  </section>
+
+  <!-- ================= BROKEN NODE ================= -->
+  <section class="screen stack" id="s-node" hidden aria-label="Broken Node">
+    <div id="node-pick" class="stack">
+      <div class="card stack">
+        <h2>Broken Node</h2>
+        <p>A ticket comes in about one node. You get a terminal on it. Run commands (tap them or type them), find the cause, then make the call.</p>
+        <p class="muted">Scored out of 100: right cause 35, right call 35, looked at the right evidence 20, and 10 for working efficiently (6 commands or fewer, and quick if the clock is on).</p>
+        <button class="btn big" type="button" id="node-random" style="--acc: var(--c3)">Start a random case</button>
+      </div>
+      <div class="card">
+        <div class="steplbl">Or pick a case</div>
+        <div class="cases" id="node-cases"></div>
+      </div>
+    </div>
+
+    <div id="node-game" hidden class="stack">
+      <div class="card">
+        <div class="bar">
+          <span class="stat" id="node-title"></span>
+          <span class="stat">Commands <b id="node-ncmd">0</b></span>
+          <span class="stat" id="node-time"></span>
+        </div>
+      </div>
+      <div class="nodegrid">
+        <div class="stack">
+          <div class="card ticketbox" id="node-ticket"></div>
+          <div class="card">
+            <div class="steplbl">Layer walk: run commands</div>
+            <div id="node-cmds"></div>
+          </div>
+        </div>
+        <div class="stack">
+          <div class="term" id="node-term">
+            <div class="tb"><span id="node-host">node</span><span class="row"><button type="button" id="node-wrap">Wrap lines</button><button type="button" id="node-clear">Clear</button></span></div>
+            <pre id="node-out" tabindex="0" aria-live="polite"></pre>
+            <form id="node-form" autocomplete="off">
+              <label for="node-in" class="sr" style="position:absolute;left:-9999px">Type a command</label>
+              <input id="node-in" type="text" spellcheck="false" autocapitalize="off" placeholder="type a command, or tap one">
+              <button type="submit">Run</button>
+            </form>
+          </div>
+          <div class="card callpanel" id="node-callpanel">
+            <button class="btn big" type="button" id="node-ready" style="--acc: var(--c3)">I know what's wrong: make the call</button>
+            <div id="node-call" hidden>
+              <h3>What's the cause?</h3>
+              <div class="callgrid" id="node-causes"></div>
+              <h3 style="margin-top:18px">What's the call?</h3>
+              <div class="callgrid" id="node-calls"></div>
+              <div class="row" style="margin-top:16px">
+                <button class="btn big" type="button" id="node-submit" style="--acc: var(--c3)" disabled>Lock it in</button>
+              </div>
+            </div>
+          </div>
+          <div id="node-result" hidden class="card stack"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<template id="explain">
+  <h2>What's happening here?</h2>
+  <p>Big GPU clouds rent out servers with 8 GPUs each. When something goes wrong, a support tech has to work out fast whether it's the customer's code, the software on the server, or the hardware itself, and then pick the right fix. New techs rarely get hands-on time with broken hardware, so this lab fakes it.</p>
+  <h3>1 · Find the Line</h3>
+  <p>Logs are mostly noise. This warm-up trains your eye to jump to the one line that matters, like an "Xid 79" (a GPU dropped off the bus) or an uncorrectable memory error, and to skip lines that only sound alarming.</p>
+  <h3>2 · Ticket Rush</h3>
+  <p>Customers describe problems in their own words. You sort each ticket: is it the customer, the software or the hardware, and can you fix it or does another team have to? Missing a real hardware failure is the costliest mistake; escalating something simple wastes another team's time.</p>
+  <h3>3 · Broken Node</h3>
+  <p>A pretend terminal on a broken 8-GPU H100 server. The commands are real ones (nvidia-smi, dmesg, ipmitool, ibstat, lspci, df, journalctl) and the output is modeled on what they really print. Find the cause, make the call, and a senior tech walks you through it.</p>
+  <h3>Is any of this real data?</h3>
+  <p>No. Everything is built from public sources (NVIDIA's Xid documentation and standard Linux tools). The servers, customers and tickets are invented. Your scores stay on your device.</p>
+</template>
+
+<script src="data.js"></script>
+<script>
+(() => {
+  const D = window.BNL;
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const rnd = n => { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n; };
+  const pick = a => a[rnd(a.length)];
+  const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const pad2 = n => String(n).padStart(2, '0');
+  const track = (k, n) => { if (window.labTrack) labTrack(k, n || 1); };
+
+  // ---------- storage (best scores, clock setting) ----------
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem('bnl-' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem('bnl-' + k, JSON.stringify(v)); } catch (e) {} },
+  };
+  let clockOn = store.get('clock', true);
+  function setClock(on) {
+    clockOn = on; store.set('clock', on);
+    $('clock-on').setAttribute('aria-pressed', on); $('clock-off').setAttribute('aria-pressed', !on);
+  }
+  $('clock-on').onclick = () => setClock(true);
+  $('clock-off').onclick = () => setClock(false);
+  setClock(clockOn);
+
+  function bestText() {
+    const b = store.get('best', {});
+    $('best-line').textContent = b.line != null ? `Your best: ${b.line} / 800` : 'Not played yet';
+    $('best-rush').textContent = b.rush != null ? `Your best: ${b.rush} points` : 'Not played yet';
+    const solved = Object.keys(b.cases || {}).length;
+    $('best-node').textContent = solved ? `Cases solved: ${solved} of ${D.CASES.length}` : 'Not played yet';
+  }
+  function saveBest(key, val) { const b = store.get('best', {}); if (b[key] == null || val > b[key]) { b[key] = val; store.set('best', b); return true; } return false; }
+
+  // ---------- timers ----------
+  let ticker = null;
+  function stopTicker() { if (ticker) { clearInterval(ticker); ticker = null; } }
+
+  // ---------- routing ----------
+  const SCREENS = ['home', 'line', 'rush', 'node'];
+  function route() {
+    stopTicker();
+    const h = location.hash.replace('#', '');
+    const [name, arg] = h.split('/');
+    const scr = SCREENS.includes(name) ? name : 'home';
+    for (const s of SCREENS) $('s-' + s).hidden = s !== scr;
+    document.documentElement.style.setProperty('--acc', { home: 'var(--c1)', line: 'var(--c1)', rush: 'var(--c2)', node: 'var(--c3)' }[scr]);
+    if (scr === 'home') bestText();
+    if (scr === 'line') lineReset();
+    if (scr === 'rush') rushReset();
+    if (scr === 'node') { if (arg && D.CASES.some(c => c.id === arg)) nodeStart(arg); else nodePick(); }
+    window.scrollTo(0, 0);
+  }
+  addEventListener('hashchange', route);
+
+  // ---------- shared fake-world helpers ----------
+  const BUS = ['18', '2a', '3a', '5d', '9a', 'ab', 'ba', 'db'];          // GPU PCI buses on an 8x H100 HGX board
+  const NIC = ['19', '2b', '3b', '5e', '9b', 'ac', 'bb', 'dc'];          // the InfiniBand card next to each GPU
+  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const hostName = () => `gpu-c${pad2(1 + rnd(9))}-n${pad2(1 + rnd(24))}`;
+  const fill = (s, v) => s.replace(/\{(\w+)\}/g, (m, k) => v[k] != null ? v[k] : m);
+
+  // =====================================================================
+  // 1 · FIND THE LINE
+  // =====================================================================
+  const L = { rounds: [], i: 0, score: 0, t0: 0, done: false, results: [] };
+  const LIMIT = 45;  // seconds before a round times out (clock on)
+
+  function lineReset() {
+    $('line-intro').hidden = false; $('line-game').hidden = true; $('line-end').hidden = true;
+  }
+  $('line-start').onclick = () => {
+    // 8 rounds, mixed sources, no repeats
+    L.rounds = shuffle(D.ROUNDS).slice(0, 8); L.i = 0; L.score = 0; L.results = [];
+    $('line-intro').hidden = true; $('line-end').hidden = true; $('line-game').hidden = false;
+    lineRound();
+  };
+
+  function buildLines(r) {
+    const gpu = rnd(8);
+    const v = { node: hostName(), bus: BUS[gpu], gpu, pid: 40000 + rnd(20000) };
+    const pool = r.src === 'kernel' ? D.KERNEL_NOISE : r.src === 'sel' ? D.SEL_NOISE : D.JOB_NOISE;
+    const n = r.src === 'kernel' ? 11 : r.src === 'sel' ? 8 : 9;
+    let lines = shuffle(pool).slice(0, n).map(t => ({ t, kind: 'noise' }));
+    if (r.src === 'job') lines.sort((a, b) => (a.t.startsWith('NCCL') ? 0 : 1) - (b.t.startsWith('NCCL') ? 0 : 1));
+    const keyAt = 3 + rnd(Math.max(1, lines.length - 4));
+    const after = (r.after || []).map(d => ({ t: D.DECOYS[d].t, kind: 'decoy', d }));
+    lines.splice(keyAt, 0, { t: r.key, kind: 'key' }, ...after);
+    for (const d of (r.decoys || []).filter(d => !(r.after || []).includes(d))) {
+      if (D.DECOYS[d].src !== r.src) continue;
+      lines.splice(1 + rnd(lines.length - 1), 0, { t: D.DECOYS[d].t, kind: 'decoy', d });
+    }
+    // timestamps, increasing
+    const now = new Date();
+    let sec = (1 + rnd(4)) * 3600 + rnd(3600);
+    const mon = MON[now.getMonth()], day = pad2(now.getDate());
+    lines.forEach((ln, k) => {
+      sec += 1 + rnd(k < 2 ? 900 : 40);
+      const hh = pad2(Math.floor(sec / 3600) % 24), mm = pad2(Math.floor(sec / 60) % 60), ss = pad2(sec % 60);
+      const text = fill(ln.t, v);
+      if (r.src === 'kernel') ln.html = `<span class="ts">${mon} ${day} ${hh}:${mm}:${ss} ${v.node} </span>${esc(text)}`;
+      else if (r.src === 'sel') ln.html = `<span class="ts">${(0x1a0 + k).toString(16).padStart(4)} | ${pad2(now.getMonth() + 1)}/${day}/${now.getFullYear()} | ${hh}:${mm}:${ss} | </span>${esc(text)}`;
+      else ln.html = esc(text);
+    });
+    return { lines, v };
+  }
+
+  const SRC_LABEL = { kernel: 'journalctl -k  (kernel log)', sel: 'ipmitool sel elist  (BMC event log)', job: "customer's training log" };
+  let lineCur = null;
+  function lineRound() {
+    const r = L.rounds[L.i];
+    const built = buildLines(r);
+    lineCur = { r, ...built, answered: false };
+    $('line-n').textContent = L.i + 1; $('line-score').textContent = L.score;
+    $('line-src').textContent = SRC_LABEL[r.src];
+    $('line-q').textContent = fill(r.q, built.v);
+    $('line-fb').hidden = true; $('line-fb').innerHTML = '';
+    const log = $('line-log'); log.innerHTML = '';
+    built.lines.forEach((ln, k) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'll'; b.setAttribute('role', 'listitem'); b.innerHTML = ln.html; b.dataset.k = k;
+      b.onclick = () => lineAnswer(k);
+      log.appendChild(b);
+    });
+    L.t0 = performance.now();
+    $('line-clock').hidden = !clockOn;
+    stopTicker();
+    ticker = setInterval(lineTick, 250); lineTick();
+  }
+  function lineTick() {
+    const t = (performance.now() - L.t0) / 1000;
+    $('line-time').innerHTML = `Time <b>${Math.floor(t)}s</b>`;
+    if (!clockOn) return;
+    const left = Math.max(0, 1 - t / LIMIT);
+    $('line-clock').firstElementChild.style.width = (left * 100) + '%';
+    $('line-clock').classList.toggle('low', left < .25);
+    if (t >= LIMIT && !lineCur.answered) lineAnswer(-1);
+  }
+  function lineAnswer(k) {
+    if (lineCur.answered) return;
+    lineCur.answered = true; stopTicker();
+    const t = (performance.now() - L.t0) / 1000;
+    const { r, lines, v } = lineCur;
+    const keyK = lines.findIndex(l => l.kind === 'key');
+    const right = k === keyK;
+    const pts = right ? (clockOn ? 50 + Math.round(50 * Math.max(0, 1 - t / 30)) : 100) : 0;
+    L.score += pts;
+    L.results.push({ r, right, t });
+    track('round');
+    const btns = $('line-log').querySelectorAll('.ll');
+    btns.forEach((b, i) => { b.disabled = true; if (i === keyK) b.classList.add('right'); if (i === k && !right) b.classList.add(lines[i].kind === 'decoy' ? 'decoy' : 'wrong'); });
+    let extra = '';
+    if (k >= 0 && !right) {
+      const ln = lines[k];
+      extra = ln.kind === 'decoy'
+        ? `<p><span class="lbl">The line you picked:</span> ${esc(D.DECOYS[ln.d].why)}</p>`
+        : `<p><span class="lbl">The line you picked</span> is everyday noise: normal startup, logins or housekeeping.</p>`;
+    }
+    const head = right ? `✓ Got it${clockOn ? ` · +${pts} (${t.toFixed(1)} s)` : ''}` : (k < 0 ? '⏱ Time\'s up' : '✗ Not that one');
+    $('line-fb').className = 'fb ' + (right ? 'good' : 'bad');
+    $('line-fb').innerHTML = `<h3>${head}</h3>
+      <p><span class="tag">${esc(r.tag)}</span></p>
+      ${extra}
+      <p><span class="lbl">What it means:</span> ${esc(fill(r.why, v))}</p>
+      <p><span class="lbl">What you'd do:</span> ${esc(fill(r.next, v))}</p>
+      <div class="row" style="margin-top:14px"><button class="btn big" type="button" id="line-next">${L.i < L.rounds.length - 1 ? 'Next round →' : 'See results'}</button></div>`;
+    $('line-fb').hidden = false;
+    $('line-score').textContent = L.score;
+    $('line-next').onclick = () => { L.i++; if (L.i < L.rounds.length) { lineRound(); $('line-game').scrollIntoView({ block: 'start' }); } else lineEnd(); };
+    $('line-fb').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    $('line-next').focus({ preventScroll: true });
+  }
+  function lineEnd() {
+    $('line-game').hidden = true;
+    const n = L.results.filter(x => x.right).length;
+    const best = saveBest('line', L.score);
+    const missed = L.results.filter(x => !x.right);
+    $('line-end').innerHTML = `
+      <h2>Warm-up done</h2>
+      <div class="score">${L.score}<small> / 800</small></div>
+      <p>${n} of 8 lines found.${best ? ' <b>New best!</b>' : ''}</p>
+      ${missed.length ? `<div><div class="steplbl">Worth another look</div>
+        <table class="res"><tbody>${missed.map(x => `<tr><td><span class="tag">${esc(x.r.tag)}</span></td><td>${esc(x.r.why.split('. ')[0])}.</td></tr>`).join('')}</tbody></table></div>` : '<p class="ok">Clean sweep. Nice eye.</p>'}
+      <div class="row">
+        <a class="btn big" href="#rush" style="--acc: var(--c2); flex: 1 1 260px">Next: Ticket Rush →</a>
+        <button class="btn" type="button" id="line-again">Play again</button>
+        <a class="btn ghost" href="#">Home</a>
+      </div>`;
+    $('line-end').hidden = false;
+    $('line-again').onclick = () => $('line-start').click();
+    $('line-end').scrollIntoView({ block: 'start' });
+  }
+
+  // =====================================================================
+  // 2 · TICKET RUSH
+  // =====================================================================
+  const R = { all: [], queue: [], sel: null, done: 0, score: 0, log: [], nextIn: 0, paused: false, cat: null };
+  const ARRIVE = 14;  // seconds between new tickets (clock on)
+  const SLA = 120;    // seconds before a waiting ticket breaches
+
+  function rushReset() {
+    $('rush-intro').hidden = false; $('rush-game').hidden = true; $('rush-end').hidden = true;
+  }
+  $('rush-start').onclick = () => {
+    // 10 tickets: at least 3 hardware, 2 customer, 2 software
+    const by = c => shuffle(D.TICKETS.filter(t => t.cat === c));
+    const hw = by('hardware'), cu = by('customer'), sw = by('software');
+    let set = [...hw.slice(0, 3), ...cu.slice(0, 2), ...sw.slice(0, 2)];
+    const rest = shuffle([...hw.slice(3), ...cu.slice(2), ...sw.slice(2)]);
+    set = shuffle([...set, ...rest.slice(0, 3)]);
+    const host = hostName();
+    R.all = set.map((t, i) => ({ ...t, n: 4100 + rnd(800) + i * 7, host }));
+    R.queue = []; R.done = 0; R.score = 0; R.log = []; R.sel = null; R.paused = false; R.cat = null;
+    $('rush-intro').hidden = true; $('rush-end').hidden = true; $('rush-game').hidden = false;
+    // start with 3 waiting
+    for (let i = 0; i < 3; i++) rushArrive();
+    rushSelect(R.queue[0]);
+    R.nextIn = ARRIVE;
+    stopTicker(); ticker = setInterval(rushTick, 1000);
+    rushDraw();
+  };
+  function rushArrive() {
+    const t = R.all.shift(); if (!t) return;
+    t.at = performance.now(); t.breached = false;
+    R.queue.push(t);
+  }
+  function rushTick() {
+    if (R.paused) return;
+    if (clockOn) {
+      R.nextIn--;
+      if (R.nextIn <= 0) { rushArrive(); R.nextIn = ARRIVE; }
+      for (const t of R.queue) {
+        if (!t.breached && (performance.now() - t.at) / 1000 > SLA) { t.breached = true; R.score -= 5; R.log.push({ t, sla: true }); }
+      }
+    }
+    rushDrawQueue();
+  }
+  const age = t => Math.floor((performance.now() - t.at) / 1000);
+  const fmtAge = s => s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${pad2(s % 60)}s`;
+  function rushDrawQueue() {
+    const q = $('rush-queue');
+    q.innerHTML = R.queue.length ? '' : '<div class="qempty">Queue empty. Next ticket on its way…</div>';
+    for (const t of R.queue) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'qi' + (t === R.sel ? ' sel' : '');
+      b.innerHTML = `<span class="s">#${t.n} · ${esc(t.subj)}</span><span class="a${t.breached ? ' late' : ''}">${clockOn ? 'waiting ' + fmtAge(age(t)) + (t.breached ? ' · SLA missed' : '') : esc(t.from)}</span>`;
+      b.onclick = () => { if (!R.paused) rushSelect(t); };
+      q.appendChild(b);
+    }
+    const waiting = R.queue.length + R.all.length;
+    $('rush-waiting').innerHTML = clockOn && R.all.length ? `Next ticket in <b>${Math.max(0, R.nextIn)}s</b>` : `Left <b>${waiting}</b>`;
+    $('rush-done').textContent = R.done; $('rush-score').textContent = R.score;
+  }
+  function rushSelect(t) {
+    R.sel = t; R.cat = null;
+    rushDraw();
+  }
+  function rushDraw() {
+    rushDrawQueue();
+    const t = R.sel;
+    if (!t) { $('rush-ticket').innerHTML = '<p class="muted">Waiting for the next ticket…</p>'; $('rush-step1').hidden = true; $('rush-step2').hidden = true; return; }
+    $('rush-ticket').innerHTML = `<div class="from">#${t.n} · from ${esc(t.from)}</div><div class="subj">${esc(t.subj)}</div><div class="body">${esc(t.body.replace('this node', t.host))}</div>`;
+    $('rush-step1').hidden = false; $('rush-step2').hidden = true; $('rush-fb').hidden = true;
+    for (const b of $('rush-cat').children) { b.disabled = false; b.className = 'choice'; b.setAttribute('aria-pressed', 'false'); }
+    for (const b of $('rush-act').children) { b.disabled = false; b.className = 'choice'; b.setAttribute('aria-pressed', 'false'); }
+  }
+  for (const b of $('rush-cat').children) b.onclick = () => {
+    if (!R.sel || R.paused) return;
+    R.cat = b.dataset.v;
+    for (const x of $('rush-cat').children) x.setAttribute('aria-pressed', x === b);
+    $('rush-step2').hidden = false;
+    $('rush-step2').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  };
+  for (const b of $('rush-act').children) b.onclick = () => { if (R.sel && R.cat && !R.paused) rushAnswer(R.cat, b.dataset.v); };
+
+  const CAT_NAME = { customer: 'Customer', software: 'Software', hardware: 'Hardware' };
+  const ACT_NAME = { fix: 'Fix it', esc: 'Escalate' };
+  function rushAnswer(cat, act) {
+    const t = R.sel; R.paused = true;
+    const secs = age(t);
+    let pts = 0, verdict = 'good', notes = [];
+    const catOk = cat === t.cat, actOk = act === t.act;
+    if (t.cat === 'hardware' && cat !== 'hardware') { pts -= 25; notes.push('Missed a hardware failure (−25). The customer stays on a broken node and the next job fails too.'); }
+    else if (t.cat !== 'hardware' && cat === 'hardware') { pts -= 10; notes.push('False hardware alarm (−10). A healthy node gets pulled and the real problem stays unsolved.'); }
+    else if (catOk) pts += 10;
+    else notes.push('Wrong kind of problem (0).');
+    if (actOk) pts += 10;
+    else if (act === 'esc') { pts -= 10; notes.push('Unneeded escalation (−10). Another team spends time on something tier 1 can solve.'); }
+    else { pts -= 15; notes.push('This one needed another team (−15). Tier 1 can\'t fix it alone.'); }
+    let bonus = 0;
+    if (catOk && actOk && clockOn) bonus = Math.max(0, 10 - Math.floor(secs / 12));
+    pts += bonus;
+    if (!(catOk && actOk)) verdict = (catOk || actOk) && pts > 0 ? 'part' : 'bad';
+    R.score += pts; R.done++;
+    R.log.push({ t, cat, act, pts, ok: catOk && actOk });
+    // mark buttons
+    for (const x of $('rush-cat').children) { x.disabled = true; if (x.dataset.v === t.cat) x.classList.add('right'); else if (x.dataset.v === cat) x.classList.add('wrong'); }
+    for (const x of $('rush-act').children) { x.disabled = true; if (x.dataset.v === t.act) x.classList.add('right'); else if (x.dataset.v === act) x.classList.add('wrong'); }
+    // highlight the clue in the ticket
+    const body = $('rush-ticket').querySelector('.body');
+    const txt = t.body.replace('this node', t.host);
+    const at = txt.indexOf(t.clue);
+    if (at >= 0) body.innerHTML = esc(txt.slice(0, at)) + '<mark>' + esc(t.clue) + '</mark>' + esc(txt.slice(at + t.clue.length));
+    const head = verdict === 'good' ? `✓ ${CAT_NAME[t.cat]} · ${ACT_NAME[t.act]}  (+${pts})` : `${verdict === 'part' ? '◐' : '✗'} It was ${CAT_NAME[t.cat]} · ${ACT_NAME[t.act]}  (${pts >= 0 ? '+' : ''}${pts})`;
+    const last = R.done >= 10;
+    $('rush-fb').className = 'fb ' + verdict;
+    $('rush-fb').innerHTML = `<h3>${head}</h3>
+      ${notes.map(n => `<p>${esc(n)}</p>`).join('')}
+      <p><span class="lbl">The clue:</span> "${esc(t.clue)}"</p>
+      <p><span class="lbl">Why:</span> ${esc(t.why)}</p>
+      ${t.caseId ? `<p class="muted small">This one is a Broken Node case too. You can work it hands-on after the shift.</p>` : ''}
+      <div class="row" style="margin-top:14px"><button class="btn big" type="button" id="rush-next">${last ? 'End of shift: results' : 'Next ticket →'}</button></div>`;
+    $('rush-fb').hidden = false;
+    rushDrawQueue();
+    $('rush-next').onclick = () => {
+      R.queue = R.queue.filter(x => x !== t);
+      if (last) return rushEnd();
+      if (!clockOn || R.queue.length === 0) rushArrive();
+      R.paused = false;
+      rushSelect(R.queue[0] || null);
+      $('rush-game').scrollIntoView({ block: 'start' });
+    };
+    $('rush-fb').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    $('rush-next').focus({ preventScroll: true });
+  }
+  function rushEnd() {
+    stopTicker();
+    $('rush-game').hidden = true;
+    const answered = R.log.filter(x => !x.sla);
+    const right = answered.filter(x => x.ok).length;
+    const missedHw = answered.filter(x => x.t.cat === 'hardware' && x.cat !== 'hardware').length;
+    const badEsc = answered.filter(x => x.act === 'esc' && x.t.act === 'fix').length;
+    const sla = R.log.filter(x => x.sla).length;
+    const best = saveBest('rush', R.score);
+    track('shift');
+    const caught = answered.filter(x => x.t.caseId && x.t.cat === 'hardware' && x.cat === 'hardware');
+    const practice = answered.filter(x => x.t.caseId && !caught.includes(x));
+    $('rush-end').innerHTML = `
+      <h2>End of shift</h2>
+      <div class="score">${R.score}<small> points</small></div>
+      <p>${right} of 10 tickets fully right.${best ? ' <b>New best!</b>' : ''}</p>
+      <div class="row">
+        <span class="tag">Missed hardware: ${missedHw}</span>
+        <span class="tag">Unneeded escalations: ${badEsc}</span>
+        ${clockOn ? `<span class="tag">SLA misses: ${sla}</span>` : ''}
+      </div>
+      <table class="res"><thead><tr><th>Ticket</th><th>You</th><th>Answer</th><th>Pts</th></tr></thead><tbody>
+        ${answered.map(x => `<tr><td>${esc(x.t.subj)}</td><td class="${x.ok ? 'ok' : 'no'}">${CAT_NAME[x.cat]} · ${ACT_NAME[x.act]}</td><td>${CAT_NAME[x.t.cat]} · ${ACT_NAME[x.t.act]}</td><td>${x.pts}</td></tr>`).join('')}
+      </tbody></table>
+      ${caught.length || practice.length ? `<div><div class="steplbl">Work these hands-on in Broken Node</div><div class="row">
+        ${[...caught, ...practice].map(x => `<a class="btn" href="#node/${x.t.caseId}">${esc(x.t.subj)} →</a>`).join('')}</div></div>` : ''}
+      <div class="row">
+        <a class="btn big" href="#node${caught[0] ? '/' + caught[0].t.caseId : ''}" style="--acc: var(--c3); flex: 1 1 260px">Next: Broken Node →</a>
+        <button class="btn" type="button" id="rush-again">Play again</button>
+        <a class="btn ghost" href="#">Home</a>
+      </div>`;
+    $('rush-end').hidden = false;
+    $('rush-again').onclick = () => $('rush-start').click();
+    $('rush-end').scrollIntoView({ block: 'start' });
+  }
+
+  // =====================================================================
+  // 3 · BROKEN NODE
+  // =====================================================================
+  const CMDS = [
+    { grp: 'OS', id: 'df', label: 'df -h', match: /^df\b/ },
+    { grp: 'OS', id: 'journal', label: "journalctl -b | grep -iE 'error|fail|upgrade' | tail -20", match: /^journalctl\b/ },
+    { grp: 'Driver', id: 'smi', label: 'nvidia-smi', match: /^nvidia-smi\s*$/ },
+    { grp: 'Driver', id: 'dmesg', label: "dmesg -T | grep -iE 'nvrm|xid|mlx5|aer|sxid'", match: /^(sudo\s+)?dmesg\b/ },
+    { grp: 'GPU', id: 'ecc', label: 'nvidia-smi -q -d ECC,ROW_REMAPPER', match: /^nvidia-smi\s+-q/ },
+    { grp: 'PCIe / NVLink', id: 'lspci', label: 'lspci | grep -i nvidia', match: /^lspci\b/ },
+    { grp: 'Network', id: 'ibstat', label: 'ibstat | grep -E "CA \'|State|Rate"', match: /^ibstat\b/ },
+    { grp: 'BMC / power', id: 'sel', label: 'ipmitool sel elist | tail -12', match: /^(sudo\s+)?ipmitool\b/ },
+  ];
+  const N = { c: null, host: '', ran: [], t0: 0, cause: null, call: null, out: [], state: null, done: false };
+
+  function nodePick() {
+    $('node-pick').hidden = false; $('node-game').hidden = true;
+    const b = store.get('best', {}).cases || {};
+    const box = $('node-cases'); box.innerHTML = '';
+    for (const lvl of ['Starter', 'Core']) for (const c of D.CASES.filter(c => c.level === lvl)) {
+      const a = document.createElement('button');
+      a.type = 'button'; a.className = 'case';
+      a.innerHTML = `<b>${esc(c.title)}</b><span>${lvl}${b[c.id] != null ? ` · best ${b[c.id]}/100` : ''}</span>`;
+      a.onclick = () => { location.hash = 'node/' + c.id; };
+      box.appendChild(a);
+    }
+  }
+  $('node-random').onclick = () => {
+    const b = store.get('best', {}).cases || {};
+    const fresh = D.CASES.filter(c => b[c.id] == null);
+    location.hash = 'node/' + pick(fresh.length ? fresh : D.CASES).id;
+  };
+
+  // Build the node's state from the case.
+  function makeNode(c) {
+    const x = c.node || {};
+    const drv = x.mismatch ? '550.90.07' : '550.127.05';
+    const busy = !!(x.hot || x.psu);
+    const gpus = BUS.map((bus, i) => {
+      const g = { i, bus: bus.toUpperCase(), temp: 31 + rnd(5), pwr: 68 + rnd(10), util: 0, mem: 1, ecc: 0, dramUE: 0, remapUE: 0, pending: false, fail: false, proc: false };
+      if (busy) Object.assign(g, { temp: 52 + rnd(7), pwr: 610 + rnd(80), util: 97 + rnd(4), mem: 70000 + rnd(6000), proc: true });
+      return g;
+    });
+    if (x.hot) for (const i of x.hot) Object.assign(gpus[i], { temp: 88 + rnd(4), pwr: 360 + rnd(50), util: 100 });
+    if (x.dbe != null) Object.assign(gpus[x.dbe], { ecc: 1, dramUE: 1, remapUE: 1, pending: true });
+    if (x.remapfail != null) Object.assign(gpus[x.remapfail], { ecc: 2, dramUE: 2, remapUE: 8, fail: true });
+    return { x, drv, gpus, busy };
+  }
+
+  // Times: the node booted this morning; the trouble started this evening.
+  function stamp(h, m, s) { const d = new Date(); return `${DOW[d.getDay()]} ${MON[d.getMonth()]} ${String(d.getDate()).padStart(2)} ${pad2(h)}:${pad2(m)}:${pad2(s)} ${d.getFullYear()}`; }
+  function selDate() { const d = new Date(); return `${pad2(d.getMonth() + 1)}/${pad2(d.getDate())}/${d.getFullYear()}`; }
+
+  function out_smi(S) {
+    if (S.x.mismatch) return 'Failed to initialize NVML: Driver/library version mismatch\nNVML library version: 550.127';
+    const o = [];
+    if (S.x.offbus != null) o.push(`Unable to determine the device handle for GPU0000:${BUS[S.x.offbus].toUpperCase()}:00.0: Unknown Error`);
+    o.push(stamp(21, 4, 11));
+    const top = '+' + '-'.repeat(89) + '+';
+    const sep = '|' + '-'.repeat(41) + '+' + '-'.repeat(24) + '+' + '-'.repeat(22) + '|';
+    const mid = '+' + '-'.repeat(41) + '+' + '-'.repeat(24) + '+' + '-'.repeat(22) + '+';
+    const row = (a, b, c) => '|' + a.padEnd(41) + '|' + b.padStart(24) + '|' + c.padStart(22) + '|';
+    o.push(top);
+    o.push('|' + ` NVIDIA-SMI ${S.drv}             Driver Version: ${S.drv}     CUDA Version: 12.4`.padEnd(89) + '|');
+    o.push(sep);
+    o.push(row(' GPU  Name                 Persistence-M ', 'Bus-Id          Disp.A ', 'Volatile Uncorr. ECC '));
+    o.push(row(' Fan  Temp   Perf          Pwr:Usage/Cap ', '          Memory-Usage ', 'GPU-Util  Compute M. '));
+    o.push('|' + '='.repeat(41) + '+' + '='.repeat(24) + '+' + '='.repeat(22) + '|');
+    let idx = 0;
+    const shown = S.gpus.filter(g => g.i !== S.x.offbus);
+    shown.forEach((g, k) => {
+      o.push(row(`   ${idx}  NVIDIA H100 80GB HBM3`.padEnd(37) + 'On  ', `00000000:${g.bus}:00.0 Off `, `${g.ecc} `));
+      o.push(row(` N/A   ${g.temp}C    P0`.padEnd(23) + `${g.pwr}W /  700W `.padStart(18), `${g.mem}MiB /  81559MiB `, `${g.util}%      Default `));
+      o.push(k === shown.length - 1 ? mid : sep.replace(/^\|/, '+').replace(/\|$/, '+'));
+      idx++;
+    });
+    o.push('');
+    o.push(top);
+    o.push('|' + ' Processes:'.padEnd(89) + '|');
+    o.push('|' + '  GPU   GI   CI        PID   Type   Process name                              GPU Memory'.padEnd(89) + '|');
+    o.push('|' + '        ID   ID                                                               Usage'.padEnd(89) + '|');
+    o.push('|' + '='.repeat(89) + '|');
+    if (S.busy) shown.forEach((g, k) => o.push('|' + `    ${k}   N/A  N/A     ${48211 + k}      C   python3`.padEnd(77) + `${g.mem - 520}MiB`.padStart(11) + ' |'));
+    else o.push('|' + '  No running processes found'.padEnd(89) + '|');
+    o.push(top);
+    return o.join('\n');
+  }
+
+  function out_ecc(S) {
+    if (S.x.mismatch) return 'Failed to initialize NVML: Driver/library version mismatch\nNVML library version: 550.127';
+    const o = [];
+    if (S.x.offbus != null) o.push(`Unable to determine the device handle for GPU0000:${BUS[S.x.offbus].toUpperCase()}:00.0: Unknown Error`);
+    o.push('', '==============NVSMI LOG==============', '');
+    o.push(`Timestamp                                 : ${stamp(21, 4, 30)}`);
+    o.push(`Driver Version                            : ${S.drv}`);
+    o.push('CUDA Version                              : 12.4', '');
+    const shown = S.gpus.filter(g => g.i !== S.x.offbus);
+    o.push(`Attached GPUs                             : ${shown.length}`);
+    for (const g of shown) {
+      o.push(`GPU 00000000:${g.bus}:00.0`);
+      o.push('    ECC Errors', '        Volatile');
+      o.push(`            DRAM Correctable              : 0`);
+      o.push(`            DRAM Uncorrectable            : ${g.dramUE}`);
+      o.push('    Remapped Rows');
+      o.push(`        Correctable Error                 : 0`);
+      o.push(`        Uncorrectable Error               : ${g.remapUE}`);
+      o.push(`        Pending                           : ${g.pending ? 'Yes' : 'No'}`);
+      o.push(`        Remapping Failure Occurred        : ${g.fail ? 'Yes' : 'No'}`);
+      o.push('');
+    }
+    return o.join('\n');
+  }
+
+  function dmesgLines(S) {
+    const x = S.x, t = (h, m, s) => `[${stamp(h, m, s)}]`;
+    const o = [
+      `${t(8, 2, 11)} NVRM: loading NVIDIA UNIX Open Kernel Module for x86_64  ${S.drv}  Release Build`,
+      ...NIC.slice(0, 8).map((b, i) => `${t(8, 2, 14)} mlx5_core 0000:${b}:00.0: firmware version: 28.39.1002`).filter((_, i) => i % 3 === 0),
+      `${t(8, 2, 19)} nvidia-nvlink: Nvlink Core is being initialized, major device number 506`,
+      `${t(8, 2, 31)} pcieport 0000:15:01.0: AER: Corrected error received: 0000:16:00.0`,
+    ];
+    const p = 48211;
+    if (x.offbus != null) {
+      const b = BUS[x.offbus];
+      o.push(`${t(20, 47, 13)} NVRM: Xid (PCI:0000:${b}:00): 79, pid='<unknown>', name=<unknown>, GPU has fallen off the bus.`,
+        `${t(20, 47, 13)} NVRM: GPU 0000:${b}:00.0: GPU has fallen off the bus.`,
+        `${t(20, 47, 14)} NVRM: A GPU crash dump has been created. If possible, please run nvidia-bug-report.sh as root to collect this data before the NVIDIA kernel module is unloaded.`,
+        `${t(20, 47, 15)} NVRM: Xid (PCI:0000:${BUS[(x.offbus + 1) % 8]}:00): 45, pid=${p}, name=python3, Ch 00000010`);
+    }
+    if (x.dbe != null) {
+      const b = BUS[x.dbe];
+      o.push(`${t(19, 12, 40)} NVRM: Xid (PCI:0000:${b}:00): 48, pid=${p}, name=python3, An uncorrectable double bit error (DBE) has been detected on GPU in the framebuffer at partition 6, subpartition 0.`,
+        `${t(19, 12, 40)} NVRM: Xid (PCI:0000:${b}:00): 63, pid=${p}, name=python3, Row Remapper: New row (0x00000000000d1e84) marked for remapping, reset gpu to activate.`,
+        `${t(19, 12, 41)} NVRM: Xid (PCI:0000:${b}:00): 43, pid=${p}, name=python3, Ch 00000008`,
+        `${t(20, 31, 5)} NVRM: Xid (PCI:0000:${b}:00): 48, pid=${p + 1291}, name=python3, An uncorrectable double bit error (DBE) has been detected on GPU in the framebuffer at partition 6, subpartition 0.`,
+        `${t(20, 31, 6)} NVRM: Xid (PCI:0000:${b}:00): 43, pid=${p + 1291}, name=python3, Ch 00000008`);
+    }
+    if (x.remapfail != null) {
+      const b = BUS[x.remapfail];
+      o.push(`${t(18, 55, 2)} NVRM: Xid (PCI:0000:${b}:00): 48, pid=${p}, name=python3, An uncorrectable double bit error (DBE) has been detected on GPU in the framebuffer at partition 2, subpartition 1.`,
+        `${t(18, 55, 2)} NVRM: Xid (PCI:0000:${b}:00): 64, pid=${p}, name=python3, Row Remapper Error: (0x00000000003a7c10) - All reserved rows for bank are remapped`,
+        `${t(18, 55, 3)} NVRM: Xid (PCI:0000:${b}:00): 43, pid=${p}, name=python3, Ch 00000008`,
+        `${t(20, 9, 44)} NVRM: Xid (PCI:0000:${b}:00): 48, pid=${p + 977}, name=python3, An uncorrectable double bit error (DBE) has been detected on GPU in the framebuffer at partition 2, subpartition 1.`);
+    }
+    if (x.ibDown != null) {
+      const b = NIC[x.ibDown];
+      o.push(`${t(17, 40, 22)} mlx5_core 0000:${b}:00.0: mlx5_port_module_event:1162:(pid 0): Port module event[error]: module 0, Cable error, Bad or shorted cable/module`,
+        `${t(17, 40, 22)} mlx5_core 0000:${b}:00.0: Port module event: module 0, Cable unplugged`,
+        `${t(17, 40, 51)} mlx5_core 0000:${b}:00.0: mlx5_port_module_event:1162:(pid 0): Port module event[error]: module 0, Cable error, Bad or shorted cable/module`);
+    }
+    if (x.xid31 != null) {
+      const b = BUS[x.xid31];
+      [[19, 2, 7, 0], [19, 48, 33, 611], [20, 26, 10, 1388]].forEach(([h, m, s, d]) =>
+        o.push(`${t(h, m, s)} NVRM: Xid (PCI:0000:${b}:00): 31, pid=${p + d}, name=python3, Ch 00000018, intr 00000000. MMU Fault: ENGINE GRAPHICS GPCCLIENT_T1_0 faulted @ 0x7f2a_1c000000. Fault is of type FAULT_PDE ACCESS_TYPE_VIRT_READ`));
+    }
+    if (x.mismatch) {
+      o.push(`${t(20, 14, 2)} NVRM: API mismatch: the client has the version 550.127.05, but this kernel module has the version 550.90.07.  Please make sure that this kernel module and all NVIDIA driver components have the same version.`,
+        `${t(20, 14, 9)} NVRM: API mismatch: the client has the version 550.127.05, but this kernel module has the version 550.90.07.  Please make sure that this kernel module and all NVIDIA driver components have the same version.`);
+    }
+    if (x.nvlink != null) {
+      const b = BUS[x.nvlink];
+      o.push(`${t(20, 2, 51)} nvidia-nvswitch1: SXid (PCI:0000:06:00.0): 20034, Fatal, Link 14 LTSSM Fault Up`,
+        `${t(20, 2, 51)} NVRM: Xid (PCI:0000:${b}:00): 74, pid=${p}, name=python3, NVLink: fatal error detected on link 6(0x10000, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0)`,
+        ...BUS.filter((_, i) => i !== x.nvlink).slice(0, 3).map(bb => `${t(20, 2, 53)} NVRM: Xid (PCI:0000:${bb}:00): 45, pid=${p}, name=python3, Ch 00000010`));
+    }
+    return o;
+  }
+  const out_dmesg = S => dmesgLines(S).join('\n');
+
+  function out_journal(S) {
+    const x = S.x, h = N.host, d = new Date(), md = `${MON[d.getMonth()]} ${pad2(d.getDate())}`;
+    const o = [
+      `${md} 08:02:12 ${h} kernel: ACPI Error: AE_NOT_FOUND, While resolving a named reference package element (20230628/dspkginit-438)`,
+      `${md} 08:02:12 ${h} kernel: ACPI Error: AE_NOT_FOUND, While resolving a named reference package element (20230628/dspkginit-438)`,
+      `${md} 08:03:40 ${h} systemd[1]: Starting Daily apt upgrade and clean activities...`,
+    ];
+    if (x.mismatch) o.push(
+      `${md} 06:24:51 ${h} unattended-upgrade[3312]: Packages that will be upgraded: libnvidia-compute-550 libnvidia-gl-550 nvidia-utils-550 nvidia-kernel-common-550 nvidia-dkms-550`,
+      `${md} 06:27:18 ${h} unattended-upgrade[3312]: All upgrades installed`,
+      `${md} 20:14:02 ${h} nvidia-persistenced[2104]: Failed to query NVIDIA devices. Please ensure that the NVIDIA device files (/dev/nvidia*) exist, and that user 113 has read and write permissions for those files.`);
+    else o.push(`${md} 06:24:51 ${h} unattended-upgrade[3312]: No packages found that can be upgraded unattended and no pending auto-removals`);
+    if (x.diskFull) o.push(
+      `${md} 19:58:03 ${h} dockerd[1873]: level=error msg="failed to register layer: write /var/lib/docker/overlay2/9c1e/diff/usr/lib/x86_64-linux-gnu/libcudnn_engines_precompiled.so.9: no space left on device"`,
+      `${md} 20:12:47 ${h} dockerd[1873]: level=error msg="Handler for POST /v1.45/images/create returned error: failed to register layer: no space left on device"`,
+      `${md} 20:13:10 ${h} systemd-journald[611]: Failed to write entry (21 items, 812 bytes), ignoring: No space left on device`);
+    if (x.offbus != null) o.push(`${md} 20:47:20 ${h} nvidia-persistenced[2104]: device 0000:${BUS[x.offbus]}:00.0 - failed to open.`);
+    for (const ln of dmesgLines(S)) if (/error|fail/i.test(ln) && !/AER: Corrected/.test(ln)) {
+      const m = ln.match(/^\[\w{3} \w{3}\s+\d+ (\d\d:\d\d:\d\d) \d{4}\] (.*)$/);
+      if (m) o.push(`${md} ${m[1]} ${h} kernel: ${m[2]}`);
+    }
+    o.sort((a, b) => a.slice(7, 15).localeCompare(b.slice(7, 15)));
+    return o.slice(-20).join('\n');
+  }
+
+  function out_sel(S) {
+    const x = S.x, dt = selDate();
+    const base = [
+      ['08:01:02', 'Event Logging Disabled #0x07 | Log area reset/cleared | Asserted'],
+      ['08:01:40', 'System ACPI Power State #0x80 | S0/G0: working | Asserted'],
+      ['08:01:41', 'Power Supply PS1 | Presence detected | Asserted'],
+      ['08:01:41', 'Power Supply PS2 | Presence detected | Asserted'],
+      ['08:01:41', 'Power Supply PS3 | Presence detected | Asserted'],
+      ['08:01:41', 'Power Supply PS4 | Presence detected | Asserted'],
+      ['08:01:42', 'Power Unit Pwr Unit Redund | Fully Redundant | Asserted'],
+      ['08:02:05', 'OS Boot #0x85 | boot completed - device not specified | Asserted'],
+      ['14:22:31', 'Session Audit #0x02 | Session activated (User: ADMIN) | Asserted'],
+      ['14:31:09', 'Fan FAN3 | Lower Non-critical going low | Deasserted'],
+    ];
+    if (x.fanFail) base.push(['18:52:17', `Fan FAN${x.fanFail} | Lower Non-critical going low | Asserted | Reading 1260 < Threshold 2100 RPM`],
+      ['18:53:02', `Fan FAN${x.fanFail} | Lower Critical going low | Asserted | Reading 0 < Threshold 1680 RPM`],
+      ['19:06:44', 'Temperature GPU5_Temp | Upper Non-critical going high | Asserted | Reading 87 > Threshold 85 degrees C']);
+    if (x.psu) base.push(['16:40:08', `Power Supply PS${x.psu} | Power Supply AC lost | Asserted`],
+      ['16:40:08', `Power Supply PS${x.psu} | Failure detected | Asserted`],
+      ['16:40:09', 'Power Unit Pwr Unit Redund | Redundancy Lost | Asserted']);
+    if (x.offbus != null) base.push(['20:47:12', 'Critical Interrupt PCIE_ERR | Bus Uncorrectable error | Asserted']);
+    base.sort((a, b) => a[0].localeCompare(b[0]));
+    return base.slice(-12).map((r, i) => `${(0x1f0 + i).toString(16).padStart(4)} | ${dt} | ${r[0]} | ${r[1]}`).join('\n');
+  }
+
+  function out_ibstat(S) {
+    const o = [];
+    for (let i = 0; i < 8; i++) {
+      const down = S.x.ibDown === i;
+      o.push(`CA 'mlx5_${i}'`, `\t\tState: ${down ? 'Down' : 'Active'}`, `\t\tPhysical state: ${down ? 'Polling' : 'LinkUp'}`, `\t\tRate: ${down ? 10 : 400}`);
+    }
+    return o.join('\n');
+  }
+
+  function out_lspci(S) {
+    const o = ['05:00.0 Bridge: NVIDIA Corporation Device 22a3 (rev a1)', '06:00.0 Bridge: NVIDIA Corporation Device 22a3 (rev a1)',
+      '07:00.0 Bridge: NVIDIA Corporation Device 22a3 (rev a1)', '08:00.0 Bridge: NVIDIA Corporation Device 22a3 (rev a1)'];
+    BUS.forEach((b, i) => o.push(`${b}:00.0 3D controller: NVIDIA Corporation GH100 [H100 SXM5 80GB] (rev ${S.x.offbus === i ? 'ff' : 'a1'})`));
+    return o.join('\n');
+  }
+
+  function out_df(S) {
+    const full = S.x.diskFull;
+    return ['Filesystem              Size  Used Avail Use% Mounted on',
+      'tmpfs                   201G  4.1M  201G   1% /run',
+      full ? '/dev/nvme0n1p2          1.8T  1.8T     0 100% /' : '/dev/nvme0n1p2          1.8T  612G  1.1T  36% /',
+      'tmpfs                  1008G     0 1008G   0% /dev/shm',
+      '/dev/nvme0n1p1          511M  6.1M  505M   2% /boot/efi',
+      'persist-fs:/team        8.0T  2.3T  5.7T  29% /home/ubuntu/persistent'].join('\n');
+  }
+
+  const OUT = { smi: out_smi, ecc: out_ecc, dmesg: out_dmesg, journal: out_journal, sel: out_sel, ibstat: out_ibstat, lspci: out_lspci, df: out_df };
+
+  function nodeStart(id) {
+    const c = D.CASES.find(x => x.id === id);
+    N.c = c; N.hl = null; N.host = c.id === 'ib' ? 'gpu-c07-n14' : hostName(); N.ran = []; N.n = 0; N.out = []; N.cause = null; N.call = null; N.done = false;
+    N.state = makeNode(c);
+    $('node-pick').hidden = true; $('node-game').hidden = false; $('node-result').hidden = true;
+    $('node-callpanel').hidden = false; $('node-call').hidden = true; $('node-ready').hidden = false; $('node-submit').disabled = true; $('node-submit').hidden = false;
+    $('node-title').innerHTML = `<b>${esc(c.title)}</b>`;
+    $('node-host').textContent = `ubuntu@${N.host}`;
+    $('node-ticket').innerHTML = `<div class="steplbl">Ticket</div><div class="from">From ${esc(c.ticket.from)}</div><div class="txt">${esc(c.ticket.text)}</div>`
+      + `<div class="muted small" style="margin-top:8px">Node: <span class="mono">${N.host}</span> · 8× H100 80GB · driver ${N.state.drv}</div>`
+      + (c.history ? `<div class="hist">${esc(c.history)}</div>` : '');
+    // command buttons grouped by layer
+    const box = $('node-cmds'); box.innerHTML = '';
+    let g = null;
+    for (const cm of CMDS) {
+      if (cm.grp !== g) { g = cm.grp; const d = document.createElement('div'); d.className = 'grp'; d.innerHTML = `<div class="gl">${esc(g)}</div>`; box.appendChild(d); }
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'cmd'; b.textContent = cm.label; b.dataset.id = cm.id;
+      b.onclick = () => runCmd(cm, cm.label);
+      box.lastChild.appendChild(b);
+    }
+    N.out = [`<span class="p">Connected to ${esc(N.host)}.</span> Type <b>help</b> for the command list, or tap a command.`];
+    drawOut();
+    // the call options
+    const causes = shuffle([c.cause, ...shuffle(c.distract).slice(0, 3)]);
+    const cbox = $('node-causes'); cbox.innerHTML = '';
+    for (const k of causes) cbox.appendChild(choiceBtn(D.CAUSES[k], '', () => { N.cause = k; markPick(cbox, k); checkReady(); }, k));
+    const kbox = $('node-calls'); kbox.innerHTML = '';
+    for (const k of D.CALLS) kbox.appendChild(choiceBtn(k.label, k.sub, () => { N.call = k.id; markPick(kbox, k.id); checkReady(); }, k.id));
+    N.t0 = performance.now();
+    stopTicker(); ticker = setInterval(nodeTick, 1000); nodeTick();
+    $('node-ncmd').textContent = 0;
+  }
+  function choiceBtn(label, sub, fn, v) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'choice'; b.dataset.v = v; b.setAttribute('aria-pressed', 'false');
+    b.innerHTML = esc(label) + (sub ? `<small>${esc(sub)}</small>` : ''); b.onclick = fn; return b;
+  }
+  function markPick(box, v) { for (const b of box.children) b.setAttribute('aria-pressed', b.dataset.v === v); }
+  function checkReady() { $('node-submit').disabled = !(N.cause && N.call); }
+  function nodeTick() {
+    const s = Math.floor((performance.now() - N.t0) / 1000);
+    $('node-time').innerHTML = `Time <b>${Math.floor(s / 60)}:${pad2(s % 60)}</b>`;
+  }
+  function drawOut(hl) {
+    hl = hl || N.hl;
+    const pre = $('node-out');
+    pre.innerHTML = N.out.map(chunk => chunk).join('\n');
+    if (hl) pre.querySelectorAll('.ln').forEach(el => { if (hl.test(el.textContent)) el.classList.add('hl'); });
+    pre.scrollTop = pre.scrollHeight;
+  }
+  function runCmd(cm, typed) {
+    if (N.done) return;
+    if (!N.ran.includes(cm.id)) N.ran.push(cm.id);
+    const text = OUT[cm.id](N.state);
+    N.out.push(`<span class="p">ubuntu@${esc(N.host)}:~$</span> ${esc(typed)}`);
+    N.out.push(text.split('\n').map(l => `<span class="ln">${esc(l)}</span>`).join('\n'));
+    $('node-ncmd').textContent = ++N.n;
+    document.querySelectorAll('#node-cmds .cmd').forEach(b => b.classList.toggle('ran', N.ran.includes(b.dataset.id)));
+    drawOut();
+  }
+  $('node-form').onsubmit = e => {
+    e.preventDefault();
+    const v = $('node-in').value.trim(); $('node-in').value = '';
+    if (!v || N.done) return;
+    if (/^(help|\?)$/i.test(v)) { N.out.push(`<span class="p">ubuntu@${esc(N.host)}:~$</span> ${esc(v)}`, 'Commands in this lab:\n' + CMDS.map(c => '  ' + esc(c.label)).join('\n')); return drawOut(); }
+    if (/^clear$/i.test(v)) { N.out = []; return drawOut(); }
+    const cm = CMDS.find(c => c.match.test(v.replace(/^sudo\s+/, '')));
+    if (cm) return runCmd(cm, v);
+    $('node-ncmd').textContent = ++N.n;
+    N.out.push(`<span class="p">ubuntu@${esc(N.host)}:~$</span> ${esc(v)}`, `${esc(v.split(/\s+/)[0])}: not part of this lab. Type help to see the commands you can run.`);
+    drawOut();
+  };
+  $('node-clear').onclick = () => { N.out = []; drawOut(); };
+  $('node-wrap').onclick = () => { const t = $('node-term'); t.classList.toggle('wrap'); $('node-wrap').textContent = t.classList.contains('wrap') ? 'No wrap' : 'Wrap lines'; };
+  $('node-ready').onclick = () => { $('node-ready').hidden = true; $('node-call').hidden = false; $('node-call').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
+
+  $('node-submit').onclick = () => {
+    if (!(N.cause && N.call) || N.done) return;
+    N.done = true; stopTicker();
+    const c = N.c;
+    const secs = Math.floor((performance.now() - N.t0) / 1000);
+    const nCmd = N.n;
+    const causeOk = N.cause === c.cause;
+    const callOk = N.call === c.call;
+    const part = !callOk && c.partial[N.call];
+    const evid = c.key.some(k => N.ran.includes(k));
+    let eff = 10 - Math.max(0, nCmd - 6) * 2;
+    if (clockOn) eff -= Math.max(0, Math.floor((secs - 120) / 30));
+    eff = Math.max(0, Math.min(10, eff));
+    const pts = { cause: causeOk ? 35 : 0, call: callOk ? 35 : (part ? part[0] : 0), evid: evid ? 20 : 0, eff };
+    const total = pts.cause + pts.call + pts.evid + pts.eff;
+    // record
+    const b = store.get('best', {}); b.cases = b.cases || {};
+    const newBest = b.cases[c.id] == null || total > b.cases[c.id];
+    if (newBest) { b.cases[c.id] = total; store.set('best', b); }
+    track('solved');
+    // show the answers on the buttons
+    for (const x of $('node-causes').children) { x.disabled = true; if (x.dataset.v === c.cause) x.classList.add('right'); else if (x.dataset.v === N.cause) x.classList.add('wrong'); }
+    for (const x of $('node-calls').children) { x.disabled = true; if (x.dataset.v === c.call) x.classList.add('right'); else if (x.dataset.v === N.call) x.classList.add('wrong'); }
+    $('node-submit').hidden = true;
+    // highlight the evidence lines in the terminal
+    N.hl = c.hl; drawOut();
+    const callName = id => D.CALLS.find(k => k.id === id).label;
+    const keyLabels = c.key.map(k => CMDS.find(x => x.id === k).label);
+    const grade = total >= 90 ? 'Senior-tech level' : total >= 70 ? 'Solid' : total >= 50 ? 'Getting there' : 'Worth another try';
+    const others = D.CASES.filter(x => x.id !== c.id);
+    const nextC = pick(others.filter(x => (b.cases || {})[x.id] == null).length ? others.filter(x => (b.cases || {})[x.id] == null) : others);
+    $('node-result').innerHTML = `
+      <h2>${grade}</h2>
+      <div class="score">${total}<small> / 100${newBest ? ' · new best' : ''}</small></div>
+      <table class="res"><tbody>
+        <tr><td>Cause</td><td class="${causeOk ? 'ok' : 'no'}">${causeOk ? '✓ ' : '✗ You: ' + esc(D.CAUSES[N.cause]) + '. Answer: '}${esc(D.CAUSES[c.cause])}</td><td>${pts.cause}/35</td></tr>
+        <tr><td>Call</td><td class="${callOk ? 'ok' : part ? 'pt' : 'no'}">${callOk ? '✓ ' + esc(callName(c.call)) : (part ? '◐ ' : '✗ ') + 'You: ' + esc(callName(N.call)) + '. Best: ' + esc(callName(c.call)) + (part ? '<br><span class="muted small">' + esc(part[1]) + '</span>' : '')}</td><td>${pts.call}/35</td></tr>
+        <tr><td>Evidence</td><td class="${evid ? 'ok' : 'no'}">${evid ? '✓ You ran a command that shows it.' : '✗ The proof is in: ' + keyLabels.map(esc).join(' or ')}</td><td>${pts.evid}/20</td></tr>
+        <tr><td>Efficiency</td><td>${nCmd} command${nCmd === 1 ? '' : 's'}${clockOn ? `, ${Math.floor(secs / 60)}:${pad2(secs % 60)}` : ''}</td><td>${pts.eff}/10</td></tr>
+      </tbody></table>
+      <div class="senior"><div class="steplbl">Senior tech says</div><ol>${c.senior.map(s => `<li>${esc(s)}</li>`).join('')}</ol>
+        <div class="say"><b>Customer reply:</b> ${esc(c.say)}</div></div>
+      <p class="muted small">The highlighted lines in the terminal are the evidence. ${evid ? '' : 'Run ' + esc(keyLabels[0]) + ' to see them.'}</p>
+      <div class="row">
+        <a class="btn big" href="#node/${nextC.id}" style="--acc: var(--c3); flex: 1 1 260px">Next case →</a>
+        <button class="btn" type="button" id="node-retry">Try this one again</button>
+        <a class="btn ghost" href="#node">All cases</a>
+        <a class="btn ghost" href="#">Home</a>
+      </div>`;
+    $('node-result').hidden = false;
+    $('node-retry').onclick = () => nodeStart(c.id);
+    // the terminal stays usable for looking at the evidence
+    N.done = false;
+    $('node-result').scrollIntoView({ block: 'start', behavior: 'smooth' });
+  };
+
+  // test hook
+  window.__bnl = { D, OUT, makeNode, N, L, R, setClock, buildLines };
+  route();
+})();
+</script>
+<script src="/lab/explain.js" defer></script>
+<script src="/lab/track.js" defer></script>
+</body>
+</html>
