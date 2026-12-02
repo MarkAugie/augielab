@@ -166,6 +166,32 @@
   .case:hover { border-color: var(--c3); }
   .case b { display: block; font-size: 1.08rem; }
   .case span { color: var(--dim); font-size: max(15px, .85rem); }
+  /* Hints + coach */
+  .helprow { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .hintbtn { min-height: 52px; padding: 10px 18px; border-radius: 12px; border: 1px solid #6B5A1E; background: rgba(255,211,110,.08); color: #FFE7A8; font: 700 1.05rem "IBM Plex Sans", sans-serif; cursor: pointer; }
+  .hintbtn:disabled { opacity: .5; cursor: default; }
+  .trainbtn { min-height: 52px; padding: 10px 18px; border-radius: 12px; border: 1px solid #3D2C66; background: rgba(182,140,255,.08); color: #DCCDFC; font: 600 1rem "IBM Plex Sans", sans-serif; cursor: pointer; }
+  .trainbtn:disabled { opacity: .55; cursor: default; }
+  .hints { margin-top: 10px; display: grid; gap: 8px; }
+  .hints:empty { display: none; }
+  .hint { padding: 10px 12px; border-radius: 10px; background: rgba(255,211,110,.07); border: 1px solid #4A3E14; color: #FFEFC6; }
+  .hint b { color: #FFD36E; }
+  .hint .btn { margin-top: 8px; min-height: 46px; font-family: "IBM Plex Mono", monospace; font-size: max(15px, .85rem); }
+  .helpnote { color: var(--dim); font-size: max(15px, .85rem); }
+  .ll.faded { opacity: .28; }
+  .coach { border: 1px solid #3D2C66; background: #120F1C; border-radius: 16px; padding: 16px; }
+  .coach h3 { font: 700 1.2rem "IBM Plex Sans Condensed", sans-serif; color: #DCCDFC; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .coach h3 button { min-height: 44px; padding: 4px 14px; border-radius: 10px; border: 1px solid var(--line); background: transparent; color: var(--dim); font: 600 1rem "IBM Plex Sans", sans-serif; cursor: pointer; }
+  .coach .msgs { display: grid; gap: 10px; margin-top: 10px; }
+  .coach .m { padding: 12px 14px; border-radius: 12px; line-height: 1.55; }
+  .coach .m.a { background: rgba(182,140,255,.09); border: 1px solid #33275A; color: #EDE6FF; }
+  .coach .m.u { background: var(--panel2); border: 1px solid var(--line); justify-self: end; max-width: 90%; }
+  .coach .m.wait { color: var(--dim); font-style: italic; }
+  .coach form { display: flex; gap: 8px; margin-top: 12px; }
+  .coach input { flex: 1; min-width: 0; min-height: 52px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel2); color: #fff; font: 500 1rem "IBM Plex Sans", sans-serif; }
+  .coach form button { min-height: 52px; padding: 0 18px; border-radius: 12px; border: 0; background: #B68CFF; color: #120F1C; font: 700 1rem "IBM Plex Sans", sans-serif; cursor: pointer; }
+  .coach form button:disabled { opacity: .5; }
+  .coach .left { color: var(--dim); font-size: max(15px, .85rem); margin-top: 6px; }
   @media (prefers-reduced-motion: reduce) { .clock div { transition: none; } }
   @media (max-width: 720px) { body { padding: 12px 12px 110px; } .card { padding: 15px; } }
 </style>
@@ -212,7 +238,7 @@
           <button type="button" id="clock-off" aria-pressed="false">Off (practice)</button>
         </div>
       </div>
-      <p class="muted small" style="flex:1; min-width: 240px">With the clock off, nothing is timed: take as long as you like and read every explanation. Speed only adds bonus points.</p>
+      <p class="muted small" style="flex:1; min-width: 240px">With the clock off, nothing is timed and 💡 hints are free: take as long as you like. Stuck after the hints? 🎓 Train me opens an AI coach that guides you without giving the answer away.</p>
     </div>
 
     <div class="card walk">
@@ -248,7 +274,14 @@
       <div class="card">
         <span class="srcl" id="line-src"></span>
         <p class="q" id="line-q"></p>
+        <div class="helprow" style="margin-top:12px">
+          <button class="hintbtn" type="button" id="line-hint">💡 Hint</button>
+          <button class="trainbtn" type="button" id="line-train" disabled>🎓 Train me</button>
+          <span class="helpnote" id="line-helpnote"></span>
+        </div>
+        <div class="hints" id="line-hints"></div>
       </div>
+      <div id="line-coach" hidden></div>
       <div id="line-fb" hidden></div>
       <div class="log" id="line-log" role="list"></div>
     </div>
@@ -287,6 +320,15 @@
         </div>
         <div class="stack">
           <div class="card tk" id="rush-ticket"></div>
+          <div class="card" id="rush-help">
+            <div class="helprow">
+              <button class="hintbtn" type="button" id="rush-hint">💡 Hint</button>
+              <button class="trainbtn" type="button" id="rush-train" disabled>🎓 Train me</button>
+              <span class="helpnote" id="rush-helpnote"></span>
+            </div>
+            <div class="hints" id="rush-hints"></div>
+          </div>
+          <div id="rush-coach" hidden></div>
           <div class="card" id="rush-step1">
             <div class="steplbl">1 · What kind of problem?</div>
             <div class="choices" id="rush-cat">
@@ -336,6 +378,15 @@
       <div class="nodegrid">
         <div class="stack">
           <div class="card ticketbox" id="node-ticket"></div>
+          <div class="card" id="node-help">
+            <div class="steplbl">Stuck?</div>
+            <div class="helprow">
+              <button class="hintbtn" type="button" id="node-hint">💡 Hint</button>
+              <button class="trainbtn" type="button" id="node-train" disabled>🎓 Train me</button>
+            </div>
+            <div class="helpnote" id="node-helpnote" style="margin-top:8px"></div>
+            <div class="hints" id="node-hints"></div>
+          </div>
           <div class="card">
             <div class="steplbl">Layer walk: run commands</div>
             <div id="node-cmds"></div>
@@ -364,6 +415,7 @@
             </div>
           </div>
           <div id="node-result" hidden class="card stack"></div>
+          <div id="node-coach" hidden></div>
         </div>
       </div>
     </div>
@@ -379,11 +431,13 @@
   <p>Customers describe problems in their own words. You sort each ticket: is it the customer, the software or the hardware, and can you fix it or does another team have to? Missing a real hardware failure is the costliest mistake; escalating something simple wastes another team's time.</p>
   <h3>3 · Broken Node</h3>
   <p>A pretend terminal on a broken 8-GPU H100 server. The commands are real ones (nvidia-smi, dmesg, ipmitool, ibstat, lspci, df, journalctl) and the output is modeled on what they really print. Find the cause, make the call, and a senior tech walks you through it.</p>
+  <h3>Hints and Train me</h3>
+  <p>Stuck? 💡 Hint gives a nudge, one step at a time. With the clock off, hints are free; with it on, they cost a few points. After the hints, 🎓 Train me opens an AI coach (Claude) that knows the case. Before you answer, it guides you with pointers and questions instead of giving the answer away. After you answer, it explains anything you ask. Up to 5 questions per item.</p>
   <h3>Is any of this real data?</h3>
   <p>No. Everything is built from public sources (NVIDIA's Xid documentation and standard Linux tools). The servers, customers and tickets are invented. Your scores stay on your device.</p>
 </template>
 
-<script src="data.js?v=2"></script>
+<script src="data.js?v=3"></script>
 <script>
 (() => {
   const D = window.BNL;
@@ -452,6 +506,67 @@
   const fill = (s, v) => s.replace(/\{(\w+)\}/g, (m, k) => v[k] != null ? v[k] : m);
 
   // =====================================================================
+  // TRAIN ME: coach (Claude via /api/coach). Opens after the hints, or after answering.
+  // =====================================================================
+  const COACH_MAX = 5;
+  const COACH_ERR = {
+    cap: 'The coach has answered all it can for today (daily limit). The hints and the senior tech notes still work.',
+    setup: 'The coach isn\'t available right now. The hints and the senior tech notes still work.',
+    key: 'The coach isn\'t available right now. The hints and the senior tech notes still work.',
+    credit: 'The coach isn\'t available right now. The hints and the senior tech notes still work.',
+    origin: 'The coach only works on augielab.dev.',
+    network: 'Couldn\'t reach the coach. Try again in a moment.',
+    api: 'The coach had a problem answering. Try again in a moment.',
+  };
+  function closeCoach(box) { if (box._st) box._st.closed = true; box._st = null; box.hidden = true; box.innerHTML = ''; }
+  function openCoach(box, getCtx, onClose) {
+    if (box._st && !box._st.closed) { box.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return; }
+    const st = { msgs: [], asked: 0, busy: false, closed: false };
+    box._st = st; box.hidden = false;
+    box.innerHTML = `<div class="coach"><h3><span>🎓 Coach</span><button type="button" class="cx">Close</button></h3>
+      <div class="msgs" aria-live="polite"></div>
+      <form autocomplete="off"><input type="text" maxlength="500" placeholder="Ask a question…" aria-label="Ask the coach a question" autocorrect="off"><button type="submit">Ask</button></form>
+      <div class="left"></div></div>`;
+    const msgs = box.querySelector('.msgs'), form = box.querySelector('form'), input = form.querySelector('input'), btn = form.querySelector('button'), left = box.querySelector('.left');
+    box.querySelector('.cx').onclick = () => { closeCoach(box); if (onClose) onClose(); };
+    const add = (cls, text) => { const d = document.createElement('div'); d.className = 'm ' + cls; d.innerHTML = esc(text).replace(/\n/g, '<br>'); msgs.appendChild(d); return d; };
+    const upd = () => {
+      const n = COACH_MAX - st.asked;
+      left.textContent = n > 0 ? `${n} question${n === 1 ? '' : 's'} left for this one.` : 'That\'s all the questions for this one.';
+      input.disabled = btn.disabled = st.busy || n <= 0;
+    };
+    async function ask(q) {
+      if (st.busy) return;
+      if (q) { st.msgs.push({ role: 'user', content: q }); add('u', q); st.asked++; }
+      st.busy = true; upd();
+      const w = add('a wait', 'Coach is thinking…');
+      const c = getCtx();
+      let reply = null, err = 'api';
+      try {
+        const r = await fetch('/api/coach', { method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ mode: c.mode, stage: c.stage, context: c.context, messages: st.msgs }) });
+        const j = await r.json().catch(() => null);
+        if (j && j.ok) reply = j.reply; else err = (j && j.error) || (r.status === 404 ? 'setup' : 'api');
+      } catch (e) { err = 'network'; }
+      if (st.closed) return;
+      w.remove();
+      if (reply) { st.msgs.push({ role: 'assistant', content: reply }); add('a', reply); track('coach'); }
+      else { if (q) { st.msgs.pop(); st.asked--; } add('a', COACH_ERR[err] || COACH_ERR.api); }
+      st.busy = false; upd();
+      if (!q) input.focus({ preventScroll: true });
+    }
+    form.onsubmit = e => { e.preventDefault(); const q = input.value.trim(); if (!q || st.asked >= COACH_MAX || st.busy) return; input.value = ''; ask(q); };
+    upd(); ask(null);
+    box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+  const hintNote = cost => clockOn ? `Each hint costs ${cost} points with the clock on.` : 'Hints are free with the clock off.';
+  function setTrain(btn, state) {   // 'locked' | 'ready' | 'after'
+    btn.disabled = state === 'locked';
+    btn.textContent = state === 'locked' ? '🎓 Train me (after the hints)' : state === 'after' ? '🎓 Ask the coach about this' : '🎓 Train me';
+  }
+  function addHint(box, html) { const d = document.createElement('div'); d.className = 'hint'; d.innerHTML = html; box.appendChild(d); track('hint'); return d; }
+
+  // =====================================================================
   // 1 · FIND THE LINE
   // =====================================================================
   const L = { rounds: [], i: 0, score: 0, t0: 0, done: false, results: [] };
@@ -507,6 +622,8 @@
     $('line-src').textContent = SRC_LABEL[r.src];
     $('line-q').textContent = fill(r.q, built.v);
     $('line-fb').hidden = true; $('line-fb').innerHTML = '';
+    L.h = 0; $('line-hints').innerHTML = ''; $('line-hint').disabled = false; $('line-hint').textContent = '💡 Hint (1 of 2)';
+    setTrain($('line-train'), 'locked'); $('line-helpnote').textContent = hintNote(20); closeCoach($('line-coach'));
     const log = $('line-log'); log.innerHTML = '';
     built.lines.forEach((ln, k) => {
       const b = document.createElement('button');
@@ -535,7 +652,9 @@
     const { r, lines, v } = lineCur;
     const keyK = lines.findIndex(l => l.kind === 'key');
     const right = k === keyK;
-    const pts = right ? (clockOn ? 50 + Math.round(50 * Math.max(0, 1 - t / 30)) : 100) : 0;
+    const pts = right ? Math.max(0, (clockOn ? 50 + Math.round(50 * Math.max(0, 1 - t / 30)) : 100) - (clockOn ? 20 * L.h : 0)) : 0;
+    lineCur.pick = k;
+    $('line-hint').disabled = true; setTrain($('line-train'), 'after'); $('line-helpnote').textContent = '';
     L.score += pts;
     L.results.push({ r, right, t });
     track('round');
@@ -559,9 +678,37 @@
       <div class="row" style="margin-top:14px"><button class="btn big" type="button" id="line-next">${L.i < L.rounds.length - 1 ? 'Next round →' : 'See results'}</button></div>`;
     $('line-fb').hidden = false;
     $('line-score').textContent = L.score;
-    $('line-next').onclick = () => { L.i++; if (L.i < L.rounds.length) { lineRound(); $('line-game').scrollIntoView({ block: 'start' }); } else lineEnd(); };
+    $('line-next').onclick = () => { closeCoach($('line-coach')); L.i++; if (L.i < L.rounds.length) { lineRound(); $('line-game').scrollIntoView({ block: 'start' }); } else lineEnd(); };
     $('line-fb').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     $('line-next').focus({ preventScroll: true });
+  }
+  $('line-hint').onclick = () => {
+    if (!lineCur || lineCur.answered || L.h >= 2) return;
+    L.h++;
+    if (L.h === 1) {
+      addHint($('line-hints'), `<b>Hint 1:</b> ${esc(D.LINE_HINTS[lineCur.r.tag] || 'Read each line for words like error, fail, Xid or Asserted.')}`);
+      $('line-hint').textContent = '💡 Hint (2 of 2)';
+    } else {
+      const noise = [...$('line-log').querySelectorAll('.ll')].filter((b, i) => lineCur.lines[i].kind === 'noise');
+      shuffle(noise).slice(0, Math.ceil(noise.length * 0.6)).forEach(b => b.classList.add('faded'));
+      addHint($('line-hints'), '<b>Hint 2:</b> Faded out some lines that are just everyday noise. The answer is one of the bright ones.');
+      $('line-hint').disabled = true; $('line-hint').textContent = '💡 No more hints';
+      setTrain($('line-train'), 'ready');
+    }
+  };
+  $('line-train').onclick = () => openCoach($('line-coach'), lineCtx);
+  function lineCtx() {
+    const c = lineCur, r = c.r;
+    const txt = [...$('line-log').querySelectorAll('.ll')].map(b => b.textContent);
+    const keyK = c.lines.findIndex(l => l.kind === 'key');
+    const decoys = c.lines.map((l, i) => l.kind === 'decoy' ? `#${i + 1}: ${D.DECOYS[l.d].why}` : '').filter(Boolean);
+    return { mode: 'line', stage: c.answered ? 'after' : 'before', context: [
+      `Task: ${fill(r.q, c.v)}`, `Log source: ${SRC_LABEL[r.src]}`, 'Log lines:', ...txt.map((t, i) => `#${i + 1}: ${t}`), '',
+      `Correct answer: line #${keyK + 1}. Topic: ${r.tag}.`, `What it means: ${fill(r.why, c.v)}`, `What a tech would do: ${fill(r.next, c.v)}`,
+      decoys.length ? 'Lines that only look scary:\n' + decoys.join('\n') : '',
+      `Hints already shown: ${L.h}.`,
+      c.answered ? (c.pick < 0 ? 'The trainee ran out of time.' : `The trainee picked line #${c.pick + 1} (${c.pick === keyK ? 'correct' : 'wrong'}).`) : 'The trainee has not picked a line yet.',
+    ].join('\n') };
   }
   function lineEnd() {
     $('line-game').hidden = true;
@@ -620,7 +767,7 @@
     R.queue.push(t);
   }
   function rushTick() {
-    if (R.paused) return;
+    if (R.paused || R.coachAt) return;
     if (clockOn) {
       R.nextIn--;
       if (R.nextIn <= 0) { rushArrive(); R.nextIn = ARRIVE; }
@@ -647,15 +794,21 @@
     $('rush-done').textContent = R.done; $('rush-score').textContent = R.score;
   }
   function rushSelect(t) {
+    if (t !== R.sel) { rushCoachStop(); closeCoach($('rush-coach')); }
     R.sel = t; R.cat = null;
     rushDraw();
   }
   function rushDraw() {
     rushDrawQueue();
     const t = R.sel;
-    if (!t) { $('rush-ticket').innerHTML = '<p class="muted">Waiting for the next ticket…</p>'; $('rush-step1').hidden = true; $('rush-step2').hidden = true; return; }
+    if (!t) { $('rush-ticket').innerHTML = '<p class="muted">Waiting for the next ticket…</p>'; $('rush-help').hidden = true; $('rush-step1').hidden = true; $('rush-step2').hidden = true; return; }
     $('rush-ticket').innerHTML = `<div class="from">#${t.n} · from ${esc(t.from)}</div><div class="subj">${esc(t.subj)}</div><div class="body">${esc(t.body.replace('this node', t.host))}</div>`;
-    $('rush-step1').hidden = false; $('rush-step2').hidden = true; $('rush-fb').hidden = true;
+    $('rush-step1').hidden = false; $('rush-step2').hidden = true; $('rush-fb').hidden = true; $('rush-help').hidden = false;
+    t.h = t.h || 0;
+    $('rush-hints').innerHTML = '';
+    if (t.h >= 1) rushHintShow(1); if (t.h >= 2) rushHintShow(2);
+    $('rush-hint').disabled = t.h >= 2; $('rush-hint').textContent = t.h >= 2 ? '💡 No more hints' : `💡 Hint (${t.h + 1} of 2)`;
+    setTrain($('rush-train'), t.h >= 2 ? 'ready' : 'locked'); $('rush-helpnote').textContent = hintNote(5);
     for (const b of $('rush-cat').children) { b.disabled = false; b.className = 'choice'; b.setAttribute('aria-pressed', 'false'); }
     for (const b of $('rush-act').children) { b.disabled = false; b.className = 'choice'; b.setAttribute('aria-pressed', 'false'); }
   }
@@ -671,8 +824,10 @@
   const CAT_NAME = { customer: 'Customer', software: 'Software', hardware: 'Hardware' };
   const ACT_NAME = { fix: 'Fix it', esc: 'Escalate' };
   function rushAnswer(cat, act) {
+    rushCoachStop();
     const t = R.sel; R.paused = true; R.pauseAt = performance.now();
     const secs = age(t);
+    t.ans = { cat, act };
     let pts = 0, verdict = 'good', notes = [];
     const catOk = cat === t.cat || (t.hwOk && cat === 'hardware'), actOk = act === t.act;
     if (t.cat === 'hardware' && cat !== 'hardware') { pts -= 25; notes.push('Missed a hardware failure (−25). The customer stays on a broken node and the next job fails too.'); }
@@ -683,8 +838,10 @@
     else if (act === 'esc') { pts -= 10; notes.push('Unneeded escalation (−10). Another team spends time on something tier 1 can solve.'); }
     else { pts -= 15; notes.push('This one needed another team (−15). Tier 1 can\'t fix it alone.'); }
     let bonus = 0;
-    if (catOk && actOk && clockOn) bonus = Math.max(0, 10 - Math.floor(secs / 12));
+    if (catOk && actOk && clockOn && !t.h && !t.coached) bonus = Math.max(0, 10 - Math.floor(secs / 12));
     pts += bonus;
+    if (clockOn && t.h) { pts -= 5 * t.h; notes.push(`Hints used: −${5 * t.h}.`); }
+    $('rush-hint').disabled = true; setTrain($('rush-train'), 'after'); $('rush-helpnote').textContent = '';
     if (!(catOk && actOk)) verdict = (catOk || actOk) && pts > 0 ? 'part' : 'bad';
     R.score += pts; R.done++;
     R.log.push({ t, cat, act, pts, ok: catOk && actOk });
@@ -708,6 +865,7 @@
     $('rush-fb').hidden = false;
     rushDrawQueue();
     $('rush-next').onclick = () => {
+      closeCoach($('rush-coach'));
       R.queue = R.queue.filter(x => x !== t);
       if (last) return rushEnd();
       // reading the feedback is free: waiting tickets don't age meanwhile
@@ -719,6 +877,40 @@
     };
     $('rush-fb').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     $('rush-next').focus({ preventScroll: true });
+  }
+  function rushHintShow(n) {
+    const t = R.sel;
+    if (n === 1) {
+      const body = $('rush-ticket').querySelector('.body'), txt = t.body.replace('this node', t.host), at = txt.indexOf(t.clue);
+      if (at >= 0) body.innerHTML = esc(txt.slice(0, at)) + '<mark>' + esc(t.clue) + '</mark>' + esc(txt.slice(at + t.clue.length));
+      addHint($('rush-hints'), '<b>Hint 1:</b> The words that matter most are highlighted in the ticket.');
+    } else addHint($('rush-hints'), `<b>Hint 2:</b> ${esc(D.RUSH_HINT2)}`);
+  }
+  $('rush-hint').onclick = () => {
+    const t = R.sel; if (!t || R.paused || t.h >= 2) return;
+    t.h++; rushHintShow(t.h);
+    $('rush-hint').disabled = t.h >= 2; $('rush-hint').textContent = t.h >= 2 ? '💡 No more hints' : `💡 Hint (${t.h + 1} of 2)`;
+    if (t.h >= 2) setTrain($('rush-train'), 'ready');
+  };
+  // While the coach is open before answering, the queue clock stops (no arrivals, no aging).
+  function rushCoachStop() {
+    if (!R.coachAt) return;
+    const d = performance.now() - R.coachAt; for (const q of R.queue) q.at += d; R.coachAt = null;
+  }
+  $('rush-train').onclick = () => {
+    const t = R.sel; if (!t) return;
+    if (!R.paused && !R.coachAt) { R.coachAt = performance.now(); t.coached = true; }
+    openCoach($('rush-coach'), rushCtx, rushCoachStop);
+  };
+  function rushCtx() {
+    const t = R.sel, CN = { customer: 'Customer', software: 'Software', hardware: 'Hardware' }, AN = { fix: 'Fix it', esc: 'Escalate' };
+    return { mode: 'rush', stage: t.ans ? 'after' : 'before', context: [
+      'Categories: Customer = access, how-to, billing, or their own code and data. Software = drivers, CUDA, containers, libraries, the OS image, the cloud platform. Hardware = anything physical. Then Fix it (tier 1 can solve it) or Escalate (another team must act).',
+      `Ticket from ${t.from}: "${t.subj}"`, t.body.replace('this node', t.host), '',
+      `Correct answer: ${CN[t.cat]} · ${AN[t.act]}${t.hwOk ? ' (Hardware also accepted)' : ''}.`, `Key clue: "${t.clue}"`, `Why: ${t.why}`,
+      `Hints already shown: ${t.h || 0}.`,
+      t.ans ? `The trainee answered ${CN[t.ans.cat]} · ${AN[t.ans.act]}.` : 'The trainee has not answered yet.',
+    ].join('\n') };
   }
   function rushEnd() {
     stopTicker();
@@ -1029,6 +1221,7 @@
 
   const OUT = { smi: out_smi, ecc: out_ecc, dmesg: out_dmesg, journal: out_journal, sel: out_sel, ibstat: out_ibstat, lspci: out_lspci, df: out_df };
 
+  function histText(c) { const d = new Date(); d.setDate(d.getDate() - 4); return c.history.replace('{d4}', MON[d.getMonth()] + ' ' + d.getDate()); }
   function nodeStart(id) {
     const c = D.CASES.find(x => x.id === id);
     N.c = c; N.hl = null; N.host = c.id === 'ib' ? 'gpu-c07-n14' : hostName(); N.ran = []; N.n = 0; N.out = []; N.cause = null; N.call = null; N.done = false;
@@ -1039,7 +1232,7 @@
     $('node-host').textContent = `ubuntu@${N.host}`;
     $('node-ticket').innerHTML = `<div class="steplbl">Ticket</div><div class="from">From ${esc(c.ticket.from)}</div><div class="txt">${esc(c.ticket.text)}</div>`
       + `<div class="muted small" style="margin-top:8px">Node: <span class="mono">${N.host}</span> · 8× H100 80GB · driver ${N.state.drv}</div>`
-      + (c.history ? `<div class="hist">${esc(c.history.replace('{d4}', (() => { const d = new Date(); d.setDate(d.getDate() - 4); return MON[d.getMonth()] + ' ' + d.getDate(); })()))}</div>` : '');
+      + (c.history ? `<div class="hist">${esc(histText(c))}</div>` : '');
     // command buttons grouped by layer
     const box = $('node-cmds'); box.innerHTML = '';
     let g = null;
@@ -1058,6 +1251,8 @@
     for (const k of causes) cbox.appendChild(choiceBtn(D.CAUSES[k], '', () => { N.cause = k; markPick(cbox, k); checkReady(); }, k));
     const kbox = $('node-calls'); kbox.innerHTML = '';
     for (const k of D.CALLS) kbox.appendChild(choiceBtn(k.label, k.sub, () => { N.call = k.id; markPick(kbox, k.id); checkReady(); }, k.id));
+    N.h = 0; N.score = null; $('node-hints').innerHTML = ''; $('node-hint').disabled = false; $('node-hint').textContent = '💡 Hint (1 of 3)';
+    setTrain($('node-train'), 'locked'); $('node-helpnote').textContent = hintNote(5); closeCoach($('node-coach'));
     N.t0 = performance.now();
     stopTicker(); ticker = setInterval(nodeTick, 1000); nodeTick();
     $('node-ncmd').textContent = 0;
@@ -1130,7 +1325,10 @@
     if (clockOn) eff -= Math.max(0, Math.floor((secs - 120) / 30));
     eff = Math.max(0, Math.min(10, eff));
     const pts = { cause: causeOk ? 35 : 0, call: callOk ? 35 : (part ? part[0] : 0), evid: evid ? 20 : 0, eff };
-    const total = pts.cause + pts.call + pts.evid + pts.eff;
+    const hintCost = clockOn ? 5 * N.h : 0;
+    const total = Math.max(0, pts.cause + pts.call + pts.evid + pts.eff - hintCost);
+    N.score = { total, cause: N.cause, call: N.call };
+    $('node-hint').disabled = true; setTrain($('node-train'), 'after'); $('node-helpnote').textContent = '';
     // record
     const b = store.get('best', {}); b.cases = b.cases || {};
     const newBest = b.cases[c.id] == null || total > b.cases[c.id];
@@ -1155,7 +1353,9 @@
         <tr><td>Call</td><td class="${callOk ? 'ok' : part ? 'pt' : 'no'}">${callOk ? '✓ ' + esc(callName(c.call)) : (part ? '◐ ' : '✗ ') + 'You: ' + esc(callName(N.call)) + '. Best: ' + esc(callName(c.call)) + (part ? '<br><span class="muted small">' + esc(part[1]) + '</span>' : '')}</td><td>${pts.call}/35</td></tr>
         <tr><td>Evidence</td><td class="${evid ? 'ok' : 'no'}">${evid ? '✓ You ran a command that shows it.' : '✗ The proof is in: ' + keyLabels.map(esc).join(' or ')}</td><td>${pts.evid}/20</td></tr>
         <tr><td>Efficiency</td><td>${nCmd === 0 ? 'No commands run (looking first is part of the job)' : nCmd + ' command' + (nCmd === 1 ? '' : 's')}${clockOn ? `, ${Math.floor(secs / 60)}:${pad2(secs % 60)}` : ''}</td><td>${pts.eff}/10</td></tr>
+        ${N.h ? `<tr><td>Hints</td><td>${N.h} used${clockOn ? '' : ' (free with the clock off)'}</td><td>${hintCost ? '−' + hintCost : '0'}</td></tr>` : ''}
       </tbody></table></div>
+      <div class="helprow"><button class="trainbtn" type="button" id="node-train2">🎓 Ask the coach about this case</button></div>
       <div class="senior"><div class="steplbl">Senior tech says</div><ol>${c.senior.map(s => `<li>${esc(s)}</li>`).join('')}</ol>
         <div class="say"><b>Customer reply:</b> ${esc(c.say)}</div></div>
       <p class="muted small">The highlighted lines in the terminal are the evidence. ${evid ? '' : 'Run ' + esc(keyLabels[0]) + ' to see them.'}</p>
@@ -1167,10 +1367,50 @@
       </div>`;
     $('node-result').hidden = false;
     $('node-retry').onclick = () => nodeStart(c.id);
+    $('node-train2').onclick = () => openCoach($('node-coach'), nodeCtx);
     // the terminal stays usable for looking at the evidence
     N.done = false;
     $('node-result').scrollIntoView({ block: 'start', behavior: 'smooth' });
   };
+
+  $('node-hint').onclick = () => {
+    const c = N.c; if (!c || N.score || N.h >= 3) return;
+    N.h++;
+    const H = D.NODE_HINTS[c.id] || ['Start with the layer walk: customer, OS, driver, GPU, PCIe/NVLink, network, BMC/power.', 'Look for lines that differ from the healthy ones.'];
+    if (N.h === 1) addHint($('node-hints'), `<b>Hint 1 · where to start:</b> ${esc(H[0])}`);
+    if (N.h === 2) {
+      const cm = CMDS.find(x => x.id === c.key[0]);
+      const d = addHint($('node-hints'), `<b>Hint 2 · run this:</b><br><button class="btn" type="button">${esc(cm.label)}</button>`);
+      d.querySelector('button').onclick = () => runCmd(cm, cm.label);
+    }
+    if (N.h === 3) addHint($('node-hints'), `<b>Hint 3 · what to look for:</b> ${esc(H[1])}`);
+    $('node-hint').disabled = N.h >= 3; $('node-hint').textContent = N.h >= 3 ? '💡 No more hints' : `💡 Hint (${N.h + 1} of 3)`;
+    if (N.h >= 3) setTrain($('node-train'), 'ready');
+  };
+  $('node-train').onclick = () => openCoach($('node-coach'), nodeCtx);
+  function nodeCtx() {
+    const c = N.c, S = N.state;
+    const ev = [];
+    for (const id of N.ran) {
+      const lines = OUT[id](S).split('\n'), lab = CMDS.find(x => x.id === id).label;
+      const hit = lines.filter(l => c.hl.test(l)).slice(0, 10);
+      ev.push(`$ ${lab}\n` + (hit.length ? hit.join('\n') : lines.slice(0, 4).join('\n') + '\n(nothing unusual in this output)'));
+    }
+    const callName = id => (D.CALLS.find(k => k.id === id) || {}).label;
+    return { mode: 'node', stage: N.score ? 'after' : 'before', context: [
+      `Node: ${N.host}, 8x H100 80GB HGX, driver ${S.drv}.`,
+      `Ticket from ${c.ticket.from}: ${c.ticket.text}`, c.history ? histText(c) : '',
+      'Commands available: ' + CMDS.map(x => x.label).join(' ; '),
+      N.ran.length ? 'Commands the trainee has run, with the important output lines:\n' + ev.join('\n\n') : 'The trainee has not run any commands yet.',
+      `Key commands for this case: ${c.key.map(k => CMDS.find(x => x.id === k).label).join(' ; ')}`, '',
+      `Correct cause: ${D.CAUSES[c.cause]}.`, `Best call: ${callName(c.call)}.`,
+      Object.keys(c.partial).length ? 'Partial credit: ' + Object.entries(c.partial).map(([k, v]) => `${callName(k)} (${v[0]}/35): ${v[1]}`).join(' | ') : '',
+      'Senior tech notes:\n' + c.senior.map((x, i) => `${i + 1}. ${x}`).join('\n'),
+      `Customer reply: ${c.say}`,
+      `Hints already shown: ${N.h}.`,
+      N.score ? `The trainee chose cause "${D.CAUSES[N.score.cause]}" and call "${callName(N.score.call)}", scoring ${N.score.total}/100.` : 'The trainee has not made the call yet.',
+    ].filter(Boolean).join('\n') };
+  }
 
   // test hook
   window.__bnl = { D, OUT, makeNode, N, L, R, setClock, buildLines };

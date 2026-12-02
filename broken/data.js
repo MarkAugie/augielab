@@ -469,5 +469,49 @@ window.BNL = (() => {
       say: 'Good news: the GPUs are healthy, they\'re just not being used. Please run python -c "import torch; print(torch.cuda.is_available())". If it says False, reinstall PyTorch from the CUDA index.' },
   ];
 
-  return { KERNEL_NOISE, SEL_NOISE, JOB_NOISE, DECOYS, ROUNDS, TICKETS, CALLS, CAUSES, CASES };
+  // ---------- Hints (free with the clock off; small cost with it on) ----------
+  // Find the Line: hint 1 by topic tag. Hint 2 (fade half the noise) is automatic.
+  const LINE_HINTS = {
+    'GPU hardware': 'Look for an NVIDIA driver line (it starts with NVRM) that has an Xid number in it.',
+    'GPU memory': 'Look for an NVRM Xid line that talks about ECC, a double bit error, or the Row Remapper.',
+    'GPU firmware': 'Look for an NVRM Xid line that mentions a timeout.',
+    'NVLink': 'Look for an Xid line that mentions NVLink. NVSwitch lines say SXid; check whether they say Fatal or Non-fatal.',
+    'Customer code': 'The customer blames the GPU. Find the Xid line and read which program (name=...) it points at.',
+    'InfiniBand': 'InfiniBand cards show up as mlx5 (kernel) or NET/IB (NCCL). Look for one that says error or WARN, not INFO.',
+    'PCIe': 'PCIe errors come from pcieport and say AER. One kind is fixed automatically, one is not. Read the word in brackets.',
+    'Customer workload': 'Look for a line that says something ran out of memory. Is it the GPU\'s memory or the server\'s?',
+    'Driver': 'Look for a line about the NVIDIA driver or one of its services failing or not matching.',
+    'OS / disk': 'Look for a line that says something could not be written.',
+    'Power': 'BMC lines that matter say Asserted. Look for a power supply that is not just "Presence detected".',
+    'Cooling': 'BMC lines that matter say Asserted. Look for a Critical event, not a Non-critical one.',
+    'Server memory': 'BMC lines that matter say Asserted. Look for an uncorrectable memory event and the slot it names.',
+  };
+  const RUSH_HINT2 = 'Ask yourself three things: Is something physical broken? Is it the software on the server or the cloud platform itself? Or is it about the customer\'s own account, money, or code? Then: could you solve it with a good reply, or must another team act?';
+  // Broken Node: [where to start, what to look for]. The middle hint (which command) comes from the case's key commands.
+  const NODE_HINTS = {
+    offbus: ['The customer counts 7 GPUs, not 8. Start with the driver and PCIe layers: is the eighth GPU there at all?',
+      'In lspci, a GPU that has stopped answering shows "rev ff". In dmesg, look for the Xid number next to that bus. Then reread the node history.'],
+    dbe: ['The error message names the GPU\'s memory. Start at the GPU layer.',
+      'In the ECC query, compare GPU 3 with the others: DRAM Uncorrectable, and the Pending line under Remapped Rows.'],
+    remapfail: ['A health check flagged GPU 6. Start at the GPU layer and look at its memory health.',
+      'In the ECC query for GPU 6, read "Remapping Failure Occurred" and the bottom row (None) of the histogram.'],
+    ib: ['The problem follows this one node across jobs that use the network between nodes. Start at the network layer.',
+      'In ibstat, compare all eight ports. One looks different: its State, Physical state and Rate.'],
+    fan: ['Same code, slower today. Something is holding the GPUs back. Check the GPUs first, then the BMC.',
+      'In nvidia-smi, compare temperatures and power draw across the 8 GPUs. In the BMC log, look for Critical and Asserted.'],
+    disk: ['The error message itself is a big clue. Start at the OS layer.',
+      'In df -h, read the Use% of the disk mounted at /.'],
+    xid31: ['The customer blames the GPU. First check whether the GPU is actually unhealthy.',
+      'In dmesg, find the Xid number and the program name it mentions. Then check the ECC query: is anything wrong with the hardware?'],
+    mismatch: ['"Stopped working, I didn\'t change anything" often means something changed by itself. Start with the driver.',
+      'nvidia-smi gives a short error message. In dmesg compare the two version numbers, and in journalctl look for what upgraded and when.'],
+    psu: ['This came from monitoring, and the customer is fine. Start at the BMC / power layer.',
+      'In the BMC log, find the power supply events. Then ask: is anything the customer uses actually affected?'],
+    nvlink: ['All 8 GPUs failed at the same moment. What do they share? Check the driver log first.',
+      'In dmesg, find the Xid number on GPU 2 and the NVSwitch line next to it. Does it say Fatal?'],
+    cpu: ['The GPUs might be fine. First see whether the GPUs are doing any work at all.',
+      'In nvidia-smi, read GPU-Util and the Processes section at the bottom.'],
+  };
+
+  return { LINE_HINTS, RUSH_HINT2, NODE_HINTS, KERNEL_NOISE, SEL_NOISE, JOB_NOISE, DECOYS, ROUNDS, TICKETS, CALLS, CAUSES, CASES };
 })();
