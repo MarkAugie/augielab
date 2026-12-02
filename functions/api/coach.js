@@ -2,7 +2,7 @@
 // "Train me" coach for Broken Node Lab (/broken/). A senior GPU-support engineer who guides a trainee
 // through the item they are on. Before the trainee answers, it coaches (questions and pointers, no answer);
 // after they answer, it explains freely. Stays on GPU / Linux / support topics only.
-// Key: ANTHROPIC_API_KEY secret. Daily cap: COACH_DAILY_CAP (default 200 replies; 0 = off). Per visitor: COACH_VISITOR_CAP (default 40/day).
+// Key: ANTHROPIC_API_KEY secret. Daily cap: COACH_DAILY_CAP (default 200 replies; 0 = off). Per visitor (per IP address, so an office shares it): COACH_VISITOR_CAP (default 100/day).
 // Model: COACH_MODEL (default claude-sonnet-5-5). Errors come back as status 200 {ok:false}, because Cloudflare replaces 5xx bodies.
 import { dbOf, today } from './hit.js';
 import { recordUse } from './read-tiles.js';
@@ -19,8 +19,8 @@ const num = (v, d) => { const n = parseInt(v, 10); return Number.isFinite(n) ? n
 // Daily total and a per-visitor limit. The visitor is a one-way hash of (IP + day), never the IP itself.
 // No database, or a counter error: stop rather than spend.
 async function underCap(env, request) {
-  const DB = dbOf(env); if (!DB) return 'cap';
-  const cap = num(env.COACH_DAILY_CAP, 200), vcap = num(env.COACH_VISITOR_CAP, 40);
+  const DB = dbOf(env); if (!DB) return 'setup';   // no database binding: stop, and say it's a setup problem
+  const cap = num(env.COACH_DAILY_CAP, 200), vcap = num(env.COACH_VISITOR_CAP, 100);
   try {
     const day = today();
     const ip = request.headers.get('cf-connecting-ip') || 'unknown';

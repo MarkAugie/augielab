@@ -78,7 +78,7 @@ window.BNL = (() => {
       why: 'A Python library warning about old code. It never stops a job.' },
     fanok: { src: 'sel', t: 'Fan FAN3 | Lower Non-critical going low | Deasserted',
       why: '"Deasserted" means the condition went away. The fan dipped for a moment and recovered. Look for "Asserted" on a Critical event.' },
-    sxidok: { src: 'kernel', t: 'kernel: nvidia-nvswitch2: SXid (PCI:0000:07:00.0): 11012, Non-fatal, Link 44 ingress header ECC error (First)',
+    sxidok: { src: 'kernel', t: 'kernel: nvidia-nvswitch2: SXid (PCI:0000:07:00.0): 11012, Non-fatal, Link 44 ingress header ECC (First)',
       why: 'A non-fatal, correctable ECC error inside an NVSwitch. The switch fixes it in hardware and running jobs are not affected. A Fatal SXid, or a GPU Xid 74, would matter.' },
   };
 
@@ -110,7 +110,7 @@ window.BNL = (() => {
       decoys: ['sxidok', 'xid43'], after: ['xid43'],
       why: 'Xid 74: a fatal NVLink error between GPUs. NVLink ties all 8 GPUs together through the NVSwitches, so one bad link can take down the whole job.',
       next: 'Drain and power cycle the node (resets every GPU and the fabric). If the same link fails again, send it to hardware.' },
-    { id: 'xid95', src: 'kernel', tag: 'GPU memory', hint: 'Look for an NVRM Xid line with the word Uncontained in it. Contained errors affect one program; uncontained ones affect all of them.', q: 'Which line says every program on this GPU was affected?',
+    { id: 'xid95', src: 'kernel', tag: 'GPU memory', hint: 'Some GPU memory errors stay with the one program that hit them; others could have reached every program on the GPU. Find the NVRM Xid line about an ECC error and read which kind it reports.', q: 'Which line says every program on this GPU was affected?',
       key: 'kernel: NVRM: Xid (PCI:0000:{bus}:00): 95, pid={pid}, name=python3, Uncontained: FB DED (0x7,0x0). RST: Yes, D-RST: No',
       decoys: ['ce', 'xid13'], after: ['xid13'],
       why: 'Xid 95: an uncontained ECC error. The bad data could have reached any program on the GPU, so all of them are stopped. (Xid 94 is the milder "contained" one: only one program hit it.)',

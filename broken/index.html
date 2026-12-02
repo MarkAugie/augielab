@@ -439,7 +439,7 @@
   <p>No. Everything is built from public sources (NVIDIA's Xid documentation and standard Linux tools). The servers, customers and tickets are invented. Your scores stay on your device.</p>
 </template>
 
-<script src="data.js?v=4"></script>
+<script src="data.js?v=5"></script>
 <script>
 (() => {
   const D = window.BNL;
@@ -548,7 +548,7 @@
     async function ask(q) {
       if (st.busy) return;
       if (q) { st.msgs.push({ role: 'user', content: q }); add('u', q); st.asked++; holder.asked = st.asked; }
-      st.busy = true; upd();
+      st.busy = true; holder.pending = true; upd();
       const w = add('a wait', 'Coach is thinking…');
       const c = getCtx();
       let reply = null, err = 'api', cut = false;
@@ -558,16 +558,34 @@
         const j = await r.json().catch(() => null);
         if (j && j.ok) { reply = j.reply; cut = !!j.cut; } else err = (j && j.error) || (r.status === 404 ? 'setup' : 'api');
       } catch (e) { err = 'network'; }
-      if (st.closed) return;
+      // Save the result to the item's record even if the coach box was closed meanwhile,
+      // so reopening shows the answer (or gives the question back if it failed).
+      holder.pending = false;
+      if (reply) { st.msgs.push({ role: 'assistant', content: reply }); track('coach'); }
+      else if (q) { st.msgs.pop(); st.asked--; holder.asked = st.asked; }
+      if (st.closed) { if (holder.onDone) holder.onDone(reply, cut, err); return; }
       w.remove();
-      if (reply) { st.msgs.push({ role: 'assistant', content: reply }); add('a', reply + (cut ? '\n(That reply was cut short. Ask "go on" to hear the rest.)' : '')); track('coach'); }
-      else { if (q) { st.msgs.pop(); st.asked--; holder.asked = st.asked; } add('a', COACH_ERR[err] || COACH_ERR.api); }
+      if (reply) add('a', reply + (cut ? '\n(That reply was cut short. Ask "go on" to hear the rest.)' : ''));
+      else add('a', COACH_ERR[err] || COACH_ERR.api);
       st.busy = false; upd();
       if (!q) input.focus({ preventScroll: true });
     }
     form.onsubmit = e => { e.preventDefault(); const q = input.value.trim(); if (!q || st.asked >= COACH_MAX || st.busy) return; input.value = ''; ask(q); };
-    if (st.msgs.length) { for (const m of st.msgs) add(m.role === 'user' ? 'u' : 'a', m.content); upd(); }
-    else { upd(); ask(null); }
+    if (st.msgs.length) {
+      for (const m of st.msgs) add(m.role === 'user' ? 'u' : 'a', m.content);
+      upd();
+    }
+    if (holder.pending) {
+      // a reply from before the box was closed is still on its way: wait for it here
+      const w = add('a wait', 'Coach is thinking…'); st.busy = true; upd();
+      holder.onDone = (reply, cut, err) => {
+        holder.onDone = null; if (st.closed) return;
+        w.remove();
+        if (reply) add('a', reply + (cut ? '\n(That reply was cut short. Ask "go on" to hear the rest.)' : ''));
+        else { if (msgs.lastChild && msgs.lastChild.classList.contains('u') && st.msgs[st.msgs.length - 1]?.role !== 'user') msgs.lastChild.remove(); add('a', COACH_ERR[err] || COACH_ERR.api); }
+        st.asked = holder.asked; st.busy = false; upd();
+      };
+    } else if (!st.msgs.length) { upd(); ask(null); }
     box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }
   const hintNote = (cost, extra) => clockOn ? `Each hint costs ${cost} points${extra || ''} with the clock on.` : 'Hints are free with the clock off.';
