@@ -129,6 +129,7 @@
           <div><label for="cKV">KV heads</label><input type="number" id="cKV" min="1" step="1" value="8"></div>
           <div><label for="cD">Head size</label><input type="number" id="cD" min="16" step="16" value="128"></div>
           <div><label for="chid">Hidden size</label><input type="number" id="chid" min="64" step="64" value="5120"></div>
+          <div><label for="cvocab">Vocabulary (for training)</label><input type="number" id="cvocab" min="1000" step="1000" value="128000"></div>
         </div>
       </section>
 
@@ -152,11 +153,11 @@
           <button type="button" data-v="1">FP8<small>1 byte</small></button>
         </div>
         <label class="lbl" for="ctx">Context length (tokens per request)</label>
-        <div class="row"><input type="range" id="ctx" min="0" max="100" step="1"><output id="ctxOut" for="ctx"></output></div>
+        <div class="row"><input type="range" id="ctx" min="0" max="12" step="1"><output id="ctxOut" for="ctx"></output></div>
         <div class="quick" id="ctxQuick"></div>
         <div class="warn" id="ctxWarn"></div>
         <label class="lbl" for="batch" id="batchLbl">Requests at once (batch)</label>
-        <div class="row"><input type="range" id="batch" min="0" max="100" step="1"><output id="batchOut" for="batch"></output></div>
+        <div class="row"><input type="range" id="batch" min="0" max="13" step="1"><output id="batchOut" for="batch"></output></div>
         <div class="quick" id="batchQuick"></div>
       </section>
     </div>
@@ -179,14 +180,14 @@
 
       <section class="card" aria-labelledby="h-gpu">
         <h2 id="h-gpu">4 · Which GPUs can hold it?</h2>
-        <p class="note" style="margin:0 0 12px">GPUs in one server are linked by NVLink (up to 8), so the model is split across them (tensor parallel). Tap a GPU to see how far you can push it.</p>
+        <p class="note" style="margin:0 0 12px">When one GPU isn't enough, the model is split across the GPUs in one server (tensor parallel): over NVLink on data-center GPUs, over the slower PCIe bus on the A10, RTX A6000 and RTX 5090. Tap a GPU to see how far you can push it.</p>
         <div class="gpus" id="gpus"></div>
         <div class="pickbox" id="pickbox"></div>
       </section>
     </div>
   </div>
 
-  <p class="foot">Estimates, not guarantees. 1 GB = 1,000,000,000 bytes. Each GPU keeps 10% free for the CUDA context, the serving engine and short-lived working memory (the same headroom vLLM leaves by default). Model shapes are from each model's published config file. Training numbers assume the Adam optimizer, mixed precision and gradient checkpointing, and leave out multi-node tricks like ZeRO/FSDP sharding across servers. Everything runs in your browser.</p>
+  <p class="foot">Estimates, not guarantees. 1 GB = 1,000,000,000 bytes. Each GPU keeps 10% free for the CUDA context, the serving engine and short-lived working memory (the same headroom vLLM leaves by default). Model shapes are from each model's published config file; gpt-oss and DeepSeek start at the precision they're released in (MXFP4 and FP8). B300 uses its usable memory (about 270 of 288 GB), like the B200's 180 GB. Training numbers assume the Adam optimizer, mixed precision and gradient checkpointing, and leave out multi-node tricks like ZeRO/FSDP sharding across servers. Everything runs in your browser.</p>
 </div>
 
 <template id="explain">
@@ -199,7 +200,7 @@
   <h3>Why newer models need less</h3>
   <p>Modern models share one key/value set across several attention heads (called GQA), which shrinks the cache 4 to 16 times. DeepSeek goes further and compresses it (MLA). gpt-oss only remembers the last 128 words in half of its layers. The calculator uses each model's real design.</p>
   <h3>Training needs much more</h3>
-  <p>Full training keeps the weights, their gradients and two running averages for the optimizer: about 16 bytes per parameter, 8 times the 16-bit model. LoRA freezes the model and trains a small add-on, so it needs barely more than serving.</p>
+  <p>Full training keeps the weights, their gradients and two running averages for the optimizer: about 16 bytes per parameter, 8 times the 16-bit model. On top of that come the activations and the output scores for every word in the vocabulary. LoRA freezes the model and trains a small add-on, so it needs barely more than serving.</p>
   <h3>Which GPU?</h3>
   <p>The list shows how many of each GPU you'd need in one server. If it needs more than 8, it has to span several servers, which is a different (and pricier) setup.</p>
 </template>
@@ -211,18 +212,19 @@
   // attn: 'gqa' (K and V per KV head), 'mla' (DeepSeek: one compressed latent of kvLatent numbers per layer),
   //       'swa' (gpt-oss: every other layer only keeps the last `win` tokens).
   const MODELS = [
-    { id: 'llama8',   name: 'Llama 3.1 8B',          P: 8.03,  L: 32,  H: 32,  KV: 8,  D: 128, hid: 4096,  ctx: 131072, attn: 'gqa' },
-    { id: 'qwen32',   name: 'Qwen3 32B',             P: 32.8,  L: 64,  H: 64,  KV: 8,  D: 128, hid: 5120,  ctx: 40960,  attn: 'gqa' },
-    { id: 'llama70',  name: 'Llama 3.3 70B',         P: 70.6,  L: 80,  H: 64,  KV: 8,  D: 128, hid: 8192,  ctx: 131072, attn: 'gqa' },
-    { id: 'gptoss',   name: 'gpt-oss-120b (MoE)',    P: 116.8, act: 5.1, L: 36, H: 64, KV: 8, D: 64, hid: 2880, ctx: 131072, attn: 'swa', win: 128, swaLayers: 18 },
-    { id: 'qwen235',  name: 'Qwen3 235B-A22B (MoE)', P: 235,   act: 22,  L: 94,  H: 64,  KV: 4,  D: 128, hid: 4096,  ctx: 40960,  attn: 'gqa' },
-    { id: 'llama405', name: 'Llama 3.1 405B',        P: 405.9, L: 126, H: 128, KV: 8,  D: 128, hid: 16384, ctx: 131072, attn: 'gqa' },
-    { id: 'dsv3',     name: 'DeepSeek-V3 / R1 (MoE)', P: 671,  act: 37,  L: 61,  H: 128, KV: 128, D: 128, hid: 7168, ctx: 163840, attn: 'mla', kvLatent: 512 + 64, kDim: 192, vDim: 128 },
+    { id: 'llama8',   name: 'Llama 3.1 8B',          P: 8.03,  L: 32,  H: 32,  KV: 8,  D: 128, hid: 4096,  vocab: 128256, ctx: 131072, attn: 'gqa' },
+    { id: 'qwen32',   name: 'Qwen3 32B',             P: 32.8,  L: 64,  H: 64,  KV: 8,  D: 128, hid: 5120,  vocab: 151936, ctx: 131072, ctxNative: 32768, attn: 'gqa' },
+    { id: 'llama70',  name: 'Llama 3.3 70B',         P: 70.6,  L: 80,  H: 64,  KV: 8,  D: 128, hid: 8192,  vocab: 128256, ctx: 131072, attn: 'gqa' },
+    { id: 'gptoss',   name: 'gpt-oss-120b (MoE)',    P: 116.83, act: 5.1, L: 36, H: 64, KV: 8, D: 64, hid: 2880, vocab: 201088, ctx: 131072, attn: 'swa', win: 128, swaLayers: 18,
+      native: '4', nativeName: 'MXFP4 (4-bit experts)', keep16: 2.167 },
+    { id: 'qwen235',  name: 'Qwen3 235B-A22B (MoE)', P: 235.09, act: 22, L: 94,  H: 64,  KV: 4,  D: 128, hid: 4096,  vocab: 151936, ctx: 131072, ctxNative: 32768, attn: 'gqa' },
+    { id: 'llama405', name: 'Llama 3.1 405B',        P: 405.9, L: 126, H: 128, KV: 8,  D: 128, hid: 16384, vocab: 128256, ctx: 131072, attn: 'gqa' },
+    { id: 'dsv3',     name: 'DeepSeek-V3 / R1 (MoE)', P: 671,  act: 37,  L: 61,  H: 128, KV: 128, D: 128, hid: 7168, vocab: 129280, native: '8', nativeName: 'FP8', ctx: 163840, attn: 'mla', kvLatent: 512 + 64, kDim: 192, vDim: 128 },
     { id: 'custom',   name: 'Custom model…' },
   ];
   // Memory per GPU in GB as sold. Max GPUs that share one NVLink server.
   const GPUS = [
-    { id: 'b300',  name: 'B300',          mem: 288, note: 'Blackwell Ultra' },
+    { id: 'b300',  name: 'B300',          mem: 270, note: 'Blackwell Ultra, usable (288 physical)' },
     { id: 'b200',  name: 'B200',          mem: 180, note: 'Blackwell' },
     { id: 'h200',  name: 'H200',          mem: 141, note: 'Hopper' },
     { id: 'gh200', name: 'GH200',         mem: 96,  note: 'Grace Hopper', max: 1, why: 'one per Grace Hopper machine' },
@@ -236,17 +238,19 @@
   const RESERVE = 0.10;               // fraction of each GPU kept free
   const BYTES_W = { 16: 2, 8: 1, 4: 4.25 / 8 };  // 4-bit: 4 bits + group scales ≈ 4.25 bits
   const CTX_MIN = 512, CTX_MAX = 1048576, B_MAX = 256;
-  const ctxFromPos = p => Math.round(Math.exp(Math.log(CTX_MIN) + (Math.log(CTX_MAX) - Math.log(CTX_MIN)) * p / 100) / 256) * 256 || CTX_MIN;
-  const posFromCtx = c => Math.round(100 * (Math.log(c) - Math.log(CTX_MIN)) / (Math.log(CTX_MAX) - Math.log(CTX_MIN)));
-  const batchFromPos = p => Math.max(1, Math.round(Math.exp(Math.log(B_MAX) * p / 100)));
-  const posFromBatch = b => Math.round(100 * Math.log(b) / Math.log(B_MAX));
+  // sliders step through round numbers so 8K, 32K, 128K and batch 32 are always reachable
+  const CTX_STOPS = [512, 1024, 2048, 4096, 8192, 16384, 32768, 65536, 131072, 163840, 262144, 524288, 1048576];
+  const B_STOPS = [1, 2, 4, 8, 12, 16, 24, 32, 48, 64, 96, 128, 192, 256];
+  const near = (arr, v) => arr.reduce((bi, x, i) => Math.abs(Math.log(x / v)) < Math.abs(Math.log(arr[bi] / v)) ? i : bi, 0);
+  const ctxFromPos = p => CTX_STOPS[p], posFromCtx = c => near(CTX_STOPS, c);
+  const batchFromPos = p => B_STOPS[p], posFromBatch = b => near(B_STOPS, b);
   const fmtTok = n => n >= 1048576 ? (n / 1048576).toFixed(n % 1048576 ? 1 : 0) + 'M' : n >= 1024 ? Math.round(n / 1024) + 'K' : String(n);
   const GB = b => b / 1e9;
   const fmtGB = g => g >= 1000 ? (g / 1000).toFixed(2) + ' TB' : g >= 100 ? g.toFixed(0) + ' GB' : g >= 10 ? g.toFixed(1) + ' GB' : g.toFixed(2) + ' GB';
   const fmtN = n => n.toLocaleString('en-US');
 
   const S = { model: 'llama70', mode: 'infer', prec: '16', kvp: '2', ctx: 8192, batch: 1, gpu: 'h100',
-              custom: { P: 13, L: 40, H: 40, KV: 8, D: 128, hid: 5120 } };
+              custom: { P: 13, L: 40, H: 40, KV: 8, D: 128, hid: 5120, vocab: 128000 } };
   // restore from link
   try {
     const q = new URLSearchParams(location.hash.slice(1));
@@ -258,14 +262,14 @@
     const b = +q.get('b'); if (b >= 1 && b <= B_MAX) S.batch = Math.round(b);
     if (GPUS.some(g => g.id === q.get('gpu'))) S.gpu = q.get('gpu');
     const cu = (q.get('c') || '').split(',').map(Number);
-    if (cu.length === 6 && cu.every(v => isFinite(v) && v > 0)) Object.assign(S.custom, { P: cu[0], L: cu[1], H: cu[2], KV: cu[3], D: cu[4], hid: cu[5] });
+    if (cu.length >= 6 && cu.every(v => isFinite(v) && v > 0)) Object.assign(S.custom, { P: cu[0], L: cu[1], H: cu[2], KV: cu[3], D: cu[4], hid: cu[5] }, cu[6] ? { vocab: cu[6] } : {});
   } catch (e) {}
 
   const model = () => {
     const m = MODELS.find(x => x.id === S.model);
     if (m.id !== 'custom') return m;
     const c = S.custom;
-    return { id: 'custom', name: 'Custom model', P: c.P, L: Math.round(c.L), H: Math.round(c.H), KV: Math.round(Math.min(c.KV, c.H)), D: Math.round(c.D), hid: Math.round(c.hid), ctx: 0, attn: 'gqa' };
+    return { id: 'custom', name: 'Custom model', P: c.P, L: Math.round(c.L), H: Math.round(c.H), KV: Math.round(Math.min(c.KV, c.H)), D: Math.round(c.D), hid: Math.round(c.hid), vocab: Math.round(c.vocab), ctx: 0, attn: 'gqa' };
   };
 
   // ---------- the math ----------
@@ -283,13 +287,19 @@
     if (m.attn === 'mla') return m.L * m.H * (m.kDim + m.vDim) * ctx * kvB;
     return 2 * m.L * m.H * m.D * ctx * kvB;
   }
+  // weight bytes; models released in 4-bit keep some parts (embeddings, attention) in BF16
+  function weightBytes(m, prec) {
+    const P = m.P * 1e9;
+    if (prec === '4' && m.keep16) return (P - m.keep16 * 1e9) * BYTES_W[4] + m.keep16 * 1e9 * 2;
+    return P * BYTES_W[prec];
+  }
   function calc(st = S, mOverride) {
     const m = mOverride || model();
     const P = m.P * 1e9, ctx = st.ctx, b = st.batch, kvB = +st.kvp;
     const r = { m, parts: [] };
     if (st.mode === 'infer') {
       const bw = BYTES_W[st.prec];
-      r.weights = P * bw;
+      r.weights = weightBytes(m, st.prec);
       r.kv = kvBytes(m, ctx, kvB) * b;
       r.act = 0;
       r.extra = 0;
@@ -298,7 +308,8 @@
       // training: activations kept per layer with gradient checkpointing (one hidden-size vector per token per layer, 2 bytes),
       // plus one layer being recomputed at a time (~34 bytes per token per hidden unit, Korthikanti et al. 2022, with flash attention).
       const tok = ctx * b;
-      r.act = tok * m.hid * (2 * m.L + 34);
+      r.act = tok * m.hid * (2 * m.L + 34);   // rough fit: the paper's 34 assumes GPT-style layers
+      r.logits = tok * m.vocab * 4 * 2;        // FP32 logits, ~2 copies during the loss step
       r.kv = 0;
       if (st.mode === 'full') {
         r.weights = P * 2;            // BF16 weights
@@ -306,12 +317,13 @@
         r.bw = 2;
       } else {
         const bw = BYTES_W[st.prec];
-        r.weights = P * bw;           // frozen base model (4-bit = QLoRA)
+        r.weights = weightBytes(m, st.prec);   // frozen base model (4-bit = QLoRA)
         r.extra = P * 0.003 * 16;     // adapters ≈ 0.3% of the model, trained in full mixed precision (16 bytes each)
         r.bw = bw;
       }
     }
-    r.total = r.weights + r.kv + r.act + r.extra;
+    r.logits = r.logits || 0;
+    r.total = r.weights + r.kv + r.act + r.extra + r.logits;
     return r;
   }
   function gpusNeeded(total, g) {
@@ -358,7 +370,7 @@
   function sync() {
     sel.value = S.model;
     $('custom').classList.toggle('show', S.model === 'custom');
-    for (const k of ['P', 'L', 'H', 'KV', 'D', 'hid']) $('c' + k).value = S.custom[k];
+    for (const k of ['P', 'L', 'H', 'KV', 'D', 'hid', 'vocab']) $('c' + k).value = S.custom[k];
     $('ctx').value = posFromCtx(S.ctx); $('batch').value = posFromBatch(S.batch);
     $('ctxOut').textContent = fmtTok(S.ctx); $('batchOut').textContent = S.batch;
     $('ctxQuick').querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.v === S.ctx));
@@ -371,8 +383,8 @@
     $('prec').style.opacity = S.mode === 'full' ? .45 : 1;
     segs();
   }
-  sel.onchange = () => { S.model = sel.value; const m = model(); if (m.ctx && S.ctx > m.ctx) S.ctx = Math.min(S.ctx, m.ctx); sync(); render(); track(); };
-  for (const k of ['P', 'L', 'H', 'KV', 'D', 'hid']) $('c' + k).addEventListener('input', e => { const v = parseFloat(e.target.value); if (v > 0) { S.custom[k] = v; render(); } });
+  sel.onchange = () => { S.model = sel.value; const m = model(); S.prec = m.native || '16'; if (m.ctx && S.ctx > m.ctx) S.ctx = Math.min(S.ctx, m.ctx); sync(); render(); track(); };
+  for (const k of ['P', 'L', 'H', 'KV', 'D', 'hid', 'vocab']) $('c' + k).addEventListener('input', e => { const v = parseFloat(e.target.value); if (v > 0) { S.custom[k] = v; render(); } });
   $('ctx').addEventListener('input', e => { S.ctx = ctxFromPos(+e.target.value); $('ctxOut').textContent = fmtTok(S.ctx); render(); });
   $('batch').addEventListener('input', e => { S.batch = batchFromPos(+e.target.value); $('batchOut').textContent = S.batch; render(); });
   $('ctx').addEventListener('change', sync); $('batch').addEventListener('change', sync);
@@ -385,7 +397,8 @@
     if (m.attn === 'mla') f.push(`MLA: ${m.kvLatent} numbers/layer`);
     else f.push(`${m.H} heads · ${m.KV} KV heads${m.KV < m.H ? ' (GQA)' : ''}`);
     if (m.attn === 'swa') f.push(`half the layers see last ${m.win} tokens`);
-    if (m.ctx) f.push(`max ${fmtTok(m.ctx)} context`);
+    if (m.ctx) f.push(m.ctxNative ? `${fmtTok(m.ctxNative)} context (${fmtTok(m.ctx)} with YaRN)` : `max ${fmtTok(m.ctx)} context`);
+    f.push(`released as ${m.nativeName || 'BF16'}`);
     $('facts').innerHTML = f.map((t, i) => `<span class="chip${(i === 1 && m.act) || /GQA|MLA|last/.test(t) ? ' hl' : ''}">${t}</span>`).join('');
   }
 
@@ -393,7 +406,8 @@
     const m = model(), r = calc();
     facts(m);
     const w = $('ctxWarn');
-    if (m.ctx && S.ctx > m.ctx) { w.textContent = `${m.name} is built for up to ${fmtTok(m.ctx)} tokens. Longer contexts need a model that supports them (the math still shows what the memory would be).`; w.classList.add('show'); }
+    if (m.ctxNative && S.ctx > m.ctxNative && S.ctx <= m.ctx) { w.textContent = `${m.name} handles ${fmtTok(m.ctxNative)} tokens natively. Up to ${fmtTok(m.ctx)} works with YaRN scaling turned on in the serving engine.`; w.classList.add('show'); }
+    else if (m.ctx && S.ctx > m.ctx) { w.textContent = `${m.name} is built for up to ${fmtTok(m.ctx)} tokens. Longer contexts need a model that supports them (the math still shows what the memory would be).`; w.classList.add('show'); }
     else w.classList.remove('show');
 
     const parts = [
@@ -402,7 +416,7 @@
     if (S.mode === 'infer') parts.push({ k: `KV cache (${fmtTok(S.ctx)} × ${S.batch})`, v: r.kv, c: 'var(--kv)' });
     if (S.mode === 'full') parts.push({ k: 'Gradients + Adam optimizer', v: r.extra, c: '#FF7A9C' });
     if (S.mode === 'lora') parts.push({ k: 'LoRA adapters + their optimizer', v: r.extra, c: '#FF7A9C' });
-    if (S.mode !== 'infer') parts.push({ k: 'Activations (checkpointed)', v: r.act, c: 'var(--act)' });
+    if (S.mode !== 'infer') parts.push({ k: 'Activations (checkpointed)', v: r.act, c: 'var(--act)' }, { k: 'Output logits (FP32, ×2)', v: r.logits, c: '#FF8A3D' });
     const reserve = r.total / (1 - RESERVE) * RESERVE;
     const all = r.total + reserve;
     $('tot').textContent = GB(r.total) >= 1000 ? (GB(r.total) / 1000).toFixed(2) : GB(r.total) >= 100 ? GB(r.total).toFixed(0) : GB(r.total).toFixed(1);
@@ -435,7 +449,8 @@
     // math
     const kvB = +S.kvp, L = [];
     if (S.mode === 'infer') {
-      L.push(`weights  = ${fmtN(+(m.P * 1e9).toFixed(0))} params × ${r.bw === 4.25 / 8 ? '4.25 bits (4-bit + scales) ÷ 8' : r.bw + ' bytes'}`);
+      if (S.prec === '4' && m.keep16) L.push(`weights  = ${(m.P - m.keep16).toFixed(2)} B params × 4.25 bits ÷ 8`, `         + ${m.keep16} B params kept in BF16 × 2 bytes`);
+      else L.push(`weights  = ${fmtN(+(m.P * 1e9).toFixed(0))} params × ${r.bw === 4.25 / 8 ? '4.25 bits (4-bit + scales) ÷ 8' : r.bw + ' bytes'}`);
       L.push(`         = ${fmtGB(GB(r.weights))}`);
       if (m.attn === 'mla') L.push(`KV/token = ${m.L} layers × ${m.kvLatent} latent × ${kvB} B = ${fmtN(kvBytes(m, 1, kvB))} bytes`);
       else if (m.attn === 'swa') L.push(`KV       = 2 (K,V) × ${m.KV} KV heads × ${m.D} dims × ${kvB} B`, `           × (${m.L - m.swaLayers} full layers × ${fmtN(S.ctx)} tokens`, `            + ${m.swaLayers} sliding layers × ${fmtN(Math.min(S.ctx, m.win))} tokens) per request`);
@@ -446,7 +461,8 @@
       L.push(`weights     = ${fmtN(+(m.P * 1e9).toFixed(0))} params × ${r.bw === 4.25 / 8 ? '0.53' : r.bw} B = ${fmtGB(GB(r.weights))}`);
       if (S.mode === 'full') L.push(`grads+Adam  = params × 14 B (2 grad + 4 master + 4 m + 4 v) = ${fmtGB(GB(r.extra))}`);
       else L.push(`LoRA        = 0.3% of params × 16 B = ${fmtGB(GB(r.extra))}`);
-      L.push(`activations = ${fmtN(S.ctx)} tokens × ${S.batch} seqs × ${m.hid} hidden × (2 B × ${m.L} layers + 34 B)`, `            = ${fmtGB(GB(r.act))}`);
+      L.push(`activations = ${fmtN(S.ctx)} tokens × ${S.batch} seqs × ${m.hid} hidden × (2 B × ${m.L} layers + 34 B)`, `            = ${fmtGB(GB(r.act))}   (rough)`);
+      L.push(`logits      = ${fmtN(S.ctx)} tokens × ${S.batch} seqs × ${fmtN(m.vocab)} vocab × 4 B × 2 copies`, `            = ${fmtGB(GB(r.logits))}`);
     }
     L.push(`total    = ${fmtGB(GB(r.total))}   (+10% headroom per GPU)`);
     $('math').textContent = L.join('\n');
@@ -495,7 +511,7 @@
   // link + tracking
   function hash() {
     const q = new URLSearchParams({ m: S.model, job: S.mode, w: S.prec, kv: S.kvp, ctx: S.ctx, b: S.batch, gpu: S.gpu });
-    if (S.model === 'custom') q.set('c', ['P', 'L', 'H', 'KV', 'D', 'hid'].map(k => S.custom[k]).join(','));
+    if (S.model === 'custom') q.set('c', ['P', 'L', 'H', 'KV', 'D', 'hid', 'vocab'].map(k => S.custom[k]).join(','));
     return q.toString();
   }
   let st; function schedSave() { clearTimeout(st); st = setTimeout(() => { try { history.replaceState(null, '', '#' + hash()); } catch (e) {} }, 300); }
