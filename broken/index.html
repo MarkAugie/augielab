@@ -192,6 +192,8 @@
   .coach form button { min-height: 52px; padding: 0 18px; border-radius: 12px; border: 0; background: #B68CFF; color: #120F1C; font: 700 1rem "IBM Plex Sans", sans-serif; cursor: pointer; }
   .coach form button:disabled { opacity: .5; }
   .coach .left { color: var(--dim); font-size: max(15px, .85rem); margin-top: 6px; }
+  .coach .m code { font: 500 .95em "IBM Plex Mono", monospace; background: rgba(255,255,255,.07); padding: 1px 5px; border-radius: 5px; }
+  @media (max-width: 720px) { .coach { margin-bottom: 64px; } }
   @media (prefers-reduced-motion: reduce) { .clock div { transition: none; } }
   @media (max-width: 720px) { body { padding: 12px 12px 110px; } .card { padding: 15px; } }
 </style>
@@ -437,7 +439,7 @@
   <p>No. Everything is built from public sources (NVIDIA's Xid documentation and standard Linux tools). The servers, customers and tickets are invented. Your scores stay on your device.</p>
 </template>
 
-<script src="data.js?v=3"></script>
+<script src="data.js?v=4"></script>
 <script>
 (() => {
   const D = window.BNL;
@@ -484,6 +486,8 @@
   const SCREENS = ['home', 'line', 'rush', 'node'];
   function route() {
     stopTicker();
+    for (const b of ['line-coach', 'rush-coach', 'node-coach']) closeCoach($(b));
+    R.coachAt = null; L.coachAt = null;
     const h = location.hash.replace('#', '');
     const [name, arg] = h.split('/');
     const scr = SCREENS.includes(name) ? name : 'home';
@@ -515,13 +519,19 @@
     key: 'The coach isn\'t available right now. The hints and the senior tech notes still work.',
     credit: 'The coach isn\'t available right now. The hints and the senior tech notes still work.',
     origin: 'The coach only works on augielab.dev.',
+    visitor: 'You\'ve used all your coach questions for today. The hints and the senior tech notes still work.',
     network: 'Couldn\'t reach the coach. Try again in a moment.',
     api: 'The coach had a problem answering. Try again in a moment.',
   };
   function closeCoach(box) { if (box._st) box._st.closed = true; box._st = null; box.hidden = true; box.innerHTML = ''; }
-  function openCoach(box, getCtx, onClose) {
+  // Light formatting in case a reply still uses **bold** or `code`.
+  const fmt = t => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/`([^`]+)`/g, '<code>$1</code>').replace(/^#+\s*/gm, '').replace(/\n/g, '<br>');
+  // holder: the item's own record ({msgs, asked}), so closing and reopening keeps the conversation and the question count.
+  function openCoach(box, getCtx, onClose, holder) {
     if (box._st && !box._st.closed) { box.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return; }
-    const st = { msgs: [], asked: 0, busy: false, closed: false };
+    holder = holder || {};
+    if (!holder.msgs) { holder.msgs = []; holder.asked = 0; }
+    const st = { msgs: holder.msgs, asked: holder.asked, busy: false, closed: false, holder };
     box._st = st; box.hidden = false;
     box.innerHTML = `<div class="coach"><h3><span>🎓 Coach</span><button type="button" class="cx">Close</button></h3>
       <div class="msgs" aria-live="polite"></div>
@@ -529,7 +539,7 @@
       <div class="left"></div></div>`;
     const msgs = box.querySelector('.msgs'), form = box.querySelector('form'), input = form.querySelector('input'), btn = form.querySelector('button'), left = box.querySelector('.left');
     box.querySelector('.cx').onclick = () => { closeCoach(box); if (onClose) onClose(); };
-    const add = (cls, text) => { const d = document.createElement('div'); d.className = 'm ' + cls; d.innerHTML = esc(text).replace(/\n/g, '<br>'); msgs.appendChild(d); return d; };
+    const add = (cls, text) => { const d = document.createElement('div'); d.className = 'm ' + cls; d.innerHTML = fmt(text); msgs.appendChild(d); return d; };
     const upd = () => {
       const n = COACH_MAX - st.asked;
       left.textContent = n > 0 ? `${n} question${n === 1 ? '' : 's'} left for this one.` : 'That\'s all the questions for this one.';
@@ -537,29 +547,30 @@
     };
     async function ask(q) {
       if (st.busy) return;
-      if (q) { st.msgs.push({ role: 'user', content: q }); add('u', q); st.asked++; }
+      if (q) { st.msgs.push({ role: 'user', content: q }); add('u', q); st.asked++; holder.asked = st.asked; }
       st.busy = true; upd();
       const w = add('a wait', 'Coach is thinking…');
       const c = getCtx();
-      let reply = null, err = 'api';
+      let reply = null, err = 'api', cut = false;
       try {
         const r = await fetch('/api/coach', { method: 'POST', headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ mode: c.mode, stage: c.stage, context: c.context, messages: st.msgs }) });
         const j = await r.json().catch(() => null);
-        if (j && j.ok) reply = j.reply; else err = (j && j.error) || (r.status === 404 ? 'setup' : 'api');
+        if (j && j.ok) { reply = j.reply; cut = !!j.cut; } else err = (j && j.error) || (r.status === 404 ? 'setup' : 'api');
       } catch (e) { err = 'network'; }
       if (st.closed) return;
       w.remove();
-      if (reply) { st.msgs.push({ role: 'assistant', content: reply }); add('a', reply); track('coach'); }
-      else { if (q) { st.msgs.pop(); st.asked--; } add('a', COACH_ERR[err] || COACH_ERR.api); }
+      if (reply) { st.msgs.push({ role: 'assistant', content: reply }); add('a', reply + (cut ? '\n(That reply was cut short. Ask "go on" to hear the rest.)' : '')); track('coach'); }
+      else { if (q) { st.msgs.pop(); st.asked--; holder.asked = st.asked; } add('a', COACH_ERR[err] || COACH_ERR.api); }
       st.busy = false; upd();
       if (!q) input.focus({ preventScroll: true });
     }
     form.onsubmit = e => { e.preventDefault(); const q = input.value.trim(); if (!q || st.asked >= COACH_MAX || st.busy) return; input.value = ''; ask(q); };
-    upd(); ask(null);
+    if (st.msgs.length) { for (const m of st.msgs) add(m.role === 'user' ? 'u' : 'a', m.content); upd(); }
+    else { upd(); ask(null); }
     box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }
-  const hintNote = cost => clockOn ? `Each hint costs ${cost} points with the clock on.` : 'Hints are free with the clock off.';
+  const hintNote = (cost, extra) => clockOn ? `Each hint costs ${cost} points${extra || ''} with the clock on.` : 'Hints are free with the clock off.';
   function setTrain(btn, state) {   // 'locked' | 'ready' | 'after'
     btn.disabled = state === 'locked';
     btn.textContent = state === 'locked' ? '🎓 Train me (after the hints)' : state === 'after' ? '🎓 Ask the coach about this' : '🎓 Train me';
@@ -577,7 +588,7 @@
   }
   $('line-start').onclick = () => {
     // 8 rounds, mixed sources, no repeats
-    L.rounds = shuffle(D.ROUNDS).slice(0, 8); L.i = 0; L.score = 0; L.results = [];
+    L.rounds = shuffle(D.ROUNDS).slice(0, 8); L.i = 0; L.score = 0; L.results = []; L.coachAt = null;
     $('line-intro').hidden = true; $('line-end').hidden = true; $('line-game').hidden = false;
     lineRound();
   };
@@ -637,6 +648,7 @@
     ticker = setInterval(lineTick, 250); lineTick();
   }
   function lineTick() {
+    if (L.coachAt) return;
     const t = (performance.now() - L.t0) / 1000;
     $('line-time').innerHTML = clockOn ? `Time <b>${Math.floor(t)}s</b>` : '';
     if (!clockOn) return;
@@ -647,6 +659,7 @@
   }
   function lineAnswer(k) {
     if (lineCur.answered) return;
+    lineCoachStop();
     lineCur.answered = true; stopTicker();
     const t = (performance.now() - L.t0) / 1000;
     const { r, lines, v } = lineCur;
@@ -678,7 +691,7 @@
       <div class="row" style="margin-top:14px"><button class="btn big" type="button" id="line-next">${L.i < L.rounds.length - 1 ? 'Next round →' : 'See results'}</button></div>`;
     $('line-fb').hidden = false;
     $('line-score').textContent = L.score;
-    $('line-next').onclick = () => { closeCoach($('line-coach')); L.i++; if (L.i < L.rounds.length) { lineRound(); $('line-game').scrollIntoView({ block: 'start' }); } else lineEnd(); };
+    $('line-next').onclick = () => { closeCoach($('line-coach')); L.coachAt = null; L.i++; if (L.i < L.rounds.length) { lineRound(); $('line-game').scrollIntoView({ block: 'start' }); } else lineEnd(); };
     $('line-fb').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     $('line-next').focus({ preventScroll: true });
   }
@@ -686,7 +699,7 @@
     if (!lineCur || lineCur.answered || L.h >= 2) return;
     L.h++;
     if (L.h === 1) {
-      addHint($('line-hints'), `<b>Hint 1:</b> ${esc(D.LINE_HINTS[lineCur.r.tag] || 'Read each line for words like error, fail, Xid or Asserted.')}`);
+      addHint($('line-hints'), `<b>Hint 1:</b> ${esc(lineCur.r.hint || D.LINE_HINTS[lineCur.r.tag] || 'Read each line for words like error, fail, Xid or Asserted.')}`);
       $('line-hint').textContent = '💡 Hint (2 of 2)';
     } else {
       const noise = [...$('line-log').querySelectorAll('.ll')].filter((b, i) => lineCur.lines[i].kind === 'noise');
@@ -696,7 +709,13 @@
       setTrain($('line-train'), 'ready');
     }
   };
-  $('line-train').onclick = () => openCoach($('line-coach'), lineCtx);
+  // While the coach is open before answering, the round clock stops.
+  function lineCoachStop() { if (!L.coachAt) return; L.t0 += performance.now() - L.coachAt; L.coachAt = null; }
+  $('line-train').onclick = () => {
+    if (!lineCur.answered && !L.coachAt) L.coachAt = performance.now();
+    lineCur.coach = lineCur.coach || {};
+    openCoach($('line-coach'), lineCtx, lineCoachStop, lineCur.coach);
+  };
   function lineCtx() {
     const c = lineCur, r = c.r;
     const txt = [...$('line-log').querySelectorAll('.ll')].map(b => b.textContent);
@@ -752,7 +771,8 @@
     set = shuffle([...set, ...rest.slice(0, 3)]);
     const host = hostName();
     R.all = set.map((t, i) => ({ ...t, n: 4100 + rnd(800) + i * 7, host }));
-    R.queue = []; R.done = 0; R.score = 0; R.log = []; R.sel = null; R.paused = false; R.cat = null;
+    closeCoach($('rush-coach'));
+    R.queue = []; R.done = 0; R.score = 0; R.log = []; R.sel = null; R.paused = false; R.cat = null; R.coachAt = null;
     $('rush-intro').hidden = true; $('rush-end').hidden = true; $('rush-game').hidden = false;
     // start with 3 waiting
     for (let i = 0; i < 3; i++) rushArrive();
@@ -808,7 +828,7 @@
     $('rush-hints').innerHTML = '';
     if (t.h >= 1) rushHintShow(1); if (t.h >= 2) rushHintShow(2);
     $('rush-hint').disabled = t.h >= 2; $('rush-hint').textContent = t.h >= 2 ? '💡 No more hints' : `💡 Hint (${t.h + 1} of 2)`;
-    setTrain($('rush-train'), t.h >= 2 ? 'ready' : 'locked'); $('rush-helpnote').textContent = hintNote(5);
+    setTrain($('rush-train'), t.h >= 2 ? 'ready' : 'locked'); $('rush-helpnote').textContent = hintNote(5, ' and the speed bonus');
     for (const b of $('rush-cat').children) { b.disabled = false; b.className = 'choice'; b.setAttribute('aria-pressed', 'false'); }
     for (const b of $('rush-act').children) { b.disabled = false; b.className = 'choice'; b.setAttribute('aria-pressed', 'false'); }
   }
@@ -846,7 +866,7 @@
     R.score += pts; R.done++;
     R.log.push({ t, cat, act, pts, ok: catOk && actOk });
     // mark buttons
-    for (const x of $('rush-cat').children) { x.disabled = true; if (x.dataset.v === t.cat) x.classList.add('right'); else if (x.dataset.v === cat) x.classList.add('wrong'); }
+    for (const x of $('rush-cat').children) { x.disabled = true; if (x.dataset.v === t.cat || (catOk && x.dataset.v === cat)) x.classList.add('right'); else if (x.dataset.v === cat) x.classList.add('wrong'); }
     for (const x of $('rush-act').children) { x.disabled = true; if (x.dataset.v === t.act) x.classList.add('right'); else if (x.dataset.v === act) x.classList.add('wrong'); }
     // highlight the clue in the ticket
     const body = $('rush-ticket').querySelector('.body');
@@ -900,7 +920,8 @@
   $('rush-train').onclick = () => {
     const t = R.sel; if (!t) return;
     if (!R.paused && !R.coachAt) { R.coachAt = performance.now(); t.coached = true; }
-    openCoach($('rush-coach'), rushCtx, rushCoachStop);
+    t.coach = t.coach || {};
+    openCoach($('rush-coach'), rushCtx, rushCoachStop, t.coach);
   };
   function rushCtx() {
     const t = R.sel, CN = { customer: 'Customer', software: 'Software', hardware: 'Hardware' }, AN = { fix: 'Fix it', esc: 'Escalate' };
@@ -1070,13 +1091,13 @@
       o.push(`        Uncorrectable Error               : ${g.remapUE}`);
       o.push(`        Pending                           : ${g.pending ? 'Yes' : 'No'}`);
       o.push(`        Remapping Failure Occurred        : ${g.fail ? 'Yes' : 'No'}`);
-      const none = g.noneBanks || 0;
+      // Buckets by spare rows left in a bank (8 each): Max 8, High 7, Partial 2-6, Low 1, None 0.
+      // Here all of a GPU's remapped rows sit in one bank.
+      const used = g.fail ? 8 : g.remapUE, left = 8 - used;
+      const bk = { Max: 640, High: 0, Partial: 0, Low: 0, None: 0 };
+      if (used > 0) { bk.Max--; bk[left === 0 ? 'None' : left === 1 ? 'Low' : left === 7 ? 'High' : 'Partial']++; }
       o.push('        Bank Remap Availability Histogram',
-        `            Max                           : ${640 - none - (g.remapUE ? 1 : 0)} bank(s)`,
-        `            High                          : ${g.remapUE && !g.fail ? 1 : 0} bank(s)`,
-        '            Partial                       : 0 bank(s)',
-        `            Low                           : ${g.fail ? 1 : 0} bank(s)`,
-        `            None                          : ${none} bank(s)`);
+        ...['Max', 'High', 'Partial', 'Low', 'None'].map(k => `            ${k.padEnd(30)}: ${bk[k]} bank(s)`));
       o.push('');
     }
     return o.join('\n');
@@ -1251,7 +1272,7 @@
     for (const k of causes) cbox.appendChild(choiceBtn(D.CAUSES[k], '', () => { N.cause = k; markPick(cbox, k); checkReady(); }, k));
     const kbox = $('node-calls'); kbox.innerHTML = '';
     for (const k of D.CALLS) kbox.appendChild(choiceBtn(k.label, k.sub, () => { N.call = k.id; markPick(kbox, k.id); checkReady(); }, k.id));
-    N.h = 0; N.score = null; $('node-hints').innerHTML = ''; $('node-hint').disabled = false; $('node-hint').textContent = '💡 Hint (1 of 3)';
+    N.h = 0; N.score = null; N.coach = {}; $('node-hints').innerHTML = ''; $('node-hint').disabled = false; $('node-hint').textContent = '💡 Hint (1 of 3)';
     setTrain($('node-train'), 'locked'); $('node-helpnote').textContent = hintNote(5); closeCoach($('node-coach'));
     N.t0 = performance.now();
     stopTicker(); ticker = setInterval(nodeTick, 1000); nodeTick();
@@ -1367,7 +1388,7 @@
       </div>`;
     $('node-result').hidden = false;
     $('node-retry').onclick = () => nodeStart(c.id);
-    $('node-train2').onclick = () => openCoach($('node-coach'), nodeCtx);
+    $('node-train2').onclick = () => openCoach($('node-coach'), nodeCtx, null, N.coach);
     // the terminal stays usable for looking at the evidence
     N.done = false;
     $('node-result').scrollIntoView({ block: 'start', behavior: 'smooth' });
@@ -1387,14 +1408,21 @@
     $('node-hint').disabled = N.h >= 3; $('node-hint').textContent = N.h >= 3 ? '💡 No more hints' : `💡 Hint (${N.h + 1} of 3)`;
     if (N.h >= 3) setTrain($('node-train'), 'ready');
   };
-  $('node-train').onclick = () => openCoach($('node-coach'), nodeCtx);
+  $('node-train').onclick = () => openCoach($('node-coach'), nodeCtx, null, N.coach);
   function nodeCtx() {
     const c = N.c, S = N.state;
+    // The full output of each command the trainee ran (the ECC query is shortened to the GPUs that aren't clean).
     const ev = [];
     for (const id of N.ran) {
-      const lines = OUT[id](S).split('\n'), lab = CMDS.find(x => x.id === id).label;
-      const hit = lines.filter(l => c.hl.test(l)).slice(0, 10);
-      ev.push(`$ ${lab}\n` + (hit.length ? hit.join('\n') : lines.slice(0, 4).join('\n') + '\n(nothing unusual in this output)'));
+      const lab = CMDS.find(x => x.id === id).label;
+      let out = OUT[id](S);
+      if (id === 'ecc') {
+        const blocks = out.split(/\n(?=GPU 0000)/);
+        const head = blocks.shift();
+        const odd = blocks.filter(b => /Uncorrectable\s+:\s+[1-9]|Pending\s+:\s+Yes|Occurred\s+:\s+Yes|(High|Partial|Low|None)\s+:\s+[1-9]/.test(b));
+        out = head + '\n' + (odd.length ? odd.join('\n') : '') + `\n(${blocks.length - odd.length} other GPU(s): all counters 0, nothing pending, histogram all Max.)`;
+      }
+      ev.push(`$ ${lab}\n${out}`);
     }
     const callName = id => (D.CALLS.find(k => k.id === id) || {}).label;
     return { mode: 'node', stage: N.score ? 'after' : 'before', context: [
@@ -1403,6 +1431,8 @@
       'Commands available: ' + CMDS.map(x => x.label).join(' ; '),
       N.ran.length ? 'Commands the trainee has run, with the important output lines:\n' + ev.join('\n\n') : 'The trainee has not run any commands yet.',
       `Key commands for this case: ${c.key.map(k => CMDS.find(x => x.id === k).label).join(' ; ')}`, '',
+      'Cause choices on screen: ' + [...$('node-causes').children].map(b => b.textContent).join(' | '),
+      'Call choices on screen: ' + D.CALLS.map(k => `${k.label} (${k.sub})`).join(' | '),
       `Correct cause: ${D.CAUSES[c.cause]}.`, `Best call: ${callName(c.call)}.`,
       Object.keys(c.partial).length ? 'Partial credit: ' + Object.entries(c.partial).map(([k, v]) => `${callName(k)} (${v[0]}/35): ${v[1]}`).join(' | ') : '',
       'Senior tech notes:\n' + c.senior.map((x, i) => `${i + 1}. ${x}`).join('\n'),

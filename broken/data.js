@@ -78,8 +78,8 @@ window.BNL = (() => {
       why: 'A Python library warning about old code. It never stops a job.' },
     fanok: { src: 'sel', t: 'Fan FAN3 | Lower Non-critical going low | Deasserted',
       why: '"Deasserted" means the condition went away. The fan dipped for a moment and recovered. Look for "Asserted" on a Critical event.' },
-    sxidok: { src: 'kernel', t: 'kernel: nvidia-nvswitch2: SXid (PCI:0000:07:00.0): 11012, Non-fatal, Link 44 single-bit ECC error, corrected (First)',
-      why: 'A corrected single-bit ECC error inside an NVSwitch. The switch fixes it in hardware and running jobs are not affected. A Fatal SXid, or a GPU Xid 74, would matter.' },
+    sxidok: { src: 'kernel', t: 'kernel: nvidia-nvswitch2: SXid (PCI:0000:07:00.0): 11012, Non-fatal, Link 44 ingress header ECC error (First)',
+      why: 'A non-fatal, correctable ECC error inside an NVSwitch. The switch fixes it in hardware and running jobs are not affected. A Fatal SXid, or a GPU Xid 74, would matter.' },
   };
 
   // ---------- Find the Line: rounds ----------
@@ -110,7 +110,7 @@ window.BNL = (() => {
       decoys: ['sxidok', 'xid43'], after: ['xid43'],
       why: 'Xid 74: a fatal NVLink error between GPUs. NVLink ties all 8 GPUs together through the NVSwitches, so one bad link can take down the whole job.',
       next: 'Drain and power cycle the node (resets every GPU and the fabric). If the same link fails again, send it to hardware.' },
-    { id: 'xid95', src: 'kernel', tag: 'GPU memory', q: 'Which line says every program on this GPU was affected?',
+    { id: 'xid95', src: 'kernel', tag: 'GPU memory', hint: 'Look for an NVRM Xid line with the word Uncontained in it. Contained errors affect one program; uncontained ones affect all of them.', q: 'Which line says every program on this GPU was affected?',
       key: 'kernel: NVRM: Xid (PCI:0000:{bus}:00): 95, pid={pid}, name=python3, Uncontained: FB DED (0x7,0x0). RST: Yes, D-RST: No',
       decoys: ['ce', 'xid13'], after: ['xid13'],
       why: 'Xid 95: an uncontained ECC error. The bad data could have reached any program on the GPU, so all of them are stopped. (Xid 94 is the milder "contained" one: only one program hit it.)',
@@ -180,7 +180,7 @@ window.BNL = (() => {
       decoys: ['warn', 'plugin'],
       why: 'The program asked for more GPU memory than the GPU has. The GPU is fine; the job is too big for it.',
       next: 'Reply with options: smaller batch, gradient accumulation, mixed precision, activation checkpointing, or a bigger GPU.' },
-    { id: 'eccapp', src: 'job', tag: 'GPU memory', q: 'Which line shows this is a hardware problem, not the code?',
+    { id: 'eccapp', src: 'job', tag: 'GPU memory', hint: 'This is the customer\'s own training output, so there are no NVRM lines. Look for an error message that names something physical about the GPU.', q: 'Which line shows this is a hardware problem, not the code?',
       key: 'RuntimeError: CUDA error: uncorrectable ECC error encountered',
       decoys: ['warn', 'plugin'],
       why: 'The program is reporting what the GPU told it: its memory had an uncorrectable ECC error. That is hardware, even though it shows up in the customer\'s log.',
@@ -445,12 +445,12 @@ window.BNL = (() => {
       node: { nvlink: 2 },
       key: ['dmesg'], hl: /Xid.*74|NVLink: fatal|SXid.*Fatal/,
       cause: 'nvlink', distract: ['offbus', 'xid31', 'fm'],
-      call: 'reboot', partial: { hw: [20, 'Fair if it repeats, but one NVLink event first gets a reset or power cycle and a test.'], reset: [25, 'Reasonable first step: NVIDIA\'s recovery is to reset the affected GPUs, then reboot or power cycle if it persists. With 8 ranks down and a fatal switch error, a full power cycle is the surer fix.'] },
+      call: 'reboot', partial: { hw: [20, 'Fair if it repeats, but one NVLink event first gets a reset or power cycle and a test.'], reset: [25, 'Reasonable first step: NVIDIA\'s recovery is a GPU reset, then reboot or power cycle if it persists. On these servers, nvidia-smi -r without -i resets all 8 GPUs and the NVSwitches too. With 8 ranks down and a fatal switch error, a full power cycle is still the surer fix.'] },
       senior: [
         'All 8 ranks dying together points at something they share: NVLink and the NVSwitches.',
         'dmesg: Xid 74, NVLink fatal error on GPU 2, plus a fatal SXid from an NVSwitch at the same second.',
         'nvidia-smi still lists all 8 GPUs, and the ECC counts are clean. The memory is fine; the links between GPUs are not. The Xid 45 lines on the other GPUs are just markers: the driver stopping the job\'s work everywhere because of the link failure.',
-        'The call: drain, power cycle the node (resets all GPUs and the fabric), run a short NCCL all-reduce test, then resume. If Xid 74 comes back on the same link, send it to hardware.',
+        'The call: drain, power cycle the node (resets all GPUs and the fabric), run a short NCCL all-reduce test, then resume. A full reset with nvidia-smi -r (no -i, which resets all GPUs and the NVSwitches) is a fair alternative first step. If Xid 74 comes back on the same link, send it to hardware.',
       ],
       say: 'Your job hit a hardware link error between GPUs on that node. We\'ve reset the node and tested it; please restart from your last checkpoint.' },
 
@@ -474,9 +474,9 @@ window.BNL = (() => {
   const LINE_HINTS = {
     'GPU hardware': 'Look for an NVIDIA driver line (it starts with NVRM) that has an Xid number in it.',
     'GPU memory': 'Look for an NVRM Xid line that talks about ECC, a double bit error, or the Row Remapper.',
-    'GPU firmware': 'Look for an NVRM Xid line that mentions a timeout.',
-    'NVLink': 'Look for an Xid line that mentions NVLink. NVSwitch lines say SXid; check whether they say Fatal or Non-fatal.',
-    'Customer code': 'The customer blames the GPU. Find the Xid line and read which program (name=...) it points at.',
+    'GPU firmware': 'nvidia-smi hanging means the driver can\'t get an answer from the GPU. Look for an NVRM Xid line about waiting for a response.',
+    'NVLink': 'All 8 GPUs failing together points at what connects them. GPU errors say Xid, NVSwitch errors say SXid; only one of these lines is a fatal GPU-side error.',
+    'Customer code': 'The customer blames the GPU. Xid lines name the program involved (name=...). Is this a hardware failure, or a program doing something wrong?',
     'InfiniBand': 'InfiniBand cards show up as mlx5 (kernel) or NET/IB (NCCL). Look for one that says error or WARN, not INFO.',
     'PCIe': 'PCIe errors come from pcieport and say AER. One kind is fixed automatically, one is not. Read the word in brackets.',
     'Customer workload': 'Look for a line that says something ran out of memory. Is it the GPU\'s memory or the server\'s?',
@@ -484,7 +484,7 @@ window.BNL = (() => {
     'OS / disk': 'Look for a line that says something could not be written.',
     'Power': 'BMC lines that matter say Asserted. Look for a power supply that is not just "Presence detected".',
     'Cooling': 'BMC lines that matter say Asserted. Look for a Critical event, not a Non-critical one.',
-    'Server memory': 'BMC lines that matter say Asserted. Look for an uncorrectable memory event and the slot it names.',
+    'Server memory': 'BMC lines that matter say Asserted. A server crashing by itself often comes from a part the CPU depends on. Which Asserted event could do that?',
   };
   const RUSH_HINT2 = 'Ask yourself three things: Is something physical broken? Is it the software on the server or the cloud platform itself? Or is it about the customer\'s own account, money, or code? Then: could you solve it with a good reply, or must another team act?';
   // Broken Node: [where to start, what to look for]. The middle hint (which command) comes from the case's key commands.
@@ -492,9 +492,9 @@ window.BNL = (() => {
     offbus: ['The customer counts 7 GPUs, not 8. Start with the driver and PCIe layers: is the eighth GPU there at all?',
       'In lspci, a GPU that has stopped answering shows "rev ff". In dmesg, look for the Xid number next to that bus. Then reread the node history.'],
     dbe: ['The error message names the GPU\'s memory. Start at the GPU layer.',
-      'In the ECC query, compare GPU 3 with the others: DRAM Uncorrectable, and the Pending line under Remapped Rows.'],
+      'GPU 3 is the one at bus 5D (match it in nvidia-smi). In the ECC query, compare that GPU with the others: DRAM Uncorrectable, and the Pending line under Remapped Rows.'],
     remapfail: ['A health check flagged GPU 6. Start at the GPU layer and look at its memory health.',
-      'In the ECC query for GPU 6, read "Remapping Failure Occurred" and the bottom row (None) of the histogram.'],
+      'GPU 6 is the one at bus BA (match it in nvidia-smi). In the ECC query for that GPU, read "Remapping Failure Occurred" and the bottom row (None) of the histogram.'],
     ib: ['The problem follows this one node across jobs that use the network between nodes. Start at the network layer.',
       'In ibstat, compare all eight ports. One looks different: its State, Physical state and Rate.'],
     fan: ['Same code, slower today. Something is holding the GPUs back. Check the GPUs first, then the BMC.',
@@ -508,7 +508,7 @@ window.BNL = (() => {
     psu: ['This came from monitoring, and the customer is fine. Start at the BMC / power layer.',
       'In the BMC log, find the power supply events. Then ask: is anything the customer uses actually affected?'],
     nvlink: ['All 8 GPUs failed at the same moment. What do they share? Check the driver log first.',
-      'In dmesg, find the Xid number on GPU 2 and the NVSwitch line next to it. Does it say Fatal?'],
+      'In dmesg, find the Xid line for the GPU at bus 3a (GPU 2) and the NVSwitch SXid line at the same second. Does it say Fatal?'],
     cpu: ['The GPUs might be fine. First see whether the GPUs are doing any work at all.',
       'In nvidia-smi, read GPU-Util and the Processes section at the bottom.'],
   };
