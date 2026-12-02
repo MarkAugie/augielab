@@ -79,6 +79,7 @@
   .fb h3 { font: 700 1.3rem "IBM Plex Sans Condensed", sans-serif; margin-bottom: 6px; }
   .fb p + p { margin-top: 8px; }
   .fb .lbl { font-weight: 700; color: #FFD36E; }
+  .fb .quote { margin-top: 8px; padding: 10px 12px; border-radius: 10px; background: #070A0E; border-left: 5px solid var(--ok); font: 500 15px/1.45 "IBM Plex Mono", monospace; color: #fff; white-space: pre-wrap; word-break: break-word; }
   .tag { display: inline-block; font: 600 max(15px, .8rem) "IBM Plex Mono", monospace; padding: 2px 8px; border-radius: 6px; background: rgba(255,255,255,.06); border: 1px solid var(--line); color: #C8D4E2; }
 
   /* Find the Line */
@@ -122,6 +123,7 @@
   .steplbl { font-weight: 700; color: var(--dim); text-transform: uppercase; letter-spacing: .05em; font-size: max(15px, .8rem); margin-bottom: 8px; }
   .legend3 { display: grid; gap: 10px; }
   .legend3 div b { color: #fff; }
+  .tblwrap { overflow-x: auto; max-width: 100%; }
   table.res { width: 100%; border-collapse: collapse; font-size: 1rem; }
   table.res td, table.res th { padding: 10px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
   table.res th { color: var(--dim); font-size: max(15px, .8rem); text-transform: uppercase; letter-spacing: .05em; }
@@ -139,7 +141,7 @@
   .cmd.ran::after { content: " ✓"; color: var(--ok); }
   .term { background: #05080B; border: 1px solid #1B2733; border-radius: 14px; overflow: hidden; }
   .term .tb { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 12px; background: #0D141C; border-bottom: 1px solid #1B2733; font: 600 max(15px, .82rem) "IBM Plex Mono", monospace; color: var(--dim); }
-  .term .tb button { min-height: 40px; padding: 4px 12px; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: var(--dim); font: 600 max(15px, .8rem) "IBM Plex Mono", monospace; cursor: pointer; }
+  .term .tb button { min-height: 44px; padding: 4px 12px; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: var(--dim); font: 600 max(15px, .8rem) "IBM Plex Mono", monospace; cursor: pointer; }
   .term pre { font: 500 15px/1.45 "IBM Plex Mono", monospace; color: #CFE3D6; padding: 12px; min-height: 340px; max-height: 62vh; overflow: auto; white-space: pre; }
   .term.wrap pre { white-space: pre-wrap; word-break: break-word; }
   .term pre .p { color: var(--c3); font-weight: 600; }
@@ -265,6 +267,7 @@
           <div><b>Hardware:</b> anything physical: a GPU, memory, cables, fans, power.</div>
         </div>
         <p>Then: <b>Fix it</b> yourself (tier 1 can solve it) or <b>Escalate</b> (another team has to act: hardware, billing, security, engineering).</p>
+        <p class="muted"><b>SLA</b> (service level agreement): how fast a ticket must get an answer. With the clock on, a ticket waiting over 2 minutes misses its SLA.</p>
         <p class="muted">Scoring: right on both = 20, plus a speed bonus with the clock on. Missing a hardware failure costs 25. Escalating something you could fix costs 10. Hardware tickets you catch can be worked in Broken Node afterward.</p>
         <button class="btn big" type="button" id="rush-start" style="--acc: var(--c2)">Open the queue</button>
       </div>
@@ -312,6 +315,7 @@
       <div class="card stack">
         <h2>Broken Node</h2>
         <p>A ticket comes in about one node. You get a terminal on it. Run commands (tap them or type them), find the cause, then make the call.</p>
+        <p class="muted"><b>Drain</b> = tell the scheduler to stop putting new jobs on a node so it can be worked on. <b>RMA</b> (return merchandise authorization) = sending a failed part back to the vendor for replacement.</p>
         <p class="muted">Scored out of 100: right cause 35, right call 35, looked at the right evidence 20, and 10 for working efficiently (6 commands or fewer, and quick if the clock is on).</p>
         <button class="btn big" type="button" id="node-random" style="--acc: var(--c3)">Start a random case</button>
       </div>
@@ -343,7 +347,7 @@
             <pre id="node-out" tabindex="0" aria-live="polite"></pre>
             <form id="node-form" autocomplete="off">
               <label for="node-in" class="sr" style="position:absolute;left:-9999px">Type a command</label>
-              <input id="node-in" type="text" spellcheck="false" autocapitalize="off" placeholder="type a command, or tap one">
+              <input id="node-in" type="text" spellcheck="false" autocapitalize="off" autocorrect="off" placeholder="type a command, or tap one">
               <button type="submit">Run</button>
             </form>
           </div>
@@ -409,10 +413,14 @@
     const b = store.get('best', {});
     $('best-line').textContent = b.line != null ? `Your best: ${b.line} / 800` : 'Not played yet';
     $('best-rush').textContent = b.rush != null ? `Your best: ${b.rush} points` : 'Not played yet';
-    const solved = Object.keys(b.cases || {}).length;
-    $('best-node').textContent = solved ? `Cases solved: ${solved} of ${D.CASES.length}` : 'Not played yet';
+    const cs = b.cases || {}, tried = Object.keys(cs).length, solved = Object.values(cs).filter(v => v >= 70).length;
+    $('best-node').textContent = tried ? `Cases solved (70+): ${solved} of ${D.CASES.length} · tried ${tried}` : 'Not played yet';
   }
-  function saveBest(key, val) { const b = store.get('best', {}); if (b[key] == null || val > b[key]) { b[key] = val; store.set('best', b); return true; } return false; }
+  function saveBest(key, val) {
+    const b = store.get('best', {}); const had = b[key] != null;
+    if (!had || val > b[key]) { b[key] = val; store.set('best', b); return had; }   // "new best" only when beating an earlier score
+    return false;
+  }
 
   // ---------- timers ----------
   let ticker = null;
@@ -462,7 +470,8 @@
   function buildLines(r) {
     const gpu = rnd(8);
     const v = { node: hostName(), bus: BUS[gpu], gpu, pid: 40000 + rnd(20000) };
-    const pool = r.src === 'kernel' ? D.KERNEL_NOISE : r.src === 'sel' ? D.SEL_NOISE : D.JOB_NOISE;
+    const pool = (r.src === 'kernel' ? D.KERNEL_NOISE : r.src === 'sel' ? D.SEL_NOISE : D.JOB_NOISE)
+      .filter(t => !(r.exclude || []).some(x => t.includes(x)));
     const n = r.src === 'kernel' ? 11 : r.src === 'sel' ? 8 : 9;
     let lines = shuffle(pool).slice(0, n).map(t => ({ t, kind: 'noise' }));
     if (r.src === 'job') lines.sort((a, b) => (a.t.startsWith('NCCL') ? 0 : 1) - (b.t.startsWith('NCCL') ? 0 : 1));
@@ -488,7 +497,7 @@
     return { lines, v };
   }
 
-  const SRC_LABEL = { kernel: 'journalctl -k  (kernel log)', sel: 'ipmitool sel elist  (BMC event log)', job: "customer's training log" };
+  const SRC_LABEL = { kernel: 'journalctl -b  (system log)', sel: 'ipmitool sel elist  (BMC event log)', job: "customer's training log" };
   let lineCur = null;
   function lineRound() {
     const r = L.rounds[L.i];
@@ -512,7 +521,7 @@
   }
   function lineTick() {
     const t = (performance.now() - L.t0) / 1000;
-    $('line-time').innerHTML = `Time <b>${Math.floor(t)}s</b>`;
+    $('line-time').innerHTML = clockOn ? `Time <b>${Math.floor(t)}s</b>` : '';
     if (!clockOn) return;
     const left = Math.max(0, 1 - t / LIMIT);
     $('line-clock').firstElementChild.style.width = (left * 100) + '%';
@@ -543,6 +552,7 @@
     $('line-fb').className = 'fb ' + (right ? 'good' : 'bad');
     $('line-fb').innerHTML = `<h3>${head}</h3>
       <p><span class="tag">${esc(r.tag)}</span></p>
+      ${right ? '' : `<p><span class="lbl">The line that matters:</span></p><div class="quote">${esc(fill(r.key, v))}</div>`}
       ${extra}
       <p><span class="lbl">What it means:</span> ${esc(fill(r.why, v))}</p>
       <p><span class="lbl">What you'd do:</span> ${esc(fill(r.next, v))}</p>
@@ -563,7 +573,7 @@
       <div class="score">${L.score}<small> / 800</small></div>
       <p>${n} of 8 lines found.${best ? ' <b>New best!</b>' : ''}</p>
       ${missed.length ? `<div><div class="steplbl">Worth another look</div>
-        <table class="res"><tbody>${missed.map(x => `<tr><td><span class="tag">${esc(x.r.tag)}</span></td><td>${esc(x.r.why.split('. ')[0])}.</td></tr>`).join('')}</tbody></table></div>` : '<p class="ok">Clean sweep. Nice eye.</p>'}
+        <div class="tblwrap"><table class="res"><tbody>${missed.map(x => `<tr><td><span class="tag">${esc(x.r.tag)}</span></td><td>${esc(x.r.why.split('. ')[0])}.</td></tr>`).join('')}</tbody></table></div></div>` : '<p class="ok">Clean sweep. Nice eye.</p>'}
       <div class="row">
         <a class="btn big" href="#rush" style="--acc: var(--c2); flex: 1 1 260px">Next: Ticket Rush →</a>
         <button class="btn" type="button" id="line-again">Play again</button>
@@ -582,7 +592,9 @@
   const SLA = 120;    // seconds before a waiting ticket breaches
 
   function rushReset() {
-    $('rush-intro').hidden = false; $('rush-game').hidden = true; $('rush-end').hidden = true;
+    $('rush-intro').hidden = false; $('rush-game').hidden = true;
+    // coming back (e.g. from a Broken Node case): keep the last shift's results on screen under the intro
+    if (R.endHtml) showRushEnd(); else $('rush-end').hidden = true;
   }
   $('rush-start').onclick = () => {
     // 10 tickets: at least 3 hardware, 2 customer, 2 software
@@ -626,7 +638,7 @@
     for (const t of R.queue) {
       const b = document.createElement('button');
       b.type = 'button'; b.className = 'qi' + (t === R.sel ? ' sel' : '');
-      b.innerHTML = `<span class="s">#${t.n} · ${esc(t.subj)}</span><span class="a${t.breached ? ' late' : ''}">${clockOn ? 'waiting ' + fmtAge(age(t)) + (t.breached ? ' · SLA missed' : '') : esc(t.from)}</span>`;
+      b.innerHTML = `<span class="s">#${t.n} · ${esc(t.subj)}</span><span class="a${t.breached ? ' late' : ''}">${clockOn ? 'waiting ' + fmtAge(age(t)) + (t.breached ? ' · SLA missed −5' : '') : esc(t.from)}</span>`;
       b.onclick = () => { if (!R.paused) rushSelect(t); };
       q.appendChild(b);
     }
@@ -659,12 +671,12 @@
   const CAT_NAME = { customer: 'Customer', software: 'Software', hardware: 'Hardware' };
   const ACT_NAME = { fix: 'Fix it', esc: 'Escalate' };
   function rushAnswer(cat, act) {
-    const t = R.sel; R.paused = true;
+    const t = R.sel; R.paused = true; R.pauseAt = performance.now();
     const secs = age(t);
     let pts = 0, verdict = 'good', notes = [];
-    const catOk = cat === t.cat, actOk = act === t.act;
+    const catOk = cat === t.cat || (t.hwOk && cat === 'hardware'), actOk = act === t.act;
     if (t.cat === 'hardware' && cat !== 'hardware') { pts -= 25; notes.push('Missed a hardware failure (−25). The customer stays on a broken node and the next job fails too.'); }
-    else if (t.cat !== 'hardware' && cat === 'hardware') { pts -= 10; notes.push('False hardware alarm (−10). A healthy node gets pulled and the real problem stays unsolved.'); }
+    else if (t.cat !== 'hardware' && cat === 'hardware' && !t.hwOk) { pts -= 10; notes.push('False hardware alarm (−10). A healthy node gets pulled and the real problem stays unsolved.'); }
     else if (catOk) pts += 10;
     else notes.push('Wrong kind of problem (0).');
     if (actOk) pts += 10;
@@ -684,7 +696,7 @@
     const txt = t.body.replace('this node', t.host);
     const at = txt.indexOf(t.clue);
     if (at >= 0) body.innerHTML = esc(txt.slice(0, at)) + '<mark>' + esc(t.clue) + '</mark>' + esc(txt.slice(at + t.clue.length));
-    const head = verdict === 'good' ? `✓ ${CAT_NAME[t.cat]} · ${ACT_NAME[t.act]}  (+${pts})` : `${verdict === 'part' ? '◐' : '✗'} It was ${CAT_NAME[t.cat]} · ${ACT_NAME[t.act]}  (${pts >= 0 ? '+' : ''}${pts})`;
+    const head = verdict === 'good' ? `✓ ${CAT_NAME[catOk ? cat : t.cat]} · ${ACT_NAME[t.act]}  (+${pts})` : `${verdict === 'part' ? '◐' : '✗'} It was ${CAT_NAME[t.cat]} · ${ACT_NAME[t.act]}  (${pts >= 0 ? '+' : ''}${pts})`;
     const last = R.done >= 10;
     $('rush-fb').className = 'fb ' + verdict;
     $('rush-fb').innerHTML = `<h3>${head}</h3>
@@ -698,6 +710,8 @@
     $('rush-next').onclick = () => {
       R.queue = R.queue.filter(x => x !== t);
       if (last) return rushEnd();
+      // reading the feedback is free: waiting tickets don't age meanwhile
+      const d = performance.now() - R.pauseAt; for (const q of R.queue) q.at += d;
       if (!clockOn || R.queue.length === 0) rushArrive();
       R.paused = false;
       rushSelect(R.queue[0] || null);
@@ -718,7 +732,7 @@
     track('shift');
     const caught = answered.filter(x => x.t.caseId && x.t.cat === 'hardware' && x.cat === 'hardware');
     const practice = answered.filter(x => x.t.caseId && !caught.includes(x));
-    $('rush-end').innerHTML = `
+    R.endHtml = `
       <h2>End of shift</h2>
       <div class="score">${R.score}<small> points</small></div>
       <p>${right} of 10 tickets fully right.${best ? ' <b>New best!</b>' : ''}</p>
@@ -727,9 +741,9 @@
         <span class="tag">Unneeded escalations: ${badEsc}</span>
         ${clockOn ? `<span class="tag">SLA misses: ${sla}</span>` : ''}
       </div>
-      <table class="res"><thead><tr><th>Ticket</th><th>You</th><th>Answer</th><th>Pts</th></tr></thead><tbody>
+      <div class="tblwrap"><table class="res"><thead><tr><th>Ticket</th><th>You</th><th>Answer</th><th>Pts</th></tr></thead><tbody>
         ${answered.map(x => `<tr><td>${esc(x.t.subj)}</td><td class="${x.ok ? 'ok' : 'no'}">${CAT_NAME[x.cat]} · ${ACT_NAME[x.act]}</td><td>${CAT_NAME[x.t.cat]} · ${ACT_NAME[x.t.act]}</td><td>${x.pts}</td></tr>`).join('')}
-      </tbody></table>
+      </tbody></table></div>
       ${caught.length || practice.length ? `<div><div class="steplbl">Work these hands-on in Broken Node</div><div class="row">
         ${[...caught, ...practice].map(x => `<a class="btn" href="#node/${x.t.caseId}">${esc(x.t.subj)} →</a>`).join('')}</div></div>` : ''}
       <div class="row">
@@ -737,23 +751,28 @@
         <button class="btn" type="button" id="rush-again">Play again</button>
         <a class="btn ghost" href="#">Home</a>
       </div>`;
+    showRushEnd();
+    $('rush-intro').hidden = true;
+    $('rush-end').scrollIntoView({ block: 'start' });
+  }
+  function showRushEnd() {
+    $('rush-end').innerHTML = R.endHtml;
     $('rush-end').hidden = false;
     $('rush-again').onclick = () => $('rush-start').click();
-    $('rush-end').scrollIntoView({ block: 'start' });
   }
 
   // =====================================================================
   // 3 · BROKEN NODE
   // =====================================================================
   const CMDS = [
-    { grp: 'OS', id: 'df', label: 'df -h', match: /^df\b/ },
-    { grp: 'OS', id: 'journal', label: "journalctl -b | grep -iE 'error|fail|upgrade' | tail -20", match: /^journalctl\b/ },
-    { grp: 'Driver', id: 'smi', label: 'nvidia-smi', match: /^nvidia-smi\s*$/ },
-    { grp: 'Driver', id: 'dmesg', label: "dmesg -T | grep -iE 'nvrm|xid|mlx5|aer|sxid'", match: /^(sudo\s+)?dmesg\b/ },
-    { grp: 'GPU', id: 'ecc', label: 'nvidia-smi -q -d ECC,ROW_REMAPPER', match: /^nvidia-smi\s+-q/ },
-    { grp: 'PCIe / NVLink', id: 'lspci', label: 'lspci | grep -i nvidia', match: /^lspci\b/ },
-    { grp: 'Network', id: 'ibstat', label: 'ibstat | grep -E "CA \'|State|Rate"', match: /^ibstat\b/ },
-    { grp: 'BMC / power', id: 'sel', label: 'ipmitool sel elist | tail -12', match: /^(sudo\s+)?ipmitool\b/ },
+    { grp: 'OS', id: 'df', label: 'df -h', match: /^df\b/i },
+    { grp: 'OS', id: 'journal', label: "journalctl -b | grep -iE 'error|fail|upgrade' | tail -20", match: /^journalctl\b/i },
+    { grp: 'Driver', id: 'smi', label: 'nvidia-smi', match: /^nvidia-smi\s*$/i },
+    { grp: 'Driver', id: 'dmesg', label: "dmesg -T | grep -iE 'nvrm|xid|mlx5|aer|sxid'", match: /^dmesg\b/i },
+    { grp: 'GPU', id: 'ecc', label: 'nvidia-smi -q -d ECC,ROW_REMAPPER', match: /^nvidia-smi\s+-q/i },
+    { grp: 'PCIe / NVLink', id: 'lspci', label: 'lspci | grep -i nvidia', match: /^lspci\b/i },
+    { grp: 'Network', id: 'ibstat', label: 'ibstat | grep -iE "CA \'|State|Rate"', match: /^ibstat\b/i },
+    { grp: 'BMC / power', id: 'sel', label: 'ipmitool sel elist | tail -12', match: /^ipmitool\b/i },
   ];
   const N = { c: null, host: '', ran: [], t0: 0, cause: null, call: null, out: [], state: null, done: false };
 
@@ -786,14 +805,16 @@
       return g;
     });
     if (x.hot) for (const i of x.hot) Object.assign(gpus[i], { temp: 88 + rnd(4), pwr: 360 + rnd(50), util: 100 });
-    if (x.dbe != null) Object.assign(gpus[x.dbe], { ecc: 1, dramUE: 1, remapUE: 1, pending: true });
-    if (x.remapfail != null) Object.assign(gpus[x.remapfail], { ecc: 2, dramUE: 2, remapUE: 8, fail: true });
+    if (x.dbe != null) Object.assign(gpus[x.dbe], { ecc: 2, dramUE: 2, remapUE: 2, pending: true });
+    if (x.remapfail != null) Object.assign(gpus[x.remapfail], { ecc: 2, dramUE: 2, remapUE: 8, fail: true, noneBanks: 1 });
     return { x, drv, gpus, busy };
   }
 
   // Times: the node booted this morning; the trouble started this evening.
-  function stamp(h, m, s) { const d = new Date(); return `${DOW[d.getDay()]} ${MON[d.getMonth()]} ${String(d.getDate()).padStart(2)} ${pad2(h)}:${pad2(m)}:${pad2(s)} ${d.getFullYear()}`; }
-  function selDate() { const d = new Date(); return `${pad2(d.getMonth() + 1)}/${pad2(d.getDate())}/${d.getFullYear()}`; }
+  // Logs end around 21:04. Before then, the trouble happened yesterday evening (so nothing is in the future).
+  function evDay() { const d = new Date(); if (d.getHours() * 60 + d.getMinutes() < 21 * 60 + 10) d.setDate(d.getDate() - 1); return d; }
+  function stamp(h, m, s) { const d = evDay(); return `${DOW[d.getDay()]} ${MON[d.getMonth()]} ${String(d.getDate()).padStart(2)} ${pad2(h)}:${pad2(m)}:${pad2(s)} ${d.getFullYear()}`; }
+  function selDate() { const d = evDay(); return `${pad2(d.getMonth() + 1)}/${pad2(d.getDate())}/${d.getFullYear()}`; }
 
   function out_smi(S) {
     if (S.x.mismatch) return 'Failed to initialize NVML: Driver/library version mismatch\nNVML library version: 550.127';
@@ -809,12 +830,14 @@
     o.push(sep);
     o.push(row(' GPU  Name                 Persistence-M ', 'Bus-Id          Disp.A ', 'Volatile Uncorr. ECC '));
     o.push(row(' Fan  Temp   Perf          Pwr:Usage/Cap ', '          Memory-Usage ', 'GPU-Util  Compute M. '));
+    o.push(row('', '', 'MIG M. '));
     o.push('|' + '='.repeat(41) + '+' + '='.repeat(24) + '+' + '='.repeat(22) + '|');
     let idx = 0;
     const shown = S.gpus.filter(g => g.i !== S.x.offbus);
     shown.forEach((g, k) => {
       o.push(row(`   ${idx}  NVIDIA H100 80GB HBM3`.padEnd(37) + 'On  ', `00000000:${g.bus}:00.0 Off `, `${g.ecc} `));
       o.push(row(` N/A   ${g.temp}C    P0`.padEnd(23) + `${g.pwr}W /  700W `.padStart(18), `${g.mem}MiB /  81559MiB `, `${g.util}%      Default `));
+      o.push(row('', '', 'Disabled '));
       o.push(k === shown.length - 1 ? mid : sep.replace(/^\|/, '+').replace(/\|$/, '+'));
       idx++;
     });
@@ -842,14 +865,26 @@
     o.push(`Attached GPUs                             : ${shown.length}`);
     for (const g of shown) {
       o.push(`GPU 00000000:${g.bus}:00.0`);
-      o.push('    ECC Errors', '        Volatile');
-      o.push(`            DRAM Correctable              : 0`);
-      o.push(`            DRAM Uncorrectable            : ${g.dramUE}`);
+      o.push('    ECC Mode', '        Current                           : Enabled', '        Pending                           : Enabled');
+      o.push('    ECC Errors');
+      for (const kind of ['Volatile', 'Aggregate']) {
+        o.push(`        ${kind}`);
+        o.push('            SRAM Correctable              : 0', '            SRAM Uncorrectable Parity     : 0', '            SRAM Uncorrectable SEC-DED    : 0');
+        o.push('            DRAM Correctable              : 0');
+        o.push(`            DRAM Uncorrectable            : ${g.dramUE}`);
+      }
       o.push('    Remapped Rows');
       o.push(`        Correctable Error                 : 0`);
       o.push(`        Uncorrectable Error               : ${g.remapUE}`);
       o.push(`        Pending                           : ${g.pending ? 'Yes' : 'No'}`);
       o.push(`        Remapping Failure Occurred        : ${g.fail ? 'Yes' : 'No'}`);
+      const none = g.noneBanks || 0;
+      o.push('        Bank Remap Availability Histogram',
+        `            Max                           : ${640 - none - (g.remapUE ? 1 : 0)} bank(s)`,
+        `            High                          : ${g.remapUE && !g.fail ? 1 : 0} bank(s)`,
+        '            Partial                       : 0 bank(s)',
+        `            Low                           : ${g.fail ? 1 : 0} bank(s)`,
+        `            None                          : ${none} bank(s)`);
       o.push('');
     }
     return o.join('\n');
@@ -859,8 +894,7 @@
     const x = S.x, t = (h, m, s) => `[${stamp(h, m, s)}]`;
     const o = [
       `${t(8, 2, 11)} NVRM: loading NVIDIA UNIX Open Kernel Module for x86_64  ${S.drv}  Release Build`,
-      ...NIC.slice(0, 8).map((b, i) => `${t(8, 2, 14)} mlx5_core 0000:${b}:00.0: firmware version: 28.39.1002`).filter((_, i) => i % 3 === 0),
-      `${t(8, 2, 19)} nvidia-nvlink: Nvlink Core is being initialized, major device number 506`,
+      ...NIC.map(b => `${t(8, 2, 14)} mlx5_core 0000:${b}:00.0: firmware version: 28.39.1002`),
       `${t(8, 2, 31)} pcieport 0000:15:01.0: AER: Corrected error received: 0000:16:00.0`,
     ];
     const p = 48211;
@@ -868,16 +902,19 @@
       const b = BUS[x.offbus];
       o.push(`${t(20, 47, 13)} NVRM: Xid (PCI:0000:${b}:00): 79, pid='<unknown>', name=<unknown>, GPU has fallen off the bus.`,
         `${t(20, 47, 13)} NVRM: GPU 0000:${b}:00.0: GPU has fallen off the bus.`,
-        `${t(20, 47, 14)} NVRM: A GPU crash dump has been created. If possible, please run nvidia-bug-report.sh as root to collect this data before the NVIDIA kernel module is unloaded.`,
+        `${t(20, 47, 14)} NVRM: A GPU crash dump has been created. If possible, please run`,
+        `${t(20, 47, 14)} NVRM: nvidia-bug-report.sh as root to collect this data before`,
+        `${t(20, 47, 14)} NVRM: the NVIDIA kernel module is unloaded.`,
         `${t(20, 47, 15)} NVRM: Xid (PCI:0000:${BUS[(x.offbus + 1) % 8]}:00): 45, pid=${p}, name=python3, Ch 00000010`);
     }
     if (x.dbe != null) {
       const b = BUS[x.dbe];
       o.push(`${t(19, 12, 40)} NVRM: Xid (PCI:0000:${b}:00): 48, pid=${p}, name=python3, An uncorrectable double bit error (DBE) has been detected on GPU in the framebuffer at partition 6, subpartition 0.`,
         `${t(19, 12, 40)} NVRM: Xid (PCI:0000:${b}:00): 63, pid=${p}, name=python3, Row Remapper: New row (0x00000000000d1e84) marked for remapping, reset gpu to activate.`,
-        `${t(19, 12, 41)} NVRM: Xid (PCI:0000:${b}:00): 43, pid=${p}, name=python3, Ch 00000008`,
-        `${t(20, 31, 5)} NVRM: Xid (PCI:0000:${b}:00): 48, pid=${p + 1291}, name=python3, An uncorrectable double bit error (DBE) has been detected on GPU in the framebuffer at partition 6, subpartition 0.`,
-        `${t(20, 31, 6)} NVRM: Xid (PCI:0000:${b}:00): 43, pid=${p + 1291}, name=python3, Ch 00000008`);
+        `${t(19, 12, 40)} NVRM: Xid (PCI:0000:${b}:00): 48, pid=${p}, name=python3, An uncorrectable double bit error (DBE) has been detected on GPU in the framebuffer at partition 6, subpartition 1.`,
+        `${t(19, 12, 40)} NVRM: Xid (PCI:0000:${b}:00): 63, pid=${p}, name=python3, Row Remapper: New row (0x00000000000d1e85) marked for remapping, reset gpu to activate.`,
+        `${t(19, 12, 41)} NVRM: Xid (PCI:0000:${b}:00): 95, pid=${p}, name=python3, Uncontained: FB DED (0x7,0x0). RST: Yes, D-RST: No`,
+        `${t(19, 12, 41)} NVRM: Xid (PCI:0000:${b}:00): 43, pid=${p}, name=python3, Ch 00000008`);
     }
     if (x.remapfail != null) {
       const b = BUS[x.remapfail];
@@ -898,31 +935,34 @@
         o.push(`${t(h, m, s)} NVRM: Xid (PCI:0000:${b}:00): 31, pid=${p + d}, name=python3, Ch 00000018, intr 00000000. MMU Fault: ENGINE GRAPHICS GPCCLIENT_T1_0 faulted @ 0x7f2a_1c000000. Fault is of type FAULT_PDE ACCESS_TYPE_VIRT_READ`));
     }
     if (x.mismatch) {
-      o.push(`${t(20, 14, 2)} NVRM: API mismatch: the client has the version 550.127.05, but this kernel module has the version 550.90.07.  Please make sure that this kernel module and all NVIDIA driver components have the same version.`,
-        `${t(20, 14, 9)} NVRM: API mismatch: the client has the version 550.127.05, but this kernel module has the version 550.90.07.  Please make sure that this kernel module and all NVIDIA driver components have the same version.`);
+      for (const [h, m, sx] of [[20, 14, 2], [20, 14, 9]]) o.push(
+        `${t(h, m, sx)} NVRM: API mismatch: the client has the version 550.127.05, but`,
+        `${t(h, m, sx)} NVRM: this kernel module has the version 550.90.07.  Please`,
+        `${t(h, m, sx)} NVRM: make sure that this kernel module and all NVIDIA driver`,
+        `${t(h, m, sx)} NVRM: components have the same version.`);
     }
     if (x.nvlink != null) {
       const b = BUS[x.nvlink];
       o.push(`${t(20, 2, 51)} nvidia-nvswitch1: SXid (PCI:0000:06:00.0): 20034, Fatal, Link 14 LTSSM Fault Up`,
         `${t(20, 2, 51)} NVRM: Xid (PCI:0000:${b}:00): 74, pid=${p}, name=python3, NVLink: fatal error detected on link 6(0x10000, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0)`,
-        ...BUS.filter((_, i) => i !== x.nvlink).slice(0, 3).map(bb => `${t(20, 2, 53)} NVRM: Xid (PCI:0000:${bb}:00): 45, pid=${p}, name=python3, Ch 00000010`));
+        ...BUS.filter((_, i) => i !== x.nvlink).map(bb => `${t(20, 2, 53)} NVRM: Xid (PCI:0000:${bb}:00): 45, pid=${p}, name=python3, Ch 00000010`));
     }
     return o;
   }
   const out_dmesg = S => dmesgLines(S).join('\n');
 
   function out_journal(S) {
-    const x = S.x, h = N.host, d = new Date(), md = `${MON[d.getMonth()]} ${pad2(d.getDate())}`;
+    const x = S.x, h = N.host, d = evDay(), md = `${MON[d.getMonth()]} ${pad2(d.getDate())}`;
     const o = [
       `${md} 08:02:12 ${h} kernel: ACPI Error: AE_NOT_FOUND, While resolving a named reference package element (20230628/dspkginit-438)`,
       `${md} 08:02:12 ${h} kernel: ACPI Error: AE_NOT_FOUND, While resolving a named reference package element (20230628/dspkginit-438)`,
       `${md} 08:03:40 ${h} systemd[1]: Starting Daily apt upgrade and clean activities...`,
     ];
     if (x.mismatch) o.push(
-      `${md} 06:24:51 ${h} unattended-upgrade[3312]: Packages that will be upgraded: libnvidia-compute-550 libnvidia-gl-550 nvidia-utils-550 nvidia-kernel-common-550 nvidia-dkms-550`,
-      `${md} 06:27:18 ${h} unattended-upgrade[3312]: All upgrades installed`,
+      `${md} 18:24:51 ${h} unattended-upgrade[3312]: Packages that will be upgraded: libnvidia-compute-550 libnvidia-gl-550 nvidia-utils-550 nvidia-kernel-common-550 nvidia-dkms-550`,
+      `${md} 18:27:18 ${h} unattended-upgrade[3312]: All upgrades installed`,
       `${md} 20:14:02 ${h} nvidia-persistenced[2104]: Failed to query NVIDIA devices. Please ensure that the NVIDIA device files (/dev/nvidia*) exist, and that user 113 has read and write permissions for those files.`);
-    else o.push(`${md} 06:24:51 ${h} unattended-upgrade[3312]: No packages found that can be upgraded unattended and no pending auto-removals`);
+    else o.push(`${md} 18:24:51 ${h} unattended-upgrade[3312]: No packages found that can be upgraded unattended and no pending auto-removals`);
     if (x.diskFull) o.push(
       `${md} 19:58:03 ${h} dockerd[1873]: level=error msg="failed to register layer: write /var/lib/docker/overlay2/9c1e/diff/usr/lib/x86_64-linux-gnu/libcudnn_engines_precompiled.so.9: no space left on device"`,
       `${md} 20:12:47 ${h} dockerd[1873]: level=error msg="Handler for POST /v1.45/images/create returned error: failed to register layer: no space left on device"`,
@@ -999,7 +1039,7 @@
     $('node-host').textContent = `ubuntu@${N.host}`;
     $('node-ticket').innerHTML = `<div class="steplbl">Ticket</div><div class="from">From ${esc(c.ticket.from)}</div><div class="txt">${esc(c.ticket.text)}</div>`
       + `<div class="muted small" style="margin-top:8px">Node: <span class="mono">${N.host}</span> · 8× H100 80GB · driver ${N.state.drv}</div>`
-      + (c.history ? `<div class="hist">${esc(c.history)}</div>` : '');
+      + (c.history ? `<div class="hist">${esc(c.history.replace('{d4}', (() => { const d = new Date(); d.setDate(d.getDate() - 4); return MON[d.getMonth()] + ' ' + d.getDate(); })()))}</div>` : '');
     // command buttons grouped by layer
     const box = $('node-cmds'); box.innerHTML = '';
     let g = null;
@@ -1021,6 +1061,7 @@
     N.t0 = performance.now();
     stopTicker(); ticker = setInterval(nodeTick, 1000); nodeTick();
     $('node-ncmd').textContent = 0;
+    window.scrollTo(0, 0);
   }
   function choiceBtn(label, sub, fn, v) {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'choice'; b.dataset.v = v; b.setAttribute('aria-pressed', 'false');
@@ -1030,6 +1071,7 @@
   function checkReady() { $('node-submit').disabled = !(N.cause && N.call); }
   function nodeTick() {
     const s = Math.floor((performance.now() - N.t0) / 1000);
+    if (!clockOn) { $('node-time').innerHTML = ''; return; }
     $('node-time').innerHTML = `Time <b>${Math.floor(s / 60)}:${pad2(s % 60)}</b>`;
   }
   function drawOut(hl) {
@@ -1037,7 +1079,14 @@
     const pre = $('node-out');
     pre.innerHTML = N.out.map(chunk => chunk).join('\n');
     if (hl) pre.querySelectorAll('.ln').forEach(el => { if (hl.test(el.textContent)) el.classList.add('hl'); });
-    pre.scrollTop = pre.scrollHeight;
+    // show the newest command and the top of its output, not the bottom
+    const ps = pre.querySelectorAll('.p');
+    const last = ps[ps.length - 1];
+    pre.scrollTop = last ? last.offsetTop - pre.offsetTop - 6 : 0;
+  }
+  function showTerm() {
+    const r = $('node-term').getBoundingClientRect();
+    if (r.top < 0 || r.top > innerHeight * 0.4) $('node-term').scrollIntoView({ block: 'start', behavior: 'smooth' });
   }
   function runCmd(cm, typed) {
     if (N.done) return;
@@ -1048,6 +1097,7 @@
     $('node-ncmd').textContent = ++N.n;
     document.querySelectorAll('#node-cmds .cmd').forEach(b => b.classList.toggle('ran', N.ran.includes(b.dataset.id)));
     drawOut();
+    showTerm();
   }
   $('node-form').onsubmit = e => {
     e.preventDefault();
@@ -1055,10 +1105,11 @@
     if (!v || N.done) return;
     if (/^(help|\?)$/i.test(v)) { N.out.push(`<span class="p">ubuntu@${esc(N.host)}:~$</span> ${esc(v)}`, 'Commands in this lab:\n' + CMDS.map(c => '  ' + esc(c.label)).join('\n')); return drawOut(); }
     if (/^clear$/i.test(v)) { N.out = []; return drawOut(); }
-    const cm = CMDS.find(c => c.match.test(v.replace(/^sudo\s+/, '')));
+    const bare = v.replace(/^sudo\s+/i, '');
+    const cm = CMDS.find(c => c.match.test(bare));
     if (cm) return runCmd(cm, v);
-    $('node-ncmd').textContent = ++N.n;
-    N.out.push(`<span class="p">ubuntu@${esc(N.host)}:~$</span> ${esc(v)}`, `${esc(v.split(/\s+/)[0])}: not part of this lab. Type help to see the commands you can run.`);
+    // unknown commands don't count against efficiency
+    N.out.push(`<span class="p">ubuntu@${esc(N.host)}:~$</span> ${esc(v)}`, `${esc(bare.split(/\s+/)[0])}: not part of this lab. Type help to see the commands you can run.${/^(reboot|shutdown|nvidia-smi\s+-r)/i.test(bare) ? ' (To reboot or reset, make the call below.)' : ''}`);
     drawOut();
   };
   $('node-clear').onclick = () => { N.out = []; drawOut(); };
@@ -1075,7 +1126,7 @@
     const callOk = N.call === c.call;
     const part = !callOk && c.partial[N.call];
     const evid = c.key.some(k => N.ran.includes(k));
-    let eff = 10 - Math.max(0, nCmd - 6) * 2;
+    let eff = nCmd === 0 ? 0 : 10 - Math.max(0, nCmd - 6) * 2;
     if (clockOn) eff -= Math.max(0, Math.floor((secs - 120) / 30));
     eff = Math.max(0, Math.min(10, eff));
     const pts = { cause: causeOk ? 35 : 0, call: callOk ? 35 : (part ? part[0] : 0), evid: evid ? 20 : 0, eff };
@@ -1099,12 +1150,12 @@
     $('node-result').innerHTML = `
       <h2>${grade}</h2>
       <div class="score">${total}<small> / 100${newBest ? ' · new best' : ''}</small></div>
-      <table class="res"><tbody>
+      <div class="tblwrap"><table class="res"><tbody>
         <tr><td>Cause</td><td class="${causeOk ? 'ok' : 'no'}">${causeOk ? '✓ ' : '✗ You: ' + esc(D.CAUSES[N.cause]) + '. Answer: '}${esc(D.CAUSES[c.cause])}</td><td>${pts.cause}/35</td></tr>
         <tr><td>Call</td><td class="${callOk ? 'ok' : part ? 'pt' : 'no'}">${callOk ? '✓ ' + esc(callName(c.call)) : (part ? '◐ ' : '✗ ') + 'You: ' + esc(callName(N.call)) + '. Best: ' + esc(callName(c.call)) + (part ? '<br><span class="muted small">' + esc(part[1]) + '</span>' : '')}</td><td>${pts.call}/35</td></tr>
         <tr><td>Evidence</td><td class="${evid ? 'ok' : 'no'}">${evid ? '✓ You ran a command that shows it.' : '✗ The proof is in: ' + keyLabels.map(esc).join(' or ')}</td><td>${pts.evid}/20</td></tr>
-        <tr><td>Efficiency</td><td>${nCmd} command${nCmd === 1 ? '' : 's'}${clockOn ? `, ${Math.floor(secs / 60)}:${pad2(secs % 60)}` : ''}</td><td>${pts.eff}/10</td></tr>
-      </tbody></table>
+        <tr><td>Efficiency</td><td>${nCmd === 0 ? 'No commands run (looking first is part of the job)' : nCmd + ' command' + (nCmd === 1 ? '' : 's')}${clockOn ? `, ${Math.floor(secs / 60)}:${pad2(secs % 60)}` : ''}</td><td>${pts.eff}/10</td></tr>
+      </tbody></table></div>
       <div class="senior"><div class="steplbl">Senior tech says</div><ol>${c.senior.map(s => `<li>${esc(s)}</li>`).join('')}</ol>
         <div class="say"><b>Customer reply:</b> ${esc(c.say)}</div></div>
       <p class="muted small">The highlighted lines in the terminal are the evidence. ${evid ? '' : 'Run ' + esc(keyLabels[0]) + ' to see them.'}</p>
