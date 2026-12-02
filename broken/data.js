@@ -110,7 +110,7 @@ window.BNL = (() => {
       decoys: ['sxidok', 'xid43'], after: ['xid43'],
       why: 'Xid 74: a fatal NVLink error between GPUs. NVLink ties all 8 GPUs together through the NVSwitches, so one bad link can take down the whole job.',
       next: 'Drain and power cycle the node (resets every GPU and the fabric). If the same link fails again, send it to hardware.' },
-    { id: 'xid95', src: 'kernel', tag: 'GPU memory', hint: 'Some GPU memory errors stay with the one program that hit them; others could have reached every program on the GPU. Find the NVRM Xid line about an ECC error and read which kind it reports.', q: 'Which line says every program on this GPU was affected?',
+    { id: 'xid95', src: 'kernel', tag: 'GPU memory', hint: 'Some GPU memory errors stay with the one program that hit them; others could have reached every program on the GPU. Find the NVRM Xid line about a memory error (DED means a double-bit memory error that ECC could not fix) and read which kind it reports.', q: 'Which line says every program on this GPU was affected?',
       key: 'kernel: NVRM: Xid (PCI:0000:{bus}:00): 95, pid={pid}, name=python3, Uncontained: FB DED (0x7,0x0). RST: Yes, D-RST: No',
       decoys: ['ce', 'xid13'], after: ['xid13'],
       why: 'Xid 95: an uncontained ECC error. The bad data could have reached any program on the GPU, so all of them are stopped. (Xid 94 is the milder "contained" one: only one program hit it.)',
