@@ -63,10 +63,19 @@
   .flow i { color: var(--faint); font-style: normal; }
   a { color: var(--acc); }
   :focus-visible { outline: 3px solid #FFD36E; outline-offset: 2px; }
+  /* pretend phone notification */
+  #toasts { position: fixed; top: 12px; right: 12px; left: 12px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; z-index: 50; pointer-events: none; }
+  .toast { width: min(380px, 100%); background: #F4F6F8; color: #111; border-radius: 18px; padding: 12px 14px; box-shadow: 0 10px 30px rgba(0,0,0,.5);
+    font-size: 1rem; line-height: 1.35; animation: slide .35s ease-out; pointer-events: auto; }
+  .toast .app { font-size: .8rem; color: #555; display: flex; justify-content: space-between; margin-bottom: 2px; }
+  .toast b { display: block; font-size: 1.05rem; }
+  @keyframes slide { from { transform: translateY(-30px); opacity: 0; } to { transform: none; opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
   @media (max-width: 720px) { body { padding: 12px 12px 110px; } .card { padding: 15px; } }
 </style>
 </head>
 <body>
+<div id="toasts" aria-live="assertive"></div>
 <div class="wrap">
   <a class="home" href="/">← AugieLab</a>
   <h1>GPU Credit <span>Watch</span></h1>
@@ -92,7 +101,7 @@
     <section class="card ctl" aria-label="Demo controls">
       <h2>Try it</h2>
       <div class="steplbl">Play a story</div>
-      <div class="btns"><button class="btn go" type="button" id="story">▶ The forgotten H100s (1 minute)</button></div>
+      <div class="btns"><button class="btn go" type="button" id="story">▶ The forgotten H100s (about 1 minute)</button></div>
       <div class="steplbl">Or do it yourself</div>
       <div class="btns">
         <button class="btn" type="button" data-launch="a10">Launch 1× A10</button>
@@ -119,6 +128,7 @@
       <li>Every minute it asks the cloud's public API two questions: which instances are running (each comes with its price per hour), and which storage filesystems exist (they bill even when nothing is running).</li>
       <li>For each instance it saw running at two checks in a row, it adds the price for the time in between, and saves the total in a small database.</li>
       <li>You type in your real credit balance once from the billing page. The page subtracts what it has counted since then, and turns amber, then red, as the credits run low or an instance runs long.</li>
+      <li><b>Phone alerts</b> when nobody's looking: the same checks run every 5 minutes on their own, and push a notification (free <a href="https://ntfy.sh">ntfy</a> app) once each: an instance running 4 hours, anything still running after 10 PM, and credits under $60 and $20.</li>
       <li>It is <b>read only</b>: it only ever sends GET requests, so it can't launch or stop anything, even by mistake. The API key lives in a Cloudflare secret, never in the page.</li>
     </ol>
     <p style="margin-top:10px">Why an estimate? The cloud API lists what's running and its price, but not the credit balance itself. The billing page always has the exact number; this page is the quick look that warns you in time.</p>
@@ -137,6 +147,8 @@ for (const i of instances) if (i.status === 'active')
   <p>This page shows, at a glance, what's running, what it costs per hour, how much credit is left, and warns in red when something has run for hours. The real version reads my own cloud account every minute. This demo uses a pretend account so you can launch and stop servers yourself and speed up time.</p>
   <h3>Try the story</h3>
   <p>"The forgotten H100s" plays a day where someone tests on a small GPU, then launches eight big ones and forgets them. Watch the burn rate jump, the warning turn red, and the credits drain.</p>
+  <h3>The pop-ups</h3>
+  <p>The white notifications that slide in are what the real version sends to my phone, so I find out even when I'm not looking at the page.</p>
   <h3>Is it real money?</h3>
   <p>No. Everything in the demo is pretend, and the prices are examples. The real version is read only: it can look at the account but can't start or stop anything.</p>
 </template>
@@ -154,11 +166,22 @@ for (const i of instances) if (i.status === 'active')
     h100x8: { label: '8× H100 (80 GB SXM)', rate: 23.92 },
   };
   const FS_RATE = 0.20 / 720;   // dollars per GiB-hour (example: $0.20 per GiB-month)
-  const START = 200, ALERT_H = 4;
+  const START = 200, ALERT_H = 4, NIGHT = 22;
+  const simHour = mins => Math.floor((9 * 60 + mins) / 60) % 24;
+  const isNight = mins => { const h = simHour(mins); return h >= NIGHT || h < 5; };
+  // The same alerts the real version sends to a phone with ntfy, shown as a pretend notification.
+  function phone(title, body) {
+    const t = document.createElement('div'); t.className = 'toast';
+    t.innerHTML = `<div class="app"><span>📱 ntfy · GPU Credit Watch</span><span>${fmtClock(S.t)}</span></div><b>${esc(title)}</b>${esc(body)}`;
+    $('toasts').prepend(t); setTimeout(() => t.remove(), 7000);
+    while ($('toasts').children.length > 3) $('toasts').lastChild.remove();
+    log('📱 Phone alert sent: ' + title, 'w');
+  }
 
   let S;
   function reset() {
-    S = { t: 0, spent: 0, inst: [], fs: [], log: [], n: 0, story: null, lowWarned: false, outWarned: false };
+    S = { t: 0, spent: 0, inst: [], fs: [], log: [], n: 0, story: null, lowWarned: false, lowWarned2: false, outWarned: false };
+    if ($('toasts')) $('toasts').innerHTML = '';
     log('Pretend account opened with $200.00 of credits.');
     draw();
   }
@@ -183,12 +206,19 @@ for (const i of instances) if (i.status === 'active')
   // Advance pretend time by dm minutes.
   function step(dm) {
     if (S.spent >= START) return;
-    for (const i of S.inst) { const c = i.rate * dm / 60; i.cost += c; S.spent += c;
-      if (S.t - i.start < ALERT_H * 60 && S.t + dm - i.start >= ALERT_H * 60) log(`⚠ ${i.name} has been running ${ALERT_H} hours.`, 'w'); }
+    for (const i of S.inst) { const c = i.rate * dm / 60; i.cost += c; S.spent += c; }
     for (const f of S.fs) { const c = f.gib * FS_RATE * dm / 60; f.cost += c; S.spent += c; }
     S.t += dm;
+    // alerts, stamped with the new time (once each, like the real version)
+    for (const i of S.inst) {
+      if (!i.longSent && S.t - i.start >= ALERT_H * 60) { i.longSent = true;
+        phone(`${i.name} has run ${ALERT_H} hours`, `${i.label}, ${usd(i.rate)}/hour, about ${usd(i.cost)} so far. Terminate it if you're done.`); }
+      if (!i.nightSent && isNight(S.t)) { i.nightSent = true;
+        phone(`Still running tonight: ${i.name}`, `${i.label} at ${usd(i.rate)}/hour. Forgot it? Overnight that's about ${usd(i.rate * 10)}.`); }
+    }
     const left = START - S.spent;
-    if (!S.lowWarned && left < 60) { S.lowWarned = true; log('⚠ Less than $60 of credits left.', 'w'); }
+    if (!S.lowWarned && left < 60) { S.lowWarned = true; phone('GPU credits under $60.00', `About ${usd(Math.max(0, left))} left, burning ${usd(S.inst.reduce((a, i) => a + i.rate, 0))}/hour.`); }
+    if (!S.lowWarned2 && left < 20) { S.lowWarned2 = true; phone('GPU credits under $20.00', 'After the credits run out, it bills the card on file.'); }
     if (!S.outWarned && left <= 0) { S.outWarned = true; S.spent = START; log('✗ Credits used up. From here on it would bill the credit card on file.', 'e'); }
     if (S.story) S.story();
   }
@@ -203,10 +233,11 @@ for (const i of instances) if (i.status === 'active')
     let h = '';
     if (!S.inst.length) h += '<div class="row ok"><span class="t">✓ <b>No instances running.</b> Nothing is using GPU credits right now.</span></div>';
     for (const i of S.inst) {
-      const up = S.t - i.start, long = up >= ALERT_H * 60;
+      const up = S.t - i.start, long = up >= ALERT_H * 60, night = isNight(S.t);
       const hoursLeft = i.rate ? left / burn : Infinity;
-      h += `<div class="row ${long ? 'bad' : 'warn'}"><span class="t">${long ? '⚠' : '●'} <b>${esc(i.name)}</b> · ${esc(i.label)}<br>${usd(i.rate)}/hour · running ${dur(up)} · about ${usd(i.cost)} so far`
-        + (long ? `<br><b>Running over ${ALERT_H} hours.</b> At this rate the credits last about ${dur(hoursLeft * 60)}.` : '') + `</span>`
+      h += `<div class="row ${long || night ? 'bad' : 'warn'}"><span class="t">${night ? '🌙' : long ? '⚠' : '●'} <b>${esc(i.name)}</b> · ${esc(i.label)}<br>${usd(i.rate)}/hour · running ${dur(up)} · about ${usd(i.cost)} so far`
+        + (night ? `<br><b>Still running tonight. Forgot it?</b> At this rate the credits last about ${dur(hoursLeft * 60)}.`
+          : long ? `<br><b>Running over ${ALERT_H} hours.</b> At this rate the credits last about ${dur(hoursLeft * 60)}.` : '') + `</span>`
         + `<button class="btn stop" type="button" data-stop="${i.id}">Terminate</button></div>`;
     }
     for (const f of S.fs) h += `<div class="row warn"><span class="t">🗄 <b>Filesystem ${esc(f.name)}</b> · ${f.gib} GiB used · about ${usd(f.gib * FS_RATE * 720)}/month. It bills even when nothing is running.</span><button class="btn stop" type="button" data-rmfs="${f.id}">Delete</button></div>`;
@@ -239,11 +270,13 @@ for (const i of instances) if (i.status === 'active')
   // The story: test on an A10, keep data on a filesystem, then forget 8 H100s overnight.
   $('story').onclick = () => {
     reset(); track('story');
+    S.t = 5 * 60;   // the story starts at 2 PM, so the evening alerts happen before the credits run out
+    log('Story: a normal afternoon of testing, then a big training run.');
     const plan = [
-      [0, () => { launch('a10', 'quick-test'); mkfs('datasets'); }],
-      [100, () => stop(S.inst.find(i => i.name === 'quick-test')?.id)],
-      [120, () => launch('h100x8', 'big-training')],
-      [125, () => log('(Someone goes home and forgets big-training is still running…)', 'w')],
+      [300, () => { launch('a10', 'quick-test'); mkfs('datasets'); }],
+      [400, () => stop(S.inst.find(i => i.name === 'quick-test')?.id)],
+      [480, () => launch('h100x8', 'big-training')],
+      [490, () => log('(It\'s 5 PM. Someone goes home and forgets big-training is still running…)', 'w')],
     ];
     let k = 0;
     S.story = () => { while (k < plan.length && S.t >= plan[k][0]) plan[k++][1](); };

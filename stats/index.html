@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Lab stats · AugieLab</title>
+<link rel="manifest" href="/stats/manifest.webmanifest">
+<meta name="theme-color" content="#0A0E13">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Lab stats">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.ico" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -102,6 +108,7 @@
         <div><div class="label">Burning right now</div><div class="big" id="lBurn">–</div></div>
         <div><div class="label">Last checked</div><div class="big" id="lWhen" style="font-size:1.6rem">–</div></div>
       </div>
+      <div id="lAlerts" class="lrow" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between"></div>
       <div id="lLive"></div>
       <div id="lRecent"></div>
       <form class="lset" id="lForm">
@@ -240,15 +247,25 @@
     const inst = d.live.filter(x => x.kind === 'inst'), fs = d.live.filter(x => x.kind === 'fs');
     let h = '';
     if (!inst.length) h += '<div class="lrow ok">✓ <b>No instances running.</b> Nothing is using GPU credits right now.</div>';
+    const hr = new Date().getHours(), night = hr >= (d.night_hour || 22) || hr < 5, lim = (d.alert_hours || 4) * 3600e3;
     for (const x of inst) {
-      const up = Date.now() - x.first_seen, long = up > 4 * 3600e3;
-      h += `<div class="lrow ${long ? 'bad' : 'warn'}">${long ? '⚠ ' : '● '}<b>${esc2(x.name)}</b> · ${esc2(x.type)} · ${esc2(x.region)}<br>`
+      const up = Date.now() - x.first_seen, long = up > lim, bad = long || night;
+      h += `<div class="lrow ${bad ? 'bad' : 'warn'}">${night ? '🌙 ' : long ? '⚠ ' : '● '}<b>${esc2(x.name)}</b> · ${esc2(x.type)} · ${esc2(x.region)}<br>`
         + `${usd(x.rate)}/hour · running at least ${dur(up)} · about ${usd(x.cost)} so far`
-        + (long ? '<br><b>Running over 4 hours. Terminate it in the Lambda console if you\'re done.</b>' : '') + '</div>';
+        + (night ? `<br><b>Still running tonight. Forgot it? Overnight that's about ${usd(x.rate * 10)}.</b>` : long ? `<br><b>Running over ${d.alert_hours || 4} hours. Terminate it in the Lambda console if you're done.</b>` : '') + '</div>';
     }
     for (const x of fs) h += `<div class="lrow warn">🗄 <b>Filesystem ${esc2(x.name)}</b> · ${esc2(x.region)} · ${x.info.gib} GiB used · about ${usd(x.rate * 24 * 30)}/month. It bills while it exists, even if no instance uses it.</div>`;
     if (d.fs_error) h += '<div class="lrow warn">Couldn’t list filesystems this time; check the Storage page in the Lambda console.</div>';
     $('lLive').innerHTML = h;
+    $('lAlerts').className = 'lrow ' + (d.alerts_on ? 'ok' : 'warn');
+    $('lAlerts').innerHTML = d.alerts_on
+      ? `<span>📱 <b>Phone alerts on</b> (ntfy): ${d.alert_hours || 4}+ hours running, still running after ${((d.night_hour || 22) + 11) % 12 + 1} PM, credits under $60 and $20.</span><button class="primary" type="button" id="lTest">Send a test alert</button>`
+      : '<span>📱 <b>Phone alerts off.</b> To turn on: install the free ntfy app, subscribe to a private channel name, and add it in Cloudflare as a Secret named <b>NTFY_TOPIC</b> (then Retry deployment).</span>';
+    if ($('lTest')) $('lTest').onclick = async () => {
+      $('lTest').disabled = true; $('lTest').textContent = 'Sending…';
+      let ok = false; try { ok = (await (await fetch('/api/lambda?key=' + encodeURIComponent(key), { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"test":true}' })).json()).ok; } catch (e) {}
+      $('lTest').textContent = ok ? 'Sent ✓ check your phone' : 'Didn’t send. Check the channel name';
+    };
     $('lRecent').innerHTML = d.recent.length ? '<p class="label" style="margin-top:14px">Recently finished:</p>' + d.recent.filter(x => x.kind === 'inst').slice(0, 5).map(x =>
       `<div class="label">${esc2(x.name)} · ${esc2(x.type)} · ${dur(x.last_seen - x.first_seen)} · about ${usd(x.cost)}</div>`).join('') : '';
   }
