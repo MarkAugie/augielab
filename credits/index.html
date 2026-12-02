@@ -127,7 +127,7 @@ const instances   = await get('/instances');     // [{ name, status, instance_ty
 const filesystems = await get('/file-systems');  // [{ name, bytes_used }]
 for (const i of instances) if (i.status === 'active')
   cost += (minutesSinceLastCheck / 60) * i.instance_type.price_cents_per_hour / 100;</pre>
-    <p style="margin-top:12px">Code: <a href="https://github.com/MarkAugie/augielab/blob/main/functions/api/lambda.js" id="ghlink">the function on GitHub</a> · plus a one-file command-line version for a terminal (<span class="mono">lambda_burn.py</span>).</p>
+    <p style="margin-top:12px">Code, README and setup guide: <a href="https://github.com/MarkAugie/gpu-credit-watch" id="ghlink">github.com/MarkAugie/gpu-credit-watch</a>, including a one-file command-line version for a terminal (<span class="mono">lambda_burn.py</span>).</p>
   </section>
 </div>
 
