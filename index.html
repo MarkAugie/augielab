@@ -119,6 +119,15 @@
   @media (max-width: 720px) { .qstat { padding: 12px 14px; } .qgo { margin-left: 0; } .qnums { gap: 10px 14px; } }
   @media (prefers-reduced-motion: reduce) { .qstat[data-state="online"] .qdot { animation: none; } }
 
+  /* ---------- news strip ---------- */
+  .news { max-width: 980px; margin: 0 auto 22px; display: flex; align-items: center; gap: 12px 18px; flex-wrap: wrap; text-decoration: none;
+    background: #1B140D; color: #F4E6D6; border-radius: 12px; padding: 12px 18px; border: 1px solid #5A3A1C; border-left: 6px solid #FF9A3C; }
+  .news:hover { border-color: #FF9A3C; } .news:focus-visible { outline: 3px solid #8FD3FF; outline-offset: 3px; }
+  .news-tag { font: 700 .82rem "IBM Plex Sans Condensed", sans-serif; letter-spacing: .1em; text-transform: uppercase; color: #1B1209; background: #FF9A3C; padding: 3px 10px; border-radius: 999px; white-space: nowrap; }
+  .news-main { flex: 1 1 420px; font-size: .95rem; line-height: 1.4; }
+  .news-main b { color: #FFC48A; }
+  .news-go { font: 700 .9rem "IBM Plex Sans Condensed", sans-serif; letter-spacing: .06em; text-transform: uppercase; color: #FFB866; white-space: nowrap; }
+
   /* ---------- view switch ---------- */
   .views { max-width: 980px; margin: -8px auto 18px; display: flex; align-items: center; justify-content: flex-end; gap: 12px; flex-wrap: wrap; }
   .views-lbl { font: 700 .8rem "IBM Plex Sans Condensed", sans-serif; letter-spacing: .1em; text-transform: uppercase; color: #5A6573; }
@@ -329,6 +338,12 @@
   <span class="qgo">Inside the lab →</span>
 </a>
 
+<a class="news" href="/keyforge/">
+  <span class="news-tag">New · Dec 3</span>
+  <span class="news-main"><b>The NSA says switch to post-quantum encryption now.</b> Forge a real post-quantum key from a quantum seed, and see if your browser and bank are ready.</span>
+  <span class="news-go">Key forge →</span>
+</a>
+
 <nav class="views" aria-label="How to show the projects">
   <span class="views-lbl">View as</span>
   <div class="views-seg" role="group">
@@ -393,6 +408,13 @@
     </a>
 
     <div class="blank" role="heading" aria-level="2">Quantum experiments</div>
+
+    <a class="unit live" href="/keyforge/">
+      <span class="led" aria-hidden="true"></span>
+      <span class="tape">Quantum key forge</span>
+      <span class="desc">New this week: the NSA says switch to post-quantum encryption now. Forge a real ML-KEM-768 key from a quantum seed, see if your browser is post-quantum, and check your bank's site.</span>
+      <span class="state">Live · quantum</span>
+    </a>
 
     <a class="unit live" href="/inside/">
       <span class="led" aria-hidden="true"></span>
@@ -708,6 +730,9 @@
       why: 'Hands-on practice for a GPU-cloud support shift.',
       text: 'Three short games in the order of a real shift. Find the Line: tap the one log line that explains the problem, and learn which scary-looking lines are just noise. Ticket Rush: sort vague customer tickets into customer, software or hardware, and fix or escalate. Broken Node: a pretend terminal on a broken 8-GPU H100 server; run nvidia-smi, dmesg, ipmitool and more, find the cause and make the call. A senior tech explains every case. Built from public NVIDIA documentation; the servers and customers are made up.' },
     // ---------- Quantum ----------
+    { s: 1, href: '/keyforge/', name: 'Quantum key forge', tags: ['Quantum', 'Everyday'],
+      why: 'The encryption upgrade the NSA just said to rush, running in your browser.',
+      text: 'On December 2, 2026 the NSA told operators of national security systems to move to post-quantum encryption right away, after AI companies privately reported discoveries affecting some encryption in use today. This page makes a real ML-KEM-768 key (the new NIST standard) from a quantum random seed, then shows two computers agreeing on a secret and sealing a note with it. It also checks whether your own browser used the post-quantum handshake to load the page, and whether any website, like your bank, supports it yet.' },
     { s: 1, href: '/inside/', name: 'Inside the lab', tags: ['Quantum', 'Physics'],
       why: 'A real quantum random number generator, live, in a home lab near Portland, Oregon.',
       text: 'Meet the machine behind every dice roll and shuffle on this site: a Crypta Labs QCicada on a Raspberry Pi. See its live status, watch its numbers stream as quantum static, follow a particle of light all the way to your screen, and press Prove it: the stick signs a reading with its own built-in key and your browser checks it. Plus myth-busters, like why it does not need absolute zero.' },
