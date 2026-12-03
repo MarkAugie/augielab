@@ -196,7 +196,7 @@
       </div>
       <button class="btn hot" id="forgeBtn">Forge a key pair</button>
     </div>
-    <p class="source" id="source"><i></i><span id="sourceText">Randomness: connecting to the quantum generator…</span></p>
+    <p class="source" id="source"><i></i><span id="sourceText">Randomness: connecting to the quantum generator…</span> <a href="/inside/" style="white-space:nowrap">Inside the lab →</a></p>
 
     <ol class="steps" id="steps">
       <li class="step" id="s1">
@@ -326,6 +326,8 @@
   <p>The standard says every key pair grows from a 64-byte random seed. Weak randomness has broken real systems before, even when the math was fine. Here the seed comes from the lab's Crypta Labs QCicada, a USB stick on a Raspberry Pi that measures tiny, unpredictable fluctuations in light. It's mixed with your browser's own secure randomness, so the seed is never weaker than either one. When the dot is cyan, the quantum numbers are in the mix.</p>
   <h3>Honest fine print</h3>
   <p>Quantum randomness makes the seed unpredictable. It doesn't make the lattice math stronger: that's ML-KEM's job. Together you get strong math plus a seed nobody can predict.</p>
+  <h3>Check the stick yourself</h3>
+  <p>On <a href="/inside/" style="color:#8FD3FF">Inside the lab</a>, press Prove it: the stick signs a fresh reading with its own built-in key, and your browser checks the signature and the lab's owner certificate.</p>
 </template>
 
 <script type="module">
