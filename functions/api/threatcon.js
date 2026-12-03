@@ -180,12 +180,29 @@ You get up to 50 items from public feeds: CISA's Known Exploited Vulnerabilities
 
 Priorities: P1 act now (confirmed active exploitation of widely used products, emergency directives); P2 today (likely to be exploited soon, zero-days with patches, major joint advisories); P3 this week; P4 general news.
 
-Return ONLY a JSON object, no other text:
-{"brief": "...", "items": [{"i": "i1", "p": 1, "s": "...", "dup": null}]}
+Answer by calling the briefing tool once, with:
 - brief: 2 or 3 plain sentences, at most 60 words, on what matters most right now and what kind of systems are affected. No hype.
 - items: one entry per input item you can summarize. "i" is the item's id. "s" is one plain-English line of at most 22 words: what it is, who is affected, and the action if it is clear. Use only facts in the item; don't guess versions, numbers or names that aren't there.
 - p: your priority. Change the given priority by at most one level, and only with a clear reason in the text.
 - dup: if the item reports the same event as an earlier item in the list, the earlier item's id (prefer keeping official CISA/NVD items); otherwise null.`;
+
+const BRIEF_TOOL = {
+  name: 'briefing',
+  description: 'Return the wall-screen briefing.',
+  input_schema: {
+    type: 'object',
+    properties: {
+      brief: { type: 'string', description: '2 or 3 plain sentences, at most 60 words.' },
+      items: { type: 'array', items: { type: 'object', properties: {
+        i: { type: 'string', description: 'item id, like i3' },
+        p: { type: 'integer', enum: [1, 2, 3, 4] },
+        s: { type: 'string', description: 'one plain line, at most 22 words' },
+        dup: { type: ['string', 'null'], description: 'id of an earlier item reporting the same event, or null' },
+      }, required: ['i', 'p', 's'] } },
+    },
+    required: ['brief', 'items'],
+  },
+};
 
 async function makeBrief(env, queue, hash) {
   const DB = dbOf(env);
@@ -208,16 +225,17 @@ async function makeBrief(env, queue, hash) {
     const r = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
       headers: { 'x-api-key': String(env.ANTHROPIC_API_KEY).trim(), 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-      body: JSON.stringify({ model, max_tokens: 4000, system: BRIEF_SYSTEM, messages: [{ role: 'user', content: `<items>\n${lines.join('\n')}\n</items>` }] }),
+      // a forced tool call makes Claude return well-formed JSON that matches the schema
+      body: JSON.stringify({ model, max_tokens: 6000, system: BRIEF_SYSTEM, tools: [BRIEF_TOOL], tool_choice: { type: 'tool', name: 'briefing' }, messages: [{ role: 'user', content: `<items>\n${lines.join('\n')}\n</items>` }] }),
       signal: AbortSignal.timeout(60000),
     });
     const data = await r.json().catch(() => null);
     if (data && data.usage) await recordUse(env, data.model || model, data.usage);
     let body = { ok: false, error: r.ok ? 'read' : `${r.status === 401 ? 'key' : 'api'} ${r.status}: ${(data && data.error && data.error.message || '').slice(0, 160)}` };
     if (r.ok && data) {
-      const text = (data.content || []).filter(c => c.type === 'text').map(c => c.text).join('');
-      const m = text.match(/\{[\s\S]*\}/);
-      const out = m ? JSON.parse(m[0]) : null;
+      const use = (data.content || []).find(c => c.type === 'tool_use' && c.name === 'briefing');
+      const out = use && use.input && typeof use.input === 'object' ? use.input : null;
+      if (!out) body.error = data.stop_reason === 'max_tokens' ? 'reply cut off (max_tokens)' : 'no briefing in reply';
       if (out) {
         const items = {};
         for (const it of Array.isArray(out.items) ? out.items : []) {
@@ -264,7 +282,7 @@ async function applyBrief(env, queue) {
   const age = row ? Date.now() - Date.parse(row.made) : Infinity;
   const errAge = err ? Date.now() - Date.parse(err.made) : Infinity;
   // "due": the page should ask for a new briefing (it calls /api/threatcon?brief=1, which waits for Claude)
-  const due = (!row || (row.hash !== hash && age > BRIEF_EVERY)) && errAge > 10 * 60e3;
+  const due = (!row || (row.hash !== hash && age > BRIEF_EVERY)) && errAge > 3 * 60e3;
   const lastErr = err && errAge < age ? (JSON.parse(err.body || '{}').error || 'unknown') : null;
   if (!row) return lastErr ? { status: 'error', reason: lastErr, due } : { status: 'pending', due };
   const b = JSON.parse(row.body);
