@@ -1,0 +1,2 @@
+world-atlas countries-110m.json: ISC License, Mike Bostock; data from Natural Earth (public domain).
+d3-geo, topojson-client: ISC License, Mike Bostock.

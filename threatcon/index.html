@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>THREATCON · AugieLab</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="description" content="A live security wall for a spare monitor: actively exploited bugs, new critical CVEs, government advisories, security news and internet attack data, ranked by priority and refreshed every two minutes.">
+<meta property="og:title" content="THREATCON: live security wall">
+<meta property="og:description" content="Actively exploited bugs, critical CVEs, advisories, security news and attack data in one ranked, self-refreshing screen.">
+<meta property="og:url" content="https://augielab.dev/threatcon/">
+<meta name="theme-color" content="#06090D">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root { --bg: #06090D; --pane: #0B1118; --line: #1E2A36; --ink: #E6EDF4; --dim: #93A4B6; --faint: #5F7183;
+    --p1: #FF4D5E; --p2: #FFB224; --p3: #5AB8FF; --p4: #8C9BAD; --ok: #34D58A; --bar: #34D58A; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { background: var(--bg); color: var(--ink); font: 17px/1.4 "IBM Plex Mono", ui-monospace, monospace; -webkit-text-size-adjust: 100%; }
+  body { height: 100vh; display: flex; flex-direction: column; }
+  a { color: inherit; }
+  [hidden] { display: none !important; }
+  button { font: inherit; }
+
+  /* tmux-style bars */
+  .bar { display: flex; align-items: center; gap: 14px; padding: 4px 10px; background: var(--bar); color: #03170B; font-weight: 600; white-space: nowrap; overflow: hidden; }
+  .bar .ttl { font: 700 1.15rem "IBM Plex Sans Condensed", sans-serif; letter-spacing: .14em; }
+  .bar .sp { flex: 1; }
+  .bar .clk { font-variant-numeric: tabular-nums; }
+  .bar button, .bar a.btn { background: #03170B; color: var(--bar); border: 0; border-radius: 4px; padding: 6px 10px; min-height: 40px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; font-weight: 600; }
+  .bar button[aria-pressed=true] { background: #FFF; color: #03170B; }
+  .bar.bottom { background: #13202C; color: var(--dim); font-weight: 500; flex-wrap: wrap; white-space: normal; gap: 6px 14px; }
+  .bar.bottom .tab { color: var(--bar); }
+  .feed { display: inline-flex; align-items: center; gap: 6px; margin-right: 14px; }
+  .feed i { width: 10px; height: 10px; border-radius: 50%; background: var(--ok); display: inline-block; }
+  .feed.bad i { background: var(--p1); }
+  .feed.bad { color: #FFB3BC; }
+
+  /* ticker */
+  .ticker { position: relative; overflow: hidden; border-bottom: 1px solid var(--line); background: #0A0F15; height: 52px; display: flex; align-items: center; }
+  .ticker .lbl { flex: none; z-index: 2; height: 100%; display: flex; align-items: center; padding: 0 12px; background: var(--p1); color: #fff; font: 700 1rem "IBM Plex Sans Condensed", sans-serif; letter-spacing: .12em; }
+  .ticker .lane { flex: 1; overflow: hidden; height: 100%; display: flex; align-items: center; }
+  .ticker .track { display: inline-flex; gap: 56px; white-space: nowrap; padding-left: 100%; animation: scroll var(--dur, 90s) linear infinite; font-size: 1.12rem; }
+  .ticker:hover .track { animation-play-state: paused; }
+  .ticker .track a { text-decoration: none; }
+  .ticker .track a:hover { text-decoration: underline; }
+  @keyframes scroll { from { transform: translateX(0); } to { transform: translateX(-100%); } }
+  .ticker.static .track { animation: none; padding-left: 12px; }
+
+  /* grid of panes */
+  #grid { flex: 1; display: grid; gap: 8px; padding: 8px; min-height: 0;
+    grid-template-columns: 1.3fr 1fr 1fr; grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: "q kev cve" "q map news"; }
+  .pane { grid-area: var(--a); display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--pane); border: 1px solid var(--line); border-radius: 6px; }
+  .ph { display: flex; align-items: baseline; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+  .ph h2 { font: 700 1.08rem "IBM Plex Sans Condensed", sans-serif; letter-spacing: .08em; text-transform: uppercase; }
+  .ph .n { color: var(--dim); font-size: .9rem; }
+  .ph .sp { flex: 1; }
+  .ph .src { color: var(--faint); font-size: .85rem; }
+  .pb { flex: 1; min-height: 0; overflow-y: auto; scrollbar-color: #26364A transparent; }
+  .row { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; padding: 10px 12px; border-bottom: 1px solid #121B25; text-decoration: none; }
+  .row:hover, .row:focus-visible { background: #101A25; outline: none; }
+  .row .meta { grid-column: 2; display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--dim); font-size: .86rem; }
+  .row .t { grid-column: 2; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .badge { grid-row: span 2; align-self: start; font: 700 .95rem "IBM Plex Mono", monospace; padding: 3px 8px; border-radius: 4px; color: #05080B; min-width: 3ch; text-align: center; }
+  .b1 { background: var(--p1); color: #fff; } .b2 { background: var(--p2); } .b3 { background: var(--p3); } .b4 { background: var(--p4); }
+  .new { color: #fff; background: #7A1FFF; border-radius: 3px; padding: 0 6px; font-weight: 700; }
+  .row.fresh { animation: glow 3s ease-out 3; }
+  @keyframes glow { 0% { background: rgba(255,77,94,.22); } 100% { background: transparent; } }
+  .empty { padding: 16px 12px; color: var(--dim); }
+  .k { color: var(--dim); }
+  .hot { color: var(--p1); font-weight: 700; }
+  .warm { color: var(--p2); font-weight: 600; }
+  .ep { display: inline-flex; align-items: center; gap: 6px; }
+  .ep b { display: inline-block; height: 8px; border-radius: 4px; background: var(--p2); }
+
+  /* map */
+  .mapwrap { position: relative; }
+  #map { width: 100%; height: auto; display: block; }
+  #map .land { fill: #142030; stroke: #0A0F15; stroke-width: .5; }
+  #map .grat { fill: none; stroke: #101A25; stroke-width: .6; }
+  .seg { display: inline-flex; gap: 4px; }
+  .seg button { background: #142030; color: var(--dim); border: 1px solid var(--line); border-radius: 4px; padding: 4px 10px; min-height: 36px; cursor: pointer; }
+  .seg button[aria-pressed=true] { background: #233650; color: #fff; border-color: var(--p3); }
+  .tops { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 10px; padding: 8px 12px; font-size: .95rem; align-items: center; }
+  .tops .bar2 { height: 10px; border-radius: 5px; background: var(--p2); }
+  .spark { padding: 4px 12px 10px; color: var(--dim); font-size: .85rem; }
+  .spark svg { width: 100%; height: 56px; display: block; }
+  .tip { position: absolute; pointer-events: none; background: #000C; border: 1px solid var(--line); padding: 4px 8px; border-radius: 4px; font-size: .9rem; }
+
+  .note { padding: 10px 12px; color: var(--dim); font-size: .9rem; }
+  :focus-visible { outline: 3px solid #FFD36E; outline-offset: 2px; }
+
+  @media (max-width: 1100px) {
+    html { font-size: 17px; }
+    body { height: auto; min-height: 100vh; }
+    #grid { display: flex; flex-direction: column; }
+    .pane { max-height: 75vh; }
+    .pane.mapp { max-height: none; }
+    .bar.top { flex-wrap: wrap; white-space: normal; }
+    .bar .hideS { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) { .ticker .track { animation: none; padding-left: 12px; } .row.fresh { animation: none; background: rgba(255,77,94,.12); } }
+</style>
+</head>
+<body data-explain-bottom="56" data-explain-autohide>
+<div class="bar top">
+  <span class="ttl">THREATCON</span>
+  <span class="hideS">augielab.dev</span>
+  <span class="sp"></span>
+  <span id="upd" aria-live="polite">loading…</span>
+  <span class="clk" id="clk">--:--</span>
+  <button id="bSound" aria-pressed="false" title="Beep when a new P1 arrives">Sound</button>
+  <button id="bNotify" aria-pressed="false" title="Desktop notification when a new P1 arrives">Alerts</button>
+  <button id="bFull" title="Full screen (F)">Full screen</button>
+  <a class="btn" href="/">AugieLab</a>
+</div>
+<div class="ticker" id="ticker"><span class="lbl">PRIORITY</span><div class="lane"><div class="track" id="track"></div></div></div>
+
+<main id="grid">
+  <section class="pane" style="--a:q" aria-labelledby="hq"><div class="ph"><h2 id="hq">Priority queue</h2><span class="n" id="nq"></span><span class="sp"></span><span class="src">P1 act now · P2 today · P3 this week · P4 news</span></div><div class="pb" id="pq"></div></section>
+  <section class="pane" style="--a:kev" aria-labelledby="hk"><div class="ph"><h2 id="hk">Actively exploited</h2><span class="n" id="nk"></span><span class="sp"></span><a class="src" href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog">CISA KEV</a></div><div class="pb" id="pk"></div></section>
+  <section class="pane" style="--a:cve" aria-labelledby="hc"><div class="ph"><h2 id="hc">New critical CVEs · 72 h</h2><span class="n" id="nc"></span><span class="sp"></span><a class="src" href="https://nvd.nist.gov/">NVD · EPSS</a></div><div class="pb" id="pc"></div></section>
+  <section class="pane mapp" style="--a:map" aria-labelledby="hm"><div class="ph"><h2 id="hm">Attack traffic · 24 h</h2><span class="sp"></span>
+      <span class="seg" role="group" aria-label="Show"><button id="mO" aria-pressed="true">From</button><button id="mT" aria-pressed="false">Aimed at</button></span></div>
+    <div class="pb" id="pm">
+      <div class="mapwrap"><svg id="map" viewBox="0 0 960 480" role="img" aria-label="World map of application-layer attack traffic"></svg><div class="tip" id="tip" hidden></div></div>
+      <div class="tops" id="tops"></div>
+      <div class="spark" id="spark"></div>
+    </div>
+  </section>
+  <section class="pane" style="--a:news" aria-labelledby="hn"><div class="ph"><h2 id="hn">News wire</h2><span class="n" id="nn"></span><span class="sp"></span><span class="src">headlines link to the source</span></div><div class="pb" id="pn"></div></section>
+</main>
+
+<div class="bar bottom" id="status"><span class="tab">[threatcon]</span><span>0:queue 1:exploited 2:cves 3:attacks 4:news</span><span class="sp"></span><span id="feeds"></span></div>
+
+<template id="explain">
+  <h2>What's happening?</h2>
+  <h3>What this is</h3>
+  <p>A security wall for a spare monitor. It pulls public sources every few minutes, ranks what it finds and puts the most urgent items at the top, so you can see trouble as soon as it's published instead of hours later in an email.</p>
+  <h3>Where the data comes from</h3>
+  <p><b>CISA's Known Exploited Vulnerabilities list</b>: bugs the US cyber agency has confirmed attackers are using. <b>NVD</b>: new CVEs rated critical (CVSS 9.0+) in the last 72 hours. <b>EPSS</b> (FIRST.org): the estimated chance a bug is exploited in the next 30 days. <b>CISA advisories</b> and <b>security news</b> feeds (headline and link only). <b>Cloudflare Radar</b>: where application-layer attack traffic comes from and goes to, attack volume, and internet outages.</p>
+  <h3>How items are ranked</h3>
+  <p><b>P1, act now:</b> added to CISA's exploited list in the last 3 days, emergency or "actively exploited" advisories, and hand-picked items like the NSA's December 2026 post-quantum advisory. <b>P2, today:</b> exploited-list entries from the last 2 weeks, critical CVEs with a 10%+ exploit chance, joint advisories, zero-day news. <b>P3, this week:</b> other critical CVEs, other advisories, national internet outages, big stories covered by several outlets. <b>P4:</b> other security news.</p>
+  <h3>How fresh it is</h3>
+  <p>News and Radar data show up within minutes of being published. Official lists are slower: CISA adds exploited bugs a few times a week, and NVD can take a day or more to score a new CVE. The bar at the bottom shows each source's health; a red dot means that source didn't answer last time.</p>
+  <h3>Alerts</h3>
+  <p>Sound beeps and Alerts shows a desktop notification when a new P1 appears while the page is open. Both stay on this browser only.</p>
+</template>
+
+<script type="module">
+const $ = id => document.getElementById(id);
+const REFRESH = 120;                                   // seconds
+const A2N = {"AF":4,"AL":8,"DZ":12,"AS":16,"AD":20,"AO":24,"AI":660,"AQ":10,"AG":28,"AR":32,"AM":51,"AW":533,"AU":36,"AT":40,"AZ":31,"BS":44,"BH":48,"BD":50,"BB":52,"BY":112,"BE":56,"BZ":84,"BJ":204,"BM":60,"BT":64,"BO":68,"BA":70,"BW":72,"BV":74,"BR":76,"IO":86,"BN":96,"BG":100,"BF":854,"BI":108,"KH":116,"CM":120,"CA":124,"CV":132,"KY":136,"CF":140,"TD":148,"CL":152,"CN":156,"CX":162,"CC":166,"CO":170,"KM":174,"CG":178,"CD":180,"CK":184,"CR":188,"CI":384,"HR":191,"CU":192,"CY":196,"CZ":203,"DK":208,"DJ":262,"DM":212,"DO":214,"EC":218,"EG":818,"SV":222,"GQ":226,"ER":232,"EE":233,"ET":231,"FK":238,"FO":234,"FJ":242,"FI":246,"FR":250,"GF":254,"PF":258,"TF":260,"GA":266,"GM":270,"GE":268,"DE":276,"GH":288,"GI":292,"GR":300,"GL":304,"GD":308,"GP":312,"GU":316,"GT":320,"GN":324,"GW":624,"GY":328,"HT":332,"HM":334,"VA":336,"HN":340,"HK":344,"HU":348,"IS":352,"IN":356,"ID":360,"IR":364,"IQ":368,"IE":372,"IL":376,"IT":380,"JM":388,"JP":392,"JO":400,"KZ":398,"KE":404,"KI":296,"KP":408,"KR":410,"KW":414,"KG":417,"LA":418,"LV":428,"LB":422,"LS":426,"LR":430,"LY":434,"LI":438,"LT":440,"LU":442,"MO":446,"MG":450,"MW":454,"MY":458,"MV":462,"ML":466,"MT":470,"MH":584,"MQ":474,"MR":478,"MU":480,"YT":175,"MX":484,"FM":583,"MD":498,"MC":492,"MN":496,"MS":500,"MA":504,"MZ":508,"MM":104,"NA":516,"NR":520,"NP":524,"NL":528,"NC":540,"NZ":554,"NI":558,"NE":562,"NG":566,"NU":570,"NF":574,"MP":580,"MK":807,"NO":578,"OM":512,"PK":586,"PW":585,"PS":275,"PA":591,"PG":598,"PY":600,"PE":604,"PH":608,"PN":612,"PL":616,"PT":620,"PR":630,"QA":634,"RE":638,"RO":642,"RU":643,"RW":646,"SH":654,"KN":659,"LC":662,"PM":666,"VC":670,"WS":882,"SM":674,"ST":678,"SA":682,"SN":686,"SC":690,"SL":694,"SG":702,"SK":703,"SI":705,"SB":90,"SO":706,"ZA":710,"GS":239,"ES":724,"LK":144,"SD":729,"SR":740,"SJ":744,"SZ":748,"SE":752,"CH":756,"SY":760,"TW":158,"TJ":762,"TZ":834,"TH":764,"TL":626,"TG":768,"TK":772,"TO":776,"TT":780,"TN":788,"TR":792,"TM":795,"TC":796,"TV":798,"UG":800,"UA":804,"AE":784,"GB":826,"US":840,"UM":581,"UY":858,"UZ":860,"VU":548,"VE":862,"VN":704,"VG":92,"VI":850,"WF":876,"EH":732,"YE":887,"ZM":894,"ZW":716,"AX":248,"BQ":535,"CW":531,"GG":831,"IM":833,"JE":832,"ME":499,"BL":652,"MF":663,"RS":688,"SX":534,"SS":728,"XK":983};
+const store = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+                set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
+const track = k => { try { window.labTrack && labTrack(k); } catch (e) {} };
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const safeUrl = u => /^https?:\/\//i.test(u || '') ? u : '#';
+function ago(t) {
+  if (!t) return '';
+  const s = (Date.now() - Date.parse(t)) / 1000;
+  if (!isFinite(s)) return '';
+  if (s < 0) return 'just now';
+  if (s < 3600) return Math.max(1, Math.round(s / 60)) + 'm ago';
+  if (s < 86400 * 2) return Math.round(s / 3600) + 'h ago';
+  return Math.round(s / 86400) + 'd ago';
+}
+const local = t => t ? new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
+
+// ---------- clock ----------
+function tick() {
+  const d = new Date();
+  $('clk').textContent = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + '  ' + d.toISOString().slice(11, 16) + 'Z';
+  if (last) { const s = Math.round((Date.now() - last) / 1000); $('upd').textContent = `updated ${s < 60 ? s + 's' : Math.round(s / 60) + 'm'} ago · next ${Math.max(0, REFRESH - s)}s`; }
+}
+setInterval(tick, 1000);
+
+// ---------- seen items, sound, notifications ----------
+let seen = new Set(store.get('tc-seen', []));
+let firstVisit = !seen.size;      // on a first visit nothing is marked NEW and no alert fires
+let sound = store.get('tc-sound', false), notify = store.get('tc-notify', false);
+function syncBtns() { $('bSound').setAttribute('aria-pressed', String(sound)); $('bNotify').setAttribute('aria-pressed', String(notify && 'Notification' in window && Notification.permission === 'granted')); }
+$('bSound').onclick = () => { sound = !sound; store.set('tc-sound', sound); syncBtns(); if (sound) beep(); track('alerts'); };
+$('bNotify').onclick = async () => {
+  if (!('Notification' in window)) { alert('This browser does not support notifications.'); return; }
+  if (notify) { notify = false; } else { const p = await Notification.requestPermission(); notify = p === 'granted'; }
+  store.set('tc-notify', notify); syncBtns(); track('alerts');
+};
+$('bFull').onclick = () => { if (!document.fullscreenElement) document.documentElement.requestFullscreen?.(); else document.exitFullscreen?.(); };
+addEventListener('keydown', e => { if ((e.key === 'f' || e.key === 'F') && !e.ctrlKey && !e.metaKey && !/input|textarea/i.test(e.target.tagName)) $('bFull').click(); });
+function beep() {
+  try { const a = new (window.AudioContext || window.webkitAudioContext)(); [0, .25].forEach(t => { const o = a.createOscillator(), g = a.createGain(); o.frequency.value = 880; o.connect(g); g.connect(a.destination); g.gain.setValueAtTime(.15, a.currentTime + t); g.gain.exponentialRampToValueAtTime(.001, a.currentTime + t + .2); o.start(a.currentTime + t); o.stop(a.currentTime + t + .22); }); } catch (e) {}
+}
+syncBtns();
+
+// ---------- rendering ----------
+const P = ['', 'P1', 'P2', 'P3', 'P4'];
+function row(it, extraMeta = '') {
+  const isNew = !firstVisit && !seen.has(it.id);
+  return `<a class="row${isNew ? ' fresh' : ''}" href="${esc(safeUrl(it.url))}" target="_blank" rel="noopener" data-open>
+    <span class="badge b${it.p}">${P[it.p]}</span>
+    <span class="meta">${isNew ? '<span class="new">NEW</span>' : ''}<span>${esc(it.src)}</span><span title="${esc(local(it.time))}">${esc(ago(it.time))}</span>${extraMeta}</span>
+    <span class="t">${esc(it.title)}</span></a>`;
+}
+function renderTicker(items) {
+  const tr = $('track');
+  if (!items.length) { tr.innerHTML = '<span style="color:var(--dim)">No P1 or P2 items in the last 3 days.</span>'; $('ticker').classList.add('static'); return; }
+  $('ticker').classList.remove('static');
+  tr.innerHTML = items.map(it => `<a href="${esc(safeUrl(it.url))}" target="_blank" rel="noopener" data-open><span class="badge b${it.p}" style="display:inline-block;margin-right:8px">${P[it.p]}</span>${esc(it.title.length > 180 ? it.title.slice(0, 177) + '…' : it.title)} <span style="color:var(--dim)">· ${esc(it.src)} · ${esc(ago(it.time))}</span></a>`).join('');
+  const chars = items.reduce((a, it) => a + Math.min(180, it.title.length) + 40, 0);
+  tr.style.setProperty('--dur', Math.max(40, chars / 7) + 's');
+}
+function renderQueue(q) {
+  $('nq').textContent = `${q.filter(x => x.p === 1).length} P1 · ${q.filter(x => x.p === 2).length} P2 · ${q.length} total`;
+  $('pq').innerHTML = q.length ? q.map(it => row(it)).join('') : '<div class="empty">Nothing yet. Sources may still be loading.</div>';
+}
+function epssBar(v) {
+  if (v == null) return '';
+  const pct = v * 100;
+  return `<span class="ep" title="Chance of exploitation in the next 30 days (EPSS)">EPSS ${pct < 1 ? pct.toFixed(1) : Math.round(pct)}% <b style="width:${Math.max(3, Math.min(60, pct * 0.6))}px"></b></span>`;
+}
+function renderKEV(list) {
+  $('nk').textContent = list.length ? `${list.length} newest` : '';
+  $('pk').innerHTML = list.length ? list.map(k => {
+    const days = (Date.now() - Date.parse(k.added + 'T12:00:00Z')) / 864e5;
+    const p = days <= 3 ? 1 : days <= 14 ? 2 : 3;
+    return row({ id: 'kev-' + k.cve, p, src: k.cve, time: k.added + 'T12:00:00Z', url: 'https://nvd.nist.gov/vuln/detail/' + k.cve,
+      title: `${k.vendor} ${k.product}: ${k.name}` }, `${k.ransomware ? '<span class="hot">ransomware</span>' : ''}<span>fix by ${esc(k.due)}</span>${epssBar(k.epss)}`);
+  }).join('') : '<div class="empty">Waiting for CISA.</div>';
+}
+function renderCVEs(list) {
+  $('nc').textContent = list.length ? `${list.length}` : '';
+  $('pc').innerHTML = list.length ? list.map(c => row({ id: 'cve-' + c.cve, p: c.kev ? 1 : c.epss != null && c.epss >= 0.1 ? 2 : 3, src: c.cve, time: c.published,
+      url: 'https://nvd.nist.gov/vuln/detail/' + c.cve, title: c.desc || '(no description yet)' },
+    `<span class="${(c.score || 0) >= 9.5 ? 'hot' : 'warm'}">CVSS ${c.score ?? '?'}</span>${c.kev ? '<span class="hot">exploited</span>' : ''}${epssBar(c.epss)}`)).join('')
+    : '<div class="empty">No critical CVEs in the last 72 hours, or NVD hasn\'t answered.</div>';
+}
+let pOf = new Map();
+function renderNews(list) {
+  $('nn').textContent = list.length ? `${list.length} stories` : '';
+  $('pn').innerHTML = list.length ? list.map(n => row({ id: 'news-' + n.url, p: pOf.get('news-' + n.url) || 4,
+      src: n.src + (n.also && n.also.length ? ` + ${n.also.join(', ')}` : ''), time: n.time, url: n.url, title: n.title })).join('') : '<div class="empty">Waiting for news feeds.</div>';
+}
+function renderFeeds(feeds) {
+  $('feeds').innerHTML = feeds.map(f => `<span class="feed${f.ok ? '' : ' bad'}" title="${esc(f.ok ? `${f.n} items · checked ${ago(f.fetched)}` : 'Error: ' + (f.error || 'no answer'))}"><i></i>${esc(f.name)}</span>`).join('');
+}
+
+// ---------- map ----------
+let geo = null, world = null, mapMode = 'origins', radarData = null;
+async function loadMap() {
+  try {
+    geo = await import('/lab/vendor/geo.min.js');
+    const topo = await (await fetch('/lab/vendor/countries-110m.json')).json();
+    world = geo.feature(topo, topo.objects.countries);
+  } catch (e) { $('map').outerHTML = '<div class="note">Map couldn\'t load.</div>'; }
+}
+function drawMap() {
+  const svg = $('map'); if (!svg || !geo || !world) return;
+  const proj = geo.geoNaturalEarth1().fitSize([960, 480], { type: 'Sphere' });
+  const path = geo.geoPath(proj);
+  const list = radarData ? radarData[mapMode] || [] : [];
+  const byNum = new Map(list.map(x => [A2N[x.code], x]));
+  const max = Math.max(1, ...list.map(x => x.value));
+  const col = mapMode === 'origins' ? [255, 178, 36] : [255, 77, 94];
+  let s = `<path class="grat" d="${path(geo.geoGraticule10())}"/>`;
+  for (const f of world.features) {
+    const hit = byNum.get(+f.id);
+    const fill = hit ? `rgba(${col.join(',')},${(0.25 + 0.75 * hit.value / max).toFixed(2)})` : '';
+    s += `<path class="land" d="${path(f)}"${fill ? ` style="fill:${fill}"` : ''} data-n="${esc(hit ? `${hit.name}: ${hit.value.toFixed(1)}%` : f.properties.name)}"/>`;
+  }
+  svg.innerHTML = s;
+  const tops = $('tops');
+  tops.innerHTML = list.length ? list.slice(0, 6).map((x, i) => `<span>${i + 1}. ${esc(x.name || x.code)}</span><span class="bar2" style="width:${(100 * x.value / max).toFixed(0)}%;background:rgb(${col.join(',')})"></span><span>${x.value.toFixed(1)}%</span>`).join('')
+    : `<span class="k" style="grid-column:1/-1">${radarData ? 'No data for this view.' : 'Attack data needs the Radar connection.'}</span>`;
+}
+$('map').addEventListener('mousemove', e => {
+  const t = e.target.closest('[data-n]'), tip = $('tip');
+  if (!t) { tip.hidden = true; return; }
+  const r = $('map').getBoundingClientRect();
+  tip.textContent = t.dataset.n; tip.hidden = false; tip.style.left = (e.clientX - r.left + 12) + 'px'; tip.style.top = (e.clientY - r.top + 12) + 'px';
+});
+$('map').addEventListener('mouseleave', () => { $('tip').hidden = true; });
+$('mO').onclick = () => { mapMode = 'origins'; $('mO').setAttribute('aria-pressed', 'true'); $('mT').setAttribute('aria-pressed', 'false'); drawMap(); };
+$('mT').onclick = () => { mapMode = 'targets'; $('mT').setAttribute('aria-pressed', 'true'); $('mO').setAttribute('aria-pressed', 'false'); drawMap(); };
+function drawSpark(rd) {
+  const box = $('spark');
+  const outN = rd && rd.outages ? rd.outages.length : 0;
+  const outLine = `<div style="margin-top:6px">Internet outages, last 7 days: <b style="color:var(--ink)">${outN}</b> · <a href="https://radar.cloudflare.com/outage-center" target="_blank" rel="noopener">outage center</a></div>`;
+  if (!rd || !rd.series || rd.series.v.length < 2) { box.innerHTML = (rd ? '' : '') + outLine; return; }
+  const v = rd.series.v, mx = Math.max(...v), mn = Math.min(...v);
+  const pts = v.map((y, i) => `${(i / (v.length - 1) * 100).toFixed(2)},${(52 - 48 * (y - mn) / Math.max(1e-9, mx - mn)).toFixed(1)}`).join(' ');
+  box.innerHTML = `<div>Application-layer attack volume, last 48 h (relative, hourly)</div>
+    <svg viewBox="0 0 100 56" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="#FFB224" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>${outLine}`;
+}
+
+// ---------- load ----------
+let last = 0;
+async function load() {
+  try {
+    const r = await fetch('/api/threatcon', { cache: 'no-store' });
+    const d = await r.json();
+    if (!d.ok) throw new Error('bad');
+    last = Date.now();
+    const fresh = (d.queue || []).filter(q => q.p === 1 && !seen.has(q.id));
+    pOf = new Map((d.queue || []).map(q => [q.id, q.p]));
+    renderTicker(d.ticker || []); renderQueue(d.queue || []); renderKEV(d.kev || []); renderCVEs(d.cves || []); renderNews(d.news || []); renderFeeds(d.feeds || []);
+    radarData = d.radar; drawMap(); drawSpark(d.radar);
+    if (!firstVisit && fresh.length) {
+      if (sound) beep();
+      if (notify && 'Notification' in window && Notification.permission === 'granted') fresh.slice(0, 3).forEach(f => { try { new Notification('THREATCON P1: ' + f.src, { body: f.title.slice(0, 200), tag: f.id }); } catch (e) {} });
+    }
+    // remember what's been shown (keep the newest 3,000 ids)
+    const ids = [...(d.queue || []), ...(d.kev || []).map(k => ({ id: 'kev-' + k.cve })), ...(d.cves || []).map(c => ({ id: 'cve-' + c.cve })), ...(d.news || []).map(n => ({ id: 'news-' + n.url }))].map(x => x.id);
+    ids.forEach(i => seen.add(i));
+    seen = new Set([...seen].slice(-3000)); store.set('tc-seen', [...seen]);
+    firstVisit = false;
+    tick();
+  } catch (e) {
+    $('upd').textContent = 'couldn\'t reach the feed, retrying';
+  }
+}
+document.addEventListener('click', e => { if (e.target.closest('[data-open]')) track('open'); });
+await loadMap();
+await load();
+setInterval(load, REFRESH * 1000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - last > REFRESH * 1000) load(); });
+</script>
+<script src="/lab/explain.js?v=2" defer></script>
+<script src="/lab/track.js" defer></script>
+</body>
+</html>
