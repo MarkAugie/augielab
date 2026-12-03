@@ -27,7 +27,8 @@ const PINNED = [
 ];
 
 const NEWS = [
-  { name: 'BleepingComputer', url: 'https://www.bleepingcomputer.com/feed/' },
+  // BleepingComputer refuses requests from Cloudflare's servers (HTTP 403), so it isn't used.
+  { name: 'SANS ISC', url: 'https://isc.sans.edu/rssfeed_full.xml' },
   { name: 'The Hacker News', url: 'https://feeds.feedburner.com/TheHackersNews' },
   { name: 'SecurityWeek', url: 'https://www.securityweek.com/feed/' },
   { name: 'The Record', url: 'https://therecord.media/feed' },
