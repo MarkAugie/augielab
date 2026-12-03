@@ -88,7 +88,7 @@
     </div>
 
     <section class="card">
-      <h2>Claude API use (Mexican Train photos, Ticket-to-BKM, Broken Node coach)</h2>
+      <h2>Claude API use (Mexican Train photos, Ticket-to-BKM, Broken Node coach, Threatcon briefing)</h2>
       <div class="grid">
         <div><div class="label">AI calls today</div><div class="big" id="pToday">0</div></div>
         <div><div class="label">Cost today</div><div class="big" id="cToday">$0.00</div></div>
@@ -96,6 +96,7 @@
         <div><div class="label">Cost all time</div><div class="big" id="cAll">$0.00</div></div>
         <div><div class="label">Average per call</div><div class="big" id="cAvg">–</div></div>
       </div>
+      <table class="mtab" id="byModel" style="width:100%;margin-top:14px;border-collapse:collapse"></table>
       <p class="label" style="margin-top:12px" id="apiNote">Worked out from the token counts Claude reports for each call. Your exact bill is at console.anthropic.com under Usage and Cost. Counting started Nov 26, 2026.</p>
     </section>
 
@@ -297,6 +298,14 @@
     $('pToday').textContent = fmt(tT.n); $('cToday').textContent = money(tT.c, tT.unk);
     $('pAll').textContent = fmt(tA.n); $('cAll').textContent = money(tA.c, tA.unk);
     $('cAvg').textContent = tA.n ? '$' + (tA.c / tA.n).toFixed(3) + (tA.unk ? '+' : '') : '–';
+    // by model, with the tools that use each one by default
+    const USES = { 'claude-haiku': 'Threatcon briefing', 'claude-sonnet': 'Broken Node coach', 'claude-opus': 'Mexican Train photos, Ticket-to-BKM' };
+    const fam = m => (m || '').replace(/-\d.*$/, '');
+    const models = [...new Set(api.map(r => r.model))];
+    const cell = (t, right) => `<td style="padding:6px 8px;border-bottom:1px solid #2a3442;${right ? 'text-align:right;font-variant-numeric:tabular-nums' : ''}">${t}</td>`;
+    $('byModel').innerHTML = models.length ? `<tr>${['Model', 'Used by', 'Calls today', 'Cost today', 'Calls all time', 'Cost all time'].map((h, i) => `<th style="text-align:${i > 1 ? 'right' : 'left'};padding:6px 8px;color:#9aa8b8;font-weight:600">${h}</th>`).join('')}</tr>` +
+      models.map(m => { const a = tot(api.filter(r => r.model === m)), t = tot(api.filter(r => r.model === m && r.day === d.today));
+        return `<tr>${cell(m.replace(/[<>&]/g, ''))}${cell(USES[fam(m)] || '')}${cell(fmt(t.n), 1)}${cell(money(t.c, t.unk), 1)}${cell(fmt(a.n), 1)}${cell(money(a.c, a.unk), 1)}</tr>`; }).join('') : '';
 
     // popularity bars, by visits
     const rows = Object.entries(PROJECTS).map(([path, p]) => {
