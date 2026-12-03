@@ -1,6 +1,7 @@
 // AugieLab shared "What's happening?" button.
 // Add <template id="explain"> ...headings and paragraphs... </template> to a page, then load this script.
-// Optional: <body data-explain-bottom="40"> to lift the button, data-explain-autohide to hide it when the mouse is idle.
+// Optional: <body data-explain-bottom="40"> to lift the button, data-explain-autohide to hide it when the mouse is idle,
+// data-explain-inline to put the button at the end of the page (not floating over text) on phones.
 (() => {
   const tpl = document.getElementById('explain');
   if (!tpl) return;
@@ -12,6 +13,7 @@
     .lab-why:hover { border-color: #fff; }
     .lab-why:focus-visible, .lab-x:focus-visible { outline: 3px solid #FFD36E; outline-offset: 2px; }
     .lab-why.idle { opacity: 0; pointer-events: none; }
+    @media (max-width: 820px) { body[data-explain-inline] .lab-why { position: static; display: block; margin: 24px auto 0; } }
     .lab-info { position: fixed; inset: 0; z-index: 41; display: flex; align-items: center; justify-content: center; padding: 18px;
       background: rgba(5,8,12,.8); opacity: 0; pointer-events: none; transition: opacity .3s; }
     .lab-info.open { opacity: 1; pointer-events: auto; }

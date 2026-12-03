@@ -7,9 +7,9 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.ico" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<meta name="description" content="Forge a real post-quantum (ML-KEM-768) key from a quantum random seed, right in your browser. Built the week the NSA said to move to post-quantum encryption now.">
+<meta name="description" content="Forge a post-quantum (ML-KEM-768) key from a quantum random seed, right in your browser, and check whether your browser and bank use post-quantum encryption yet.">
 <meta property="og:title" content="Quantum Key Forge">
-<meta property="og:description" content="The NSA says move to post-quantum encryption now. Forge a real ML-KEM-768 key from a quantum random seed and watch two computers agree on a secret.">
+<meta property="og:description" content="The NSA wants national security systems on post-quantum encryption right away. Forge an ML-KEM-768 key from a quantum random seed and check whether your bank's website has switched.">
 <meta property="og:url" content="https://augielab.dev/keyforge/">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -25,7 +25,7 @@
   .wrap { max-width: 1000px; margin: 0 auto; }
   a { color: var(--q); }
   .top { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; margin-bottom: 18px; }
-  .top a { color: var(--dim); text-decoration: none; font-weight: 600; }
+  .top a { color: var(--dim); text-decoration: none; font-weight: 600; display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; }
   .top a:hover, .top a:focus-visible { color: var(--ink); }
   .kicker { font: 700 .85rem "IBM Plex Sans Condensed", sans-serif; letter-spacing: .14em; text-transform: uppercase; color: var(--forge); }
   h1 { font: 700 clamp(2.3rem, 6.5vw, 3.6rem)/1.02 "IBM Plex Sans Condensed", sans-serif; margin: 6px 0 12px; }
@@ -43,7 +43,8 @@
   .bulletin p { margin-top: 6px; }
   .bulletin ul { margin: 10px 0 0 1.1em; display: grid; gap: 6px; }
   .bulletin .src { margin-top: 10px; font-size: .85rem; color: var(--dim); }
-  .bulletin .src a { color: var(--dim); }
+  .bulletin .src a { color: var(--dim); display: inline-flex; align-items: center; min-height: 44px; }
+  .source a { display: inline-flex; align-items: center; min-height: 44px; }
 
   /* ---------- your connection ---------- */
   .conn { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
@@ -70,7 +71,7 @@
   .source.quantum i { background: var(--q); box-shadow: 0 0 10px var(--q); }
 
   .steps { margin-top: 18px; display: grid; gap: 14px; counter-reset: step; list-style: none; }
-  .step { position: relative; background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px 18px 74px; opacity: .45; transition: opacity .4s, border-color .4s; }
+  .step { position: relative; background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px 18px 74px; opacity: .75; transition: opacity .4s, border-color .4s; }
   .step::before { counter-increment: step; content: counter(step); position: absolute; left: 18px; top: 16px; width: 40px; height: 40px; border-radius: 50%;
     display: grid; place-items: center; font: 700 1.15rem "IBM Plex Mono", monospace; background: #263142; color: var(--dim); }
   .step.on { opacity: 1; }
@@ -90,7 +91,9 @@
   .facts { display: flex; gap: 10px 22px; flex-wrap: wrap; margin-top: 10px; font-size: .92rem; color: var(--dim); }
   .facts b { color: var(--ink); font-family: "IBM Plex Mono", monospace; font-weight: 600; }
   details { margin-top: 8px; }
-  summary { cursor: pointer; color: var(--dim); font-size: .9rem; }
+  summary { cursor: pointer; color: var(--dim); font-size: .9rem; min-height: 44px; display: flex; align-items: center; }
+  summary::before { content: "▸"; margin-right: 8px; } details[open] summary::before { content: "▾"; }
+  summary::-webkit-details-marker { display: none; } summary { list-style: none; }
   .match { margin-top: 12px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; font: 700 1.25rem "IBM Plex Sans Condensed", sans-serif; }
   .match.yes { color: var(--ok); }
   .match.no { color: var(--bad); }
@@ -123,7 +126,7 @@
   .card.old .bar i { background: var(--bad); }
   .card.hyb { border-color: #2E5A45; }
   .card.hyb .bar i { background: var(--ok); }
-  .stamp { display: inline-block; margin-bottom: 10px; background: var(--bad); color: #fff; font: 700 .78rem "IBM Plex Sans Condensed", sans-serif;
+  .stamp { display: inline-block; margin-bottom: 10px; background: #A8261C; color: #fff; font: 700 .78rem "IBM Plex Sans Condensed", sans-serif;
     letter-spacing: .1em; padding: 3px 10px; border-radius: 999px; text-transform: uppercase; }
   .stamp.good { background: var(--ok); color: #082414; }
   .timing { margin-top: 14px; font-size: .92rem; color: var(--dim); }
@@ -135,7 +138,7 @@
   .verdict[data-state="classic"] .badge { background: rgba(246,195,90,.12); color: var(--warn); border-color: var(--warn); }
   .verdict .big { font: 700 1.2rem "IBM Plex Sans Condensed", sans-serif; }
   .quick { margin-top: 10px; display: flex; gap: 8px; flex-wrap: wrap; }
-  .quick button { font: 600 .88rem "IBM Plex Mono", monospace; padding: 7px 12px; border-radius: 999px; background: #222B38; color: #C9D3DF; border: 1px solid #344155; cursor: pointer; }
+  .quick button { font: 600 .88rem "IBM Plex Mono", monospace; min-height: 44px; padding: 7px 14px; border-radius: 999px; background: #222B38; color: #C9D3DF; border: 1px solid #344155; cursor: pointer; }
   .quick button:hover { border-color: var(--q); }
 
   /* plain talk */
@@ -144,7 +147,7 @@
   .plain h3 { font: 700 1.1rem "IBM Plex Sans Condensed", sans-serif; color: var(--q); margin-bottom: 4px; }
   .plain p { font-size: .97rem; color: #CBD4E0; }
   .foot { margin-top: 26px; font-size: .85rem; color: var(--dim); display: grid; gap: 6px; }
-  .foot a { color: var(--dim); }
+  .foot a { color: var(--dim); display: inline-flex; align-items: center; min-height: 44px; }
 
   @media (max-width: 820px) {
     .vs, .plain, .pair { grid-template-columns: 1fr; }
@@ -156,20 +159,20 @@
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
-<body data-explain-bottom="16">
+<body data-explain-bottom="16" data-explain-inline>
 <div class="wrap">
   <div class="top"><span class="kicker">AugieLab · Security</span><a href="/">AugieLab</a></div>
 
   <h1>Quantum Key <em>Forge</em></h1>
-  <p class="lede">Make a real <b>post-quantum</b> encryption key, the kind the NSA just told everyone to switch to, from a seed of <b>quantum random</b> numbers measured in a home lab near Portland. Then watch two computers use it to agree on a secret nobody else can work out.</p>
+  <p class="lede">Make a <b>post-quantum</b> encryption key from a seed of <b>quantum random</b> numbers measured in a home lab near Portland. It's the kind of key the NSA just told national security systems to move to, and big tech says everyone should. Then watch two computers use it to agree on a secret nobody else can work out.</p>
 
   <section class="bulletin" aria-label="In the news">
-    <div class="date">IN THE NEWS · DEC 2–3, 2026</div>
-    <p><b>The NSA says move to post-quantum encryption now, not later.</b> On December 2 it told the people who run U.S. national security systems to speed up the switch <i>immediately</i>, after leading AI companies privately reported discoveries that affect some encryption in use today. A day later, eight big tech companies (Amazon, Anthropic, Apple, Cloudflare, Google, Microsoft, OpenAI and Oracle) backed the call.</p>
+    <div class="date">IN THE NEWS · DEC 2, 2026 · PAGE UPDATED DEC 3</div>
+    <p><b>The NSA wants national security systems on post-quantum encryption right away.</b> On December 2 it told the people who run U.S. national security systems to speed up the switch <i>immediately</i>, after leading AI companies privately reported discoveries that affect some encryption in use today. The same day, eight big tech companies (Amazon, Anthropic, Apple, Cloudflare, Google, Microsoft, OpenAI and Oracle) backed the call and urged every organization to move as soon as possible.</p>
     <ul>
-      <li>The NSA's guidance flags most <b>elliptic-curve</b> encryption, the kind behind much of today's secure web traffic. Cloudflare's CEO told engineers to assume <b>RSA</b> is affected too.</li>
+      <li>The NSA's guidance asks operators to flag most <b>elliptic-curve</b> encryption, the kind behind much of today's secure web traffic, as not approved for national security systems. It doesn't say any of it is broken. Asked on X which systems are at risk, Cloudflare's CEO said to assume anything using <b>RSA</b> or elliptic curves; no agency has confirmed that.</li>
       <li>Officials say this is <b>not an immediate, widespread threat</b>, and nobody has named the exact discoveries.</li>
-      <li>The fix is <b>ML-KEM</b>, the post-quantum standard NIST finalized in 2024. It's what this page runs.</li>
+      <li>The recommended move is <b>ML-KEM</b>, the post-quantum standard NIST finalized in 2024. It's what this page runs.</li>
     </ul>
     <p class="src">Reporting: <a href="https://breakingdefense.com/2026/12/nsa-urges-immediate-shift-to-post-quantum-encryption-for-national-security-systems/">Breaking Defense</a> · <a href="https://thenextweb.com/news/nsa-encryption-guidance-elliptic-curves-rsa-bitcoin">The Next Web</a> · <a href="https://cyberinsider.com/nsa-urges-immediate-post-quantum-cryptography-transition/">CyberInsider</a> · <a href="https://www.ynetnews.com/tech-and-digital/article/rjinjprjxe">Ynet</a></p>
   </section>
@@ -200,7 +203,7 @@
 
     <ol class="steps" id="steps">
       <li class="step" id="s1">
-        <div class="who">The quantum stick</div>
+        <div class="who">The quantum generator</div>
         <h3>A 64-byte quantum seed</h3>
         <p>Every key starts as random numbers. These 64 come from the lab's quantum random number generator, mixed with your browser's own secure randomness.</p>
         <div class="seedgrid" id="seedGrid" aria-label="Seed bytes"></div>
@@ -237,7 +240,7 @@
     <div class="note" id="noteBox" hidden>
       <label for="noteIn">Try it: send Alice a sealed note using the shared secret</label>
       <div class="row">
-        <input type="text" id="noteIn" maxlength="200" value="Meet me at the lab at noon. Bring the quantum stick." autocomplete="off">
+        <input type="text" id="noteIn" maxlength="200" value="Lunch on Friday at noon?" autocomplete="off">
         <button class="btn" id="sealBtn">Seal it</button>
       </div>
       <div class="out" id="sealedOut" hidden>
@@ -246,7 +249,7 @@
         <div class="row" style="margin-top:12px"><button class="btn" id="openBtn">Open it as Alice</button></div>
         <div class="opened" id="opened" aria-live="polite"></div>
       </div>
-      <p class="muted" style="margin-top:12px;font-size:.92rem">This is how your browser works too: the handshake agrees on a key, then a fast cipher called AES seals everything you send. AES isn't the part the NSA is worried about. The handshake is.</p>
+      <p class="muted" style="margin-top:12px;font-size:.92rem">Your browser works the same way: the handshake agrees on a key, then a fast cipher called AES seals everything you send. The advisory is about the handshake, not AES.</p>
     </div>
   </section>
 
@@ -256,17 +259,17 @@
     <p class="muted">Same job, three ways. The new math needs much bigger keys, which is one reason the switch takes years.</p>
     <div class="vs">
       <div class="card old">
-        <span class="stamp">⚠ NSA flagged · Dec 2</span>
+        <span class="stamp">Classic · not quantum-safe</span>
         <div class="tag">Classic · elliptic curve</div>
         <h3>X25519</h3>
-        <p>The handshake much of the web has used for about ten years. Tiny and fast. The NSA's new guidance flags curves like it.</p>
+        <p>The handshake much of the web has used for about ten years. Tiny and fast. Not on the NSA's approved list for national security systems; the guidance doesn't say it's broken.</p>
         <div class="size"><div><span>Key to send</span><b>32 B</b></div><div class="bar"><i style="width:2.6%"></i></div></div>
       </div>
       <div class="card">
         <span class="stamp good">✓ This page</span>
         <div class="tag">Post-quantum · lattice</div>
         <h3>ML-KEM-768</h3>
-        <p>NIST standard FIPS 203 (2024). Built on lattice math with no known shortcut for quantum computers.</p>
+        <p>NIST standard FIPS 203 (2024). Built on lattice math. A new quantum attack (Anthropic, Nov 30, 2026) only beats known methods at key sizes far larger than any in use, and reviewers still recommend it.</p>
         <div class="size"><div><span>Key to send</span><b>1,184 B</b></div><div class="bar"><i style="width:97.4%"></i></div></div>
       </div>
       <div class="card hyb">
@@ -283,7 +286,7 @@
   <!-- ===================== site checker ===================== -->
   <section class="panel" aria-labelledby="chkH">
     <h2 id="chkH">Is your bank's website post-quantum yet?</h2>
-    <p class="muted">Type any website. Cloudflare Radar runs a real handshake with it and reports what it agreed on.</p>
+    <p class="muted">Type any website. Cloudflare Radar connects to it and reports which handshake it agreed on. It tests the public website, not the bank's phone app.</p>
     <form class="row" id="chkForm" style="margin-top:12px">
       <input type="text" id="chkIn" placeholder="e.g. chase.com" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Website to check">
       <button class="btn hot" type="submit" id="chkBtn">Check it</button>
@@ -309,7 +312,7 @@
   </section>
 
   <div class="foot">
-    <p>Nothing you make on this page is sent anywhere or saved. Keys are made in your browser and thrown away when you leave. It's a demonstration, so don't use these keys to protect real secrets.</p>
+    <p>Keys and notes you make here stay in your browser and are thrown away when you leave. Website names you check are sent to Cloudflare Radar to run the test. It's a demonstration, so don't use these keys to protect anything.</p>
     <p>Crypto code: <a href="https://github.com/paulmillr/noble-post-quantum">noble-post-quantum</a> and noble-curves by Paul Miller (MIT). Site check: <a href="https://radar.cloudflare.com/post-quantum">Cloudflare Radar</a>.</p>
   </div>
 </div>
@@ -321,13 +324,13 @@
   <h3>Why the rush</h3>
   <p>A big enough quantum computer could solve those problems, so NIST spent eight years picking replacements and published ML-KEM in 2024. The plan was a slow switch over about ten years. On December 2, 2026 the NSA said to speed it up right away, after AI companies privately reported discoveries affecting some encryption in use today. Nobody has said publicly exactly what they found.</p>
   <h3>How ML-KEM works, roughly</h3>
-  <p>Picture a huge grid of points in hundreds of dimensions. Alice publishes a point that is near a secret point but slightly nudged by random noise. Finding the secret point from the nudged one is the "learning with errors" problem, and nobody knows a fast way to do it, on regular or quantum computers. Bob uses Alice's public key to lock up a random secret; only Alice's secret key can strip out the noise and read it.</p>
+  <p>Picture a huge grid of points in hundreds of dimensions. Alice publishes a point that is near a secret point but slightly nudged by random noise. Finding the secret point from the nudged one is the "learning with errors" problem, and nobody knows a practical way to do it, on regular or quantum computers. A paper from Anthropic on November 30, 2026 found a quantum attack that only beats known methods at key sizes far larger than any in use; outside reviewers judge it far out of practical reach and still recommend moving to ML-KEM. Bob uses Alice's public key to lock up a random secret; only Alice's secret key can strip out the noise and read it.</p>
   <h3>Where the quantum part comes in</h3>
   <p>The standard says every key pair grows from a 64-byte random seed. Weak randomness has broken real systems before, even when the math was fine. Here the seed comes from the lab's Crypta Labs QCicada, a USB stick on a Raspberry Pi that measures tiny, unpredictable fluctuations in light. It's mixed with your browser's own secure randomness, so the seed is never weaker than either one. When the dot is cyan, the quantum numbers are in the mix.</p>
-  <h3>Honest fine print</h3>
-  <p>Quantum randomness makes the seed unpredictable. It doesn't make the lattice math stronger: that's ML-KEM's job. Together you get strong math plus a seed nobody can predict.</p>
+  <h3>Fine print</h3>
+  <p>Quantum randomness makes the seed unpredictable. It doesn't make the lattice math stronger; that's ML-KEM's job. The quantum bytes also travel to your browser over the internet through Cloudflare, so your browser's own randomness is what keeps the seed private. The quantum part is an extra, not a necessity.</p>
   <h3>Check the stick yourself</h3>
-  <p>On <a href="/inside/" style="color:#8FD3FF">Inside the lab</a>, press Prove it: the stick signs a fresh reading with its own built-in key, and your browser checks the signature and the lab's owner certificate.</p>
+  <p>On <a href="/inside/" style="color:#8FD3FF;display:inline-block;padding:10px 0">Inside the lab</a>, press Prove it: the stick signs a fresh reading with its own built-in key, and your browser checks the signature and the lab's owner certificate.</p>
 </template>
 
 <script type="module">
@@ -336,6 +339,12 @@ const $ = id => document.getElementById(id);
 const hex = b => Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const wait = ms => new Promise(r => setTimeout(r, reduce ? 0 : ms));
+// text + one bold monospace value + text, without innerHTML (the value comes from the network)
+function setRich(el, before, value, after) {
+  const b = document.createElement('b'); b.className = 'mono'; b.textContent = value;
+  el.replaceChildren(document.createTextNode(before), b, document.createTextNode(after));
+}
+const show = el => el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'nearest' });
 
 // ================= Randomness: quantum bytes XOR browser bytes =================
 const SOURCE = { ENDPOINT: '/api/qrng', NAME: 'Crypta Labs QCicada quantum generator' };
@@ -372,11 +381,11 @@ fetch(SOURCE.ENDPOINT + '?health=1', { cache: 'no-store' }).then(r => r.json()).
     if (/MLKEM|Kyber/i.test(kex)) {
       conn.dataset.state = 'pq'; badge.textContent = '✓';
       big.textContent = 'Post-quantum. Your browser used the new handshake.';
-      text.innerHTML = `Your browser and this site agreed on <b class="mono">${kex}</b>: the classic X25519 handshake and post-quantum ML-KEM-768 at the same time. That protects it even against someone who records it today and tries to unlock it years from now.`;
+      setRich(text, 'Your browser and this site agreed on ', kex, ': the classic X25519 handshake and post-quantum ML-KEM-768 at the same time. That protects it even against someone who records it today and tries to unlock it years from now.');
     } else if (kex) {
       conn.dataset.state = 'classic'; badge.textContent = '!';
       big.textContent = 'Classic handshake only.';
-      text.innerHTML = `Your browser agreed on <b class="mono">${kex}</b>, the older kind flagged by the NSA's new guidance. Updating your browser (Chrome, Edge, Firefox or Safari) usually fixes this.`;
+      setRich(text, 'Your browser agreed on ', kex, ", the older handshake. On a computer or Android phone, updating the browser usually fixes this. On an iPhone, iPad or Mac it comes with iOS 26 / macOS 26, in any browser. Work networks and some antivirus programs that inspect secure traffic will show the older handshake even with an up-to-date browser.");
     } else {
       conn.dataset.state = 'unknown'; badge.textContent = '?';
       big.textContent = "Couldn't read the handshake type here.";
@@ -412,14 +421,14 @@ $('forgeBtn').onclick = async () => {
   [...grid.children].forEach(s => { s.textContent = '··'; s.classList.remove('lit'); });
 
   // 1. seed
-  steps[0].classList.add('on'); steps[0].scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'nearest' });
+  steps[0].classList.add('on'); show(steps[0]);
   const both = await randomBytes(96);              // 64 for Alice's seed, 32 for Bob's message
   const seed = both.slice(0, 64), msg = both.slice(64);
   for (let i = 0; i < 64; i++) { const s = grid.children[i]; s.textContent = seed[i].toString(16).padStart(2, '0'); s.classList.add('lit'); if (i % 4 === 3) await wait(28); }
   steps[0].classList.add('done'); await wait(350);
 
   // 2. Alice keygen
-  steps[1].classList.add('on');
+  steps[1].classList.add('on'); show(steps[1]);
   let t0 = performance.now();
   const alice = ml_kem768.keygen(seed);
   const tKeygen = performance.now() - t0;
@@ -430,7 +439,7 @@ $('forgeBtn').onclick = async () => {
   steps[1].classList.add('done'); await wait(550);
 
   // 3. Bob encapsulates
-  steps[2].classList.add('on');
+  steps[2].classList.add('on'); show(steps[2]);
   t0 = performance.now();
   const { cipherText, sharedSecret: bobSS } = ml_kem768.encapsulate(alice.publicKey, msg);
   const tEnc = performance.now() - t0;
@@ -438,7 +447,7 @@ $('forgeBtn').onclick = async () => {
   steps[2].classList.add('done'); await wait(550);
 
   // 4. Alice decapsulates
-  steps[3].classList.add('on');
+  steps[3].classList.add('on'); show(steps[3]);
   t0 = performance.now();
   const aliceSS = ml_kem768.decapsulate(cipherText, alice.secretKey);
   const tDec = performance.now() - t0;
@@ -449,14 +458,14 @@ $('forgeBtn').onclick = async () => {
   $('match').textContent = same ? '✓ They match. Alice and Bob now share a 256-bit secret.' : '✗ They don\'t match. Something went wrong.';
   steps[3].classList.add('done');
   shared = aliceSS; sealed = null;
-  $('noteBox').hidden = false;
+  $('noteBox').hidden = false; show($('match'));
 
   // speed comparison with the classic handshake: warm both up, then average 20 full handshakes each
   const f = ms => ms < 1 ? ms.toFixed(2) : ms.toFixed(1);
   const avg = (fn, n = 20) => { fn(); const t = performance.now(); for (let i = 0; i < n; i++) fn(); return (performance.now() - t) / n; };
   const tPQ = avg(() => { const k = ml_kem768.keygen(); const e = ml_kem768.encapsulate(k.publicKey); ml_kem768.decapsulate(e.cipherText, k.secretKey); });
   const tX = avg(() => { const a = x25519.keygen(), b = x25519.keygen(); x25519.getSharedSecret(a.secretKey, b.publicKey); x25519.getSharedSecret(b.secretKey, a.publicKey); });
-  $('timing').innerHTML = `Speed on your device, a whole handshake (keys made, secret agreed), averaged over 20 tries: post-quantum ML-KEM-768 <b>${f(tPQ)} ms</b>, classic X25519 <b>${f(tX)} ms</b>. Much bigger keys, still faster than a blink.`;
+  $('timing').innerHTML = `Speed on your device, a whole handshake (keys made, secret agreed), averaged over 20 tries: post-quantum ML-KEM-768 <b>${f(tPQ)} ms</b>, classic X25519 <b>${f(tX)} ms</b>. Much bigger keys, still a few thousandths of a second.`;
 
   btn.disabled = false; btn.textContent = 'Forge another';
 };
@@ -465,6 +474,7 @@ $('forgeBtn').onclick = async () => {
 $('sealBtn').onclick = async () => {
   if (!shared) return;
   window.labTrack && labTrack('seal');
+  // Demo shortcut: real protocols (TLS, HPKE) first run the shared secret through a key-derivation step (HKDF).
   const key = await crypto.subtle.importKey('raw', shared, 'AES-GCM', false, ['encrypt', 'decrypt']);
   iv = crypto.getRandomValues(new Uint8Array(12));
   sealed = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode($('noteIn').value || ' ')));
@@ -479,24 +489,27 @@ $('openBtn').onclick = async () => {
 };
 
 // ================= Site checker (Cloudflare Radar, through /api/pqcheck) =================
-function cleanHost(s) { return s.trim().toLowerCase().replace(/^[a-z]+:\/\//, '').replace(/[/?#].*$/, ''); }
+function cleanHost(s) {
+  const h = s.trim().toLowerCase().replace(/^[a-z]+:\/\//, '').replace(/[/?#].*$/, '').replace(/:443$/, '');
+  try { return new URL('https://' + h).hostname; } catch (e) { return h; }   // bücher.de -> xn--bcher-kva.de
+}
 async function check(raw) {
   const host = cleanHost(raw); if (!host) return;
   $('chkIn').value = host;
   const v = $('verdict'); v.hidden = false; v.dataset.state = 'checking';
-  $('vBadge').textContent = '…'; $('vBig').textContent = `Checking ${host}…`; $('vText').textContent = 'A real handshake takes a few seconds.';
+  $('vBadge').textContent = '…'; $('vBig').textContent = `Checking ${host}…`; $('vText').textContent = 'This takes a few seconds.';
   $('chkBtn').disabled = true; window.labTrack && labTrack('check');
   try {
     const r = await fetch('/api/pqcheck?host=' + encodeURIComponent(host) + '&v=2'); const j = await r.json();
     if (!j.ok) throw new Error(j.error || 'failed');
     j.host = String(j.host || host).replace(/:443$/, '');
     if (j.pq) { v.dataset.state = 'pq'; $('vBadge').textContent = '✓'; $('vBig').textContent = `${j.host} is post-quantum.`;
-      $('vText').innerHTML = `It agreed on <b class="mono">${j.kexName}</b>, the hybrid handshake.`; }
+      setRich($('vText'), 'It agreed on ', j.kexName, ', the hybrid handshake.'); }
     else { v.dataset.state = 'classic'; $('vBadge').textContent = '!'; $('vBig').textContent = `${j.host} isn't post-quantum yet.`;
-      $('vText').innerHTML = `It agreed on <b class="mono">${j.kexName || 'a classic handshake'}</b>. Your connection is still encrypted, just with the older handshake.`; }
+      setRich($('vText'), 'It agreed on ', j.kexName || 'a classic handshake', ". That's common today and doesn't mean your account is unsafe: the connection is still encrypted, just with the older handshake. There's nothing for you to do; the site has to upgrade. Two-step login is still your best protection."); }
   } catch (e) {
     v.dataset.state = 'unknown'; $('vBadge').textContent = '?';
-    $('vBig').textContent = /not configured/.test(e.message) ? 'The checker is still being hooked up.' : `Couldn't check ${host}.`;
+    $('vBig').textContent = /not configured/.test(e.message) ? 'The checker is still being hooked up.' : /busy/.test(e.message) ? 'The checker is busy. Try again in a minute.' : /website name/.test(e.message) ? 'Type a website name like chase.com.' : `Couldn't check ${host}.`;
     $('vText').innerHTML = `Try it on <a href="https://radar.cloudflare.com/post-quantum">Cloudflare Radar</a> for now.`;
   }
   $('chkBtn').disabled = false;
