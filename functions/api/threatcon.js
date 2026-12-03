@@ -189,7 +189,8 @@ async function loadRadar(env) {
 function kevPriority(k) {
   const added = Date.parse(k.added + 'T12:00:00Z'), due = Date.parse(k.due + 'T23:59:00Z');
   const recent = Date.now() - added <= 14 * D, dueIn = (due - Date.now()) / D;
-  const hot = k.ransomware || (k.epss != null && k.epss >= 0.1) || (isFinite(dueIn) && dueIn >= -1 && dueIn <= 3);
+  // nearly every exploited bug has a high EPSS, so only a very high one (50%+) counts on its own
+  const hot = k.ransomware || (k.epss != null && k.epss >= 0.5) || (isFinite(dueIn) && dueIn >= -1 && dueIn <= 3);
   if (hot && (recent || (dueIn >= -1 && dueIn <= 7))) return 1;
   if (recent || (isFinite(dueIn) && dueIn >= -1 && dueIn <= 7)) return 2;
   return 0;
@@ -352,7 +353,7 @@ const briefHash = queue => sha(queue.slice(0, BRIEF_N).map(q => q.id).sort().joi
 
 export async function onRequestGet({ request, env }) {
   const origin = request.url;
-  const main = new Request(new URL('/__threatcon/raw-v3', origin).toString());
+  const main = new Request(new URL('/__threatcon/raw-v4', origin).toString());
   const hit = await caches.default.match(main);
   const raw = hit ? await hit.json() : await buildRaw(env, origin);
   if (!hit) { try { await caches.default.put(main, new Response(JSON.stringify(raw), { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=90' } })); } catch (e) {} }
@@ -388,7 +389,7 @@ async function buildRaw(env, origin) {
     cached('kev', 30 * 60, origin, loadKEV),
     cached('nvd', 15 * 60, origin, () => loadNVD(env)),
     cached('cisa', 10 * 60, origin, () => get(CISA_RSS, { text: true }).then(x => parseFeed(x, 30))),
-    env.RADAR_TOKEN ? cached('radar', 15 * 60, origin, () => loadRadar(env)) : Promise.resolve({ ok: false, error: 'no RADAR_TOKEN' }),
+    env.RADAR_TOKEN ? cached('radar2', 15 * 60, origin, () => loadRadar(env)) : Promise.resolve({ ok: false, error: 'no RADAR_TOKEN' }),
     ...NEWS.map(f => cached('news:' + f.name, 15 * 60, origin, () => get(f.url, { text: true }).then(x => parseFeed(x, 20)))),
   ]);
 
