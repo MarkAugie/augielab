@@ -400,6 +400,12 @@
       <span class="desc">Triage practice for new GPU-cloud techs: find the log line that matters, sort a ticket queue, then fix a broken H100 node in a fake terminal. Scored, with a senior tech's notes.</span>
       <span class="state">Live</span>
     </a>
+    <a class="unit live" href="/scaleout/">
+      <span class="led" aria-hidden="true"></span>
+      <span class="tape">Scale-out lab</span>
+      <span class="desc">Multi-node training and inference: split Llama, Qwen or DeepSeek with data, tensor, pipeline and expert parallelism, see where the time goes, compare fabrics, load your own nccl-tests results.</span>
+      <span class="state">Live</span>
+    </a>
     <a class="unit live" href="/credits/">
       <span class="led" aria-hidden="true"></span>
       <span class="tape">GPU Credit Watch</span>
@@ -723,6 +729,9 @@
     { s: 0, href: '/gpumem/', name: 'GPU memory calculator', tags: ['GPU clusters'],
       why: 'Will this AI model fit on that GPU?',
       text: 'Pick a model like Llama 70B or DeepSeek, how precisely to store it, how long the conversations are and how many people use it at once. It adds up the model itself, the KV cache (the model\'s short-term memory, which most calculators forget) and the headroom, then shows which GPUs can hold it and how many you\'d need. It also covers fine-tuning and full training, and uses each model\'s real design.' },
+    { s: 0, href: '/scaleout/', name: 'Scale-out lab', tags: ['GPU clusters'],
+      why: 'What happens when one AI job runs on many GPU servers.',
+      text: 'Pick a model (Llama, Qwen, DeepSeek), a number of 8-GPU servers and how to split the work: data, tensor, pipeline or expert parallel. It shows how much of each training step is useful math and how much is waiting on the network, how fast a split model answers users, and how InfiniBand, Omni-Path and Ethernet compare as you add servers. Step through a ring all-reduce, and paste real nccl-tests results to use your own measured network.' },
     { s: 0, href: '/credits/', name: 'GPU Credit Watch', tags: ['GPU clusters'],
       why: 'Know what your GPU cloud is costing, at a glance.',
       text: 'A status page for GPU cloud credits. It shows which servers are running, what each costs per hour, roughly how much credit is left, and turns red when something has run for hours. The real version reads my own cloud account every minute (read only); this demo uses a pretend account, so you can launch and stop servers yourself, speed up time, and watch the credits drain.' },
