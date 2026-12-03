@@ -31,7 +31,7 @@ export async function onRequestGet({ request, env }) {
   const cache = caches.default;
   const ck = new Request(new URL('/__pqcheck/' + encodeURIComponent(host), request.url).toString());
   const hit = await cache.match(ck);
-  if (hit) return json(await hit.json(), 200, 300);
+  if (hit) { const old = await hit.json(); old.host = String(old.host || host).replace(/:443$/, ''); return json(old, 200, 300); }
 
   try {
     const r = await fetch(`${RADAR}?host=${encodeURIComponent(host)}`, {

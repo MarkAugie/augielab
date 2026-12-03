@@ -487,8 +487,9 @@ async function check(raw) {
   $('vBadge').textContent = '…'; $('vBig').textContent = `Checking ${host}…`; $('vText').textContent = 'A real handshake takes a few seconds.';
   $('chkBtn').disabled = true; window.labTrack && labTrack('check');
   try {
-    const r = await fetch('/api/pqcheck?host=' + encodeURIComponent(host)); const j = await r.json();
+    const r = await fetch('/api/pqcheck?host=' + encodeURIComponent(host) + '&v=2'); const j = await r.json();
     if (!j.ok) throw new Error(j.error || 'failed');
+    j.host = String(j.host || host).replace(/:443$/, '');
     if (j.pq) { v.dataset.state = 'pq'; $('vBadge').textContent = '✓'; $('vBig').textContent = `${j.host} is post-quantum.`;
       $('vText').innerHTML = `It agreed on <b class="mono">${j.kexName}</b>, the hybrid handshake.`; }
     else { v.dataset.state = 'classic'; $('vBadge').textContent = '!'; $('vBig').textContent = `${j.host} isn't post-quantum yet.`;
