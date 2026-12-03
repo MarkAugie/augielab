@@ -301,11 +301,14 @@
     // by model, with the tools that use each one by default
     const USES = { 'claude-haiku': 'Threatcon briefing', 'claude-sonnet': 'Broken Node coach', 'claude-opus': 'Mexican Train photos, Ticket-to-BKM' };
     const fam = m => (m || '').replace(/-\d.*$/, '');
-    const models = [...new Set(api.map(r => r.model))];
+    // rows are saved as "model|tool" (older rows are just the model, so the tool is guessed from the family)
+    const mOf = r => String(r.model || '').split('|')[0], uOf = r => String(r.model || '').split('|')[1] || USES[fam(mOf(r))] || '';
+    const models = [...new Set(api.map(r => mOf(r) + '\u0000' + uOf(r)))];
     const cell = (t, right) => `<td style="padding:6px 8px;border-bottom:1px solid #2a3442;${right ? 'text-align:right;font-variant-numeric:tabular-nums' : ''}">${t}</td>`;
     $('byModel').innerHTML = models.length ? `<tr>${['Model', 'Used by', 'Calls today', 'Cost today', 'Calls all time', 'Cost all time'].map((h, i) => `<th style="text-align:${i > 1 ? 'right' : 'left'};padding:6px 8px;color:#9aa8b8;font-weight:600">${h}</th>`).join('')}</tr>` +
-      models.map(m => { const a = tot(api.filter(r => r.model === m)), t = tot(api.filter(r => r.model === m && r.day === d.today));
-        return `<tr>${cell(m.replace(/[<>&]/g, ''))}${cell(USES[fam(m)] || '')}${cell(fmt(t.n), 1)}${cell(money(t.c, t.unk), 1)}${cell(fmt(a.n), 1)}${cell(money(a.c, a.unk), 1)}</tr>`; }).join('') : '';
+      models.map(key => { const [m, u] = key.split('\u0000'), mine = r => mOf(r) === m && uOf(r) === u;
+        const a = tot(api.filter(mine)), t = tot(api.filter(r => mine(r) && r.day === d.today));
+        return `<tr>${cell(m.replace(/[<>&]/g, ''))}${cell(u.replace(/[<>&]/g, ''))}${cell(fmt(t.n), 1)}${cell(money(t.c, t.unk), 1)}${cell(fmt(a.n), 1)}${cell(money(a.c, a.unk), 1)}</tr>`; }).join('') : '';
 
     // popularity bars, by visits
     const rows = Object.entries(PROJECTS).map(([path, p]) => {

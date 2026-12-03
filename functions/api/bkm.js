@@ -95,7 +95,7 @@ export async function onRequestPost({ request, env }) {
     return json({ ok: false, error: r.status === 401 ? 'key' : /credit|billing/i.test(detail) ? 'credit' : 'api', status: r.status }, 502);
   }
   const data = await r.json().catch(() => null);
-  await recordUse(env, (data && data.model) || model, data && data.usage);
+  await recordUse(env, ((data && data.model) || model) + '|Ticket-to-BKM', data && data.usage);
   const content = (data && data.content) || [];
   let bkm = (content.find(c => c.type === 'tool_use') || {}).input;
   if (!bkm) {

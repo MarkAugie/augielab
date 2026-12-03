@@ -13,7 +13,7 @@ const PRICES = {
   'claude-sonnet-5-5': [2, 10], 'claude-sonnet-5': [2, 10],
   'claude-haiku-5-5': [0.1, 0.5], 'claude-haiku-4-5': [1, 5],
 };
-const priceOf = m => { const k = Object.keys(PRICES).sort((a, b) => b.length - a.length).find(k => m === k || (m || '').startsWith(k + '-')); return k ? PRICES[k] : null; };
+const priceOf = m => { m = String(m || '').split('|')[0]; const k = Object.keys(PRICES).sort((a, b) => b.length - a.length).find(k => m === k || (m || '').startsWith(k + '-')); return k ? PRICES[k] : null; };
 const json = (obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 
 export async function onRequestGet({ request, env }) {

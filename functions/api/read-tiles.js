@@ -108,7 +108,7 @@ export async function onRequestPost({ request, env }) {
     return json({ ok: false, error, status: r.status }, 502);
   }
   const data = await r.json().catch(() => null);
-  await recordUse(env, (data && data.model) || env.MT_MODEL || MODEL_DEFAULT, data && data.usage);
+  await recordUse(env, ((data && data.model) || env.MT_MODEL || MODEL_DEFAULT) + '|Mexican Train photos', data && data.usage);
   const content = (data && data.content) || [];
   let input = (content.find(c => c.type === 'tool_use') || {}).input;
   if (!input) {                                       // answered in text instead: look for {"tiles": ...}

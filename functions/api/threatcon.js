@@ -21,7 +21,8 @@ const H = 3600e3, D = 24 * H;
 
 // Hand-picked priority items (Mark asks Claude to add/remove these). Shown until "until".
 const PINNED = [
-  { id: 'pin-nsa-pqc-2026-12', p: 1, time: '2026-12-02T21:00:00Z', until: '2026-12-17T00:00:00Z', src: 'NSA',
+  // NSA's advisory is aimed at national security systems; for ordinary IT it's a planning item, so P2.
+  { id: 'pin-nsa-pqc-2026-12', p: 2, time: '2026-12-02T21:00:00Z', until: '2026-12-17T00:00:00Z', src: 'NSA (via Breaking Defense)',
     title: 'NSA: national security systems should move to post-quantum cryptography immediately, after AI companies privately disclosed discoveries affecting some encryption in use. Eight tech companies backed the call the same day.',
     url: 'https://breakingdefense.com/2026/12/nsa-urges-immediate-shift-to-post-quantum-encryption-for-national-security-systems/' },
 ];
@@ -100,22 +101,32 @@ const loadKEV = () => get(KEV_URL, { accept: 'application/json', timeout: 12000 
     ransomware: /^known$/i.test((v.knownRansomwareCampaignUse || '').trim()), desc: (v.shortDescription || '').slice(0, 300) })));
 
 function nvdDate(ms) { return new Date(ms).toISOString().replace('Z', ''); }
-const loadNVD = env => {
-  const now = Date.now();
-  const q = `${NVD_URL}?pubStartDate=${nvdDate(now - 72 * H)}&pubEndDate=${nvdDate(now)}&cvssV3Severity=CRITICAL&resultsPerPage=200`;
-  return get(q, { accept: 'application/json', timeout: 12000, headers: env.NVD_API_KEY ? { apiKey: String(env.NVD_API_KEY).trim() } : {} }).then(j => (j.vulnerabilities || []).map(x => {
-    const c = x.cve || {};
-    const m = c.metrics || {};
-    const v3 = (m.cvssMetricV31 || m.cvssMetricV30 || [])[0], v4 = (m.cvssMetricV40 || [])[0];
-    const score = (v3 && v3.cvssData && v3.cvssData.baseScore) || (v4 && v4.cvssData && v4.cvssData.baseScore) || null;
-    const desc = ((c.descriptions || []).find(d => d.lang === 'en') || {}).value || '';
-    return { cve: c.id, published: c.published ? c.published + (c.published.endsWith('Z') ? '' : 'Z') : null, score, desc: desc.slice(0, 300), status: c.vulnStatus };
-  }).filter(x => x.cve).sort((a, b) => (b.published || '').localeCompare(a.published || '')).slice(0, 80));
+function nvdItem(x) {
+  const c = x.cve || {};
+  const m = c.metrics || {};
+  const scores = [...(m.cvssMetricV40 || []), ...(m.cvssMetricV31 || []), ...(m.cvssMetricV30 || [])]
+    .map(k => k && k.cvssData && +k.cvssData.baseScore).filter(v => isFinite(v));
+  const desc = ((c.descriptions || []).find(d => d.lang === 'en') || {}).value || '';
+  return { cve: c.id, published: c.published ? c.published + (/Z$|[+-]\d\d:\d\d$/.test(c.published) ? '' : 'Z') : null,
+    score: scores.length ? Math.max(...scores) : null, desc: desc.slice(0, 300), status: c.vulnStatus };
+}
+// Three small queries: CVSS v3 critical and v4 critical published in the last 72 h, plus CVEs scored critical
+// in the last 72 h that were published earlier (NVD often scores days later). Rejected CVEs are dropped.
+const loadNVD = async env => {
+  const now = Date.now(), from = nvdDate(now - 72 * H), to = nvdDate(now);
+  const hdr = env.NVD_API_KEY ? { apiKey: String(env.NVD_API_KEY).trim() } : {};
+  const qs = [`pubStartDate=${from}&pubEndDate=${to}&cvssV3Severity=CRITICAL`, `pubStartDate=${from}&pubEndDate=${to}&cvssV4Severity=CRITICAL`,
+    `lastModStartDate=${from}&lastModEndDate=${to}&cvssV3Severity=CRITICAL`];
+  const res = await Promise.allSettled(qs.map(q => get(`${NVD_URL}?${q}&resultsPerPage=200`, { accept: 'application/json', timeout: 12000, headers: hdr })));
+  if (res.every(r => r.status === 'rejected')) throw res[0].reason;
+  const byId = new Map();
+  res.forEach(r => { if (r.status === 'fulfilled') (r.value.vulnerabilities || []).forEach(x => { const it = nvdItem(x); if (it.cve && !/reject/i.test(it.status || '') && (it.score || 0) >= 9) byId.set(it.cve, it); }); });
+  return [...byId.values()].sort((a, b) => (b.published || '').localeCompare(a.published || '')).slice(0, 80);
 };
 async function loadEPSS(ids, origin) {
   if (!ids.length) return { ok: true, data: {} };
-  const key = 'epss:' + ids.slice().sort().join(',');
-  return cached(key.slice(0, 1500), 6 * 3600, origin, async () => {
+  const key = 'epss:' + await sha(ids.slice(0, 100).sort().join(','));
+  return cached(key, 6 * 3600, origin, async () => {
     const j = await get(`${EPSS_URL}?cve=${ids.slice(0, 100).join(',')}`, { accept: 'application/json' });
     const map = {}; (j.data || []).forEach(d => { map[d.cve] = { epss: +d.epss, pct: +d.percentile }; });
     return map;
@@ -133,6 +144,13 @@ async function radar(path, env) {
   if (!j.success) throw new Error((j.errors && j.errors[0] && j.errors[0].message) || 'Radar error');
   return j.result;
 }
+// Outage location: country names if given, otherwise the network's country
+function placeOf(a) {
+  const names = [...(a.locationsDetails || []), ...(a.locations || [])].map(l => typeof l === 'string' ? l : l && (l.name || l.code)).filter(Boolean);
+  if (names.length) return [...new Set(names)].join(', ');
+  const fromAsn = (a.asnsDetails || []).map(x => x.location && (x.location.name || x.location.code)).filter(Boolean);
+  return [...new Set(fromAsn)].join(', ');
+}
 async function loadRadar(env) {
   const [org, tgt, out, ts] = await Promise.allSettled([
     radar('/attacks/layer7/top/locations/origin?dateRange=1d&limit=10', env),
@@ -148,7 +166,8 @@ async function loadRadar(env) {
   const outages = out.status === 'fulfilled' ? firstList(out.value, 'annotations').map(a => ({
     id: a.id, start: a.startDate, end: a.endDate || null, scope: a.scope || '', desc: (a.description || '').slice(0, 200),
     cause: a.outage && a.outage.outageCause || '', type: a.outage && a.outage.outageType || '',
-    where: (a.locationsDetails || []).map(l => l.name).join(', ') || (a.locations || []).join(', '), codes: a.locations || [], url: a.linkedUrl || '',
+    where: placeOf(a), codes: (a.locations || []).map(l => typeof l === 'string' ? l : l.code || l.alpha2).filter(Boolean), url: a.linkedUrl || '',
+    asn: (a.asnsDetails || []).map(x => x.name || ('AS' + x.asn)).filter(Boolean).slice(0, 2).join(', '),
   })).slice(0, 25) : [];
   let series = null;
   if (ts.status === 'fulfilled') {
@@ -165,7 +184,21 @@ async function loadRadar(env) {
 }
 
 // ---------- ranking ----------
-const P1_WORDS = /\b(emergency directive|zero[- ]day|0[- ]day|actively exploited|exploited in the wild|in[- ]the[- ]wild exploitation|under active (attack|exploitation))\b/i;
+// Exploited bugs (CISA KEV): P1 when it's urgent for most IT teams: used by ransomware, a high exploit
+// score, or the federal fix-by date is within 3 days. Otherwise P2 while recent (14 days) or due within a week.
+function kevPriority(k) {
+  const added = Date.parse(k.added + 'T12:00:00Z'), due = Date.parse(k.due + 'T23:59:00Z');
+  const recent = Date.now() - added <= 14 * D, dueIn = (due - Date.now()) / D;
+  const hot = k.ransomware || (k.epss != null && k.epss >= 0.1) || (isFinite(dueIn) && dueIn >= -1 && dueIn <= 3);
+  if (hot && (recent || (dueIn >= -1 && dueIn <= 7))) return 1;
+  if (recent || (isFinite(dueIn) && dueIn >= -1 && dueIn <= 7)) return 2;
+  return 0;
+}
+const P1_RE = /\b(emergency directive|zero[- ]day|0[- ]day|actively exploited|exploited in the wild|in[- ]the[- ]wild exploitation|under active (attack|exploitation)|mass exploitation|being exploited|exploited in attacks)\b/i;
+const NEG_RE = /\b(no|not|isn'?t|without|no evidence of|no sign of|not yet)\s+(\w+\s+){0,3}(actively\s+)?(exploit|exploited|exploitation|in the wild)/i;
+const ZDI_RE = /zero day initiative|\bzdi\b|pwn2own/i;
+// "exploited" wording that isn't negated, and "zero-day" that isn't about the Zero Day Initiative / Pwn2Own contest
+const P1_WORDS = { test: t => P1_RE.test(t) && !NEG_RE.test(t) && !(ZDI_RE.test(t) && !/actively|in the wild|exploited/i.test(t)) };
 const P2_WORDS = /\b(critical (flaw|vulnerability|bug)|emergency (patch|update|fix)|ransomware|supply[- ]chain attack|backdoor(ed)?|wormable)\b/i;
 const age = t => t ? Date.now() - Date.parse(t) : Infinity;
 const words = s => new Set(s.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(' ').filter(w => w.length > 3));
@@ -182,7 +215,7 @@ Priorities: P1 act now (confirmed active exploitation of widely used products, e
 
 Answer by calling the briefing tool once, with:
 - brief: 2 or 3 plain sentences, at most 60 words, on what matters most right now and what kind of systems are affected. No hype.
-- items: one entry per input item you can summarize. "i" is the item's id. "s" is one plain-English line of at most 22 words: what it is, who is affected, and the action if it is clear. Use only facts in the item; don't guess versions, numbers or names that aren't there.
+- items: one entry per input item you can summarize. "i" is the item's id. "s" is one plain-English line of at most 22 words: what it is and who is affected, using the details when given. Give an action (patch, disable, check) only if the item itself states or clearly implies one. Use only facts in the item; don't guess products, versions, numbers or names that aren't there. No web addresses.
 - p: your priority. Change the given priority by at most one level, and only with a clear reason in the text.
 - dup: if the item reports the same event as an earlier item in the list, the earlier item's id (prefer keeping official CISA/NVD items); otherwise null.`;
 
@@ -207,20 +240,21 @@ const BRIEF_TOOL = {
 async function makeBrief(env, queue, hash) {
   const DB = dbOf(env);
   const cap = parseInt(env.THREATCON_DAILY_CAP ?? '100', 10);
-  if (!DB || !env.ANTHROPIC_API_KEY || cap === 0) return;
+  if (!DB || !env.ANTHROPIC_API_KEY || cap === 0) return 'off';
   const now = Date.now();
   try {
     await briefTable(DB);
     // one writer at a time: claim the lock unless someone took it in the last 3 minutes
     const got = await DB.prepare(`INSERT INTO threatcon_brief (k, busy) VALUES ('lock', ?1) ON CONFLICT (k) DO UPDATE SET busy = excluded.busy
       WHERE threatcon_brief.busy IS NULL OR threatcon_brief.busy < ?2 RETURNING busy`).bind(String(now), String(now - 180e3)).first();
-    if (!got) return;
+    if (!got) return 'busy';
     await DB.prepare('CREATE TABLE IF NOT EXISTS threatcon_use (day TEXT PRIMARY KEY, n INTEGER)').run();
     const use = await DB.prepare(`INSERT INTO threatcon_use (day, n) VALUES (?1, 1) ON CONFLICT (day) DO UPDATE SET n = n + 1 RETURNING n`).bind(today()).first();
-    if (!use || use.n > cap) { await DB.prepare(`UPDATE threatcon_brief SET busy = NULL WHERE k = 'lock'`).run(); return; }
+    if (!use || use.n > cap) { await DB.prepare(`UPDATE threatcon_brief SET busy = NULL WHERE k = 'lock'`).run(); return 'cap'; }
 
     const top = queue.slice(0, BRIEF_N);
-    const lines = top.map((q, n) => `i${n + 1} | P${q.p} | ${q.kind} | ${q.src} | ${q.time ? Math.round((now - Date.parse(q.time)) / 3600e3) + 'h ago' : '?'} | ${q.title.replace(/\s+/g, ' ').slice(0, 300)}`);
+    const clean = t => String(t || '').replace(/[<>]/g, ' ').replace(/\s+/g, ' ').trim();
+    const lines = top.map((q, n) => `i${n + 1} | P${q.p} | ${q.kind} | ${clean(q.src)} | ${q.time ? Math.round((now - Date.parse(q.time)) / 3600e3) + 'h ago' : '?'} | ${clean(q.title).slice(0, 300)}${q.desc && !q.title.includes(q.desc.slice(0, 40)) ? ' | details: ' + clean(q.desc).slice(0, 300) : ''}`);
     const model = env.THREATCON_MODEL || 'claude-haiku-5-5';
     const r = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
@@ -230,7 +264,7 @@ async function makeBrief(env, queue, hash) {
       signal: AbortSignal.timeout(60000),
     });
     const data = await r.json().catch(() => null);
-    if (data && data.usage) await recordUse(env, data.model || model, data.usage);
+    if (data && data.usage) await recordUse(env, (data.model || model) + '|Threatcon briefing', data.usage);
     let body = { ok: false, error: r.ok ? 'read' : `${r.status === 401 ? 'key' : 'api'} ${r.status}: ${(data && data.error && data.error.message || '').slice(0, 160)}` };
     if (r.ok && data) {
       const use = (data.content || []).find(c => c.type === 'tool_use' && c.name === 'briefing');
@@ -243,12 +277,12 @@ async function makeBrief(env, queue, hash) {
           const q = top[n]; if (!q) continue;
           const d = parseInt(String(it.dup || '').replace(/^i/, ''), 10) - 1;
           items[q.id] = {
-            s: typeof it.s === 'string' ? it.s.replace(/[<>*_`#]/g, '').trim().slice(0, 220) : '',
+            s: typeof it.s === 'string' ? it.s.replace(/https?:\/\/\S+|www\.\S+/gi, '').replace(/[<>*_`#]/g, '').replace(/\s+/g, ' ').trim().slice(0, 220) : '',
             p: [1, 2, 3, 4].includes(+it.p) ? +it.p : null,
             dup: d >= 0 && d < n && top[d] ? top[d].id : null,
           };
         }
-        body = { ok: true, brief: typeof out.brief === 'string' ? out.brief.replace(/[<>*_`#]/g, '').trim().slice(0, 600) : '', items, model: data.model || model };
+        body = { ok: true, brief: typeof out.brief === 'string' ? out.brief.replace(/https?:\/\/\S+|www\.\S+/gi, '').replace(/[<>*_`#]/g, '').trim().slice(0, 600) : '', items, model: data.model || model };
       }
     }
     // keep the last good briefing if this one failed
@@ -257,12 +291,14 @@ async function makeBrief(env, queue, hash) {
     else await DB.prepare(`INSERT INTO threatcon_brief (k, hash, made, body) VALUES ('error', ?1, ?2, ?3)
       ON CONFLICT (k) DO UPDATE SET hash = excluded.hash, made = excluded.made, body = excluded.body`).bind(hash, new Date().toISOString(), JSON.stringify(body)).run();
     await DB.prepare(`UPDATE threatcon_brief SET busy = NULL WHERE k = 'lock'`).run();
+    return body.ok ? 'made' : 'error';
   } catch (e) {
     try {
       await DB.prepare(`INSERT INTO threatcon_brief (k, hash, made, body) VALUES ('error', ?1, ?2, ?3)
         ON CONFLICT (k) DO UPDATE SET hash = excluded.hash, made = excluded.made, body = excluded.body`).bind(hash, new Date().toISOString(), JSON.stringify({ ok: false, error: 'exception: ' + String(e && e.message || e).slice(0, 160) })).run();
       await DB.prepare(`UPDATE threatcon_brief SET busy = NULL WHERE k = 'lock'`).run();
     } catch (e2) {}
+    return 'error';
   }
 }
 
@@ -273,18 +309,25 @@ async function applyBrief(env, queue) {
   if (!env.ANTHROPIC_API_KEY || !DB) return { status: 'setup' };
   if (cap === 0) return { status: 'off' };
   const hash = await briefHash(queue);
-  let row = null, err = null;
+  let row = null, err = null, lock = null, used = null;
   try {
-    await briefTable(DB);
-    row = await DB.prepare(`SELECT hash, made, body FROM threatcon_brief WHERE k = 'latest'`).first();
-    err = await DB.prepare(`SELECT made, body FROM threatcon_brief WHERE k = 'error'`).first();
-  } catch (e) { return { status: 'error', reason: 'database: ' + String(e.message || e).slice(0, 120) }; }
+    const rows = (await DB.prepare(`SELECT k, hash, made, body, busy FROM threatcon_brief`).all()).results || [];
+    row = rows.find(r => r.k === 'latest') || null; err = rows.find(r => r.k === 'error') || null; lock = rows.find(r => r.k === 'lock') || null;
+    used = await DB.prepare(`SELECT n FROM threatcon_use WHERE day = ?1`).bind(today()).first().catch(() => null);
+  } catch (e) {
+    if (/no such table/i.test(String(e.message || e))) return { status: 'pending', due: true };   // first run: tables don't exist yet
+    return { status: 'error', reason: 'temporarily unavailable', due: false };
+  }
+  const locked = lock && lock.busy && Date.now() - +lock.busy < 180e3;
+  const capped = used && used.n >= cap;
   const age = row ? Date.now() - Date.parse(row.made) : Infinity;
   const errAge = err ? Date.now() - Date.parse(err.made) : Infinity;
   // "due": the page should ask for a new briefing (it calls /api/threatcon?brief=1, which waits for Claude)
-  const due = (!row || (row.hash !== hash && age > BRIEF_EVERY)) && errAge > 3 * 60e3;
-  const lastErr = err && errAge < age ? (JSON.parse(err.body || '{}').error || 'unknown') : null;
-  if (!row) return lastErr ? { status: 'error', reason: lastErr, due } : { status: 'pending', due };
+  const due = (!row || (row.hash !== hash && age > BRIEF_EVERY)) && errAge > 3 * 60e3 && !locked && !capped;
+  // visitors see a short reason; the full error stays in the database for Mark
+  const lastErr = err && errAge < age ? 'temporarily unavailable' : null;
+  if (!row) return capped ? { status: 'error', reason: 'paused until tomorrow (daily limit)', due: false }
+    : lastErr ? { status: 'error', reason: lastErr, due } : { status: 'pending', due };
   const b = JSON.parse(row.body);
   const byId = new Map(queue.map(q => [q.id, q]));
   for (const q of queue) {
@@ -292,16 +335,19 @@ async function applyBrief(env, queue) {
     if (a.s) q.ai = a.s;
     if (a.p && q.kind !== 'pinned') {
       let p = Math.max(q.p - 1, Math.min(q.p + 1, a.p));                      // at most one level
-      if (p === 1 && !(q.kind === 'kev' || q.kind === 'gov' || P1_WORDS.test(q.title))) p = 2;   // P1 needs a reason in the source
+      if (OFFICIAL.has(q.kind) && p > q.p) p = q.p;                          // never lower official items
+      if (p === 1 && !(q.kind === 'kev' || P1_WORDS.test(q.title + ' ' + (q.desc || '')))) p = 2;   // P1 needs exploited/emergency wording
       if (p !== q.p) { q.rp = q.p; q.p = p; }
     }
-    if (a.dup && byId.has(a.dup) && a.dup !== q.id) {
+    // only news stories can be folded into another item; official entries always stay visible
+    if (a.dup && q.kind === 'news' && byId.has(a.dup) && a.dup !== q.id) {
       const keep = byId.get(a.dup);
       if (!keep.dupOf) { q.dupOf = a.dup; (keep.related = keep.related || []).push({ src: q.src, title: q.title, url: q.url }); }
     }
   }
   return { status: 'ok', text: b.brief, made: row.made, model: b.model, stale: row.hash !== hash, due, lastErr };
 }
+const OFFICIAL = new Set(['kev', 'cve', 'gov', 'pinned']);
 const briefHash = queue => sha(queue.slice(0, BRIEF_N).map(q => q.id).sort().join('|'));
 
 export async function onRequestGet({ request, env }) {
@@ -314,19 +360,27 @@ export async function onRequestGet({ request, env }) {
   // The page calls ?brief=1 when a briefing is due. This request waits for Claude (no background time limit).
   if (new URL(request.url).searchParams.get('brief') === '1') {
     const st = await applyBrief(env, structuredClone(raw.queue));
-    if (!st.due) return json({ ok: true, made: false, status: st.status });
-    await makeBrief(env, raw.queue, await briefHash(raw.queue));
-    return json({ ok: true, made: true });
+    if (!st.due) return json({ ok: true, made: false });
+    const r = await makeBrief(env, raw.queue, await briefHash(raw.queue));
+    if (r === 'made') { try { await caches.default.delete(FINAL(origin)); } catch (e) {} }   // so the reload shows it
+    return json({ ok: true, made: r === 'made' });
   }
+
+  // the finished answer is shared for 30 s, so a room full of open pages doesn't hit the database each time
+  const fin = await caches.default.match(FINAL(origin));
+  if (fin) return new Response(fin.body, { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
 
   const queue = structuredClone(raw.queue);
   let brief = { status: 'off' };
-  try { brief = await applyBrief(env, queue); } catch (e) { brief = { status: 'error', reason: String(e.message || e).slice(0, 120) }; }
+  try { brief = await applyBrief(env, queue); } catch (e) { brief = { status: 'error', reason: 'temporarily unavailable' }; }
   const shown = queue.filter(q => !q.dupOf);
   shown.sort((a, b) => a.p - b.p || (b.time || '').localeCompare(a.time || ''));
   const ticker = shown.filter(q => q.p <= 2 && age(q.time) < 3 * D).slice(0, 12);
-  return json({ ok: true, generated: raw.generated, brief, ticker, queue: shown.slice(0, 120), kev: raw.kev, cves: raw.cves, advisories: raw.advisories, news: raw.news, radar: raw.radar, feeds: raw.feeds });
+  const out = JSON.stringify({ ok: true, generated: raw.generated, checked: new Date().toISOString(), brief, ticker, queue: shown.slice(0, 120), kev: raw.kev, cves: raw.cves, advisories: raw.advisories, news: raw.news, radar: raw.radar, feeds: raw.feeds });
+  try { await caches.default.put(FINAL(origin), new Response(out, { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=30' } })); } catch (e) {}
+  return new Response(out, { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
 }
+const FINAL = origin => new Request(new URL('/__threatcon/final-v1', origin).toString());
 
 async function buildRaw(env, origin) {
 
@@ -335,7 +389,7 @@ async function buildRaw(env, origin) {
     cached('nvd', 15 * 60, origin, () => loadNVD(env)),
     cached('cisa', 10 * 60, origin, () => get(CISA_RSS, { text: true }).then(x => parseFeed(x, 30))),
     env.RADAR_TOKEN ? cached('radar', 15 * 60, origin, () => loadRadar(env)) : Promise.resolve({ ok: false, error: 'no RADAR_TOKEN' }),
-    ...NEWS.map(f => cached('news:' + f.name, 5 * 60, origin, () => get(f.url, { text: true }).then(x => parseFeed(x, 20)))),
+    ...NEWS.map(f => cached('news:' + f.name, 15 * 60, origin, () => get(f.url, { text: true }).then(x => parseFeed(x, 20)))),
   ]);
 
   const kevList = kev.ok ? kev.data : [];
@@ -353,17 +407,19 @@ async function buildRaw(env, origin) {
   PINNED.filter(p => Date.now() < Date.parse(p.until)).forEach(p => push({ id: p.id, p: p.p, kind: 'pinned', src: p.src, title: p.title, url: p.url, time: p.time }));
   // actively exploited
   kevList.forEach(k => {
-    const a = age(k.added + 'T12:00:00Z');
-    if (a > 14 * D) return;
-    push({ id: 'kev-' + k.cve, p: a <= 3 * D ? 1 : 2, kind: 'kev', src: 'CISA KEV', time: k.added + 'T12:00:00Z',
-      title: `Actively exploited: ${k.vendor} ${k.product} (${k.cve})${k.ransomware ? ', used by ransomware' : ''}. ${k.name}.`,
-      url: 'https://nvd.nist.gov/vuln/detail/' + k.cve, cve: k.cve });
+    k.p = kevPriority(k);
+    if (!k.p) return;
+    const prod = k.product && k.vendor && k.product.toLowerCase().startsWith(k.vendor.toLowerCase()) ? k.product : `${k.vendor} ${k.product}`;
+    push({ id: 'kev-' + k.cve, p: k.p, kind: 'kev', src: 'CISA KEV', time: k.added + 'T12:00:00Z',
+      title: `Actively exploited: ${prod} (${k.cve})${k.ransomware ? ', used by ransomware' : ''}. ${k.name.replace(new RegExp('^' + k.vendor.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s+(?=' + k.vendor.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'i'), '')}.`,
+      desc: k.desc, url: 'https://nvd.nist.gov/vuln/detail/' + k.cve, cve: k.cve });
   });
   // critical CVEs
   cveList.forEach(c => {
-    if (c.kev) return;                                   // already listed as exploited
-    const p = c.epss != null && c.epss >= 0.1 ? 2 : 3;
-    push({ id: 'cve-' + c.cve, p, kind: 'cve', src: 'NVD', time: c.published, title: `${c.cve} (CVSS ${c.score ?? '?'}${c.epss != null ? `, EPSS ${(c.epss * 100).toFixed(c.epss < 0.1 ? 1 : 0)}%` : ''}): ${c.desc}`,
+    if (c.kev) { c.p = (kevList.find(k => k.cve === c.cve) || {}).p || 2; return; }   // already listed as exploited
+    const p = (c.epss != null && c.epss >= 0.1) || (c.score || 0) >= 10 ? 2 : 3;
+    c.p = p;
+    push({ id: 'cve-' + c.cve, p, kind: 'cve', src: 'NVD', time: c.published, desc: c.desc, title: `${c.cve} (CVSS ${c.score ?? '?'}${c.epss != null ? `, EPSS ${(c.epss * 100).toFixed(c.epss < 0.1 ? 1 : 0)}%` : ''}): ${c.desc}`,
       url: 'https://nvd.nist.gov/vuln/detail/' + c.cve, cve: c.cve });
   });
   // government advisories
@@ -392,9 +448,9 @@ async function buildRaw(env, origin) {
   const rd = radarR.ok ? radarR.data : null;
   if (rd) rd.outages.forEach(o => {
     if (age(o.start) > 2 * D) return;
-    const national = /country|nation/i.test(o.scope) || (o.codes.length && !o.scope);
+    const national = /nation|country/i.test(o.type + ' ' + o.scope);
     push({ id: 'out-' + o.id, p: national ? 3 : 4, kind: 'outage', src: 'Cloudflare Radar', time: o.start,
-      title: `Internet outage${o.where ? ' in ' + o.where : ''}${o.cause ? ` (${o.cause.replace(/_/g, ' ').toLowerCase()})` : ''}${o.end ? '' : ', ongoing'}${o.desc ? ': ' + o.desc : ''}`, url: o.url || 'https://radar.cloudflare.com/outage-center' });
+      title: `Internet outage${o.asn ? ' at ' + o.asn : ''}${o.where ? ' in ' + o.where : ''}${o.cause ? ` (${o.cause.replace(/_/g, ' ').toLowerCase()})` : ''}${o.end ? '' : ', ongoing'}${o.desc ? ': ' + o.desc : ''}`, url: o.url || 'https://radar.cloudflare.com/outage-center' });
   });
 
   queue.sort((a, b) => a.p - b.p || (b.time || '').localeCompare(a.time || ''));

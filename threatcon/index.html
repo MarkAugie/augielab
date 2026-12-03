@@ -16,10 +16,11 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
-  :root { --bg: #06090D; --pane: #0B1118; --line: #1E2A36; --ink: #E6EDF4; --dim: #93A4B6; --faint: #5F7183;
+  :root { --bg: #06090D; --pane: #0B1118; --line: #1E2A36; --ink: #E6EDF4; --dim: #A3B3C4; --faint: #8394A6;
     --p1: #FF4D5E; --p2: #FFB224; --p3: #5AB8FF; --p4: #8C9BAD; --ok: #34D58A; --bar: #34D58A; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  html { background: var(--bg); color: var(--ink); font: 17px/1.4 "IBM Plex Mono", ui-monospace, monospace; -webkit-text-size-adjust: 100%; }
+  /* grows with the screen: 17px on a laptop, about 20px at 1920 wide, up to 26px on a 4K wall */
+  html { background: var(--bg); color: var(--ink); font: clamp(17px, 1.05vw, 26px)/1.4 "IBM Plex Mono", ui-monospace, monospace; -webkit-text-size-adjust: 100%; }
   body { height: 100vh; display: flex; flex-direction: column; }
   a { color: inherit; }
   [hidden] { display: none !important; }
@@ -44,7 +45,7 @@
   .ticker .lbl { flex: none; z-index: 2; height: 100%; display: flex; align-items: center; padding: 0 12px; background: var(--p1); color: #fff; font: 700 1rem "IBM Plex Sans Condensed", sans-serif; letter-spacing: .12em; }
   .ticker .lane { flex: 1; overflow: hidden; height: 100%; display: flex; align-items: center; }
   .ticker .track { display: inline-flex; gap: 56px; white-space: nowrap; padding-left: 100%; animation: scroll var(--dur, 90s) linear infinite; font-size: 1.12rem; }
-  .ticker:hover .track { animation-play-state: paused; }
+  .ticker:hover .track, .ticker:focus-within .track { animation-play-state: paused; }
   .ticker .track a { text-decoration: none; }
   .ticker .track a:hover { text-decoration: underline; }
   @keyframes scroll { from { transform: translateX(0); } to { transform: translateX(-100%); } }
@@ -56,17 +57,27 @@
     grid-template-areas: "q kev cve" "q map news"; }
   .pane { grid-area: var(--a); display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--pane); border: 1px solid var(--line); border-radius: 6px; }
   .ph { display: flex; align-items: baseline; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
-  .ph h2 { font: 700 1.08rem "IBM Plex Sans Condensed", sans-serif; letter-spacing: .08em; text-transform: uppercase; }
+  .ph { flex-wrap: wrap; }
+  .ph h2 { white-space: nowrap; font: 700 1.08rem "IBM Plex Sans Condensed", sans-serif; letter-spacing: .08em; text-transform: uppercase; }
   .ph .n { color: var(--dim); font-size: .9rem; }
   .ph .sp { flex: 1; }
   .ph .src { color: var(--faint); font-size: .85rem; }
+  .ph span.src { color: var(--dim); }
   .pb { flex: 1; min-height: 0; overflow-y: auto; scrollbar-color: #26364A transparent; }
-  .row { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; padding: 10px 12px; border-bottom: 1px solid #121B25; text-decoration: none; }
+  .row { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; padding: 8px 12px; border-bottom: 1px solid #121B25; text-decoration: none; }
   .row:hover, .row:focus-visible { background: #101A25; outline: none; }
   .row .meta { grid-column: 2; display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--dim); font-size: .86rem; }
   .row .t { grid-column: 2; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
   .badge { grid-row: span 2; align-self: start; font: 700 .95rem "IBM Plex Mono", monospace; padding: 3px 8px; border-radius: 4px; color: #05080B; min-width: 3ch; text-align: center; }
   .b1 { background: var(--p1); color: #fff; } .b2 { background: var(--p2); } .b3 { background: var(--p3); } .b4 { background: var(--p4); }
+  .pin { color: #05080B; background: #C9B6FF; border-radius: 3px; padding: 0 6px; font-weight: 700; }
+  .rl { grid-column: 2; color: var(--dim); font-size: .86rem; list-style: none; }
+  .rl li::before { content: "↳ "; color: var(--faint); }
+  #upd.stale { color: #3A2500; background: var(--p2); border-radius: 4px; padding: 2px 8px; }
+  .cap { padding: 4px 12px 0; color: var(--dim); font-size: .85rem; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .ticker.paused .track { animation-play-state: paused; }
+  .ticker .lbl { cursor: pointer; border: 0; }
   .new { color: #fff; background: #7A1FFF; border-radius: 3px; padding: 0 6px; font-weight: 700; }
   .row.fresh { animation: glow 3s ease-out 3; }
   @keyframes glow { 0% { background: rgba(255,77,94,.22); } 100% { background: transparent; } }
@@ -109,40 +120,50 @@
     .pane.mapp { max-height: none; }
     .bar.top { flex-wrap: wrap; white-space: normal; }
     .bar .hideS { display: none; }
+    .bar.bottom .keys { display: none; }
+    .ticker { height: auto; min-height: 52px; }
+    .row .t { -webkit-line-clamp: 4; }
+  }
+  @media (max-width: 600px) {
+    .bar.top { gap: 8px; }
+    .bar.top .clk { font-size: .9rem; }
+    .ph { flex-wrap: wrap; }
+    .ph .src { flex-basis: 100%; }
   }
   @media (prefers-reduced-motion: reduce) { .ticker .track { animation: none; padding-left: 12px; } .row.fresh { animation: none; background: rgba(255,77,94,.12); } }
 </style>
 </head>
-<body data-explain-bottom="56" data-explain-autohide>
+<body data-explain-bottom="96" data-explain-autohide data-explain-inline>
 <div class="bar top">
   <span class="ttl">THREATCON</span>
   <span class="hideS">augielab.dev</span>
   <span class="sp"></span>
-  <span id="upd" aria-live="polite">loading…</span>
+  <span id="upd">loading…</span><span class="sr" id="live" aria-live="polite"></span>
   <span class="clk" id="clk">--:--</span>
   <button id="bSound" aria-pressed="false" title="Beep when a new P1 arrives">Sound</button>
   <button id="bNotify" aria-pressed="false" title="Desktop notification when a new P1 arrives">Alerts</button>
   <button id="bFull" title="Full screen (F)">Full screen</button>
   <a class="btn" href="/">AugieLab</a>
 </div>
-<div class="ticker" id="ticker"><span class="lbl">PRIORITY</span><div class="lane"><div class="track" id="track"></div></div></div>
+<div class="ticker" id="ticker"><button class="lbl" id="tickBtn" title="Pause or resume the ticker" aria-pressed="false">PRIORITY</button><div class="lane"><div class="track" id="track"></div></div></div>
 
 <main id="grid">
-  <section class="pane" style="--a:q" aria-labelledby="hq"><div class="ph"><h2 id="hq">Priority queue</h2><span class="n" id="nq"></span><span class="sp"></span><span class="src">P1 act now · P2 today · P3 this week · P4 news</span></div><div class="pb" id="pq"></div></section>
-  <section class="pane" style="--a:kev" aria-labelledby="hk"><div class="ph"><h2 id="hk">Actively exploited</h2><span class="n" id="nk"></span><span class="sp"></span><a class="src" href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog">CISA KEV</a></div><div class="pb" id="pk"></div></section>
-  <section class="pane" style="--a:cve" aria-labelledby="hc"><div class="ph"><h2 id="hc">New critical CVEs · 72 h</h2><span class="n" id="nc"></span><span class="sp"></span><a class="src" href="https://nvd.nist.gov/">NVD · EPSS</a></div><div class="pb" id="pc"></div></section>
-  <section class="pane mapp" style="--a:map" aria-labelledby="hm"><div class="ph"><h2 id="hm">Attack traffic · 24 h</h2><span class="sp"></span>
+  <section class="pane" style="--a:q" aria-labelledby="hq" tabindex="-1" id="sq"><div class="ph"><h2 id="hq">Priority queue</h2><span class="n" id="nq"></span><span class="sp"></span><span class="src">P1 act now · P2 today · P3 this week · P4 FYI</span></div><div class="pb" id="pq"></div></section>
+  <section class="pane" style="--a:kev" aria-labelledby="hk" tabindex="-1" id="skev"><div class="ph"><h2 id="hk">Actively exploited</h2><span class="n" id="nk"></span><span class="sp"></span><a class="src" href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog">CISA KEV</a></div><div class="pb" id="pk"></div></section>
+  <section class="pane" style="--a:cve" aria-labelledby="hc" tabindex="-1" id="scve"><div class="ph"><h2 id="hc">New critical CVEs · 72 h</h2><span class="n" id="nc"></span><span class="sp"></span><a class="src" href="https://nvd.nist.gov/">NVD · EPSS</a></div><div class="pb" id="pc"></div></section>
+  <section class="pane mapp" style="--a:map" aria-labelledby="hm" tabindex="-1" id="smap"><div class="ph"><h2 id="hm">Attack traffic · 24 h</h2><span class="sp"></span><a class="src" href="https://radar.cloudflare.com/security/application-layer" target="_blank" rel="noopener">Cloudflare Radar</a>
       <span class="seg" role="group" aria-label="Show"><button id="mO" aria-pressed="true">From</button><button id="mT" aria-pressed="false">Aimed at</button></span></div>
     <div class="pb" id="pm">
+      <div class="cap" id="mcap">Share of web-application attack traffic Cloudflare saw, by country. Shading is relative.</div>
       <div class="mapwrap"><svg id="map" viewBox="0 0 960 480" role="img" aria-label="World map of application-layer attack traffic"></svg><div class="tip" id="tip" hidden></div></div>
       <div class="tops" id="tops"></div>
       <div class="spark" id="spark"></div>
     </div>
   </section>
-  <section class="pane" style="--a:news" aria-labelledby="hn"><div class="ph"><h2 id="hn">News wire</h2><span class="n" id="nn"></span><span class="sp"></span><span class="src">headlines link to the source</span></div><div class="pb" id="pn"></div></section>
+  <section class="pane" style="--a:news" aria-labelledby="hn" tabindex="-1" id="snews"><div class="ph"><h2 id="hn">News wire</h2><span class="n" id="nn"></span><span class="sp"></span><span class="src">headlines link to the source</span></div><div class="pb" id="pn"></div></section>
 </main>
 
-<div class="bar bottom" id="status"><span class="tab">[threatcon]</span><span>0:queue 1:exploited 2:cves 3:attacks 4:news</span><span class="sp"></span><span id="feeds"></span></div>
+<div class="bar bottom" id="status"><span class="tab">[threatcon]</span><span class="keys">keys 0–4: jump to pane · F: full screen</span><span class="sp"></span><span id="feeds"></span><span style="font-size:.9rem;color:var(--faint)">This product uses the NVD API but is not endorsed or certified by the NVD.</span></div>
 
 <template id="explain">
   <h2>What's happening?</h2>
@@ -151,13 +172,15 @@
   <h3>Where the data comes from</h3>
   <p><b>CISA's Known Exploited Vulnerabilities list</b>: bugs the US cyber agency has confirmed attackers are using. <b>NVD</b>: new CVEs rated critical (CVSS 9.0+) in the last 72 hours. <b>EPSS</b> (FIRST.org): the estimated chance a bug is exploited in the next 30 days. <b>CISA advisories</b> and <b>security news</b> feeds (headline and link only). <b>Cloudflare Radar</b>: where application-layer attack traffic comes from and goes to, attack volume, and internet outages.</p>
   <h3>How items are ranked</h3>
-  <p><b>P1, act now:</b> added to CISA's exploited list in the last 3 days, emergency or "actively exploited" advisories, and hand-picked items like the NSA's December 2026 post-quantum advisory. <b>P2, today:</b> exploited-list entries from the last 2 weeks, critical CVEs with a 10%+ exploit chance, joint advisories, zero-day news. <b>P3, this week:</b> other critical CVEs, other advisories, national internet outages, big stories covered by several outlets. <b>P4:</b> other security news.</p>
+  <p><b>P1, act now:</b> exploited bugs that are urgent for most IT teams: used by ransomware, a 10%+ exploit chance, or CISA's fix-by date for US agencies is within 3 days. Also emergency or "actively exploited" advisories. <b>P2, today:</b> other exploited-list entries from the last 2 weeks, critical CVEs with a 10%+ exploit chance or a perfect 10 score, joint advisories, zero-day news, and pinned items like the NSA's December 2026 post-quantum advisory (marked PINNED). <b>P3, this week:</b> other critical CVEs, other advisories, national internet outages, big stories covered by several outlets. <b>P4, FYI:</b> other security news and local outages.</p>
   <h3>How fresh it is</h3>
   <p>News and Radar data show up within minutes of being published. Official lists are slower: CISA adds exploited bugs a few times a week, and NVD can take a day or more to score a new CVE. The bar at the bottom shows each source's health; a red dot means that source didn't answer last time.</p>
   <h3>Claude briefing</h3>
-  <p>About every 20 minutes, when the list has changed, Claude (Anthropic's AI) reads the top 50 items and writes a short briefing at the top of the queue, a one-line plain summary under each item, and merges stories that are the same event ("+1 related"). It may move an item up or down one level ("was P2"); moving something to P1 still needs the source to say it's exploited or an emergency. One briefing is shared by everyone who has the page open. AI summaries can be wrong, so each item links to its source.</p>
+  <p>About every 20 minutes, when the list has changed, Claude (Anthropic's AI) reads the top 50 items and writes a short briefing at the top of the queue, a one-line plain summary under each item, and folds news stories about the same event together ("+1 related"; official entries are never folded). It may move an item up or down one level ("was P2"), but never lowers an official entry, and moving something to P1 still needs the source to say it's exploited or an emergency. One briefing is shared by everyone who has the page open. AI summaries can be wrong, so each item links to its source.</p>
   <h3>Alerts</h3>
-  <p>Sound beeps and Alerts shows a desktop notification when a new P1 appears while the page is open. Both stay on this browser only.</p>
+  <p>Sound beeps and Alerts shows a desktop notification when an item becomes P1 while the page is open (new, or moved up). Items stay marked NEW for 10 minutes. Both settings stay on this browser only. In full screen the page asks the screen to stay awake.</p>
+  <h3>Credits</h3>
+  <p>This product uses the NVD API but is not endorsed or certified by the NVD. Attack data from Cloudflare Radar (CC BY-NC 4.0).</p>
 </template>
 
 <script type="module">
@@ -184,13 +207,21 @@ const local = t => t ? new Date(t).toLocaleString([], { month: 'short', day: 'nu
 function tick() {
   const d = new Date();
   $('clk').textContent = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + '  ' + d.toISOString().slice(11, 16) + 'Z';
-  if (last) { const s = Math.round((Date.now() - last) / 1000); $('upd').textContent = `updated ${s < 60 ? s + 's' : Math.round(s / 60) + 'm'} ago · next ${Math.max(0, REFRESH - s)}s`; }
+  if (last) {
+    const s = Math.round((Date.now() - last) / 1000), stale = s > 300;
+    $('upd').textContent = stale ? `NOT UPDATED for ${Math.round(s / 60)} min · retrying` : `updated ${s < 60 ? s + 's' : Math.round(s / 60) + 'm'} ago · next ${Math.max(0, REFRESH - s)}s`;
+    $('upd').classList.toggle('stale', stale);
+  }
 }
 setInterval(tick, 1000);
 
 // ---------- seen items, sound, notifications ----------
-let seen = new Set(store.get('tc-seen', []));
+// seen: id -> when this browser first saw it (NEW lasts 10 minutes). alerted: ids already beeped as P1.
+const NEW_FOR = 10 * 60e3;
+let seen = new Map(Object.entries(store.get('tc-seen2', {})));
+let alerted = new Set(store.get('tc-p1', []));
 let firstVisit = !seen.size;      // on a first visit nothing is marked NEW and no alert fires
+const isNew = id => !firstVisit && seen.has(id) ? Date.now() - seen.get(id) < NEW_FOR : !firstVisit && !seen.has(id);
 let sound = store.get('tc-sound', false), notify = store.get('tc-notify', false);
 function syncBtns() { $('bSound').setAttribute('aria-pressed', String(sound)); $('bNotify').setAttribute('aria-pressed', String(notify && 'Notification' in window && Notification.permission === 'granted')); }
 $('bSound').onclick = () => { sound = !sound; store.set('tc-sound', sound); syncBtns(); if (sound) beep(); track('alerts'); };
@@ -199,10 +230,26 @@ $('bNotify').onclick = async () => {
   if (notify) { notify = false; } else { const p = await Notification.requestPermission(); notify = p === 'granted'; }
   store.set('tc-notify', notify); syncBtns(); track('alerts');
 };
+if (!('Notification' in window)) $('bNotify').hidden = true;      // phones mostly can't show page notifications
 $('bFull').onclick = () => { if (!document.fullscreenElement) document.documentElement.requestFullscreen?.(); else document.exitFullscreen?.(); };
-addEventListener('keydown', e => { if ((e.key === 'f' || e.key === 'F') && !e.ctrlKey && !e.metaKey && !/input|textarea/i.test(e.target.tagName)) $('bFull').click(); });
+// keep a wall screen awake while in full screen
+let wake = null;
+async function wakeLock() {
+  try { if (document.fullscreenElement && !document.hidden && 'wakeLock' in navigator && !wake) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); }
+        else if (!document.fullscreenElement && wake) { await wake.release(); wake = null; } } catch (e) { wake = null; }
+}
+document.addEventListener('fullscreenchange', wakeLock);
+const PANES = ['sq', 'skev', 'scve', 'smap', 'snews'];
+addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey || /input|textarea|select/i.test(e.target.tagName)) return;
+  if (e.key === 'f' || e.key === 'F') $('bFull').click();
+  const n = '01234'.indexOf(e.key);
+  if (n >= 0) { const el = $(PANES[n]); el.scrollIntoView({ block: 'nearest' }); el.focus({ preventScroll: true }); }
+});
+$('tickBtn').onclick = () => { const p = $('ticker').classList.toggle('paused'); $('tickBtn').setAttribute('aria-pressed', String(p)); };
+let actx = null;
 function beep() {
-  try { const a = new (window.AudioContext || window.webkitAudioContext)(); [0, .25].forEach(t => { const o = a.createOscillator(), g = a.createGain(); o.frequency.value = 880; o.connect(g); g.connect(a.destination); g.gain.setValueAtTime(.15, a.currentTime + t); g.gain.exponentialRampToValueAtTime(.001, a.currentTime + t + .2); o.start(a.currentTime + t); o.stop(a.currentTime + t + .22); }); } catch (e) {}
+  try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); const a = actx; if (a.state === 'suspended') a.resume(); [0, .25].forEach(t => { const o = a.createOscillator(), g = a.createGain(); o.frequency.value = 880; o.connect(g); g.connect(a.destination); g.gain.setValueAtTime(.15, a.currentTime + t); g.gain.exponentialRampToValueAtTime(.001, a.currentTime + t + .2); o.start(a.currentTime + t); o.stop(a.currentTime + t + .22); }); } catch (e) {}
 }
 syncBtns();
 
@@ -210,13 +257,14 @@ syncBtns();
 const P = ['', 'P1', 'P2', 'P3', 'P4'];
 let aiOf = new Map();
 function row(it, extraMeta = '') {
-  const isNew = !firstVisit && !seen.has(it.id);
+  const nw = isNew(it.id);
   const ai = it.ai || aiOf.get(it.id);
-  const rel = it.related && it.related.length ? `<span class="rel" title="${esc(it.related.map(r => r.src + ': ' + r.title).join('\n'))}">+${it.related.length} related</span>` : '';
-  return `<a class="row${isNew ? ' fresh' : ''}" href="${esc(safeUrl(it.url))}" target="_blank" rel="noopener" data-open>
+  const rel = it.related && it.related.length ? `<span class="rel">+${it.related.length} related</span>` : '';
+  const relList = it.related && it.related.length ? `<ul class="rl">${it.related.slice(0, 3).map(r => `<li>${esc(r.src)}: ${esc(String(r.title || '').slice(0, 110))}</li>`).join('')}</ul>` : '';
+  return `<a class="row${nw ? ' fresh' : ''}" href="${esc(safeUrl(it.url))}" target="_blank" rel="noopener" data-open>
     <span class="badge b${it.p}">${P[it.p]}</span>
-    <span class="meta">${isNew ? '<span class="new">NEW</span>' : ''}<span>${esc(it.src)}</span><span title="${esc(local(it.time))}">${esc(ago(it.time))}</span>${it.rp ? `<span title="Claude moved this from P${it.rp}">was P${it.rp}</span>` : ''}${rel}${extraMeta}</span>
-    <span class="t">${esc(it.title)}</span>${ai ? `<span class="ai">${esc(ai)}</span>` : ''}</a>`;
+    <span class="meta">${nw ? '<span class="new">NEW</span>' : ''}${it.kind === 'pinned' ? '<span class="pin">PINNED</span>' : ''}<span>${esc(it.src)}</span><span title="${esc(local(it.time))}">${esc(ago(it.time))}</span>${it.rp ? `<span title="Claude moved this from P${it.rp}">was P${it.rp}</span>` : ''}${rel}${extraMeta}</span>
+    <span class="t">${esc(it.title)}</span>${ai ? `<span class="ai">${esc(ai)}</span>` : ''}${relList}</a>`;
 }
 function renderTicker(items) {
   const tr = $('track');
@@ -229,7 +277,7 @@ function renderTicker(items) {
 function briefHTML(b) {
   if (!b) return '';
   if (b.status === 'ok' && b.text) return `<div class="brief" role="note"><div class="bh"><span>CLAUDE BRIEFING</span><span class="cv">${esc(ago(b.made))}${b.stale ? ' · updating' : ''} · AI summary, may be wrong: open the source</span></div><p>${esc(b.text)}</p></div>`;
-  if (b.status === 'error') return `<div class="brief"><div class="bh"><span>CLAUDE BRIEFING</span></div><p style="color:var(--dim)">Not available right now (${esc(b.reason || 'unknown error')}). The page will try again in a few minutes.</p></div>`;
+  if (b.status === 'error') return `<div class="brief"><div class="bh"><span>CLAUDE BRIEFING</span></div><p style="color:var(--dim)">Not available right now (${esc(b.reason || 'temporarily unavailable')}). The page will try again in a few minutes.</p></div>`;
   if (b.status === 'pending') return `<div class="brief"><div class="bh"><span>CLAUDE BRIEFING</span></div><p style="color:var(--dim)">Claude is reading the latest items. The briefing appears on the next refresh.</p></div>`;
   return '';
 }
@@ -245,15 +293,19 @@ function epssBar(v) {
 function renderKEV(list) {
   $('nk').textContent = list.length ? `${list.length} newest` : '';
   $('pk').innerHTML = list.length ? list.map(k => {
-    const days = (Date.now() - Date.parse(k.added + 'T12:00:00Z')) / 864e5;
-    const p = days <= 3 ? 1 : days <= 14 ? 2 : 3;
+    // same priority as the queue (the server works it out); older entries show as P3
+    const p = pOf.get('kev-' + k.cve) || k.p || 3;
+    const prod = String(k.product || '').toLowerCase().startsWith(String(k.vendor || '').toLowerCase()) ? k.product : `${k.vendor} ${k.product}`;
+    const name = String(k.name || '').toLowerCase().startsWith(String(prod).toLowerCase()) ? String(k.name).slice(String(prod).length).replace(/^[\s:,-]+/, '') : k.name;
+    const dueIn = Math.ceil((Date.parse(k.due + 'T23:59:00Z') - Date.now()) / 864e5);
+    const dueTxt = dueIn < 0 ? `<span>US agencies had to fix by ${esc(k.due)}</span>` : `<span class="${dueIn <= 3 ? 'hot' : ''}" title="CISA's deadline for US federal agencies">US agencies must fix by ${esc(k.due)}${dueIn === 0 ? ' (today)' : dueIn <= 3 ? ` (${dueIn}d)` : ''}</span>`;
     return row({ id: 'kev-' + k.cve, p, src: k.cve, time: k.added + 'T12:00:00Z', url: 'https://nvd.nist.gov/vuln/detail/' + k.cve,
-      title: `${k.vendor} ${k.product}: ${k.name}` }, `${k.ransomware ? '<span class="hot">ransomware</span>' : ''}<span>fix by ${esc(k.due)}</span>${epssBar(k.epss)}`);
+      title: `${prod}: ${name || k.name}` }, `${k.ransomware ? '<span class="hot">ransomware</span>' : ''}${dueTxt}${epssBar(k.epss)}`);
   }).join('') : '<div class="empty">Waiting for CISA.</div>';
 }
 function renderCVEs(list) {
   $('nc').textContent = list.length ? `${list.length}` : '';
-  $('pc').innerHTML = list.length ? list.map(c => row({ id: 'cve-' + c.cve, p: c.kev ? 1 : c.epss != null && c.epss >= 0.1 ? 2 : 3, src: c.cve, time: c.published,
+  $('pc').innerHTML = list.length ? list.map(c => row({ id: 'cve-' + c.cve, p: pOf.get('cve-' + c.cve) || pOf.get('kev-' + c.cve) || c.p || 3, src: c.cve, time: c.published,
       url: 'https://nvd.nist.gov/vuln/detail/' + c.cve, title: c.desc || '(no description yet)' },
     `<span class="${(c.score || 0) >= 9.5 ? 'hot' : 'warm'}">CVSS ${c.score ?? '?'}</span>${c.kev ? '<span class="hot">exploited</span>' : ''}${epssBar(c.epss)}`)).join('')
     : '<div class="empty">No critical CVEs in the last 72 hours, or NVD hasn\'t answered.</div>';
@@ -317,42 +369,46 @@ function drawSpark(rd) {
 }
 
 // ---------- load ----------
-let last = 0, briefBusy = false;
+let last = 0, briefBusy = false, briefAt = 0;
 async function load() {
   try {
     const r = await fetch('/api/threatcon', { cache: 'no-store' });
     const d = await r.json();
     if (!d.ok) throw new Error('bad');
     last = Date.now();
-    const fresh = (d.queue || []).filter(q => q.p === 1 && !seen.has(q.id));
+    const fresh = (d.queue || []).filter(q => q.p === 1 && !alerted.has(q.id));      // new P1s, and items moved up to P1
     pOf = new Map((d.queue || []).map(q => [q.id, q.p]));
     aiOf = new Map((d.queue || []).filter(q => q.ai).map(q => [q.id, q.ai]));
     renderTicker(d.ticker || []); renderQueue(d.queue || [], d.brief); renderKEV(d.kev || []); renderCVEs(d.cves || []); renderNews(d.news || []); renderFeeds(d.feeds || []);
     radarData = d.radar; drawMap(); drawSpark(d.radar);
     // a briefing is due: ask for one (that request waits for Claude), then reload to show it
-    if (d.brief && d.brief.due && !briefBusy) {
-      briefBusy = true;
+    if (d.brief && d.brief.due && !briefBusy && Date.now() - briefAt > 60e3) {
+      briefBusy = true; briefAt = Date.now();
       fetch('/api/threatcon?brief=1', { cache: 'no-store' }).then(r => r.json()).catch(() => null).then(() => { briefBusy = false; load(); });
     }
     if (!firstVisit && fresh.length) {
+      $('live').textContent = `${fresh.length} new P1 item${fresh.length > 1 ? 's' : ''}: ${fresh[0].title.slice(0, 140)}`;
       if (sound) beep();
       if (notify && 'Notification' in window && Notification.permission === 'granted') fresh.slice(0, 3).forEach(f => { try { new Notification('THREATCON P1: ' + f.src, { body: f.title.slice(0, 200), tag: f.id }); } catch (e) {} });
     }
     // remember what's been shown (keep the newest 3,000 ids)
     const ids = [...(d.queue || []), ...(d.kev || []).map(k => ({ id: 'kev-' + k.cve })), ...(d.cves || []).map(c => ({ id: 'cve-' + c.cve })), ...(d.news || []).map(n => ({ id: 'news-' + n.url }))].map(x => x.id);
-    ids.forEach(i => seen.add(i));
-    seen = new Set([...seen].slice(-3000)); store.set('tc-seen', [...seen]);
+    const now = Date.now();
+    ids.forEach(i => { if (!seen.has(i)) seen.set(i, now); });
+    seen = new Map([...seen].slice(-3000)); store.set('tc-seen2', Object.fromEntries(seen));
+    (d.queue || []).filter(q => q.p === 1).forEach(q => alerted.add(q.id));
+    alerted = new Set([...alerted].slice(-500)); store.set('tc-p1', [...alerted]);
     firstVisit = false;
     tick();
   } catch (e) {
-    $('upd').textContent = 'couldn\'t reach the feed, retrying';
+    $('upd').textContent = 'couldn\'t reach the feed, retrying'; $('upd').classList.add('stale');
   }
 }
 document.addEventListener('click', e => { if (e.target.closest('[data-open]')) track('open'); });
 await loadMap();
 await load();
 setInterval(load, REFRESH * 1000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - last > REFRESH * 1000) load(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - last > REFRESH * 1000) load(); wakeLock(); });
 </script>
 <script src="/lab/explain.js?v=2" defer></script>
 <script src="/lab/track.js" defer></script>

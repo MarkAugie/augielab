@@ -92,7 +92,7 @@ export async function onRequestPost({ request, env }) {
     return json({ ok: false, error: r.status === 401 ? 'key' : /credit|billing/i.test(detail) ? 'credit' : 'api', status: r.status });
   }
   const data = await r.json().catch(() => null);
-  await recordUse(env, (data && data.model) || model, data && data.usage);
+  await recordUse(env, ((data && data.model) || model) + '|Broken Node coach', data && data.usage);
   const reply = ((data && data.content) || []).filter(c => c.type === 'text').map(c => c.text).join('\n').trim();
   if (!reply) return json({ ok: false, error: 'read' });
   return json({ ok: true, reply, cut: data.stop_reason === 'max_tokens' });
