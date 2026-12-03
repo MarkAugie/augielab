@@ -352,7 +352,7 @@ const briefHash = queue => sha(queue.slice(0, BRIEF_N).map(q => q.id).sort().joi
 
 export async function onRequestGet({ request, env }) {
   const origin = request.url;
-  const main = new Request(new URL('/__threatcon/raw-v2', origin).toString());
+  const main = new Request(new URL('/__threatcon/raw-v3', origin).toString());
   const hit = await caches.default.match(main);
   const raw = hit ? await hit.json() : await buildRaw(env, origin);
   if (!hit) { try { await caches.default.put(main, new Response(JSON.stringify(raw), { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=90' } })); } catch (e) {} }
