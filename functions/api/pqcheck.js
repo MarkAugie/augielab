@@ -44,7 +44,7 @@ export async function onRequestGet({ request, env }) {
       return json({ ok: false, error: /token|auth/i.test(msg) ? 'checker not configured' : "couldn't reach that site" }, 502);
     }
     const res = j.result;
-    const body = { ok: true, host: res.host || host, pq: !!res.pq, kexName: res.kexName || '', bugs: res.bugs || {}, checked: new Date().toISOString() };
+    const body = { ok: true, host: String(res.host || host).replace(/:443$/, ''), pq: !!res.pq, kexName: res.kexName || '', bugs: res.bugs || {}, checked: new Date().toISOString() };
     try { await cache.put(ck, new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json', 'cache-control': `public, max-age=${CACHE_SECONDS}` } })); } catch (e) {}
     return json(body, 200, 300);
   } catch (e) {
