@@ -32,7 +32,7 @@
   .brand .sub { color: #C3CFDC; max-width: 72ch; margin-top: 6px; }
 
   /* tabs */
-  .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 0; position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 8px 0; }
+  .tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 18px 0 0; position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 6px 0; max-width: 720px; }
   .tabs button { min-height: 50px; padding: 10px 16px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); color: var(--dim);
     font: 700 1.02rem "IBM Plex Sans", sans-serif; cursor: pointer; }
   .tabs button[aria-selected=true] { background: #1E2F45; color: #fff; border-color: var(--acc); box-shadow: inset 0 0 0 1px var(--acc); }
@@ -81,7 +81,7 @@
   .legend .k i { width: 14px; height: 14px; border-radius: 4px; flex: none; }
   .legend .v { font: 600 1rem "IBM Plex Mono", monospace; text-align: right; }
   .chart { width: 100%; height: auto; display: block; margin-top: 8px; }
-  .chart text { font: 500 13px "IBM Plex Sans", sans-serif; fill: #B4C1CF; }
+  .chart text { font: 500 15px "IBM Plex Sans", sans-serif; fill: #B4C1CF; }
   .chart .ax { stroke: #2E3C4C; }
   .clegend { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 8px; font-size: max(15px, .86rem); color: #C9D5E2; }
   .clegend span { display: inline-flex; align-items: center; gap: 7px; }
@@ -97,7 +97,7 @@
   summary { cursor: pointer; font-weight: 700; min-height: 44px; display: flex; align-items: center; gap: 8px; list-style: none; }
   summary::-webkit-details-marker { display: none; }
   summary::before { content: "▸"; color: var(--acc); } details[open] > summary::before { content: "▾"; }
-  .math { font: 500 max(15px, .8rem)/1.65 "IBM Plex Mono", monospace; color: #C8D4E2; background: #070B10; border: 1px solid var(--line); border-radius: 10px; padding: 14px; overflow-x: auto; white-space: pre; margin-top: 8px; }
+  .math { font: 500 max(15px, .8rem)/1.65 "IBM Plex Mono", monospace; color: #C8D4E2; background: #070B10; border: 1px solid var(--line); border-radius: 10px; padding: 14px; white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 8px; }
   .btn { min-height: 46px; padding: 10px 16px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel2); color: var(--ink); font: 600 1rem "IBM Plex Sans", sans-serif; cursor: pointer; }
   .btn:hover { border-color: var(--acc); }
   .btn.pri { background: #1E3A5A; border-color: var(--acc); color: #fff; }
@@ -110,7 +110,7 @@
 
   /* collective animation */
   .ring { width: 100%; height: auto; display: block; }
-  .ring text { font: 600 13px "IBM Plex Mono", monospace; fill: #DCE6F0; }
+  .ring text { font: 600 15px "IBM Plex Mono", monospace; fill: #DCE6F0; }
   .ring .lab { font: 600 14px "IBM Plex Sans", sans-serif; fill: #B4C1CF; }
   .stepinfo { min-height: 3.2em; margin-top: 8px; font-size: 1rem; color: #D3DEEA; }
 
@@ -127,7 +127,14 @@
   .foot a { color: var(--dim); display: inline-flex; min-height: 44px; align-items: center; }
   :focus-visible { outline: 3px solid #FFD36E; outline-offset: 2px; }
   @media (prefers-reduced-motion: reduce) { .bar div { transition: none; } }
-  @media (max-width: 720px) { body { padding: 12px 12px 110px; } .card { padding: 15px; } .tabs button { flex: 1 1 40%; } }
+  @media (max-width: 720px) { body { padding: 12px 12px 110px; } .card { padding: 15px; } .tabs button { padding: 6px 4px; font-size: 15px; min-height: 48px; line-height: 1.15; } }
+  .netsum { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 10px; min-height: 44px; flex-wrap: wrap; }
+  .netsum::-webkit-details-marker { display: none; }
+  .netsum::before { content: none !important; }
+  .netsum h2 { margin: 0; }
+  .netsum .cur { color: #C9D5E2; font-size: max(15px, .9rem); }
+  .netsum .chg { margin-left: auto; color: var(--acc); font-weight: 600; font-size: max(15px, .9rem); }
+  #netcard[open] .chg::after { content: " ▴"; } #netcard:not([open]) .chg::after { content: " ▾"; }
 </style>
 </head>
 <body data-explain-bottom="16" data-explain-inline>
@@ -135,7 +142,7 @@
   <header class="brand">
     <a href="/">← AugieLab</a>
     <h1>Scale-out <span>Lab</span></h1>
-    <p class="sub">What happens when one AI job runs on many GPU servers. Split a model across servers, see where each step's time goes (math, waiting on the network, or pipeline bubbles), compare network fabrics, and load your own <span class="mono">nccl-tests</span> results.</p>
+    <p class="sub">What happens when one AI job runs on many GPU servers. Split a model across servers, see where each step's time goes (compute, waiting on the network, or pipeline bubbles), compare network fabrics, and load your own <span class="mono">nccl-tests</span> results.</p>
   </header>
 
   <nav class="tabs" role="tablist" aria-label="Sections">
@@ -146,8 +153,8 @@
   </nav>
 
   <!-- ===================== shared network card ===================== -->
-  <section class="card" id="netcard" aria-labelledby="h-net" style="margin-top:6px">
-    <h2 id="h-net">The network between servers</h2>
+  <details class="card" id="netcard" style="margin-top:6px" open>
+    <summary class="netsum"><h2 id="h-net">The network between servers</h2><span class="cur" id="netCur"></span><span class="chg">Change</span></summary>
     <div class="grid" style="margin-top:0">
       <div>
         <span class="lbl" id="l-fab">Fabric</span>
@@ -166,11 +173,11 @@
         <div><label for="fEff">Usable share of link speed</label><input type="number" id="fEff" min="0.3" max="1" step="0.01"></div>
         <div><label for="fLat">Network latency per hop (µs)</label><input type="number" id="fLat" min="0.1" max="50" step="0.1"></div>
         <div><label for="fCong">Slow-down from congestion per doubling of servers</label><input type="number" id="fCong" min="0" max="1" step="0.01"></div>
-        <div><label for="fSw">Software start-up per collective (µs)</label><input type="number" id="fSw" min="0" max="100" step="0.5"></div>
+        <div><label for="fSw">NCCL start-up per collective (µs)</label><input type="number" id="fSw" min="0" max="100" step="0.5"></div>
       </div>
       <p class="note" id="fabNote"></p>
     </details>
-  </section>
+  </details>
 
   <!-- ===================== TRAINING ===================== -->
   <section id="p-train" role="tabpanel" aria-labelledby="t-train">
@@ -206,6 +213,8 @@
             <div class="row"><input type="range" id="tMfu" min="20" max="70" step="1"><output id="tMfuOut"></output></div>
             <label class="lbl" for="tOv">Share of communication hidden behind math (overlap)</label>
             <div class="row"><input type="range" id="tOv" min="0" max="95" step="5"><output id="tOvOut"></output></div>
+            <span class="lbl" id="l-tprec">Training precision</span>
+            <div class="seg" id="tPrec" role="group" aria-labelledby="l-tprec"></div>
             <span class="lbl" id="l-seq">Sequence length</span>
             <div class="seg" id="tSeq" role="group" aria-labelledby="l-seq"></div>
           </details>
@@ -215,11 +224,11 @@
       </div>
 
       <div>
-        <section class="card" aria-labelledby="h-tres" aria-live="polite">
+        <section class="card" aria-labelledby="h-tres">
           <h2 id="h-tres">3 · One training step</h2>
           <div id="tErr"></div>
           <div id="tRes">
-            <div class="bigrow"><span class="big" id="tBusy">0</span><span class="unit">% of the step the GPUs spend doing math</span></div>
+            <div class="bigrow" aria-live="polite"><span class="big" id="tBusy">0</span><span class="unit">% of each step spent on compute</span></div>
             <div class="bar" id="tBar" role="img" aria-label="Where the step time goes"></div>
             <div class="legend" id="tLegend"></div>
             <div class="kpis" id="tKpis"></div>
@@ -227,8 +236,8 @@
           </div>
         </section>
         <section class="card" aria-labelledby="h-tscale">
-          <h2 id="h-tscale">4 · Add servers: who keeps up?</h2>
-          <p class="note" style="margin-top:0">Same model, split and batch size; only the number of servers changes. Each line is a fabric. The dot is your current setup.</p>
+          <h2 id="h-tscale">4 · Compute share as servers are added</h2>
+          <p class="note" style="margin-top:0">Same model, split and batch size; only the number of servers changes. Each line is a fabric preset; the ring marks your current setup. <b>The gaps between lines come from the assumed numbers in the network card above (latency, usable share, congestion), not from measurements.</b> Omni-Path and InfiniBand use the same assumptions, so their lines overlap by design. Untuned RoCE is a what-if.</p>
           <div id="tChart"></div>
         </section>
         <details class="card" style="margin-top:16px">
@@ -271,10 +280,11 @@
         </section>
       </div>
       <div>
-        <section class="card" aria-labelledby="h-ires" aria-live="polite">
+        <section class="card" aria-labelledby="h-ires">
           <h2 id="h-ires">3 · Speed</h2>
           <div id="iErr"></div>
-          <div class="bigrow"><span class="big" id="iSpeed">0</span><span class="unit">words (tokens) per second for each user</span></div>
+          <div class="bigrow" aria-live="polite"><span class="big" id="iSpeed">0</span><span class="unit">tokens per second for each user (upper bound)</span></div>
+          <p class="note" style="margin-top:4px">A ceiling set by memory bandwidth, compute and messages. Real servers land below it (scheduling, attention kernels, sampling).</p>
           <div class="bar" id="iBar" role="img" aria-label="Where the time for one token goes"></div>
           <div class="legend" id="iLegend"></div>
           <div class="kpis" id="iKpis"></div>
@@ -357,9 +367,9 @@
           <h2>The four ways to split a model</h2>
           <dl class="gl">
             <dt>Data parallel (DP)</dt><dd>Every GPU group has a full copy of the model and trains on different data. After each step they average their gradients with an all-reduce. Big transfers, once per step. ZeRO and FSDP are versions that also split the weights and optimizer memory across the copies, at the cost of extra all-gathers.</dd>
-            <dt>Tensor parallel (TP)</dt><dd>Each layer's matrices are cut into pieces on different GPUs. They must combine results inside every layer, many times per step. Keep TP inside one server, where NVLink is several times faster than any network card.</dd>
+            <dt>Tensor parallel (TP)</dt><dd>Each layer's matrices are cut into pieces on different GPUs. They must combine results inside every layer, many times per step. It normally stays inside one server: each GPU's own network card gives about 50 GB/s at 400 Gb/s against several hundred GB/s of NVLink, every network hop adds latency to thousands of small collectives, and the cards are already busy with gradient, pipeline and expert traffic. Sequence parallelism is a companion to TP: it splits the parts of each layer TP doesn't (layer norms, dropout) along the sequence, saving activation memory with the same traffic.</dd>
             <dt>Pipeline parallel (PP)</dt><dd>Layers are split into stages, one stage per GPU group, like an assembly line. Only small hand-offs between stages, so it can cross servers, but the line has empty slots at the start and end of each step (the "bubble").</dd>
-            <dt>Expert parallel (EP)</dt><dd>For mixture-of-experts models (Qwen3-235B, DeepSeek-V3). Each GPU holds some of the experts, and every token is sent to the GPUs holding its chosen experts and back. That's an all-to-all: everyone sends to everyone, twice per layer.</dd>
+            <dt>Expert parallel (EP)</dt><dd>For mixture-of-experts models (Qwen3-235B, DeepSeek-V3). Each GPU holds some of the experts, and every token is sent to the GPUs holding its chosen experts and back. That's an all-to-all: everyone sends to everyone, twice per layer. Expert placement matters: popular experts overload their GPU (load imbalance), so systems balance routing, copy hot experts, and limit how many servers one token may visit.</dd>
           </dl>
         </section>
         <section class="card">
@@ -370,6 +380,7 @@
             <dt>All-gather</dt><dd>Everyone shares their slice so everyone has the whole thing. The second half of a ring all-reduce; FSDP uses it to rebuild weights.</dd>
             <dt>All-to-all</dt><dd>Every GPU sends a different piece to every other GPU. Expert-parallel token routing. Hard on networks because traffic goes everywhere at once.</dd>
             <dt>Point-to-point (send/receive)</dt><dd>One GPU to one GPU. Pipeline hand-offs, and moving a KV cache between servers.</dd>
+            <dt>Tail latency</dt><dd>A collective finishes only when its slowest rank does. One slow link, a congested switch port or a noisy server holds up every GPU in the group, so the worst case matters more than the average at scale.</dd>
           </dl>
         </section>
       </div>
@@ -377,10 +388,13 @@
         <section class="card">
           <h2>Network terms that come up</h2>
           <dl class="gl">
+            <dt>NCCL, RCCL, libfabric, OPX</dt><dd>NCCL (NVIDIA) and RCCL (AMD) are the GPU collective libraries that training and inference frameworks call. They reach InfiniBand and RoCE through verbs, and other fabrics through network plugins; libfabric (OFI) is a common one. Omni-Path's OPX is a libfabric provider, and Cornelis says NCCL and RCCL applications run on it without changes.</dd>
             <dt>RDMA</dt><dd>The network card reads and writes another server's memory directly, without the CPU copying data. InfiniBand, Omni-Path and RoCE (RDMA over Converged Ethernet) all provide it.</dd>
             <dt>GPUDirect RDMA</dt><dd>The network card reads and writes GPU memory directly over PCIe, skipping a copy through CPU memory. Needs the right driver module and PCIe layout (GPU and network card under the same PCIe switch is best).</dd>
             <dt>Rail-optimized</dt><dd>GPU 0 of every server plugs into switch "rail 0", GPU 1 into rail 1, and so on, so matching GPUs on different servers are one switch hop apart.</dd>
-            <dt>Congestion control, ECN, PFC</dt><dd>When many senders hit one link, buffers fill. ECN marks packets so senders slow down; PFC pauses a link. Ethernet needs both tuned to behave losslessly for RDMA. Fabrics built for HPC handle this in the link layer and switches.</dd>
+            <dt>Congestion control: ECN, PFC, DCQCN</dt><dd>When many senders hit one link, buffers fill. ECN marks packets so senders slow down; PFC pauses a link; DCQCN is the usual RoCE congestion-control algorithm that reacts to ECN marks. Classic RoCE deployments tune PFC and ECN together, though some newer designs run without PFC.</dd>
+            <dt>Credit-based flow control</dt><dd>InfiniBand and Omni-Path only send when the receiver has advertised buffer space (credits), so the link itself doesn't drop packets.</dd>
+            <dt>Adaptive routing</dt><dd>Switches spread traffic over several paths based on load instead of one fixed path, which keeps all-to-all and many-to-one traffic from piling onto one link.</dd>
             <dt>Pacing</dt><dd>Spreading a sender's packets out in time instead of bursting, so queues don't overflow.</dd>
             <dt>CQ moderation, NIC offloads</dt><dd>The card waits to report several finished transfers at once (fewer interrupts, more throughput, a little more latency), and does work like checksums itself. Tuning these trades latency against CPU load.</dd>
             <dt>Bus bandwidth (busbw)</dt><dd>nccl-tests' normalized speed. Compare busbw to the link speed: a 400 Gb/s card is 50 GB/s, so 8 cards per server give a ceiling around 400 GB/s per server across the network.</dd>
@@ -407,13 +421,13 @@
 <template id="explain">
   <h2>What's happening here?</h2>
   <h3>Why this page exists</h3>
-  <p>Big AI models are trained and served on many GPU servers at once. The GPUs are fast; the hard part is the network between the servers. Every step they have to exchange data, and any time spent waiting is time the most expensive hardware in the building sits idle.</p>
+  <p>Big AI models are trained and served on many GPU servers at once. The GPUs are fast; the hard part is the network between the servers. Every step they have to exchange data, and time spent waiting is time the GPUs sit idle.</p>
   <h3>How the numbers are worked out</h3>
-  <p>Math time comes from the model size: training costs about 6 floating-point operations per parameter per token, and inference about 2. Communication uses the textbook model: each collective costs a start-up time, plus a latency for every step of the algorithm, plus the data volume divided by the bandwidth. The page picks ring or tree, whichever is faster, the way NCCL does.</p>
+  <p>Math time comes from the model size: training costs about 6 floating-point operations per parameter per token, and inference about 2. Communication uses the textbook model: each collective costs a start-up time, plus a latency for every step of the algorithm, plus the data volume divided by the bandwidth. The page picks ring or tree, whichever is faster, roughly the way NCCL does.</p>
   <h3>What to try</h3>
-  <p>On Training, add servers and watch the math share drop as communication grows. Put tensor parallel across servers and see why nobody does that. On Inference, try Llama 405B, which doesn't fit on one 8-GPU H100 server, and compare splitting it by layers or by tensor. On Collectives, step through a ring all-reduce, then paste real nccl-tests output.</p>
-  <h3>Honest limits</h3>
-  <p>No simulator replaces measurement. This one leaves out things like kernel overlap details, topology-aware routing and switch buffer behaviour. The fabric presets are teaching numbers from public spec sheets, not test results.</p>
+  <p>On Training, add servers and watch the math share drop as communication grows. Put tensor parallel across two servers and compare. On Inference, try Llama 405B, which doesn't fit on one 8-GPU H100 server, and compare splitting it by layers or by tensor. On Collectives, step through a ring all-reduce, then paste real nccl-tests output.</p>
+  <h3>Limits</h3>
+  <p>No simulator replaces measurement. This one leaves out kernel overlap details, topology-aware routing, switch buffers and run-to-run variation. Each kind of traffic is given the full network cards on its own; in a real job gradient, pipeline and expert traffic share them. Gradients are assumed BF16 (2 bytes, as in Megatron); PyTorch AMP uses FP32 gradients, twice the traffic. Inference servers often use custom in-server all-reduce and CUDA graphs that cut NCCL's start-up cost. The fabric presets are teaching numbers from public spec sheets, not test results.</p>
 </template>
 
 <script>
@@ -431,23 +445,25 @@
     { id: 'llama405', name: 'Llama 3.1 405B',          P: 405.9, L: 126, h: 16384, H: 128, KV: 8,   D: 128 },
     { id: 'dsv3',     name: 'DeepSeek-V3 / R1 (MoE)',  P: 671,   act: 37, L: 61, h: 7168, H: 128, KV: 128, D: 128, mla: 576, moe: { E: 256, k: 8, layers: 58, Pe: 654 } },
   ];
-  // bf16/fp8 = dense TFLOPS, hbm = TB/s, mem = GB, nvl = achievable all-reduce bus bandwidth inside one server (GB/s, approximate)
+  // bf16/fp8 = dense TFLOPS, hbm = TB/s, mem = GB, nvl = achievable all-reduce bus bandwidth inside one server (GB/s, approximate,
+  // from published nccl-tests runs: ~450-480 on 8x H100), p2p = one GPU to one GPU over NVLink (GB/s)
   const GPUS = [
-    { id: 'h100', name: 'H100', mem: 80,  hbm: 3.35, bf16: 989,  fp8: 1979, nvl: 370, p2p: 380 },
-    { id: 'h200', name: 'H200', mem: 141, hbm: 4.8,  bf16: 989,  fp8: 1979, nvl: 370, p2p: 380 },
-    { id: 'b200', name: 'B200', mem: 180, hbm: 8.0,  bf16: 2250, fp8: 4500, nvl: 720, p2p: 760 },
+    { id: 'h100', name: 'H100', mem: 80,  hbm: 3.35, bf16: 989,  fp8: 1979, nvl: 450, p2p: 400 },
+    { id: 'h200', name: 'H200', mem: 141, hbm: 4.8,  bf16: 989,  fp8: 1979, nvl: 450, p2p: 400 },
+    { id: 'b200', name: 'B200', mem: 180, hbm: 8.0,  bf16: 2250, fp8: 4500, nvl: 800, p2p: 800 },
   ];
   // Fabric presets: teaching numbers only. eff = usable share of line rate, lat = per-hop latency (µs),
-  // cong = extra slowdown per doubling of servers (models congestion / tail effects), sw = software start-up per collective (µs).
+  // cong = extra slowdown per doubling of servers (an assumed knob for congestion and tail effects), sw = NCCL's own start-up
+  // per collective (µs; nccl-tests shows ~20-30 µs for an 8-byte all-reduce across servers).
   const FABRICS = [
-    { id: 'opa',  name: 'Omni-Path', sub: '400G (CN5000)',  eff: 0.92, lat: 1.0, cong: 0.01, sw: 5,
+    { id: 'opa',  name: 'Omni-Path', sub: '400G (CN5000)',  eff: 0.92, lat: 1.0, cong: 0.01, sw: 15,
       note: 'Spec sheet: 400 Gb/s per port, under 1 µs MPI latency, lossless link layer with congestion management built in.' },
-    { id: 'ib',   name: 'InfiniBand', sub: 'NDR 400G',      eff: 0.92, lat: 1.0, cong: 0.01, sw: 5,
+    { id: 'ib',   name: 'InfiniBand', sub: 'NDR 400G',      eff: 0.92, lat: 1.0, cong: 0.01, sw: 15,
       note: 'NDR: 400 Gb/s per port, about 1 µs class latency, lossless credit-based flow control.' },
-    { id: 'roce', name: 'RoCE Ethernet', sub: '400G, tuned', eff: 0.88, lat: 2.0, cong: 0.04, sw: 5,
+    { id: 'roce', name: 'RoCE Ethernet', sub: '400G, tuned', eff: 0.88, lat: 2.0, cong: 0.04, sw: 15,
       note: 'RDMA over Ethernet with PFC, ECN and congestion control tuned. Switch latency and tail behaviour vary a lot by switch and tuning; these are middle-of-the-road guesses.' },
-    { id: 'roceu', name: 'RoCE Ethernet', sub: '400G, untuned', eff: 0.80, lat: 2.5, cong: 0.12, sw: 5,
-      note: 'Same hardware with default settings: congestion and pauses get worse as more servers talk at once. Illustrates why tuning matters; not a measurement.' },
+    { id: 'roceu', name: 'RoCE Ethernet', sub: '400G, untuned', eff: 0.80, lat: 2.5, cong: 0.12, sw: 15,
+      note: 'What-if: the same hardware with default settings, where congestion and pauses get worse as more servers talk at once. Shows why tuning matters; not a measurement.' },
   ];
   const NODES = [1, 2, 4, 8, 16, 32, 64, 128];
   const BUCKET = 25e6;          // gradient bucket size (bytes), PyTorch DDP default
@@ -460,7 +476,7 @@
   const S = {
     fab: 'opa', nics: 8, speed: 400, custom: null,
     fabEdit: {},                                   // per-fabric edits
-    t: { model: 'llama70', gpu: 'h100', nodes: 8, batchM: 4, tp: 8, pp: 1, ep: 1, shard: 'z1', mfu: 40, ov: 60, seq: 8192 },
+    t: { model: 'llama70', gpu: 'h100', nodes: 8, batchM: 4, tp: 8, pp: 1, ep: 1, shard: 'z1', mfu: 40, ov: 60, seq: 8192, prec: 'bf16' },
     i: { model: 'llama405', gpu: 'h100', prec: 'bf16', nodes: 2, lay: 'pp', batch: 32, ctx: 8192, hit: 0, off: 'none' },
     r: { n: 8, step: 0 }, cg: 'x16',
   };
@@ -497,7 +513,7 @@
     let bw, a;                                                // GB/s, per-step latency (s)
     if (!cross) { bw = gpu.nvl; a = NV_LAT * 1e-6; }
     else if (f.measured) {                                    // "My lab": measured busbw for groups using every GPU of a server
-      bw = Math.min(gpu.nvl, f.busbw * gpn / GPN); a = f.stepLat * 1e-6;
+      bw = Math.min(gpu.nvl, f.busbw * Math.min(1, gpn / f.gpnMeas)); a = f.stepLat * 1e-6;
     } else {
       const share = nodeBW(f, servers) * gpn / GPN;           // this group's share of the server's network cards
       bw = Math.min(gpu.nvl, share); a = (f.lat + 0.5) * 1e-6;
@@ -506,7 +522,7 @@
       // each rank sends (n-1)/n of its buffer; the part leaving the server goes over the network cards
       const inShare = cross ? (gpn - 1) / n : (n - 1) / n;
       const outShare = cross ? (n - gpn) / n : 0;
-      const outBW = cross ? (f.measured ? f.busbw : nodeBW(f, servers)) / GPN : Infinity;
+      const outBW = cross ? (f.measured ? f.busbw / f.gpnMeas : nodeBW(f, servers) / GPN) : Infinity;
       const t = sw + a * (cross ? 2 : 1) + bytes * inShare / (gpu.p2p * 1e9) + bytes * outShare / (outBW * 1e9);
       return { t, alg: 'all-to-all', bw: cross ? outBW : gpu.p2p, lat: sw + a };
     }
@@ -522,7 +538,7 @@
   function p2p(bytes, crossServer, gpu, f = fabric()) {
     const sw = f.sw * 1e-6;
     if (!crossServer) return sw + NV_LAT * 1e-6 + bytes / (gpu.p2p * 1e9);
-    const bw = f.measured ? f.busbw / GPN : nodeBW(f, 2) / GPN;   // one GPU uses one network card
+    const bw = f.measured ? f.busbw / f.gpnMeas : nodeBW(f, 2) / GPN;   // one GPU uses one network card
     const a = f.measured ? f.stepLat * 1e-6 : (f.lat + 0.5) * 1e-6;
     return sw + a + bytes / (bw * 1e9);
   }
@@ -544,7 +560,7 @@
     const mb = seqs / DP;                                            // micro-batches (1 sequence each) per replica
     if (mb < 1) return { err: [`The batch is too small for ${DP} data-parallel copies: each copy needs at least one ${fmtTok(o.seq)}-token sequence per step. Use fewer servers, more TP/PP, or a bigger batch.`] };
     const Na = (m.act || m.P) * 1e9, N = m.P * 1e9;
-    const peak = gpu.bf16 * 1e12;
+    const peak = (o.prec === 'fp8' ? gpu.fp8 : gpu.bf16) * 1e12;
     const mfu = o.mfu / 100, ov = o.ov / 100;
 
     // --- math ---
@@ -569,7 +585,8 @@
     let tEP = 0, epOne = null;
     if (m.moe && EP > 1) {
       const epGpn = Math.min(EP, dpGroupGpn);                        // EP ranks come from the DP dimension
-      const bytes = (o.seq / TP) * m.moe.k * m.h * 2;                // tokens on this GPU × experts chosen × hidden × bf16
+      // tokens on this GPU × experts chosen × hidden × bytes (FP8 training sends tokens out in FP8, results back in BF16)
+      const bytes = (o.seq / TP) * m.moe.k * m.h * (o.prec === 'fp8' ? 1.5 : 2);
       epOne = coll('a2a', EP, epGpn, bytes, gpu, f);
       tEP = epOne.t * mb * (m.moe.layers / PP) * 4;
     }
@@ -594,7 +611,7 @@
     // --- overlap: communication can hide behind math, at most the math time itself ---
     const hidTP = Math.min(tTP * ov, tMath * 0.5);
     const hidDP = Math.min(tDP * ov, tMath * (2 / 3) + 0);           // gradients overlap the backward pass
-    const hidEP = Math.min(tEP * ov * 0.5, tMath * 0.3);             // all-to-all is harder to hide
+    const hidEP = Math.min(tEP * ov, tMath * 0.6);                    // schedules like DeepSeek's DualPipe hide most of it
     const exTP = tTP - hidTP, exDP = tDP - hidDP, exEP = tEP - hidEP, exPP = tPP * (1 - ov * 0.5);
     const step = tMath + tBubble + exTP + exDP + exEP + exPP;
 
@@ -651,57 +668,52 @@
     else if (lay === 'tpx') kvSplit = m.mla ? 1 : Math.min(R, m.KV);
     else if (lay === 'pp') kvSplit = (m.mla ? GPN : Math.min(GPN, m.KV)) * n;
     else kvSplit = n * (m.mla ? GPN : Math.min(GPN, m.KV));           // EP layout: each server keeps its own users' cache
-    const usersHere = lay === 'tp8' ? B : B;                          // B = users on one copy
-    const kvGPU = usersHere * ctx * kvTok / kvSplit;
+    const kvGPU = B * ctx * kvTok / kvSplit;
     const free = gpu.mem * 0.9 - wGPU / 1e9;
     const kvGB = kvGPU / 1e9;
     let over = Math.max(0, kvGB - Math.max(0, free));
     const wFits = free > 0;
 
     // --- decode: one new token for every user ---
-    // MoE: only experts that some token picked get read
+    // A pipeline splits the users into one micro-batch per stage so every stage has work. Each stage still
+    // rereads its weights for every micro-batch, and each user's token passes through every stage in turn.
+    const stages = lay === 'pp' ? n : 1;
+    const passes = Math.min(stages, B);
+    const Bm = B / passes;                                           // users per pass through a stage
     let wRead = wGPU;
     if (m.moe) {
-      const tokensPerExpertGroup = lay === 'ep' ? B : B;
-      const touched = 1 - Math.pow(1 - m.moe.k / m.moe.E, tokensPerExpertGroup);
-      const expGPU = lay === 'ep' ? Pe * bpp / R : Pe * bpp / R;
+      const touched = 1 - Math.pow(1 - m.moe.k / m.moe.E, Bm);       // share of experts that some token in this pass picked
+      const expGPU = Pe * bpp / R;
       wRead = wGPU - expGPU + expGPU * touched;
     }
-    let tW = wRead / hbm;
-    let tKV = Math.min(kvGPU, Math.max(0, free) * 1e9) / hbm;
-    let tOff = 0;
-    if (over > 0 && o.off === 'cpu') tOff = over * 1e9 / 50e9;       // overflow read over PCIe Gen5 (~50 GB/s)
-    const tCmp = 2 * Na * B / (R * peak);
-    // pipeline: each stage reads its own weights; per-token time is the sum of stages
-    let tNet = 0, netDesc = '', one = null;
+    const sW = wRead / hbm;
+    const sKV = Math.min(kvGPU, Math.max(0, free) * 1e9) / hbm / passes;
+    const sOff = over > 0 && o.off === 'cpu' ? over * 1e9 / 50e9 / passes : 0;   // overflow read over PCIe Gen5 (~50 GB/s)
+    const sCmp = 2 * Na * Bm / (R * peak);
     const h2 = m.h * 2;                                              // one token's hidden vector, bf16
+    let sNet = 0, hop = 0, netDesc = '', one = null;
     if (lay === 'tp8') {
-      one = coll('ar', GPN, GPN, B * h2, gpu, f); tNet = one.t * 2 * m.L; netDesc = `2 × ${m.L} all-reduces of ${fmtB(B * h2)} inside the server (${one.alg})`;
+      one = coll('ar', GPN, GPN, B * h2, gpu, f); sNet = one.t * 2 * m.L; netDesc = `2 × ${m.L} all-reduces of ${fmtB(B * h2)} inside the server (${one.alg})`;
     } else if (lay === 'tpx') {
-      one = coll('ar', R, GPN, B * h2, gpu, f); tNet = one.t * 2 * m.L; netDesc = `2 × ${m.L} all-reduces of ${fmtB(B * h2)} across ${n} servers (${one.alg})`;
+      one = coll('ar', R, GPN, B * h2, gpu, f); sNet = one.t * 2 * m.L; netDesc = `2 × ${m.L} all-reduces of ${fmtB(B * h2)} across ${n} servers (${one.alg})`;
     } else if (lay === 'pp') {
-      one = coll('ar', GPN, GPN, B * h2, gpu, f);
-      const hop = p2p(B * h2 / GPN, true, gpu, f);
-      tNet = one.t * 2 * m.L + hop * (n - 1);
-      netDesc = `2 × ${m.L} all-reduces inside servers + ${n - 1} hand-off(s) between servers of ${fmtB(B * h2)}`;
-      one = { t: hop, alg: 'send/receive' };
+      one = coll('ar', GPN, GPN, Bm * h2, gpu, f); sNet = one.t * 2 * m.L / n;
+      hop = p2p(Bm * h2 / GPN, true, gpu, f);
+      netDesc = `${passes} micro-batch(es) of ${fmt(Bm, Bm % 1 ? 1 : 0)} users; each stage does 2 × ${fmt(m.L / n, 0)} all-reduces inside its server, plus ${n - 1} hand-off(s) between servers`;
     } else {
       const Bn = B / n;                                              // users per server
       const ar = coll('ar', GPN, GPN, Bn * h2, gpu, f);
       const a2aBytes = (Bn / GPN) * m.moe.k * h2;
       one = coll('a2a', R, GPN, a2aBytes, gpu, f);
-      tNet = ar.t * 2 * (m.L - m.moe.layers) + ar.t * m.moe.layers + one.t * 2 * m.moe.layers;
+      sNet = ar.t * 2 * (m.L - m.moe.layers) + ar.t * m.moe.layers + one.t * 2 * m.moe.layers;
       netDesc = `${m.moe.layers} MoE layers × 2 all-to-alls of ${fmtB(a2aBytes)} per GPU across ${n} servers, plus attention all-reduces inside each server`;
     }
-    // a pipeline runs its stages one after another for each token: each stage reads only its own share,
-    // but a token waits for all of them, so per-token time is stages × one stage
-    const stages = lay === 'pp' ? n : 1;
-    tW *= stages; tKV *= stages; tOff *= stages;
-    const tCmpAll = tCmp * stages;
+    const tW = sW * stages, tKV = sKV * stages, tOff = sOff * stages, tCmpAll = sCmp * stages;
+    const tNet = sNet * stages + hop * (stages - 1);
     const tMem = tW + tKV + tOff;
-    const tToken = Math.max(tMem, tCmpAll) + tNet;
+    const tToken = stages * (Math.max(sW + sKV + sOff, sCmp) + sNet) + hop * (stages - 1);
     const perUser = 1 / tToken;
-    const total = B * perUser;
+    const total = B * perUser;                                       // every user in flight gets one token per tToken
 
     // --- prefill (time to first token) for one 2,000-token prompt ---
     const P = 2000 * (1 - o.hit / 100);
@@ -712,7 +724,7 @@
     ttft += wGPU * stages / hbm;                                      // weights read at least once
 
     return { lay, m, gpu, n, R, wGPU, kvGPU, kvGB, free, over, wFits, tW, tKV, tOff, tCmp: tCmpAll, tNet, tMem, tToken, perUser, total, ttft, netDesc, one,
-      computeBound: tCmpAll > tMem, kvSplit, stages };
+      computeBound: tCmpAll > tMem, kvSplit, stages, passes, Bm };
   }
 
   // =====================================================================
@@ -747,7 +759,8 @@
 
   // simple SVG line chart. series: [{name, color, pts:[[x,y]], dash}], x log2 or log10
   function lineChart(host, { series, xTicks, xFmt, yMax, yFmt, xLog = 2, mark, yLabel, xLabel, logY = false, yMin = 0 }) {
-    const W = 640, H = 300, L = 62, Rr = 16, Tt = 14, Bb = 46;
+    // draw at the box's real width so text stays readable on a phone
+    const W = Math.max(330, Math.min(720, host.clientWidth || 640)), H = W < 500 ? 280 : 300, L = W < 500 ? 56 : 62, Rr = 14, Tt = 14, Bb = 46;
     const xs = series.flatMap(s => s.pts.map(p => p[0]));
     const x0 = Math.min(...xTicks), x1 = Math.max(...xTicks);
     const lx = v => Math.log(v) / Math.log(xLog);
@@ -759,7 +772,8 @@
     let s = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${yLabel || 'chart'}">`;
     const yt = logY ? (() => { const a = []; for (let e = Math.ceil(Math.log10(ymin)); e <= Math.log10(ymax); e++) a.push(10 ** e); return a; })() : [0, .25, .5, .75, 1].map(f => ymin + f * (ymax - ymin));
     yt.forEach(v => { s += `<line class="ax" x1="${L}" x2="${W - Rr}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${L - 8}" y="${Y(v) + 4}" text-anchor="end">${yFmt(v)}</text>`; });
-    xTicks.forEach(v => { s += `<text x="${X(v)}" y="${H - Bb + 20}" text-anchor="middle">${xFmt(v)}</text>`; });
+    const tickEvery = W < 500 && xTicks.length > 6 ? 2 : 1;
+    xTicks.forEach((v, i) => { if (i % tickEvery === 0 || i === xTicks.length - 1) s += `<text x="${X(v)}" y="${H - Bb + 20}" text-anchor="middle">${xFmt(v)}</text>`; });
     if (xLabel) s += `<text x="${(L + W - Rr) / 2}" y="${H - 6}" text-anchor="middle">${xLabel}</text>`;
     series.forEach(se => {
       const pts = se.pts.filter(p => isFinite(p[1]) && p[1] > (logY ? 0 : -1));
@@ -779,6 +793,7 @@
     series.forEach(se => { const sp = el('span'); const i = el('i'); i.style.background = se.color; if (se.dash) i.style.background = `repeating-linear-gradient(90deg, ${se.color} 0 6px, transparent 6px 10px)`; sp.append(i, document.createTextNode(se.name)); d.append(sp); });
     host.append(d);
   }
+  const fabLabel = f => f.measured ? (f.example ? 'Example (made up)' : 'My lab (measured)') : `${f.name} ${f.sub.replace(/ \(.*\)/, '')}${f.id === 'roceu' ? ' (what-if)' : ''}`;
   const FAB_COLORS = { opa: '#34D58A', ib: '#5AB8FF', roce: '#FFB224', roceu: '#FF5263', mine: '#FFFFFF' };
   function allFabrics() {
     const list = FABRICS.map(b => Object.assign({}, b, S.fabEdit[b.id] || {}));
@@ -791,7 +806,7 @@
   // =====================================================================
   function fabItems() {
     const it = FABRICS.map(f => ({ v: f.id, label: f.name, sub: f.sub }));
-    if (S.custom) it.push({ v: 'mine', label: 'My lab', sub: 'from nccl-tests' });
+    if (S.custom) it.push({ v: 'mine', label: S.custom.example ? 'Example' : 'My lab', sub: S.custom.example ? 'made-up numbers' : 'from nccl-tests' });
     return it;
   }
   function buildFab() {
@@ -810,10 +825,11 @@
   }));
   function syncFab() {
     const f = fabric(), mine = S.fab === 'mine';
+    $('netCur').textContent = mine ? fabLabel(f) : `${fabLabel(f)} · ${S.nics} × ${S.speed} Gb/s per server`;
     ['fEff', 'fLat', 'fCong', 'fSw'].forEach(id => { $(id).disabled = mine; });
     $('fEff').value = f.eff ?? ''; $('fLat').value = f.lat ?? ''; $('fCong').value = f.cong ?? ''; $('fSw').value = f.sw ?? '';
     $('fabNote').textContent = mine
-      ? `Measured: ${fmt(f.busbw, 0)} GB/s bus bandwidth across ${f.servers} server(s), ${fmt(f.stepLat, 1)} µs per algorithm step, ${fmt(f.sw, 1)} µs start-up. Card count and speed above are ignored for My lab.`
+      ? `${f.example ? 'From the example output (made-up numbers, not a measurement)' : 'Measured'}: ${fmt(f.busbw, 0)} GB/s bus bandwidth across ${f.servers} server(s) with ${f.gpnMeas} GPUs each, ${fmt(f.stepLat, 1)} µs per algorithm step including NCCL overhead. Card count and speed above are ignored for this fabric.`
       : `${f.note} Line rate: ${S.nics} × ${S.speed} Gb/s = ${fmt(S.nics * S.speed / 8, 0)} GB/s per server. These are teaching numbers: change them to match your own measurements.`;
   }
 
@@ -830,20 +846,21 @@
     seg('tPP', [1, 2, 4, 8, 16].map(v => ({ v, label: String(v), sub: v === 1 ? 'off' : 'stages' })), () => S.t.pp, v => S.t.pp = v);
     seg('tEP', [1, 8, 16, 32, 64].map(v => ({ v, label: String(v), sub: v === 1 ? 'off' : 'GPUs', dis: () => !MODELS.find(x => x.id === S.t.model).moe && v > 1 })), () => S.t.ep, v => S.t.ep = v);
     seg('tShard', [{ v: 'z1', label: 'ZeRO-1', sub: 'optimizer split' }, { v: 'z2', label: 'ZeRO-2', sub: '+ gradients' }, { v: 'z3', label: 'FSDP / ZeRO-3', sub: '+ weights' }], () => S.t.shard, v => S.t.shard = v);
+    seg('tPrec', [{ v: 'bf16', label: 'BF16' }, { v: 'fp8', label: 'FP8', sub: 'mixed precision' }], () => S.t.prec, v => S.t.prec = v);
     seg('tSeq', [4096, 8192, 32768].map(v => ({ v, label: fmtTok(v) })), () => S.t.seq, v => S.t.seq = v);
     $('tNodes').oninput = () => { S.t.nodes = NODES[+$('tNodes').value]; refresh(); };
     $('tMfu').oninput = () => { S.t.mfu = +$('tMfu').value; refresh(); };
     $('tOv').oninput = () => { S.t.ov = +$('tOv').value; refresh(); };
     const tries = [
-      ['70B on 8 servers (a good start)', { model: 'llama70', nodes: 8, tp: 8, pp: 1, shard: 'z1', batchM: 4, ep: 1 }],
+      ['70B on 8 servers', { model: 'llama70', nodes: 8, tp: 8, pp: 1, shard: 'z1', batchM: 4, ep: 1 }],
       ['Same job, 128 servers', { model: 'llama70', nodes: 128, tp: 8, pp: 1, shard: 'z1', batchM: 4, ep: 1 }],
-      ['TP across servers (don\'t)', { model: 'llama70', nodes: 8, tp: 16, pp: 1, shard: 'z1', batchM: 4, ep: 1 }],
+      ['TP across two servers', { model: 'llama70', nodes: 8, tp: 16, pp: 1, shard: 'z1', batchM: 4, ep: 1 }],
       ['405B: TP 8 + PP 8 on 64 servers', { model: 'llama405', nodes: 64, tp: 8, pp: 8, shard: 'z1', batchM: 16, ep: 1 }],
-      ['DeepSeek-V3: PP 16 + experts over 64 GPUs', { model: 'dsv3', gpu: 'h200', nodes: 128, tp: 1, pp: 16, ep: 64, shard: 'z1', batchM: 16, seq: 4096 }],
+      ['DeepSeek-V3 layout: PP 16, EP 64, FP8', { model: 'dsv3', gpu: 'h100', nodes: 128, tp: 1, pp: 16, ep: 64, shard: 'z1', batchM: 16, seq: 4096, prec: 'fp8', ov: 90 }],
       ['Small model, FSDP, 16 servers', { model: 'llama8', nodes: 16, tp: 1, pp: 1, shard: 'z3', batchM: 2, ep: 1 }],
     ];
     const tb = $('tTry'); tb.innerHTML = '';
-    tries.forEach(([label, cfg]) => { const b = el('button', { type: 'button', text: label }); b.onclick = () => { Object.assign(S.t, { gpu: 'h100', seq: 8192 }, cfg); refresh(); }; tb.append(b); });
+    tries.forEach(([label, cfg]) => { const b = el('button', { type: 'button', text: label }); b.onclick = () => { Object.assign(S.t, { gpu: 'h100', seq: 8192, prec: 'bf16', ov: 60 }, cfg); refresh(); }; tb.append(b); });
   }
   function renderTrain() {
     const o = S.t;
@@ -861,7 +878,7 @@
     $('tDP').textContent = `Data parallel copies: ${r.DP} (= ${r.G} GPUs ÷ TP ${r.TP} ÷ PP ${r.PP})${r.EP > 1 ? `, experts spread across ${r.EP} GPUs` : ''}. Each copy runs ${fmt(r.mb, r.mb % 1 ? 1 : 0)} sequence(s) per step.`;
     $('tBusy').textContent = Math.round(r.busy * 100);
     barSet($('tBar'), $('tLegend'), [
-      { k: 'Math (useful work)', v: r.tMath, c: 'var(--c-math)', always: true },
+      { k: 'Compute (useful work)', v: r.tMath, c: 'var(--c-math)', always: true },
       { k: 'Pipeline bubble (idle)', v: r.tBubble, c: 'var(--c-pipe)' },
       { k: 'Waiting on tensor-parallel all-reduce', v: r.exTP, c: 'var(--c-tp)' },
       { k: 'Waiting on gradient sync (data parallel)', v: r.exDP, c: 'var(--c-dp)' },
@@ -873,16 +890,20 @@
       [fmtT(r.step), 'per training step'],
       [fmt(r.tps / 1000, 0) + 'K', 'tokens per second'],
       [fmt(r.tps / r.G, 0), 'tokens/s per GPU'],
-      [Math.round(r.mfuReal * 100) + '%', 'real MFU after waiting'],
+      [Math.round(r.mfuReal * 100) + '%', 'MFU after waiting'],
       [fmt(days, 1) + ' days', 'to train on 1 trillion tokens'],
       [fmt(r.memTot / 1e9, 0) + ' GB', `memory per GPU (of ${r.gpu.mem})`],
     ]);
     const tips = $('tTips'); tips.innerHTML = '';
     if (!r.fits) msg(tips, 'bad', `Doesn't fit: about ${fmt(r.memTot / 1e9, 0)} GB per GPU (${fmt(r.memStates / 1e9, 0)} GB weights, gradients and optimizer + ${fmt(r.memAct / 1e9, 0)} GB activations) on a ${r.gpu.mem} GB GPU. Try FSDP/ZeRO-3, more TP or PP, or more servers.`);
-    if (r.tpCross) msg(tips, 'bad', `Tensor parallel 16 spans two servers, so every layer's all-reduces go over the network instead of NVLink: ${fmt(r.tpCount, 0)} of them per step at ${fmtT(r.tpOne.t)} each. This is why TP stays inside one server.`);
-    if (r.PP > 1 && r.mb < 4 * r.PP) msg(tips, 'warn', `Only ${fmt(r.mb, 0)} micro-batches for ${r.PP} pipeline stages, so the bubble is ${Math.round(100 * r.tBubble / r.step)}% of the step. More micro-batches per step (bigger batch or fewer data-parallel copies) shrink it.`);
+    if (r.tpCross) {
+      const inside = coll('ar', GPN, GPN, o.seq * r.m.h * 2, r.gpu);
+      msg(tips, 'warn', `Tensor parallel 16 spans two servers: ${fmt(r.tpCount, 0)} all-reduces per step at ${fmtT(r.tpOne.t)} each, against ${fmtT(inside.t)} for TP 8 inside one server. With 8 cards per server the raw bandwidth is close to NVLink on H100, so the cost here is mostly latency. In a real job it is worse than shown: the same cards also carry gradient, pipeline and expert traffic (this page gives each kind the full cards), and on B200 NVLink doubles while a 400G card stays at 50 GB/s. That's why TP normally stays inside a server.`);
+    }
+    if (r.PP > 1 && r.mb < 4 * r.PP) msg(tips, 'warn', `Only ${fmt(r.mb, 0)} micro-batches for ${r.PP} pipeline stages, so the bubble is ${Math.round(100 * r.tBubble / r.step)}% of the step (plain 1F1B schedule). More micro-batches per step shrink it, and interleaved or zero-bubble schedules cut it further.`);
+    if (o.model === 'dsv3') msg(tips, 'callout', `The PP 16 / EP 64 layout and FP8 training come from the DeepSeek-V3 technical report, which reports about 180K H800 GPU-hours per trillion tokens (about 1,540 tokens/s per GPU). This page gives ${fmt(r.tps / r.G, 0)}. The report's DualPipe schedule hides nearly all of the expert all-to-all, and its routing sends each token to at most 4 servers, which this simple model doesn't capture.`);
     const commShare = (r.exTP + r.exDP + r.exEP + r.exPP) / r.step;
-    if (r.busy > 0.85 && !r.tpCross) msg(tips, 'good', `The network keeps up: only ${Math.round(commShare * 100)}% of the step is spent waiting on communication.`);
+    if (r.busy > 0.85 && !r.tpCross) msg(tips, 'good', `Only ${Math.round(commShare * 100)}% of the step is spent waiting on communication.`);
     else if (commShare > 0.25) msg(tips, 'warn', `${Math.round(commShare * 100)}% of the step is waiting on communication. A faster fabric, more network cards, better overlap or a different split would pay off here.`);
 
     const f = fabric();
@@ -890,18 +911,19 @@
       `GPUs G = ${r.G}, TP ${r.TP} × PP ${r.PP} × DP ${r.DP}${r.EP > 1 ? `, EP ${r.EP}` : ''}`,
       `Tokens per step T = ${fmt(r.T, 0)}; micro-batches per copy m = ${fmt(r.mb, 1)}`,
       ``,
-      `Math      = 6 × ${fmt((r.m.act || r.m.P), 1)}e9 × T ÷ (G × ${r.gpu.bf16} TFLOPS × ${o.mfu}%) = ${fmtT(r.tMath)}`,
-      `Bubble    = math × (PP−1) ÷ m = ${fmtT(r.tBubble)}`,
+      `Compute   = 6 × ${fmt((r.m.act || r.m.P), 1)}e9 × T ÷ (G × ${o.prec === 'fp8' ? r.gpu.fp8 : r.gpu.bf16} TFLOPS ${o.prec.toUpperCase()} × ${o.mfu}%) = ${fmtT(r.tMath)}`,
+      `Bubble    = compute × (PP−1) ÷ m (plain 1F1B) = ${fmtT(r.tBubble)}`,
       `TP        = m × layers/PP × 4 all-reduces × ${fmtT(r.tpOne.t)} (${r.tpOne.alg}, ${fmtB(o.seq * r.m.h * 2)}) = ${fmtT(r.tTP)}, hidden ${o.ov}% (max half the math) → ${fmtT(r.exTP)}`,
       `DP        = ${r.dpDesc || 'none'}: grads ${fmtB(r.gradBytes)} per GPU → ${fmtT(r.tDP)}, hidden behind backward → ${fmtT(r.exDP)}`,
       r.EP > 1 ? `EP        = m × ${r.m.moe.layers}/PP layers × 4 all-to-alls × ${fmtT(r.epOne.t)} = ${fmtT(r.tEP)} → ${fmtT(r.exEP)}` : `EP        = none`,
       r.PP > 1 ? `PP        = 2 × m × ${fmtT(r.ppOne)} per hand-off = ${fmtT(r.tPP)} → ${fmtT(r.exPP)}` : `PP        = none`,
-      `Step      = ${fmtT(r.step)}; math share = ${Math.round(r.busy * 100)}%`,
+      `Step      = ${fmtT(r.step)}; compute share = ${Math.round(r.busy * 100)}%`,
+      `Gradients are assumed BF16 (2 bytes, as in Megatron). PyTorch AMP keeps FP32 gradients: twice the traffic.`,
       ``,
-      `Collective time = start-up ${f.sw} µs + steps × latency + bytes × factor ÷ bandwidth`,
+      `Collective time = NCCL start-up ${f.sw} µs + steps × latency + bytes × factor ÷ bandwidth`,
       `  all-reduce factor 2(n−1)/n, ring steps 2(n−1), tree steps 2⌈log2 n⌉; the faster one is used.`,
       `  Inside a server: NVLink ${r.gpu.nvl} GB/s bus bandwidth, ${NV_LAT} µs per step.`,
-      f.measured ? `  Between servers (My lab): ${fmt(f.busbw, 0)} GB/s measured, ${fmt(f.stepLat, 1)} µs per step.`
+      f.measured ? `  Between servers (${fabLabel(f)}): ${fmt(f.busbw, 0)} GB/s bus bandwidth, ${fmt(f.stepLat, 1)} µs per step incl. NCCL overhead.`
                  : `  Between servers: ${S.nics} × ${S.speed} Gb/s × ${f.eff} ÷ (1 + ${f.cong} × log2 servers) = ${fmt(nodeBW(f, o.nodes), 0)} GB/s per server at ${o.nodes} servers,`,
       f.measured ? '' : `  shared by the ${GPN} GPUs; ${f.lat} µs + 0.5 µs software per step.`,
       `Memory    = ${fmt(r.memStates / 1e9, 1)} GB states (${o.shard === 'z3' ? '16÷DP' : o.shard === 'z2' ? '2 + 14÷DP' : '4 + 12÷DP'} bytes/param) + ${fmt(r.memAct / 1e9, 1)} GB activations (checkpointed)`,
@@ -912,13 +934,11 @@
     const host = $('tChart');
     const fabs = allFabrics();
     const series = fabs.map(f => ({
-      name: f.measured ? 'My lab (measured)' : `${f.name} ${f.sub.replace(/ \(.*\)/, '')}`, color: FAB_COLORS[f.id], bold: f.id === S.fab, dash: f.id === 'roceu', dots: true,
+      name: fabLabel(f), color: FAB_COLORS[f.id], bold: f.id === S.fab, dash: f.id === 'roceu', dots: true,
       pts: NODES.map(n => { const r = trainCalc(Object.assign({}, S.t, { nodes: n }), f); return [n, r.step ? r.busy * 100 : NaN]; }),
     }));
     const mark = cur && cur.step ? [{ x: S.t.nodes, y: cur.busy * 100 }] : [];
-    const lo = Math.min(...series.flatMap(s => s.pts.map(p => p[1])).filter(isFinite));
-    const yMin = isFinite(lo) ? Math.max(0, Math.floor((lo - 5) / 10) * 10) : 0;
-    lineChart(host, { series, xTicks: NODES, xFmt: v => String(v), yMax: 100, yMin, yFmt: v => Math.round(v) + '%', mark, xLabel: 'servers (8 GPUs each)', yLabel: 'math share of each step by number of servers' });
+    lineChart(host, { series, xTicks: NODES, xFmt: v => String(v), yMax: 100, yMin: 0, yFmt: v => Math.round(v) + '%', mark, xLabel: 'servers (8 GPUs each)', yLabel: 'compute share of each step by number of servers' });
     legendRow(host, series);
   }
 
@@ -944,7 +964,7 @@
       ['405B in FP8 fits in one server', { model: 'llama405', gpu: 'h100', prec: 'fp8', nodes: 1, lay: 'tp8', batch: 32, ctx: 8192 }],
       ['70B, one user: latency matters', { model: 'llama70', gpu: 'h100', prec: 'bf16', nodes: 2, lay: 'tpx', batch: 1, ctx: 4096 }],
       ['DeepSeek-V3: experts on 4 servers', { model: 'dsv3', gpu: 'h200', prec: 'fp8', nodes: 4, lay: 'ep', batch: 256, ctx: 8192 }],
-      ['Long chats: the KV cache wins', { model: 'llama70', gpu: 'h100', prec: 'bf16', nodes: 1, lay: 'tp8', batch: 64, ctx: 131072 }],
+      ['Long chats: KV cache limits users', { model: 'llama70', gpu: 'h100', prec: 'bf16', nodes: 1, lay: 'tp8', batch: 64, ctx: 131072 }],
     ];
     const tb = $('iTry'); tb.innerHTML = '';
     tries.forEach(([label, cfg]) => { const b = el('button', { type: 'button', text: label }); b.onclick = () => { Object.assign(S.i, { hit: 0, off: 'none' }, cfg); refresh(); }; tb.append(b); });
@@ -967,7 +987,7 @@
     }
     $('iSpeed').textContent = r.wFits && (r.over === 0 || o.off === 'cpu') ? fmt(r.perUser, r.perUser < 10 ? 1 : 0) : '–';
     barSet($('iBar'), $('iLegend'), [
-      { k: r.computeBound ? 'Math (batch is big enough to be math-bound)' : 'Reading weights from GPU memory', v: r.computeBound ? r.tCmp : r.tW, c: 'var(--c-w)', always: true },
+      { k: r.computeBound ? 'Compute (batch is big enough to be compute-bound)' : 'Reading weights from GPU memory', v: r.computeBound ? r.tCmp : r.tW, c: 'var(--c-w)', always: true },
       { k: 'Reading the KV cache', v: r.computeBound ? 0 : r.tKV, c: 'var(--c-kv)' },
       { k: 'Reading KV spilled to CPU memory', v: r.computeBound ? 0 : r.tOff, c: '#8C9BAD' },
       { k: 'Network and GPU-to-GPU messages', v: r.tNet, c: 'var(--c-net)' },
@@ -976,7 +996,7 @@
     kpi($('iKpis'), [
       [fmtT(r.tToken), 'per token, every user'],
       [fmt(r.total * copies, 0), `tokens/s total (${copies > 1 ? copies + ' copies' : 'one copy'})`],
-      [fmtT(r.ttft), 'first token, 2,000-word prompt'],
+      [fmtT(r.ttft), 'first token, 2,000-token prompt'],
       [Math.round(100 * r.tNet / r.tToken) + '%', 'of each token spent on messages'],
     ]);
     // memory bar
@@ -990,17 +1010,18 @@
     else if (r.over > 0 && o.off === 'none') msg(tips, 'bad', `The KV cache needs ${fmt(r.kvGB, 1)} GB per GPU but only ${fmt(r.free, 1)} GB is left. Fewer users, shorter context, FP8 KV cache, more servers, or spill to CPU memory.`);
     else if (r.over > 0) msg(tips, 'warn', `${fmt(r.over, 1)} GB of KV cache per GPU lives in CPU memory and is read over PCIe every token. That's ${Math.round(100 * r.tOff / r.tToken)}% of each token.`);
     if (o.lay === 'tpx' && !m.mla && r.R > m.KV) msg(tips, 'warn', `${m.name} has ${m.KV} KV heads, so the KV cache can only be split ${m.KV} ways. Across ${r.R} GPUs, copies of it are repeated: more GPUs don't make room for more users.`);
-    if (o.lay === 'pp' && r.wFits) msg(tips, 'callout', `With a pipeline, each user's token still passes through every stage one after another, so per-user speed is about the same as one big server. What the pipeline buys is room: the model fits, and different users' tokens fill the stages at once.`);
+    if (o.lay === 'pp' && r.wFits) msg(tips, 'callout', `The ${o.batch} users are split into ${r.passes} micro-batch(es) so all ${r.n} stages work at once. In decode each stage still rereads its weights for every micro-batch, so while memory bandwidth is the limit a pipeline mostly buys room (the model fits) rather than speed. Once batches are big enough to be compute-bound, the stages working in parallel do add throughput. Tensor parallel across servers reads each weight once per token on every GPU at the same time, which is why it wins on speed here when the network keeps up.`);
     if (o.lay === 'tpx' && o.batch <= 4) msg(tips, 'callout', `Small batch, tiny messages (${fmtB(o.batch * m.h * 2)}): each all-reduce is mostly start-up and latency, not bandwidth. This is where a low-latency fabric pays off for inference.`);
     if (o.hit > 0) msg(tips, 'good', `Prefix caching: ${o.hit}% of each prompt is already in the KV cache, so the first token arrives sooner.`);
     $('iMath').textContent = [
       `GPUs working on one batch: ${r.R} (${r.n} server${r.n > 1 ? 's' : ''})`,
       `Weights per GPU    ${fmt(r.wGPU / 1e9, 1)} GB → read at ${r.gpu.hbm} TB/s × 80% = ${fmtT(r.tW)}${m.moe ? ' (only experts some token picked)' : ''}`,
       `KV per GPU         ${o.batch} users × ${fmtTok(o.ctx)} tokens × ${fmt(kvPerToken(m, bpp) / 1024, 0)} KB ÷ ${r.kvSplit} = ${fmt(r.kvGB, 2)} GB → ${fmtT(r.tKV)}`,
-      `Math               2 × ${fmt(m.act || m.P, 1)}e9 × ${o.batch} ÷ (${r.R} × ${o.prec === 'fp8' ? r.gpu.fp8 : r.gpu.bf16} TFLOPS × 50%) = ${fmtT(r.tCmp)}`,
+      `Compute            2 × ${fmt(m.act || m.P, 1)}e9 × ${o.batch} ÷ (${r.R} × ${o.prec === 'fp8' ? r.gpu.fp8 : r.gpu.bf16} TFLOPS × 50%) = ${fmtT(r.tCmp)}`,
       `Messages           ${r.netDesc} = ${fmtT(r.tNet)}`,
-      `Per token          max(memory, math) + messages = ${fmtT(r.tToken)} → ${fmt(r.perUser, 1)} tokens/s per user`,
-      `First token        prompt math + prompt-size all-reduces + one weight read = ${fmtT(r.ttft)}`,
+      r.stages > 1 ? `Pipeline           ${r.stages} stages × (max(memory, compute) + messages) per pass, ${r.passes} pass(es) of ${fmt(r.Bm, 1)} users` : '',
+      `Per token          max(memory, compute) + messages = ${fmtT(r.tToken)} → ${fmt(r.perUser, 1)} tokens/s per user (upper bound)`,
+      `First token        prompt compute + prompt-size all-reduces + one weight read = ${fmtT(r.ttft)}`,
     ].join('\n');
     renderInferCmp();
   }
@@ -1051,7 +1072,7 @@
     const n = S.r.n, step = S.r.step, total = 2 * (n - 1);
     const { val, sends } = ringState(n, step);
     const svg = $('ringSvg');
-    const W = 640, colW = (W - 40) / n, cellH = n <= 4 ? 40 : 28, top = 64;
+    const W = Math.max(330, Math.min(640, svg.parentElement.clientWidth || 640)), colW = (W - 40) / n, cellH = n <= 4 ? 40 : 28, top = 64;
     const servers = n > 4 ? 2 : 1, perS = n / servers;
     let s = '';
     for (let sv = 0; sv < servers; sv++) {
@@ -1068,7 +1089,7 @@
         const fill = full ? '#34D58A' : `hsl(210, 70%, ${light}%)`;
         const sent = sends.find(m => m.to === g && m.c === c);
         s += `<rect x="${x}" y="${top + c * cellH}" width="${w}" height="${cellH - 3}" rx="4" fill="${fill}" ${sent ? 'stroke="#FFD36E" stroke-width="3"' : ''}/>`;
-        if (n <= 4 || full) s += `<text x="${x + w / 2}" y="${top + c * cellH + cellH / 2 + 5}" text-anchor="middle" style="font-size:${n <= 4 ? 17 : 15}px;fill:${full ? '#062414' : '#E8EEF5'}">${full ? 'Σ' : k + '/' + n}</text>`;
+        if (n <= 4 || (full && w >= 22)) s += `<text x="${x + w / 2}" y="${top + c * cellH + cellH / 2 + 5}" text-anchor="middle" style="font-size:${n <= 4 ? 17 : 15}px;fill:${full ? '#062414' : '#E8EEF5'}">${full ? 'Σ' : k + '/' + n}</text>`;
       }
     }
     // arrows for this step
@@ -1115,11 +1136,11 @@
   function renderAB() {
     const g = GROUPS[S.cg], gpu = GPUS[0];
     const fabs = allFabrics();
-    const series = fabs.map(f => ({ name: f.measured ? 'My lab' : `${f.name} ${f.sub.replace(/ \(.*\)/, '')}`, color: FAB_COLORS[f.id], bold: f.id === S.fab, dash: f.id === 'roceu',
+    const series = fabs.map(f => ({ name: fabLabel(f), color: FAB_COLORS[f.id], bold: f.id === S.fab, dash: f.id === 'roceu',
       pts: SIZES.map(b => [b, coll('ar', g.n, g.gpn, b, gpu, f).t * 1e6]) }));
     const sizeFmt = b => b >= 1 << 30 ? (b / (1 << 30)) + 'G' : b >= 1 << 20 ? (b / (1 << 20)) + 'M' : (b / 1024) + 'K';
     const host = $('abChart');
-    const mark = [{ vline: true, x: 16384, label: 'decode, 1 user', color: '#FFD36E' }, { vline: true, x: 25 * 1048576, label: 'training bucket', color: '#FFD36E', left: true }];
+    const mark = [{ vline: true, x: 16384, label: 'decode, 1 user', color: '#FFD36E' }, { vline: true, x: 25 * 1048576, label: 'training bucket', color: '#FFD36E', left: true, dy: 22 }];
     lineChart(host, { series, xTicks: [1024, 32768, 1048576, 33554432, 1073741824], xFmt: sizeFmt, logY: true, yMin: 1, yMax: Math.max(...series.flatMap(s => s.pts.map(p => p[1]))) * 1.5, yFmt: v => v >= 1000 ? (v / 1000) + ' ms' : v + ' µs', mark, xLabel: 'all-reduce size per GPU (bytes)', yLabel: 'all-reduce time by message size' });
     legendRow(host, series);
     const f = fabric(), small = coll('ar', g.n, g.gpn, 16384, gpu, f), big = coll('ar', g.n, g.gpn, 25 * 1048576, gpu, f);
@@ -1127,9 +1148,9 @@
     $('abCall').append(el('p', { html: `<b>Small messages are latency-bound.</b> A 16 KB all-reduce on ${g.label} takes ${fmtT(small.t)}; ${Math.round(100 * small.lat / small.t)}% of that is start-up and per-step latency (${small.alg}). Inference decode lives here.` }),
       el('p', { html: `<b>Big messages are bandwidth-bound.</b> A 25 MB gradient bucket takes ${fmtT(big.t)}; ${Math.round(100 * (big.t - big.lat) / big.t)}% of that is moving bytes. Training gradient sync lives here.` }));
     // bus bandwidth chart
-    const bus = fabs.map(fb => ({ name: fb.measured ? 'My lab' : `${fb.name} ${fb.sub.replace(/ \(.*\)/, '')}`, color: FAB_COLORS[fb.id], bold: fb.id === S.fab, dash: fb.id === 'roceu',
+    const bus = fabs.map(fb => ({ name: fabLabel(fb), color: FAB_COLORS[fb.id], bold: fb.id === S.fab, dash: fb.id === 'roceu',
       pts: SIZES.map(b => { const r = coll('ar', g.n, g.gpn, b, gpu, fb); return [b, (b / r.t) * 2 * (g.n - 1) / g.n / 1e9]; }) }));
-    if (S.custom && S.custom.points && S.cg === S.custom.groupKey) bus.push({ name: 'My lab, measured points', color: '#FFFFFF', dots: true, pts: S.custom.points.filter(p => p[0] >= 1024) });
+    if (S.custom && S.custom.points && S.cg === S.custom.groupKey) bus.push({ name: S.custom.example ? 'Example points (made up)' : 'My lab, measured points', color: '#FFFFFF', dots: true, pts: S.custom.points.filter(p => p[0] >= 1024) });
     const bh = $('busChart');
     lineChart(bh, { series: bus, xTicks: [1024, 32768, 1048576, 33554432, 1073741824], xFmt: sizeFmt, yFmt: v => Math.round(v) + ' GB/s', xLabel: 'message size', yLabel: 'bus bandwidth by message size' });
     legendRow(bh, bus);
@@ -1140,50 +1161,67 @@
   // =====================================================================
   function parseNccl(text) {
     const rows = [], ranks = new Set(), hosts = new Set();
-    let gpuName = '';
-    text.split(/\r?\n/).forEach(line => {
+    let gpuName = '', test = '', cols = null, redops = new Set();
+    text.split(/\r?\n/).forEach(raw => {
+      // strip launcher prefixes: srun --label ("12: ") and mpirun --tag-output ("[1,12]<stdout>:")
+      const line = raw.replace(/^\s*\[\d+,\d+\]<std(out|err)>:\s?/, '').replace(/^\s*\d+:\s/, '');
+      const t = line.match(/Collective test starting:\s*(\S+)/) || line.match(/^\s*#?\s*(\w+_perf)\b/);
+      if (t) test = test || t[1];
       const rk = line.match(/#\s*Rank\s+(\d+).*?on\s+(\S+)\s+device\s+\d+\s+\[[^\]]*\]\s+(.*)$/);
       if (rk) { ranks.add(+rk[1]); hosts.add(rk[2]); gpuName = rk[3].trim(); return; }
+      if (/^\s*#\s+size\s+count\s+type/.test(line)) { cols = line.replace(/^\s*#/, '').trim().split(/\s+/); return; }
       if (/^\s*#/.test(line)) return;
       const p = line.trim().split(/\s+/);
-      if (p.length >= 8 && /^\d+$/.test(p[0]) && /^\d+$/.test(p[1])) {
-        const size = +p[0], time = parseFloat(p[5]), algbw = parseFloat(p[6]), busbw = parseFloat(p[7]);
+      if (p.length >= 7 && /^\d+$/.test(p[0]) && /^\d+$/.test(p[1])) {
+        const c = cols || ['size', 'count', 'type', 'redop', 'root', 'time', 'algbw', 'busbw'];
+        const ti = c.indexOf('time'), ai = c.indexOf('algbw'), bi = c.indexOf('busbw'), ri = c.indexOf('redop');
+        if (ri >= 0) redops.add(p[ri]);
+        const size = +p[0], time = parseFloat(p[ti]), algbw = parseFloat(p[ai]), busbw = parseFloat(p[bi]);
         if (isFinite(size) && isFinite(time) && isFinite(busbw) && size > 0 && time > 0) rows.push({ size, time, algbw, busbw });
       }
     });
-    return { rows, ranks: ranks.size, hosts: hosts.size, gpuName };
+    const isAllReduce = test ? /all_?reduce/i.test(test) : (cols ? cols.includes('redop') : true) && ![...redops].some(r => r === 'none');
+    return { rows, ranks: ranks.size, hosts: hosts.size, gpuName, test, isAllReduce, hadCols: !!cols };
   }
   function fitNccl(p) {
-    const n = p.ranks || 16, servers = p.hosts || Math.max(1, Math.round(n / GPN));
-    const big = p.rows.filter(r => r.size >= 256 * 1048576);
-    const busbw = (big.length ? big : p.rows).reduce((a, r) => Math.max(a, r.busbw), 0);
+    const guessed = !p.ranks;
+    const n = p.ranks || 16, servers = p.hosts || (guessed ? 2 : Math.max(1, Math.round(n / GPN)));
+    const gpnMeas = Math.max(1, Math.round(n / servers));
+    const big = p.rows.filter(r => r.size >= 256 * 1048576).map(r => r.busbw).sort((a, b) => a - b);
+    const pool = big.length ? big : p.rows.map(r => r.busbw).sort((a, b) => a - b).slice(-3);
+    const busbw = pool[Math.floor((pool.length - 1) / 2)];              // median of the large sizes
     const smallest = p.rows.reduce((a, r) => r.size < a.size ? r : a, p.rows[0]);
     const steps = Math.min(2 * (n - 1), 2 * Math.ceil(Math.log2(n)));
-    const sw = 5, stepLat = Math.max(0.2, (smallest.time - sw) / steps);
-    return { busbw, stepLat, sw, n, servers, small: smallest };
+    const stepLat = Math.max(0.2, smallest.time / steps);              // per-step time including NCCL overhead
+    return { busbw, stepLat, sw: 0, n, servers, gpnMeas, guessed, small: smallest };
   }
-  let lastFit = null;
+  let lastFit = null, exampleLoaded = false;
+  $('ncclIn').addEventListener('input', () => { exampleLoaded = false; });
   $('ncclGo').onclick = () => {
     const out = $('ncclOut'); out.innerHTML = ''; $('ncclUse').disabled = true; lastFit = null;
     const p = parseNccl($('ncclIn').value);
+    if (!p.isAllReduce) { msg(out, 'bad', `This looks like ${p.test || 'a different test'}. The reader only understands all_reduce_perf output for now.`); return; }
     if (p.rows.length < 3) { msg(out, 'bad', 'No result rows found. Paste the full output of all_reduce_perf, including the size/time/algbw/busbw table.'); return; }
     track('nccl');
     const fit = fitNccl(p);
-    lastFit = { p, fit };
-    const ceilingNote = fit.servers > 1 ? ` For ${fit.servers} servers with ${S.nics} × ${S.speed} Gb/s cards, the line-rate ceiling is about ${fmt(S.nics * S.speed / 8, 0)} GB/s bus bandwidth, so this run reached ${Math.round(100 * fit.busbw / (S.nics * S.speed / 8))}% of it.` : ' One server: this is NVLink, not the network.';
-    msg(out, 'good', `Read ${p.rows.length} sizes from ${p.ranks || '?'} GPUs on ${p.hosts || '?'} server(s)${p.gpuName ? ' (' + p.gpuName + ')' : ''}. Peak bus bandwidth ${fmt(fit.busbw, 1)} GB/s; smallest message (${fmtB(fit.small.size)}) took ${fmt(fit.small.time, 1)} µs, which fits about ${fmt(fit.stepLat, 1)} µs per algorithm step.` + ceilingNote);
+    lastFit = { p, fit, example: exampleLoaded };
+    const line = S.nics * S.speed / 8;
+    const ceilingNote = fit.servers > 1 ? ` For servers with ${S.nics} × ${S.speed} Gb/s cards, the line-rate ceiling is about ${fmt(line * fit.gpnMeas / GPN, 0)} GB/s bus bandwidth for ${fit.gpnMeas} GPUs per server, so this run reached ${Math.round(100 * fit.busbw / (line * fit.gpnMeas / GPN))}% of it (check the card count and speed above match your servers).` : ' One server: this is NVLink, not the network.';
+    msg(out, exampleLoaded ? 'warn' : 'good', `${exampleLoaded ? 'Example output (made-up numbers). ' : ''}Read ${p.rows.length} sizes from ${fit.n} GPUs on ${fit.servers} server(s)${p.gpuName ? ' (' + p.gpuName + ')' : ''}. Bus bandwidth at large sizes (median from 256 MB up): ${fmt(fit.busbw, 1)} GB/s. The smallest message (${fmtB(fit.small.size)}) took ${fmt(fit.small.time, 1)} µs: about ${fmt(fit.stepLat, 1)} µs per algorithm step, including NCCL's own overhead.` + ceilingNote);
+    if (fit.guessed) msg(out, 'warn', 'No "Rank … on host" lines were found, so the page assumed 16 GPUs on 2 servers. Paste the whole output, including the device list, for a correct reading.');
     $('ncclUse').disabled = !(fit.servers > 1);
+    $('ncclUse').textContent = exampleLoaded ? 'Use the example as a fabric' : 'Use as "My lab" fabric';
     if (fit.servers <= 1) msg(out, 'warn', 'This run used one server, so it measured NVLink. Run across 2 or more servers to measure the network fabric.');
   };
   $('ncclUse').onclick = () => {
     if (!lastFit) return;
-    const { p, fit } = lastFit;
+    const { p, fit, example } = lastFit;
     const gk = fit.servers >= 64 ? 'x512' : fit.servers >= 8 ? 'x64' : fit.servers >= 2 ? 'x16' : 'x8';
-    S.custom = { id: 'mine', name: 'My lab', sub: 'measured', measured: true, busbw: fit.busbw, stepLat: fit.stepLat, sw: fit.sw, servers: fit.servers, eff: null, lat: null, cong: null,
-      note: '', points: p.rows.map(r => [r.size, r.busbw]), groupKey: gk };
+    S.custom = { id: 'mine', name: example ? 'Example' : 'My lab', sub: example ? 'made up' : 'measured', measured: true, example, busbw: fit.busbw, stepLat: fit.stepLat, sw: 0,
+      servers: fit.servers, gpnMeas: fit.gpnMeas, eff: null, lat: null, cong: null, note: '', points: p.rows.map(r => [r.size, r.busbw]), groupKey: gk };
     S.fab = 'mine'; S.cg = gk; track('nccluse');
     buildFab(); buildAll(); refresh();
-    msg($('ncclOut'), 'good', '"My lab" is now the fabric for the Training and Inference tabs too.');
+    msg($('ncclOut'), 'good', example ? 'The example (made-up numbers) is now the fabric for the Training and Inference tabs. Paste a real run to replace it.' : '"My lab" is now the fabric for the Training and Inference tabs too.');
   };
   $('ncclEx').onclick = () => {
     // An EXAMPLE in nccl-tests format with made-up numbers (2 servers × 8 GPUs), so the reader can be tried.
@@ -1193,7 +1231,7 @@
     lines.push('#', '#                                                              out-of-place                       in-place          ',
       '#       size         count      type   redop    root     time   algbw   busbw #wrong     time   algbw   busbw #wrong',
       '#        (B)    (elements)                               (us)  (GB/s)  (GB/s)            (us)  (GB/s)  (GB/s)       ');
-    const ex = { id: 'ex', eff: 0.9, lat: 1.2, cong: 0.02, sw: 5 };
+    const ex = { id: 'ex', eff: 0.9, lat: 1.2, cong: 0.02, sw: 15 };
     let sum = 0, cnt = 0;
     for (let e = 3; e <= 33; e++) {
       const b = 2 ** e, r = coll('ar', 16, 8, b, GPUS[0], ex);
@@ -1205,6 +1243,7 @@
     }
     lines.push('# Out of bounds values : 0 OK', `# Avg bus bandwidth    : ${(sum / cnt).toFixed(2)} `, '#');
     $('ncclIn').value = lines.join('\n');
+    exampleLoaded = true;
     $('ncclGo').click();
   };
 
@@ -1212,9 +1251,10 @@
   //  Quiz
   // =====================================================================
   const QUIZ = [
-    ['What is multi-node training, in one breath?', 'One model trained on many servers at once. Each step every GPU does its share of the math, then they exchange results over the network (gradients with an all-reduce, plus tensor-parallel and pipeline traffic) before the next step. The goal is to keep the GPUs doing math instead of waiting on the network.'],
+    ['What is multi-node training?', 'One model trained on many servers at once. Each step every GPU does its share of the math, then they exchange results over the network (gradients with an all-reduce, plus tensor-parallel and pipeline traffic) before the next step. The goal is to keep the GPUs doing math instead of waiting on the network.'],
     ['What is multi-node inference, and when do you need it?', 'Serving one copy of a model across several servers. You need it when the model plus its KV cache doesn\'t fit in one server (Llama 405B in BF16 needs about 810 GB of weights; 8 × H100 have 640 GB), or to spread mixture-of-experts experts out. Each generated token then needs messages between servers, so latency matters.'],
-    ['Why keep tensor parallel inside one server?', 'TP needs two all-reduces in every layer for every micro-batch, thousands per step. NVLink inside a server gives several hundred GB/s per GPU with very low latency; one network card gives about 50 GB/s at 400 Gb/s. Across servers TP spends most of its time waiting.'],
+    ['Why keep tensor parallel inside one server?', 'TP needs all-reduces in every layer for every micro-batch, thousands per step, so latency per hop adds up. Each GPU\'s own network card gives about 50 GB/s at 400 Gb/s against several hundred GB/s of NVLink, and those cards are already carrying gradient, pipeline and expert traffic. On newer GPUs NVLink keeps growing faster than network cards.'],
+    ['When do you use a collective, and when point-to-point?', 'Collectives (all-reduce, all-gather, reduce-scatter, all-to-all) when every rank in a group needs to combine or share data: gradient sync, tensor parallel, expert routing. Point-to-point when one rank hands data to one other: pipeline stages, or moving a KV cache from a prefill server to a decode server. Point-to-point has no group-wide wait, but a pipeline adds bubbles instead.'],
     ['Data parallel, tensor parallel, pipeline parallel: what crosses the network for each?', 'DP: the gradient all-reduce, big transfers once per step (bandwidth-bound, can overlap with the backward pass). TP: small-to-medium all-reduces inside every layer (keep it in the server). PP: point-to-point hand-offs between stages (small, but adds a pipeline bubble). EP: all-to-all token routing for MoE layers.'],
     ['What do algbw and busbw mean in nccl-tests?', 'algbw is the message size divided by the time. busbw scales it by the algorithm\'s traffic factor, 2(n−1)/n for all-reduce, so it can be compared to the link speed regardless of GPU count. Across servers, compare busbw to the server\'s total network-card speed.'],
     ['Why does the gradient sync get relatively worse as you add servers with the same global batch?', 'The math per GPU shrinks as GPUs are added, but each GPU still has to sync its full share of gradients, so communication becomes a bigger share of each step. Latency terms also grow with the number of steps in the ring, and congestion grows with scale.'],
@@ -1260,18 +1300,21 @@
     if (tab === 'infer') renderInfer();
     if (tab === 'coll') renderAB();
   }
+  let rsT = null, lastW = innerWidth;
+  addEventListener('resize', () => { if (Math.abs(innerWidth - lastW) < 40) return; lastW = innerWidth; clearTimeout(rsT); rsT = setTimeout(() => { if (tab === 'coll') renderRing(); refresh(); }, 200); });
   let calcTimer = null;
   // count real use, not every slider tick
   document.addEventListener('input', () => { clearTimeout(calcTimer); calcTimer = setTimeout(() => track(tab === 'infer' ? 'infer' : 'calc'), 1500); });
   document.addEventListener('click', e => { if (e.target.closest('.seg, .try')) { clearTimeout(calcTimer); calcTimer = setTimeout(() => track(tab === 'infer' ? 'infer' : 'calc'), 1500); } });
 
+  if (matchMedia('(max-width: 720px)').matches) $('netcard').open = false;
   buildFab(); buildAll(); buildQuiz();
   const start = (location.hash || '').slice(1);
   showTab(TABS.includes(start) ? start : 'train');
   window.__scaleout = { trainCalc, inferCalc, coll, nodeBW, FABRICS, GPUS, MODELS, S, parseNccl, fitNccl };
 })();
 </script>
-<script src="/lab/explain.js" defer></script>
+<script src="/lab/explain.js?v=2" defer></script>
 <script src="/lab/track.js" defer></script>
 </body>
 </html>
