@@ -253,8 +253,8 @@
     for (const x of inst) {
       const up = Date.now() - x.first_seen, long = up > lim, bad = long || night;
       h += `<div class="lrow ${bad ? 'bad' : 'warn'}">${night ? '🌙 ' : long ? '⚠ ' : '● '}<b>${esc2(x.name)}</b> · ${esc2(x.type)} · ${esc2(x.region)}<br>`
-        + `${usd(x.rate)}/hour · running at least ${dur(up)} · about ${usd(x.cost)} so far`
-        + (night ? `<br><b>Still running tonight. Forgot it? Overnight that's about ${usd(x.rate * 10)}.</b>` : long ? `<br><b>Running over ${d.alert_hours ?? 4} hours. Terminate it in the Lambda console if you're done.</b>` : '') + '</div>';
+        + `${usd(x.rate)}/hour · running ${dur(up)} · about ${usd(x.cost)} ${x.first_seen < (d.balance_at || d.tracking_since || 0) ? (d.balance_at ? 'since the balance was set' : 'since tracking began') : 'so far'}`
+        + (night ? `<br><b>Still running tonight. Forgot it? ${d.remaining !== null && d.remaining <= 0 ? 'Credits are used up; this is billing the card on file.' : d.remaining !== null && d.remaining < x.rate * 10 ? `At this rate the credits run out in about ${dur(d.remaining / d.burn_per_hour * 3600e3)}.` : `Overnight that's about ${usd(x.rate * 10)}.`}</b>` : long ? `<br><b>Running over ${d.alert_hours ?? 4} hours. Terminate it in the Lambda console if you're done.</b>` : '') + '</div>';
     }
     for (const x of fs) h += `<div class="lrow warn">🗄 <b>Filesystem ${esc2(x.name)}</b> · ${esc2(x.region)} · ${x.info.gib} GiB used · about ${usd(x.rate * 24 * 30)}/month. It bills while it exists, even if no instance uses it.</div>`;
     if (d.fs_error) h += '<div class="lrow warn">Couldn’t list filesystems this time; check the Storage page in the Lambda console.</div>';

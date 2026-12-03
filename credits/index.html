@@ -106,7 +106,7 @@
       <div class="steplbl">Or do it yourself</div>
       <div class="btns">
         <button class="btn" type="button" data-launch="a100">Launch 1× A100</button>
-        <button class="btn" type="button" data-launch="h100">Launch 1× H100</button>
+        <button class="btn" type="button" data-launch="a100x8">Launch 8× A100</button>
         <button class="btn" type="button" data-launch="h100x8">Launch 8× H100</button>
         <button class="btn" type="button" id="mkfs">Create a 500 GiB filesystem</button>
       </div>
@@ -130,7 +130,7 @@
       <li>Each instance is charged its hourly price from when it became healthy (Lambda reports that time), then for the time between checks. The running total lives in a small database.</li>
       <li>You type in your real credit balance from the billing page (it's updated weekly, so best right after a billing cycle). The page subtracts what it has counted since then, and turns amber, then red, as the credits run low or an instance runs long.</li>
       <li><b>Phone alerts</b> when nobody's looking: the same checks run every 5 minutes on their own, and push a notification (free <a href="https://ntfy.sh">ntfy</a> app) once each: an instance running 4 hours, anything still running after 10 PM, and credits under $60 and $20.</li>
-      <li>It is <b>read only</b>: it only ever sends GET requests, so it can't launch or stop anything, even by mistake. The API key lives in a Cloudflare secret, never in the page.</li>
+      <li>It is <b>read only</b> toward the cloud: it only ever sends GET requests to the cloud, so it can't launch or stop anything, even by mistake. The API key lives in a Cloudflare secret, never in the page.</li>
     </ol>
     <p style="margin-top:10px">Why an estimate? The cloud API lists what's running and its price, but not the credit balance itself. The billing page is the official number, updated weekly, and prices there add sales tax; this page is the quick look that warns you in time.</p>
     <pre class="code">// the whole conversation with the cloud API: two read-only calls
@@ -144,7 +144,7 @@ for (const i of instances) if (i.status === 'active')
 
 <template id="explain">
   <h2>What's happening here?</h2>
-  <p>Renting GPUs in the cloud costs money by the hour, and an 8-GPU server can cost over $20 an hour. The classic mistake is forgetting to shut one down: it keeps billing all night.</p>
+  <p>Renting GPUs in the cloud costs money by the hour, and an 8-GPU server can cost over $35 an hour. The classic mistake is forgetting to shut one down: it keeps billing all night.</p>
   <p>This page shows, at a glance, what's running, what it costs per hour, how much credit is left, and warns in red when something has run for hours. The real version reads my own cloud account every few minutes. This demo uses a pretend account so you can launch and stop servers yourself and speed up time.</p>
   <h3>Try the story</h3>
   <p>"The forgotten H100s" plays an afternoon where someone tests on a small GPU, then at 5 PM launches eight big ones and goes home. Watch the burn rate jump, the warning turn red, and the credits drain.</p>
@@ -163,7 +163,7 @@ for (const i of instances) if (i.status === 'active')
   // Prices from Lambda's pricing page (lambda.com/pricing, December 2026, per GPU-hour, before sales tax).
   const TYPES = {
     a100:   { label: '1× A100 (40 GB)', rate: 1.99 },
-    h100:   { label: '1× H100 (80 GB)', rate: 4.59 },
+    a100x8: { label: '8× A100 (80 GB)', rate: 25.52 },
     h100x8: { label: '8× H100 (80 GB)', rate: 36.72 },
   };
   const FS_RATE = 0.20 / 720;   // dollars per GiB-hour (Lambda's example rate: $0.20 per GiB-month)
@@ -245,6 +245,8 @@ for (const i of instances) if (i.status === 'active')
     const key = S.inst.map(i => i.id + state(i)).join() + '|' + S.fs.map(f => f.id).join();
     if (key !== rowsKey) {
       rowsKey = key;
+      // keep keyboard focus on the same button when a row is redrawn (e.g. it turns red)
+      const f = document.activeElement, keep = f && $('live').contains(f) ? (f.dataset.stop ? `[data-stop="${f.dataset.stop}"]` : f.dataset.rmfs ? `[data-rmfs="${f.dataset.rmfs}"]` : null) : null;
       let h = '';
       if (!S.inst.length) h += '<div class="row ok"><span class="t">✓ <b>No instances running.</b> Nothing is using GPU credits right now.</span></div>';
       for (const i of S.inst) { const st = state(i);
@@ -252,6 +254,7 @@ for (const i of instances) if (i.status === 'active')
           + `<button class="btn stop" type="button" data-stop="${i.id}">Terminate</button></div>`; }
       for (const f of S.fs) h += `<div class="row warn"><span class="t">🗄 <b>Filesystem ${esc(f.name)}</b> · ${f.gib} GiB used · about ${usd(f.gib * FS_RATE * 720)}/month. It bills even when nothing is running.</span><button class="btn stop" type="button" data-rmfs="${f.id}">Delete</button></div>`;
       $('live').innerHTML = h;
+      if (keep) { const b = $('live').querySelector(keep); if (b) b.focus({ preventScroll: true }); }
     }
     for (const i of S.inst) {
       const up = S.t - i.start, st = state(i), l2 = $('live').querySelector(`[data-l2="${i.id}"]`), l3 = $('live').querySelector(`[data-l3="${i.id}"]`);
