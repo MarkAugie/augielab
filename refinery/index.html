@@ -173,7 +173,7 @@
 
       <section class="side ref" aria-label="Refined output">
         <h2>Refined</h2>
-        <p class="what">The same raw readings, 64 bytes at a time, run through SHA-256. Out come 32 bytes that are as even as dice can be.</p>
+        <p id="refDesc" class="what">The same raw readings, 64 bytes at a time, run through SHA-256. Out come 32 bytes that are as even as dice can be.</p>
         <div class="viz"><canvas class="wall" id="wallRef" width="64" height="48"></canvas>
           <p class="cap"><b>Byte wall.</b> Every byte is a dot: dark = 0, bright = 255. Newest at the top.</p></div>
         <div class="viz"><canvas class="hist" id="histRef" width="512" height="150"></canvas>
@@ -203,7 +203,8 @@
   <h3>Try "Stuck"</h3>
   <p>This is the most important lesson on the page. Set the sensor to Stuck and it sends the same readings over and over. SHA-256 still scrambles them, but it gets the same answer every time, so the refined side repeats too. A mixer can't create randomness, only spread it out. If a sneakier broken sensor fed it slowly changing junk, the output would <em>look</em> perfect while being completely predictable. That's why the quality of the raw source matters, and why it's worth looking at the raw side at all.</p>
   <h3>Where the numbers come from</h3>
-  <p>Right now this is <strong>demo mode</strong>: the raw side is a simulated light sensor with typical flaws, built from your browser's random number maker, and the SHA-256 is done right here in your browser. Soon this lab plugs in a real <strong>Crypta Labs Cicada</strong> quantum generator, which has both modes built in: raw readings straight off its sensor, and its own refined output. When it's connected, the dot at the bottom turns green and both sides show the real thing.</p>
+  <p>When the dot at the bottom is green, both sides are real. The quantum generator in Mark's home lab, a <strong>Crypta Labs QCicada</strong>, has both modes built in. Normally it runs in refined mode, and that's what the right side shows, fresh. Every three hours it switches to raw mode for a moment, records about 16,000 readings straight off its light sensor, and switches straight back. The left side plays from that recording. (Crypta Labs confirmed that switching modes is harmless to the stick, and the Pi throws away every leftover reading after each switch, so raw numbers never reach the dice, cards or passwords elsewhere on the site.)</p>
+  <p>If the generator is offline, the page falls back to <strong>demo mode</strong>: the raw side becomes a simulated light sensor with typical flaws, and the SHA-256 is done right here in your browser. In demo mode you can also choose how flawed the sensor is.</p>
 </template>
 
 <script>
@@ -214,21 +215,40 @@
   // One switch: leave ENDPOINT empty for demo mode. When the quantum generator is online, set it to a URL
   // that returns {"ok":true,"values":[0..255,...]} for ?mode=raw&n=COUNT (Cicada -p 2, raw samples)
   // and ?mode=p0&n=COUNT (Cicada -p 0, its own SHA-256 conditioned output).
-  const SOURCE = { ENDPOINT: '', NAME: 'Crypta Labs Cicada quantum generator' };
-  let live = false;
+  const SOURCE = { ENDPOINT: '/api/qrng', NAME: 'Crypta Labs QCicada' };
+  let live = false, rawCaptured = 0;
 
+  // Big blocks, played out locally, so a visitor barely touches the generator.
+  // raw: a window of the stick's latest raw recording (it switches to raw mode for a moment every 3 hours).
+  // p0: fresh refined numbers from the stick's normal SHA-256 mode.
+  const pool = { raw: new Uint8Array(0), p0: new Uint8Array(0) };
+  const BLOCK = { raw: 8192, p0: 4096 };
   async function fetchMode(mode, n) {
-    const res = await fetch(`${SOURCE.ENDPOINT}?mode=${mode}&n=${n}`, { cache: 'no-store' });
-    const j = await res.json();
-    if (!j.ok || !Array.isArray(j.values) || !j.values.length) throw new Error('bad');
-    return Uint8Array.from(j.values);
+    if (pool[mode].length < n) {
+      const res = await fetch(`${SOURCE.ENDPOINT}?mode=${mode}&n=${BLOCK[mode]}`, { cache: 'no-store' });
+      const j = await res.json();
+      if (!j.ok || !Array.isArray(j.values) || j.values.length < n) throw new Error('bad');
+      if (mode === 'raw' && j.captured) rawCaptured = j.captured;
+      const merged = new Uint8Array(pool[mode].length + j.values.length);
+      merged.set(pool[mode]); merged.set(j.values, pool[mode].length); pool[mode] = merged;
+    }
+    const out = pool[mode].slice(0, n); pool[mode] = pool[mode].slice(n);
+    return out;
+  }
+  function when(ts) {
+    const d = new Date(ts * 1000), now = new Date();
+    const time = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+    return d.toDateString() === now.toDateString() ? `today at ${time}` : `${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} at ${time}`;
   }
   function setSource(quantum, fellBack) {
     live = quantum;
     $('source').classList.toggle('quantum', quantum);
     $('flawGroup').style.display = quantum ? 'none' : '';
-    $('sourceText').textContent = quantum ? `Live: raw readings and refined output, both from the ${SOURCE.NAME}.`
-      : fellBack ? 'The quantum generator is offline, so this is demo mode: the raw side is a simulated light sensor.'
+    $('refDesc').textContent = quantum
+      ? 'The stick’s own refined output: it runs its sensor readings through SHA-256 inside the stick and hands out the result, as even as dice can be.'
+      : 'The same raw readings, 64 bytes at a time, run through SHA-256. Out come 32 bytes that are as even as dice can be.';
+    $('sourceText').textContent = quantum ? `Live from the ${SOURCE.NAME}: raw readings recorded ${rawCaptured ? when(rawCaptured) : 'recently'}, refined output fresh right now.`
+      : fellBack ? 'Real raw readings aren’t available right now, so this is demo mode: the raw side is a simulated light sensor.'
       : 'Demo mode: the raw side is a simulated light sensor.';
   }
   setSource(false);
@@ -395,9 +415,9 @@
     try {
       const n = 64 * speed;
       let raw, ref;
-      if (SOURCE.ENDPOINT) {
+      if (SOURCE.ENDPOINT && (live || Date.now() >= (SOURCE.nextTry || 0))) {
         try { [raw, ref] = await Promise.all([fetchMode('raw', n), fetchMode('p0', n / 2)]); if (!live) { setSource(true); resetAll(); } }
-        catch (e) { if (live || !SOURCE.fellBack) { SOURCE.fellBack = true; setSource(false, true); resetAll(); } }
+        catch (e) { SOURCE.nextTry = Date.now() + 60000; if (live || !SOURCE.fellBack) { SOURCE.fellBack = true; setSource(false, true); resetAll(); } }
       }
       if (!raw) { raw = simRaw(n); ref = await refine(raw); }
       addStats(sRaw, raw); addStats(sRef, ref);

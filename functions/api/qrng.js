@@ -82,6 +82,21 @@ export async function onRequestGet({ request, env }) {
     }
   }
 
+  if (url.searchParams.get('mode') === 'raw') {
+    // Raw sensor readings for the Randomness Refinery (Pi service v6+): a window of the stick's latest
+    // raw-samples recording. Raw bytes only ever come from here, never from the normal ?n= numbers below.
+    let rn = parseInt(url.searchParams.get('n') || '4096', 10);
+    if (!Number.isFinite(rn)) rn = 4096;
+    try {
+      const r = await ask(env, `/raw?n=${Math.max(1, Math.min(8192, rn))}`);
+      if (!r || !r.ok || !Array.isArray(r.values)) throw new Error('none');
+      return json({ ok: true, values: r.values, captured: r.captured, mode: r.mode, source: 'qcicada-raw' });
+    } catch (e) {
+      return json({ ok: false, error: 'raw readings not available yet' }, 503);
+    }
+  }
+
+  // ?mode=p0 (or no mode) = the stick's normal SHA-256 refined output
   let n = parseInt(url.searchParams.get('n') || '32', 10);
   if (!Number.isFinite(n)) n = 32;
   n = Math.max(1, Math.min(MAX_N, n));
