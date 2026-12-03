@@ -229,6 +229,7 @@ function renderTicker(items) {
 function briefHTML(b) {
   if (!b) return '';
   if (b.status === 'ok' && b.text) return `<div class="brief" role="note"><div class="bh"><span>CLAUDE BRIEFING</span><span class="cv">${esc(ago(b.made))}${b.stale ? ' · updating' : ''} · AI summary, may be wrong: open the source</span></div><p>${esc(b.text)}</p></div>`;
+  if (b.status === 'error') return `<div class="brief"><div class="bh"><span>CLAUDE BRIEFING</span></div><p style="color:var(--dim)">Not available right now (${esc(b.reason || 'unknown error')}). The page will try again in a few minutes.</p></div>`;
   if (b.status === 'pending') return `<div class="brief"><div class="bh"><span>CLAUDE BRIEFING</span></div><p style="color:var(--dim)">Claude is reading the latest items. The briefing appears on the next refresh.</p></div>`;
   return '';
 }
@@ -316,7 +317,7 @@ function drawSpark(rd) {
 }
 
 // ---------- load ----------
-let last = 0;
+let last = 0, briefBusy = false;
 async function load() {
   try {
     const r = await fetch('/api/threatcon', { cache: 'no-store' });
@@ -328,6 +329,11 @@ async function load() {
     aiOf = new Map((d.queue || []).filter(q => q.ai).map(q => [q.id, q.ai]));
     renderTicker(d.ticker || []); renderQueue(d.queue || [], d.brief); renderKEV(d.kev || []); renderCVEs(d.cves || []); renderNews(d.news || []); renderFeeds(d.feeds || []);
     radarData = d.radar; drawMap(); drawSpark(d.radar);
+    // a briefing is due: ask for one (that request waits for Claude), then reload to show it
+    if (d.brief && d.brief.due && !briefBusy) {
+      briefBusy = true;
+      fetch('/api/threatcon?brief=1', { cache: 'no-store' }).then(r => r.json()).catch(() => null).then(() => { briefBusy = false; load(); });
+    }
     if (!firstVisit && fresh.length) {
       if (sound) beep();
       if (notify && 'Notification' in window && Notification.permission === 'granted') fresh.slice(0, 3).forEach(f => { try { new Notification('THREATCON P1: ' + f.src, { body: f.title.slice(0, 200), tag: f.id }); } catch (e) {} });

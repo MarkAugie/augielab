@@ -213,7 +213,7 @@ async function makeBrief(env, queue, hash) {
     });
     const data = await r.json().catch(() => null);
     if (data && data.usage) await recordUse(env, data.model || model, data.usage);
-    let body = { ok: false, error: r.ok ? 'read' : r.status === 401 ? 'key' : 'api' };
+    let body = { ok: false, error: r.ok ? 'read' : `${r.status === 401 ? 'key' : 'api'} ${r.status}: ${(data && data.error && data.error.message || '').slice(0, 160)}` };
     if (r.ok && data) {
       const text = (data.content || []).filter(c => c.type === 'text').map(c => c.text).join('');
       const m = text.match(/\{[\s\S]*\}/);
@@ -240,27 +240,33 @@ async function makeBrief(env, queue, hash) {
       ON CONFLICT (k) DO UPDATE SET hash = excluded.hash, made = excluded.made, body = excluded.body`).bind(hash, new Date().toISOString(), JSON.stringify(body)).run();
     await DB.prepare(`UPDATE threatcon_brief SET busy = NULL WHERE k = 'lock'`).run();
   } catch (e) {
-    try { await DB.prepare(`UPDATE threatcon_brief SET busy = NULL WHERE k = 'lock'`).run(); } catch (e2) {}
+    try {
+      await DB.prepare(`INSERT INTO threatcon_brief (k, hash, made, body) VALUES ('error', ?1, ?2, ?3)
+        ON CONFLICT (k) DO UPDATE SET hash = excluded.hash, made = excluded.made, body = excluded.body`).bind(hash, new Date().toISOString(), JSON.stringify({ ok: false, error: 'exception: ' + String(e && e.message || e).slice(0, 160) })).run();
+      await DB.prepare(`UPDATE threatcon_brief SET busy = NULL WHERE k = 'lock'`).run();
+    } catch (e2) {}
   }
 }
 
 // Read the stored briefing, start a new one in the background if it's due, and apply it to the queue.
-async function applyBrief(env, queue, waitUntil) {
+async function applyBrief(env, queue) {
   const DB = dbOf(env);
   const cap = parseInt(env.THREATCON_DAILY_CAP ?? '100', 10);
   if (!env.ANTHROPIC_API_KEY || !DB) return { status: 'setup' };
   if (cap === 0) return { status: 'off' };
-  const hash = await sha(queue.slice(0, BRIEF_N).map(q => q.id).sort().join('|'));
+  const hash = await briefHash(queue);
   let row = null, err = null;
   try {
     await briefTable(DB);
     row = await DB.prepare(`SELECT hash, made, body FROM threatcon_brief WHERE k = 'latest'`).first();
     err = await DB.prepare(`SELECT made, body FROM threatcon_brief WHERE k = 'error'`).first();
-  } catch (e) { return { status: 'error' }; }
+  } catch (e) { return { status: 'error', reason: 'database: ' + String(e.message || e).slice(0, 120) }; }
   const age = row ? Date.now() - Date.parse(row.made) : Infinity;
   const errAge = err ? Date.now() - Date.parse(err.made) : Infinity;
-  if ((!row || (row.hash !== hash && age > BRIEF_EVERY)) && errAge > 10 * 60e3 && typeof waitUntil === 'function') waitUntil(makeBrief(env, queue, hash));
-  if (!row) return { status: 'pending' };
+  // "due": the page should ask for a new briefing (it calls /api/threatcon?brief=1, which waits for Claude)
+  const due = (!row || (row.hash !== hash && age > BRIEF_EVERY)) && errAge > 10 * 60e3;
+  const lastErr = err && errAge < age ? (JSON.parse(err.body || '{}').error || 'unknown') : null;
+  if (!row) return lastErr ? { status: 'error', reason: lastErr, due } : { status: 'pending', due };
   const b = JSON.parse(row.body);
   const byId = new Map(queue.map(q => [q.id, q]));
   for (const q of queue) {
@@ -276,14 +282,35 @@ async function applyBrief(env, queue, waitUntil) {
       if (!keep.dupOf) { q.dupOf = a.dup; (keep.related = keep.related || []).push({ src: q.src, title: q.title, url: q.url }); }
     }
   }
-  return { status: 'ok', text: b.brief, made: row.made, model: b.model, stale: row.hash !== hash };
+  return { status: 'ok', text: b.brief, made: row.made, model: b.model, stale: row.hash !== hash, due, lastErr };
+}
+const briefHash = queue => sha(queue.slice(0, BRIEF_N).map(q => q.id).sort().join('|'));
+
+export async function onRequestGet({ request, env }) {
+  const origin = request.url;
+  const main = new Request(new URL('/__threatcon/raw-v2', origin).toString());
+  const hit = await caches.default.match(main);
+  const raw = hit ? await hit.json() : await buildRaw(env, origin);
+  if (!hit) { try { await caches.default.put(main, new Response(JSON.stringify(raw), { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=90' } })); } catch (e) {} }
+
+  // The page calls ?brief=1 when a briefing is due. This request waits for Claude (no background time limit).
+  if (new URL(request.url).searchParams.get('brief') === '1') {
+    const st = await applyBrief(env, structuredClone(raw.queue));
+    if (!st.due) return json({ ok: true, made: false, status: st.status });
+    await makeBrief(env, raw.queue, await briefHash(raw.queue));
+    return json({ ok: true, made: true });
+  }
+
+  const queue = structuredClone(raw.queue);
+  let brief = { status: 'off' };
+  try { brief = await applyBrief(env, queue); } catch (e) { brief = { status: 'error', reason: String(e.message || e).slice(0, 120) }; }
+  const shown = queue.filter(q => !q.dupOf);
+  shown.sort((a, b) => a.p - b.p || (b.time || '').localeCompare(a.time || ''));
+  const ticker = shown.filter(q => q.p <= 2 && age(q.time) < 3 * D).slice(0, 12);
+  return json({ ok: true, generated: raw.generated, brief, ticker, queue: shown.slice(0, 120), kev: raw.kev, cves: raw.cves, advisories: raw.advisories, news: raw.news, radar: raw.radar, feeds: raw.feeds });
 }
 
-export async function onRequestGet({ request, env, waitUntil }) {
-  const origin = request.url;
-  const main = new Request(new URL('/__threatcon/all-v1', origin).toString());
-  const hit = await caches.default.match(main);
-  if (hit) return json(await hit.json(), 60);
+async function buildRaw(env, origin) {
 
   const [kev, nvd, cisa, radarR, ...news] = await Promise.all([
     cached('kev', 30 * 60, origin, loadKEV),
@@ -353,11 +380,6 @@ export async function onRequestGet({ request, env, waitUntil }) {
   });
 
   queue.sort((a, b) => a.p - b.p || (b.time || '').localeCompare(a.time || ''));
-  let brief = { status: 'off' };
-  try { brief = await applyBrief(env, queue, waitUntil); } catch (e) { brief = { status: 'error' }; }
-  const shown = queue.filter(q => !q.dupOf);
-  shown.sort((a, b) => a.p - b.p || (b.time || '').localeCompare(a.time || ''));
-  const ticker = shown.filter(q => q.p <= 2 && age(q.time) < 3 * D).slice(0, 12);
 
   const feeds = [
     { name: 'CISA KEV', ok: kev.ok, fetched: kev.fetched, n: kevList.length, error: kev.error },
@@ -368,8 +390,6 @@ export async function onRequestGet({ request, env, waitUntil }) {
     ...news.map((n, i) => ({ name: NEWS[i].name, ok: n.ok, fetched: n.fetched, n: n.ok ? n.data.length : 0, error: n.error })),
   ];
 
-  const body = { ok: true, generated: new Date().toISOString(), brief, ticker, queue: shown.slice(0, 120), kev: kevList.slice(0, 30), cves: cveList.slice(0, 50),
+  return { generated: new Date().toISOString(), queue: queue.slice(0, 150), kev: kevList.slice(0, 30), cves: cveList.slice(0, 50),
     advisories: advisories.slice(0, 20), news: stories.slice(0, 50), radar: rd, feeds };
-  try { await caches.default.put(main, new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=90' } })); } catch (e) {}
-  return json(body, 60);
 }
