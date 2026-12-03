@@ -71,6 +71,13 @@
   .row.fresh { animation: glow 3s ease-out 3; }
   @keyframes glow { 0% { background: rgba(255,77,94,.22); } 100% { background: transparent; } }
   .empty { padding: 16px 12px; color: var(--dim); }
+  .ai { grid-column: 2; color: #BFE3FF; font-size: .95rem; }
+  .ai::before { content: "Claude: "; color: #7FB8E8; font-weight: 600; }
+  .rel { color: var(--dim); }
+  .brief { margin: 10px 12px; padding: 10px 12px; border: 1px solid #26476A; border-left: 5px solid #5AB8FF; border-radius: 6px; background: rgba(90,184,255,.07); }
+  .brief .bh { display: flex; flex-wrap: wrap; gap: 4px 10px; color: #7FB8E8; font-size: .86rem; font-weight: 600; letter-spacing: .04em; }
+  .brief p { margin-top: 4px; font-size: 1.05rem; line-height: 1.45; }
+  .brief .cv { color: var(--faint); font-weight: 500; }
   .k { color: var(--dim); }
   .hot { color: var(--p1); font-weight: 700; }
   .warm { color: var(--p2); font-weight: 600; }
@@ -147,6 +154,8 @@
   <p><b>P1, act now:</b> added to CISA's exploited list in the last 3 days, emergency or "actively exploited" advisories, and hand-picked items like the NSA's December 2026 post-quantum advisory. <b>P2, today:</b> exploited-list entries from the last 2 weeks, critical CVEs with a 10%+ exploit chance, joint advisories, zero-day news. <b>P3, this week:</b> other critical CVEs, other advisories, national internet outages, big stories covered by several outlets. <b>P4:</b> other security news.</p>
   <h3>How fresh it is</h3>
   <p>News and Radar data show up within minutes of being published. Official lists are slower: CISA adds exploited bugs a few times a week, and NVD can take a day or more to score a new CVE. The bar at the bottom shows each source's health; a red dot means that source didn't answer last time.</p>
+  <h3>Claude briefing</h3>
+  <p>About every 20 minutes, when the list has changed, Claude (Anthropic's AI) reads the top 50 items and writes a short briefing at the top of the queue, a one-line plain summary under each item, and merges stories that are the same event ("+1 related"). It may move an item up or down one level ("was P2"); moving something to P1 still needs the source to say it's exploited or an emergency. One briefing is shared by everyone who has the page open. AI summaries can be wrong, so each item links to its source.</p>
   <h3>Alerts</h3>
   <p>Sound beeps and Alerts shows a desktop notification when a new P1 appears while the page is open. Both stay on this browser only.</p>
 </template>
@@ -199,12 +208,15 @@ syncBtns();
 
 // ---------- rendering ----------
 const P = ['', 'P1', 'P2', 'P3', 'P4'];
+let aiOf = new Map();
 function row(it, extraMeta = '') {
   const isNew = !firstVisit && !seen.has(it.id);
+  const ai = it.ai || aiOf.get(it.id);
+  const rel = it.related && it.related.length ? `<span class="rel" title="${esc(it.related.map(r => r.src + ': ' + r.title).join('\n'))}">+${it.related.length} related</span>` : '';
   return `<a class="row${isNew ? ' fresh' : ''}" href="${esc(safeUrl(it.url))}" target="_blank" rel="noopener" data-open>
     <span class="badge b${it.p}">${P[it.p]}</span>
-    <span class="meta">${isNew ? '<span class="new">NEW</span>' : ''}<span>${esc(it.src)}</span><span title="${esc(local(it.time))}">${esc(ago(it.time))}</span>${extraMeta}</span>
-    <span class="t">${esc(it.title)}</span></a>`;
+    <span class="meta">${isNew ? '<span class="new">NEW</span>' : ''}<span>${esc(it.src)}</span><span title="${esc(local(it.time))}">${esc(ago(it.time))}</span>${it.rp ? `<span title="Claude moved this from P${it.rp}">was P${it.rp}</span>` : ''}${rel}${extraMeta}</span>
+    <span class="t">${esc(it.title)}</span>${ai ? `<span class="ai">${esc(ai)}</span>` : ''}</a>`;
 }
 function renderTicker(items) {
   const tr = $('track');
@@ -214,9 +226,15 @@ function renderTicker(items) {
   const chars = items.reduce((a, it) => a + Math.min(180, it.title.length) + 40, 0);
   tr.style.setProperty('--dur', Math.max(40, chars / 7) + 's');
 }
-function renderQueue(q) {
+function briefHTML(b) {
+  if (!b) return '';
+  if (b.status === 'ok' && b.text) return `<div class="brief" role="note"><div class="bh"><span>CLAUDE BRIEFING</span><span class="cv">${esc(ago(b.made))}${b.stale ? ' · updating' : ''} · AI summary, may be wrong: open the source</span></div><p>${esc(b.text)}</p></div>`;
+  if (b.status === 'pending') return `<div class="brief"><div class="bh"><span>CLAUDE BRIEFING</span></div><p style="color:var(--dim)">Claude is reading the latest items. The briefing appears on the next refresh.</p></div>`;
+  return '';
+}
+function renderQueue(q, b) {
   $('nq').textContent = `${q.filter(x => x.p === 1).length} P1 · ${q.filter(x => x.p === 2).length} P2 · ${q.length} total`;
-  $('pq').innerHTML = q.length ? q.map(it => row(it)).join('') : '<div class="empty">Nothing yet. Sources may still be loading.</div>';
+  $('pq').innerHTML = briefHTML(b) + (q.length ? q.map(it => row(it)).join('') : '<div class="empty">Nothing yet. Sources may still be loading.</div>');
 }
 function epssBar(v) {
   if (v == null) return '';
@@ -307,7 +325,8 @@ async function load() {
     last = Date.now();
     const fresh = (d.queue || []).filter(q => q.p === 1 && !seen.has(q.id));
     pOf = new Map((d.queue || []).map(q => [q.id, q.p]));
-    renderTicker(d.ticker || []); renderQueue(d.queue || []); renderKEV(d.kev || []); renderCVEs(d.cves || []); renderNews(d.news || []); renderFeeds(d.feeds || []);
+    aiOf = new Map((d.queue || []).filter(q => q.ai).map(q => [q.id, q.ai]));
+    renderTicker(d.ticker || []); renderQueue(d.queue || [], d.brief); renderKEV(d.kev || []); renderCVEs(d.cves || []); renderNews(d.news || []); renderFeeds(d.feeds || []);
     radarData = d.radar; drawMap(); drawSpark(d.radar);
     if (!firstVisit && fresh.length) {
       if (sound) beep();
