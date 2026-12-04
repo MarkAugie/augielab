@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>NEWSCON · AugieLab</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="description" content="The news with no ads and no paywalls: headlines from public news feeds, grouped by story and summarized in plain English, on a wall screen or your phone. It can read the news to you.">
+<meta property="og:title" content="NEWSCON: the news, no ads">
+<meta property="og:description" content="What's going on, in plain English: World, U.S., Tech & AI, Science, Business and Oregon. No ads, no paywalls, and it can read it to you.">
+<meta property="og:url" content="https://augielab.dev/news/">
+<meta name="theme-color" content="#0B0A08">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&display=swap" rel="stylesheet">
+<style>
+  :root { --bg: #0B0A08; --pane: #13110D; --line: #2A251C; --ink: #F1EBDD; --dim: #B9AE98; --faint: #8F8470;
+    --bar: #F2C14E; --barink: #1A1405; --new: #FF7A45;
+    --world: #5AB8FF; --us: #FF6B6B; --tech: #B48CFF; --sci: #4FD1A5; --biz: #FFB224; --ore: #9BE15D; --good: #FFD36E;
+    --scale: 1; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  /* grows with the screen: 17px on a laptop, about 20px at 1920 wide, up to 26px on a 4K wall; A-/A+ scale it */
+  html { background: var(--bg); color: var(--ink); font: calc(clamp(17px, 1.05vw, 26px) * var(--scale))/1.4 "IBM Plex Mono", ui-monospace, monospace; -webkit-text-size-adjust: 100%; }
+  body { height: 100vh; display: flex; flex-direction: column; }
+  a { color: inherit; }
+  [hidden] { display: none !important; }
+  button { font: inherit; color: inherit; }
+  .serif { font-family: "Source Serif 4", Georgia, serif; }
+
+  /* tmux-style bars */
+  .bar { display: flex; align-items: center; gap: 12px; padding: 4px 10px; background: var(--bar); color: var(--barink); font-weight: 600; white-space: nowrap; overflow: hidden; }
+  .bar .ttl { font: 700 1.15rem "IBM Plex Sans Condensed", sans-serif; letter-spacing: .14em; }
+  .bar .sp { flex: 1; }
+  .bar .clk { font-variant-numeric: tabular-nums; }
+  .bar button, .bar a.btn { background: var(--barink); color: var(--bar); border: 0; border-radius: 4px; padding: 6px 10px; min-height: 40px; min-width: 40px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; font-weight: 600; }
+  .bar button[aria-pressed=true] { background: #FFF; color: var(--barink); }
+  .bar.bottom { background: #221E16; color: var(--dim); font-weight: 500; flex-wrap: wrap; white-space: normal; gap: 6px 14px; }
+  .bar.bottom .tab { color: var(--bar); }
+  .bar.bottom button { background: transparent; color: var(--dim); border: 1px solid var(--line); min-height: 36px; }
+  #upd.stale { color: #3A2500; background: #FFB224; border-radius: 4px; padding: 2px 8px; }
+
+  /* ticker */
+  .ticker { position: relative; overflow: hidden; border-bottom: 1px solid var(--line); background: #100E0A; height: 52px; display: flex; align-items: center; }
+  .ticker .lbl { flex: none; z-index: 2; height: 100%; display: flex; align-items: center; padding: 0 14px; background: var(--new); color: #fff; font: 700 1rem "IBM Plex Sans Condensed", sans-serif; letter-spacing: .12em; cursor: pointer; border: 0; }
+  .ticker .lane { flex: 1; overflow: hidden; height: 100%; display: flex; align-items: center; }
+  .ticker .track { display: inline-flex; gap: 56px; white-space: nowrap; padding-left: 100%; animation: scroll var(--dur, 120s) linear infinite; font-size: 1.12rem; }
+  .ticker:hover .track, .ticker:focus-within .track, .ticker.paused .track { animation-play-state: paused; }
+  .ticker .track button { background: none; border: 0; cursor: pointer; text-align: left; }
+  .ticker .track button:hover b { text-decoration: underline; }
+  @keyframes scroll { from { transform: translateX(0); } to { transform: translateX(-100%); } }
+  .ticker.static .track { animation: none; padding-left: 12px; }
+
+  /* topic chips */
+  .chip { display: inline-block; font: 700 .78rem "IBM Plex Sans Condensed", sans-serif; letter-spacing: .1em; text-transform: uppercase; padding: 1px 8px; border-radius: 3px; color: #0B0A08; background: var(--c, var(--faint)); white-space: nowrap; }
+  [data-t=world] { --c: var(--world); } [data-t=us] { --c: var(--us); } [data-t=tech] { --c: var(--tech); }
+  [data-t=sci] { --c: var(--sci); } [data-t=biz] { --c: var(--biz); } [data-t=ore] { --c: var(--ore); }
+  .newb { color: #fff; background: var(--new); border-radius: 3px; padding: 0 6px; font-weight: 700; font-size: .8rem; }
+  .goodb { color: #1A1405; background: var(--good); border-radius: 3px; padding: 0 6px; font-weight: 700; font-size: .8rem; }
+  .dots { display: inline-flex; gap: 3px; vertical-align: middle; }
+  .dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--c, var(--dim)); display: inline-block; }
+
+  /* panes */
+  #tabs { display: none; }
+  #grid { flex: 1; display: grid; gap: 8px; padding: 8px; min-height: 0;
+    grid-template-columns: 1.45fr 1fr 1fr 1fr; grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: "top world us tech" "top sci biz ore"; }
+  .pane { grid-area: var(--a); display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--pane); border: 1px solid var(--line); border-top: 3px solid var(--c, var(--bar)); border-radius: 6px; }
+  .ph { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; padding: 7px 12px; border-bottom: 1px solid var(--line); }
+  .ph h2 { white-space: nowrap; font: 700 1.08rem "IBM Plex Sans Condensed", sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--c, var(--ink)); }
+  .ph .n { color: var(--dim); font-size: .88rem; }
+  .ph .sp { flex: 1; }
+  .pb { flex: 1; min-height: 0; overflow-y: auto; scrollbar-color: #3A3326 transparent; }
+  .seg { display: inline-flex; gap: 4px; flex-wrap: wrap; }
+  .seg button { background: #1E1A13; color: var(--dim); border: 1px solid var(--line); border-radius: 4px; padding: 4px 10px; min-height: 36px; cursor: pointer; font-size: .9rem; }
+  .seg button[aria-pressed=true] { background: #3A3020; color: #fff; border-color: var(--bar); }
+
+  /* briefing */
+  .brief { margin: 10px 12px 4px; padding: 10px 14px; border: 1px solid #4A3E22; border-left: 5px solid var(--bar); border-radius: 6px; background: rgba(242,193,78,.06); }
+  .brief .bh { display: flex; flex-wrap: wrap; gap: 4px 10px; color: var(--bar); font-size: .84rem; font-weight: 600; letter-spacing: .05em; }
+  .brief .bh .cv { color: var(--faint); font-weight: 500; letter-spacing: 0; }
+  .brief p { margin-top: 5px; font: 1.12rem/1.5 "Source Serif 4", Georgia, serif; }
+
+  /* rich story card (top pane, phone) */
+  .card { display: block; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid #221E16; padding: 12px 14px; cursor: pointer; }
+  .card:hover, .card:focus-visible { background: #1B1812; outline: none; }
+  .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; color: var(--dim); font-size: .84rem; }
+  .card h3 { font: 700 1.3rem/1.25 "Source Serif 4", Georgia, serif; margin: 5px 0 4px; }
+  .card .sum p { font: 1.02rem/1.5 "Source Serif 4", Georgia, serif; color: #E4DCCB; margin-top: 6px; }
+  .card .sum.wait { color: var(--faint); font-size: .9rem; }
+  .card.lead h3 { font-size: 1.55rem; }
+  .speaking { box-shadow: inset 4px 0 0 var(--bar); background: #1E1A11 !important; }
+
+  /* compact row (topic panes on a wall) */
+  .row { display: block; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid #1E1A13; padding: 8px 12px; cursor: pointer; }
+  .row:hover, .row:focus-visible { background: #1B1812; outline: none; }
+  .row h4 { font: 600 1.06rem/1.3 "Source Serif 4", Georgia, serif; margin: 2px 0; }
+  .row .dek { color: var(--dim); font-size: .9rem; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .row .sum { display: none; }
+  .pane:not(#p-top) .row .chip { display: none; }      /* the pane already says the topic */
+  .empty { padding: 16px 12px; color: var(--dim); }
+  .hidnote { padding: 8px 12px; color: var(--faint); font-size: .85rem; }
+
+  /* map */
+  #map { width: 100%; height: auto; display: block; }
+  #map .land { fill: #241F17; stroke: #0B0A08; stroke-width: .5; cursor: default; }
+  #map .land.has { cursor: pointer; }
+  #map .land.sel { stroke: #fff; stroke-width: 1.2; }
+  #map .grat { fill: none; stroke: #1A1711; stroke-width: .6; }
+  .mapcap { padding: 6px 12px; color: var(--dim); font-size: .86rem; }
+
+  /* reader */
+  dialog#reader { margin: auto; width: min(860px, 94vw); max-height: 90vh; background: #17140F; color: var(--ink); border: 1px solid #4A3E22; border-top: 4px solid var(--c, var(--bar)); border-radius: 8px; padding: 0; }
+  dialog#reader::backdrop { background: rgba(0,0,0,.7); }
+  .rd { padding: 18px 22px 20px; overflow-y: auto; max-height: calc(90vh - 4px); }
+  .rd h2 { font: 700 1.75rem/1.2 "Source Serif 4", Georgia, serif; margin: 8px 0 6px; }
+  .rd .dek { color: var(--dim); font: italic 1.1rem/1.45 "Source Serif 4", Georgia, serif; }
+  .rd .sum p { font: 1.15rem/1.6 "Source Serif 4", Georgia, serif; margin-top: 12px; }
+  .rd .who { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 10px; }
+  .rd .who h3 { font: 700 .95rem "IBM Plex Sans Condensed", sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
+  .rd .who li { list-style: none; padding: 6px 0; border-bottom: 1px solid #221E16; }
+  .rd .who a { text-decoration: none; } .rd .who a:hover { text-decoration: underline; }
+  .rd .who b { color: var(--c, var(--bar)); font-weight: 600; margin-right: 8px; }
+  .rd .tools { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+  .rd .tools button, .rd .x { background: #2A2419; border: 1px solid var(--line); border-radius: 5px; padding: 6px 14px; min-height: 44px; cursor: pointer; }
+  .rd .x { float: right; }
+  .rd .ai { margin-top: 10px; color: var(--faint); font-size: .82rem; }
+
+  /* listen player */
+  #player { position: fixed; left: 50%; bottom: 58px; transform: translateX(-50%); z-index: 20; display: flex; align-items: center; gap: 8px; background: #221E16; border: 1px solid var(--bar); border-radius: 999px; padding: 6px 8px 6px 16px; box-shadow: 0 6px 30px #000a; max-width: 96vw; }
+  #player .what { max-width: 40vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dim); font-size: .9rem; }
+  #player button { background: var(--bar); color: var(--barink); border: 0; border-radius: 999px; min-width: 44px; min-height: 44px; padding: 0 12px; font-weight: 700; cursor: pointer; }
+
+  #feedlist { padding: 8px 12px; background: #17140F; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: .85rem; color: var(--dim); max-height: 30vh; overflow: auto; }
+  .feed { display: inline-flex; align-items: center; gap: 6px; }
+  .feed i { width: 10px; height: 10px; border-radius: 50%; background: #34D58A; display: inline-block; }
+  .feed.bad i { background: #FF4D5E; } .feed.bad { color: #FFB3BC; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  :focus-visible { outline: 3px solid #FFD36E; outline-offset: 2px; }
+
+  /* phone and small screens: one topic at a time, tabs on top, full summaries */
+  @media (max-width: 1100px) {
+    html { font-size: calc(18px * var(--scale)); }
+    body { height: auto; min-height: 100vh; }
+    .bar.top { flex-wrap: wrap; white-space: normal; gap: 6px 8px; }
+    .bar.top #upd { display: none; }
+    .bar.top .sp { display: none; }
+    .bar.top .ttl { margin-right: auto; }
+    .row .dek { font: italic 1.02rem/1.45 "Source Serif 4", Georgia, serif; }
+    .bar .hideS { display: none; }
+    .bar.bottom .keys { display: none; }
+    .ticker { height: 48px; }
+    #tabs { display: flex; gap: 6px; overflow-x: auto; padding: 8px; position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line); scrollbar-width: none; }
+    #tabs button { flex: none; background: #1E1A13; border: 1px solid var(--line); border-bottom: 3px solid var(--c, var(--bar)); border-radius: 5px; padding: 6px 12px; min-height: 44px; font: 600 1rem "IBM Plex Sans Condensed", sans-serif; letter-spacing: .04em; cursor: pointer; }
+    #tabs button[aria-selected=true] { background: #3A3020; color: #fff; }
+    #grid { display: block; padding: 0; }
+    .pane { display: none; border-radius: 0; border-left: 0; border-right: 0; }
+    .pane.on { display: flex; }
+    .row { padding: 12px 14px; }
+    .row h4 { font-size: 1.22rem; }
+    .row .dek { -webkit-line-clamp: unset; }
+    .row .sum { display: block; }
+    .row .sum p { font: 1.02rem/1.5 "Source Serif 4", Georgia, serif; color: #E4DCCB; margin-top: 6px; }
+    #player { bottom: 12px; }
+    #player .what { display: none; }
+    .rd { padding: 14px 16px 18px; }
+    .rd h2 { font-size: 1.45rem; }
+  }
+  @media (prefers-reduced-motion: reduce) { .ticker .track { animation: none; padding-left: 12px; } }
+</style>
+</head>
+<body data-explain-bottom="96" data-explain-autohide data-explain-inline>
+<div class="bar top">
+  <span class="ttl">NEWSCON</span>
+  <span class="hideS">no ads · no paywalls</span>
+  <span class="sp"></span>
+  <span id="upd">loading…</span><span class="sr" id="live" aria-live="polite"></span>
+  <span class="clk hideS" id="clk">--:--</span>
+  <button id="bListen" title="Read the news to me (L)">▶ Listen</button>
+  <button id="bCalm" aria-pressed="false" title="Calm mode: hide stories mainly about death, violence or disaster">Calm</button>
+  <button id="bSmall" title="Smaller text" aria-label="Smaller text">A−</button>
+  <button id="bBig" title="Bigger text" aria-label="Bigger text">A+</button>
+  <button id="bFull" class="hideS" title="Full screen (F)">Full screen</button>
+  <a class="btn" href="/">AugieLab</a>
+</div>
+<div class="ticker" id="ticker"><button class="lbl" id="tickBtn" title="Pause or resume the ticker" aria-pressed="false">TOP</button><div class="lane"><div class="track" id="track"></div></div></div>
+<nav id="tabs" role="tablist" aria-label="Topics"></nav>
+
+<main id="grid">
+  <section class="pane on" style="--a:top" data-pane="top" id="p-top" tabindex="-1" aria-labelledby="h-top">
+    <div class="ph"><h2 id="h-top">Top stories</h2><span class="n" id="n-top"></span><span class="sp"></span>
+      <span class="seg" role="group" aria-label="Show"><button data-f="all" aria-pressed="true">All</button><button data-f="good" aria-pressed="false">Good news</button><button data-f="since" aria-pressed="false" id="fSince">Since last visit</button></span></div>
+    <div class="pb" id="b-top"></div>
+  </section>
+</main>
+
+<div id="player" hidden role="region" aria-label="Listening">
+  <span class="what" id="plWhat"></span>
+  <button id="plPause" title="Pause or resume" aria-label="Pause">❚❚</button>
+  <button id="plNext" title="Next story" aria-label="Next story">⏭</button>
+  <button id="plSpeed" title="Reading speed">1×</button>
+  <button id="plStop" title="Stop" aria-label="Stop">■</button>
+</div>
+
+<div class="bar bottom" id="status"><span class="tab">[newscon]</span><span class="keys">keys 0–6: jump to topic · L: listen · F: full screen · Esc: close</span><span class="sp"></span>
+  <span id="edn"></span><button id="bFeeds" aria-expanded="false">sources</button></div>
+<div id="feedlist" hidden></div>
+
+<dialog id="reader" aria-labelledby="rdH"><div class="rd" id="rd"></div></dialog>
+
+<template id="explain">
+  <h2>What's happening?</h2>
+  <h3>What this is</h3>
+  <p>The news without the ads. No pop-ups, no "subscribe to keep reading," no autoplay video: just what's going on, in plain English, sorted by topic. Leave it up on a spare monitor or read it on your phone.</p>
+  <h3>Where the news comes from</h3>
+  <p>Public news feeds (RSS) from free-to-read outlets: BBC, NPR, PBS NewsHour, CBS, ABC, Al Jazeera, The Guardian, DW, Ars Technica, The Verge, TechCrunch, Tom's Hardware, ScienceDaily, NASA, CNBC, OPB, KOIN, OregonLive, the Portland Mercury and others. A feed gives the headline, a link and a short teaser. This page never loads the articles themselves and doesn't get around anyone's paywall. The "sources" button at the bottom shows which feeds answered.</p>
+  <h3>How stories are picked</h3>
+  <p>When several outlets run the same story, their headlines are grouped together. The more outlets carry a story, the bigger it is; stories fade over about a day (Oregon news more slowly, since there's less of it). The dots on each story show how many outlets covered it.</p>
+  <h3>The summaries</h3>
+  <p>Claude (Anthropic's AI) reads each new story group and writes a plain headline, a one-line takeaway and a one- or two-paragraph summary in its own words, using only what the outlets reported. It also writes the three-sentence "big picture" at the top about once an hour. Each story is written once and shared by everyone, so it costs pennies. AI summaries can be wrong: open a story to see every outlet's headline with a link to the original.</p>
+  <h3>Listen</h3>
+  <p>Press Listen (or L) and your device reads the big picture and the stories aloud, one after another, like a radio bulletin. On a phone it reads the topic you're looking at. Pause, skip to the next story or change the speed from the little player. It uses your device's own voice, so nothing extra is sent anywhere.</p>
+  <h3>Calm mode and good news</h3>
+  <p>Calm hides stories that are mainly about death, violence or disaster, for when you want to know what's going on without the worst of it. "Good news" shows only the uplifting stories. "Since last visit" shows what's new since you last had the page open. All three settings, and the text size, are remembered on this device only.</p>
+  <h3>Where it's happening</h3>
+  <p>The World panel has a Map view: countries are shaded by how many stories are about them. Tap a country to see its stories.</p>
+</template>
+
+<script type="module">
+const $ = id => document.getElementById(id);
+const REFRESH = 180;
+const A2N = {"AF":4,"AL":8,"DZ":12,"AS":16,"AD":20,"AO":24,"AI":660,"AQ":10,"AG":28,"AR":32,"AM":51,"AW":533,"AU":36,"AT":40,"AZ":31,"BS":44,"BH":48,"BD":50,"BB":52,"BY":112,"BE":56,"BZ":84,"BJ":204,"BM":60,"BT":64,"BO":68,"BA":70,"BW":72,"BV":74,"BR":76,"IO":86,"BN":96,"BG":100,"BF":854,"BI":108,"KH":116,"CM":120,"CA":124,"CV":132,"KY":136,"CF":140,"TD":148,"CL":152,"CN":156,"CX":162,"CC":166,"CO":170,"KM":174,"CG":178,"CD":180,"CK":184,"CR":188,"CI":384,"HR":191,"CU":192,"CY":196,"CZ":203,"DK":208,"DJ":262,"DM":212,"DO":214,"EC":218,"EG":818,"SV":222,"GQ":226,"ER":232,"EE":233,"ET":231,"FK":238,"FO":234,"FJ":242,"FI":246,"FR":250,"GF":254,"PF":258,"TF":260,"GA":266,"GM":270,"GE":268,"DE":276,"GH":288,"GI":292,"GR":300,"GL":304,"GD":308,"GP":312,"GU":316,"GT":320,"GN":324,"GW":624,"GY":328,"HT":332,"HM":334,"VA":336,"HN":340,"HK":344,"HU":348,"IS":352,"IN":356,"ID":360,"IR":364,"IQ":368,"IE":372,"IL":376,"IT":380,"JM":388,"JP":392,"JO":400,"KZ":398,"KE":404,"KI":296,"KP":408,"KR":410,"KW":414,"KG":417,"LA":418,"LV":428,"LB":422,"LS":426,"LR":430,"LY":434,"LI":438,"LT":440,"LU":442,"MO":446,"MG":450,"MW":454,"MY":458,"MV":462,"ML":466,"MT":470,"MH":584,"MQ":474,"MR":478,"MU":480,"YT":175,"MX":484,"FM":583,"MD":498,"MC":492,"MN":496,"MS":500,"MA":504,"MZ":508,"MM":104,"NA":516,"NR":520,"NP":524,"NL":528,"NC":540,"NZ":554,"NI":558,"NE":562,"NG":566,"NU":570,"NF":574,"MP":580,"MK":807,"NO":578,"OM":512,"PK":586,"PW":585,"PS":275,"PA":591,"PG":598,"PY":600,"PE":604,"PH":608,"PN":612,"PL":616,"PT":620,"PR":630,"QA":634,"RE":638,"RO":642,"RU":643,"RW":646,"SH":654,"KN":659,"LC":662,"PM":666,"VC":670,"WS":882,"SM":674,"ST":678,"SA":682,"SN":686,"SC":690,"SL":694,"SG":702,"SK":703,"SI":705,"SB":90,"SO":706,"ZA":710,"GS":239,"ES":724,"LK":144,"SD":729,"SR":740,"SJ":744,"SZ":748,"SE":752,"CH":756,"SY":760,"TW":158,"TJ":762,"TZ":834,"TH":764,"TL":626,"TG":768,"TK":772,"TO":776,"TT":780,"TN":788,"TR":792,"TM":795,"TC":796,"TV":798,"UG":800,"UA":804,"AE":784,"GB":826,"US":840,"UM":581,"UY":858,"UZ":860,"VU":548,"VE":862,"VN":704,"VG":92,"VI":850,"WF":876,"EH":732,"YE":887,"ZM":894,"ZW":716,"AX":248,"BQ":535,"CW":531,"GG":831,"IM":833,"JE":832,"ME":499,"BL":652,"MF":663,"RS":688,"SX":534,"SS":728,"XK":983};
+const store = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+                set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
+const track = k => { try { window.labTrack && labTrack(k); } catch (e) {} };
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const safeUrl = u => /^https?:\/\//i.test(u || '') ? u : '#';
+function ago(t) {
+  if (!t) return '';
+  const s = (Date.now() - Date.parse(t)) / 1000;
+  if (!isFinite(s)) return '';
+  if (s < 60) return 'just now';
+  if (s < 3600) return Math.round(s / 60) + 'm ago';
+  if (s < 86400 * 2) return Math.round(s / 3600) + 'h ago';
+  return Math.round(s / 86400) + 'd ago';
+}
+const TOPICS = [{ code: 'world', name: 'World' }, { code: 'us', name: 'U.S.' }, { code: 'tech', name: 'Tech & AI' }, { code: 'sci', name: 'Science & Health' }, { code: 'biz', name: 'Business' }, { code: 'ore', name: 'Oregon' }];
+const NAME = Object.fromEntries(TOPICS.map(t => [t.code, t.name]));
+const AREAS = ['world', 'us', 'tech', 'sci', 'biz', 'ore'];
+const isPhone = () => matchMedia('(max-width: 1100px)').matches;
+
+// ---------- panes + tabs ----------
+for (const t of TOPICS) {
+  $('grid').insertAdjacentHTML('beforeend', `<section class="pane" style="--a:${t.code}" data-t="${t.code}" data-pane="${t.code}" id="p-${t.code}" tabindex="-1" aria-labelledby="h-${t.code}">
+    <div class="ph"><h2 id="h-${t.code}">${esc(t.name)}</h2><span class="n" id="n-${t.code}"></span><span class="sp"></span>${t.code === 'world'
+      ? '<span class="seg" role="group" aria-label="View"><button data-v="list" aria-pressed="true">List</button><button data-v="map" aria-pressed="false">Map</button></span>' : ''}</div>
+    <div class="pb" id="b-${t.code}"></div></section>`);
+}
+$('tabs').innerHTML = [{ code: 'top', name: 'Top' }, ...TOPICS].map(t => `<button role="tab" data-tab="${t.code}" data-t="${t.code}" aria-selected="${t.code === 'top'}">${esc(t.name.replace(' & Health', ''))}</button>`).join('');
+let tab = store.get('nc-tab', 'top');
+function setTab(code) {
+  tab = code; store.set('nc-tab', code);
+  document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === code)));
+  document.querySelectorAll('.pane').forEach(p => p.classList.toggle('on', p.dataset.pane === code));
+  const b = document.querySelector(`#tabs [data-tab="${code}"]`); if (b) b.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+}
+$('tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) { setTab(b.dataset.tab); scrollTo({ top: 0 }); } };
+setTab(tab);
+
+// ---------- settings ----------
+let calm = store.get('nc-calm', false), scale = store.get('nc-scale', 1), filter = 'all', worldView = 'list', mapSel = '';
+function applyScale() { document.documentElement.style.setProperty('--scale', scale); }
+applyScale();
+$('bSmall').onclick = () => { scale = Math.max(0.8, +(scale - 0.1).toFixed(2)); store.set('nc-scale', scale); applyScale(); };
+$('bBig').onclick = () => { scale = Math.min(1.7, +(scale + 0.1).toFixed(2)); store.set('nc-scale', scale); applyScale(); };
+$('bCalm').setAttribute('aria-pressed', String(calm));
+$('bCalm').onclick = () => { calm = !calm; store.set('nc-calm', calm); $('bCalm').setAttribute('aria-pressed', String(calm)); render(); };
+document.querySelector('#p-top .seg').onclick = e => { const b = e.target.closest('[data-f]'); if (!b) return; filter = b.dataset.f;
+  document.querySelectorAll('#p-top [data-f]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); render(); };
+document.querySelector('#p-world .seg').onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; worldView = b.dataset.v; mapSel = '';
+  document.querySelectorAll('#p-world [data-v]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); render(); };
+$('bFull').onclick = () => { if (!document.fullscreenElement) document.documentElement.requestFullscreen?.(); else document.exitFullscreen?.(); };
+$('tickBtn').onclick = () => { const p = $('ticker').classList.toggle('paused'); $('tickBtn').setAttribute('aria-pressed', String(p)); };
+$('bFeeds').onclick = () => { const h = $('feedlist').hidden = !$('feedlist').hidden; $('bFeeds').setAttribute('aria-expanded', String(!h)); };
+let wake = null;
+async function wakeLock(on) {
+  try { if (on && !document.hidden && 'wakeLock' in navigator && !wake) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); }
+        else if (!on && wake) { await wake.release(); wake = null; } } catch (e) { wake = null; }
+}
+document.addEventListener('fullscreenchange', () => wakeLock(!!document.fullscreenElement || speaking));
+
+// ---------- seen / since last visit ----------
+// seen: story id -> when this browser first saw it. Stories first seen after your previous visit are "new".
+let seen = new Map(Object.entries(store.get('nc-seen', {})));
+let prevVisit = store.get('nc-last', 0);
+let firstVisit = !seen.size;
+const isNew = id => !firstVisit && seen.has(id) && seen.get(id) > prevVisit && Date.now() - seen.get(id) < 3 * 3600e3;
+const sinceLast = id => !firstVisit && seen.has(id) && seen.get(id) > prevVisit;
+
+// ---------- data + render ----------
+let D = null, byId = new Map(), last = 0, lists = {};
+const visible = s => !(calm && s.heavy);
+function meta(s) {
+  const n = Math.min(s.n, 8);
+  return `<span class="meta"><span class="chip" data-t="${esc(s.topic)}">${esc(NAME[s.topic] || s.topic)}</span>${isNew(s.id) ? '<span class="newb">NEW</span>' : ''}${s.good ? '<span class="goodb">GOOD NEWS</span>' : ''}
+    <span class="dots" data-t="${esc(s.topic)}" title="${s.n} outlet${s.n > 1 ? 's' : ''}">${'<i></i>'.repeat(n)}</span><span>${s.n > 1 ? s.n + ' outlets' : esc(s.outlets[0] && s.outlets[0].src)}</span><span>${esc(ago(s.time))}</span></span>`;
+}
+const paras = s => String(s || '').split(/\n\s*\n/).map(p => p.trim()).filter(Boolean).map(p => `<p>${esc(p)}</p>`).join('');
+function card(s, lead) {
+  return `<button class="card${lead ? ' lead' : ''}" data-id="${esc(s.id)}" data-t="${esc(s.topic)}">${meta(s)}<h3>${esc(s.h)}</h3>
+    ${s.ai ? `<div class="sum">${paras(s.s)}</div>` : '<div class="sum wait">Summary coming in the next edition.</div>'}</button>`;
+}
+function row(s) {
+  return `<button class="row" data-id="${esc(s.id)}" data-t="${esc(s.topic)}">${meta(s)}<h4>${esc(s.h)}</h4>${s.d ? `<div class="dek">${esc(s.d)}</div>` : ''}
+    ${s.ai ? `<div class="sum">${paras(s.s)}</div>` : ''}</button>`;
+}
+function briefHTML(b) {
+  if (!b) return '';
+  if (b.status === 'ok' && b.text) return `<div class="brief" role="note"><div class="bh"><span>THE BIG PICTURE</span><span class="cv">${esc(ago(b.made))} · written by Claude, may be wrong</span></div><p>${esc(b.text)}</p></div>`;
+  if (b.status === 'pending') return `<div class="brief"><div class="bh"><span>THE BIG PICTURE</span></div><p style="color:var(--dim)">Claude is reading the latest stories. Summaries fill in over the next few minutes.</p></div>`;
+  if (b.status === 'error') return `<div class="brief"><div class="bh"><span>THE BIG PICTURE</span></div><p style="color:var(--dim)">Summaries are paused right now (${esc(b.reason || 'temporarily unavailable')}). Headlines still update.</p></div>`;
+  return '';
+}
+function render() {
+  if (!D) return;
+  const all = D.stories.filter(visible);
+  const hiddenN = D.stories.length - all.length;
+  // top pane
+  let top;
+  if (filter === 'good') top = all.filter(s => s.good).sort((a, b) => b.score - a.score);
+  else if (filter === 'since') top = all.filter(s => sinceLast(s.id)).sort((a, b) => b.score - a.score);
+  else top = D.top.map(id => byId.get(id)).filter(s => s && visible(s));
+  lists.top = top;
+  const sinceN = all.filter(s => sinceLast(s.id)).length;
+  $('fSince').textContent = `Since last visit${sinceN ? ` (${sinceN})` : ''}`;
+  $('n-top').textContent = hiddenN && calm ? `${hiddenN} hidden by Calm` : '';
+  $('b-top').innerHTML = (filter === 'all' ? briefHTML(D.brief) : '') + (top.length ? top.map((s, i) => card(s, i === 0 && filter === 'all')).join('')
+    : `<div class="empty">${filter === 'good' ? 'No stories marked as good news right now.' : filter === 'since' ? (firstVisit ? 'This is your first visit, so everything is new.' : 'Nothing new since your last visit.') : 'Nothing yet. The feeds may still be loading.'}</div>`);
+  // topic panes
+  for (const t of AREAS) {
+    let list = all.filter(s => s.topic === t).sort((a, b) => b.score - a.score);
+    const n = D.stories.filter(s => s.topic === t).length;
+    $('n-' + t).textContent = list.length ? `${list.length} stor${list.length > 1 ? 'ies' : 'y'}` : '';
+    if (t === 'world' && worldView === 'map') { lists.world = mapList(); drawMapPane(all); continue; }
+    lists[t] = list;
+    $('b-' + t).innerHTML = list.length ? list.map(row).join('') + (n > list.length ? `<div class="hidnote">${n - list.length} hidden by Calm</div>` : '')
+      : `<div class="empty">${n ? 'All stories here are hidden by Calm.' : 'No stories yet.'}</div>`;
+  }
+  renderTicker();
+  markSpeaking();
+}
+function renderTicker() {
+  const items = D.ticker.map(id => byId.get(id)).filter(s => s && visible(s));
+  const tr = $('track');
+  if (!items.length) { tr.innerHTML = '<span style="color:var(--dim)">Waiting for headlines…</span>'; $('ticker').classList.add('static'); return; }
+  $('ticker').classList.remove('static');
+  tr.innerHTML = items.map(s => `<button data-id="${esc(s.id)}"><span class="chip" data-t="${esc(s.topic)}" style="margin-right:8px">${esc(NAME[s.topic] || '')}</span><b style="font-weight:600">${esc(s.h)}</b><span style="color:var(--dim)"> · ${s.n > 1 ? s.n + ' outlets' : esc(s.outlets[0].src)} · ${esc(ago(s.time))}</span></button>`).join('');
+  const chars = items.reduce((a, s) => a + s.h.length + 40, 0);
+  tr.style.setProperty('--dur', Math.max(50, chars / 6) + 's');
+}
+
+// ---------- map (World pane) ----------
+let geo = null, world = null;
+async function loadGeo() {
+  if (geo) return true;
+  try {
+    geo = await import('/lab/vendor/geo.min.js');
+    const topo = await (await fetch('/lab/vendor/countries-110m.json')).json();
+    world = geo.feature(topo, topo.objects.countries);
+    return true;
+  } catch (e) { return false; }
+}
+// U.S. stories have their own pane, so the map list leaves them out unless you tap the U.S.
+function mapList() { return D.stories.filter(visible).filter(s => mapSel ? s.cc === mapSel : s.cc && s.cc !== 'US').sort((a, b) => b.score - a.score); }
+async function drawMapPane(all) {
+  const box = $('b-world');
+  if (!(await loadGeo())) { box.innerHTML = '<div class="empty">The map couldn\'t load.</div>'; return; }
+  const counts = {}; all.forEach(s => { if (s.cc) counts[s.cc] = (counts[s.cc] || 0) + 1; });
+  const max = Math.max(1, ...Object.entries(counts).filter(([k]) => k !== 'US').map(([, v]) => v));      // the U.S. would swamp the shading
+  const proj = geo.geoNaturalEarth1().fitSize([960, 480], { type: 'Sphere' }), path = geo.geoPath(proj);
+  const N2A = Object.fromEntries(Object.entries(A2N).map(([a, n]) => [n, a]));
+  let svg = `<path class="grat" d="${path(geo.geoGraticule10())}"/>`;
+  for (const f of world.features) {
+    const a = N2A[+f.id], c = a && counts[a];
+    svg += `<path class="land${c ? ' has' : ''}${a && a === mapSel ? ' sel' : ''}" d="${path(f)}"${c ? ` style="fill:rgba(90,184,255,${(0.3 + 0.7 * Math.min(1, c / max)).toFixed(2)})" data-cc="${a}" role="button" tabindex="0" aria-label="${esc(f.properties.name)}: ${c} stor${c > 1 ? 'ies' : 'y'}"` : ''}><title>${esc(f.properties.name)}${c ? `: ${c} stor${c > 1 ? 'ies' : 'y'}` : ''}</title></path>`;
+  }
+  const list = mapList(); lists.world = list;
+  const name = mapSel ? (world.features.find(f => N2A[+f.id] === mapSel) || { properties: { name: mapSel } }).properties.name : '';
+  box.innerHTML = `<div class="mapcap">${mapSel ? `Stories about <b>${esc(name)}</b> · <button class="seg" style="background:none;border:0;color:var(--bar);cursor:pointer;text-decoration:underline" id="mapAll">show all</button>` : 'Countries shaded by how many stories are about them. Tap one. (U.S. stories are in the U.S. panel.)'}</div>
+    <svg id="map" viewBox="0 0 960 480" role="img" aria-label="World map of where today's stories are">${svg}</svg>` + (list.length ? list.map(row).join('') : '<div class="empty">No stories with a place yet.</div>');
+  $('map').onclick = e => { const p = e.target.closest('[data-cc]'); if (p) { mapSel = p.dataset.cc === mapSel ? '' : p.dataset.cc; render(); } };
+  $('map').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { const p = e.target.closest('[data-cc]'); if (p) { e.preventDefault(); mapSel = p.dataset.cc; render(); } } };
+  const ma = $('mapAll'); if (ma) ma.onclick = () => { mapSel = ''; render(); };
+  markSpeaking();
+}
+
+// ---------- reader ----------
+let readList = [], readAt = 0;
+function openReader(id, list) {
+  const s = byId.get(id); if (!s) return;
+  readList = (list && list.length ? list : [s]); readAt = Math.max(0, readList.findIndex(x => x.id === id));
+  fillReader();
+  if (!$('reader').open) $('reader').showModal();
+  track('open');
+}
+function fillReader() {
+  const s = readList[readAt]; if (!s) return;
+  $('reader').dataset.t = s.topic;
+  $('rd').innerHTML = `<button class="x" id="rdX" aria-label="Close">✕ Close</button>${meta(s)}
+    <h2 id="rdH">${esc(s.h)}</h2>${s.d ? `<div class="dek">${esc(s.d)}</div>` : ''}
+    ${s.ai ? `<div class="sum">${paras(s.s)}</div><div class="ai">Summary written by Claude from the outlets' headlines and teasers. It may be wrong; the originals are below.</div>` : '<div class="sum"><p style="color:var(--dim)">Claude hasn\'t summarized this one yet. It will in the next edition (a few minutes). The original headlines are below.</p></div>'}
+    <div class="who"><h3>Covered by ${s.n} outlet${s.n > 1 ? 's' : ''}</h3><ul>${s.outlets.map(o => `<li><b>${esc(o.src)}</b><a href="${esc(safeUrl(o.url))}" target="_blank" rel="noopener">${esc(o.title)} ↗</a></li>`).join('')}</ul></div>
+    <div class="tools"><button id="rdPrev" ${readAt ? '' : 'disabled'}>← Previous</button><button id="rdNext" ${readAt < readList.length - 1 ? '' : 'disabled'}>Next →</button><button id="rdListen">▶ Read this to me</button></div>`;
+  $('rdX').onclick = () => $('reader').close();
+  $('rdPrev').onclick = () => { if (readAt > 0) { readAt--; fillReader(); } };
+  $('rdNext').onclick = () => { if (readAt < readList.length - 1) { readAt++; fillReader(); } };
+  $('rdListen').onclick = () => startListen([s], false);
+  $('rd').scrollTop = 0;
+}
+$('reader').addEventListener('click', e => { if (e.target === $('reader')) $('reader').close(); });
+$('reader').addEventListener('keydown', e => { if (e.key === 'ArrowRight') $('rdNext')?.click(); if (e.key === 'ArrowLeft') $('rdPrev')?.click(); });
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-id]'); if (!b || e.target.closest('dialog')) return;
+  const pane = b.closest('[data-pane]');
+  openReader(b.dataset.id, pane ? lists[pane.dataset.pane] : D.ticker.map(id => byId.get(id)).filter(Boolean));
+});
+
+// ---------- listen (the device's own voice) ----------
+const synth = window.speechSynthesis;
+let speaking = false, paused = false, queue = [], qAt = 0, parts = [], pAt = 0, rate = store.get('nc-rate', 1), curId = null;
+if (!synth) $('bListen').hidden = true;
+$('plSpeed').textContent = rate + '×';
+function pickVoice() {
+  const vs = synth.getVoices().filter(v => /^en(-|_|$)/i.test(v.lang));
+  return vs.find(v => /natural|neural|online/i.test(v.name) && /en-US/i.test(v.lang)) || vs.find(v => /google us english/i.test(v.name)) || vs.find(v => /en-US/i.test(v.lang) && v.localService) || vs[0] || null;
+}
+const chunks = text => (String(text).replace(/\s+/g, ' ').match(/[^.!?]+[.!?]+["”’)]*|\S[^.!?]*$/g) || []).map(x => x.trim()).filter(Boolean);
+function startListen(stories, withBrief) {
+  if (!synth) return;
+  stopListen(true);
+  queue = [];
+  if (withBrief && D && D.brief && D.brief.status === 'ok') queue.push({ id: null, label: 'The big picture', text: 'The big picture. ' + D.brief.text });
+  stories.forEach(s => queue.push({ id: s.id, label: s.h, text: `${NAME[s.topic] || ''}. ${s.h}. ${s.ai ? s.s : 'No summary yet.'}` }));
+  if (!queue.length) return;
+  speaking = true; paused = false; qAt = 0;
+  $('player').hidden = false; $('bListen').textContent = '■ Stop';
+  wakeLock(true); track('listen');
+  playItem();
+}
+function playItem() {
+  if (!speaking) return;
+  if (qAt >= queue.length) { stopListen(); return; }
+  const it = queue[qAt]; curId = it.id; markSpeaking();
+  $('plWhat').textContent = it.label;
+  parts = chunks(it.text); pAt = 0; speakPart();
+}
+function speakPart() {
+  if (!speaking) return;
+  if (pAt >= parts.length) { qAt++; setTimeout(playItem, 700); return; }
+  const u = new SpeechSynthesisUtterance(parts[pAt]);
+  const v = pickVoice(); if (v) u.voice = v;
+  u.rate = rate; u.lang = v ? v.lang : 'en-US';
+  const mine = qAt;
+  u.onend = () => { if (speaking && mine === qAt && !paused) { pAt++; speakPart(); } };
+  u.onerror = e => { if (e.error !== 'interrupted' && e.error !== 'canceled' && speaking && mine === qAt) { pAt++; speakPart(); } };
+  synth.speak(u);
+}
+function stopListen(quiet) {
+  speaking = false; paused = false; curId = null;
+  try { synth && synth.cancel(); } catch (e) {}
+  $('player').hidden = true; $('bListen').textContent = '▶ Listen'; $('plPause').textContent = '❚❚';
+  markSpeaking();
+  if (!quiet) wakeLock(!!document.fullscreenElement);
+}
+function markSpeaking() {
+  document.querySelectorAll('.speaking').forEach(x => x.classList.remove('speaking'));
+  if (!curId) return;
+  const el = document.querySelector(`.pane.on [data-id="${CSS.escape(curId)}"], #p-top [data-id="${CSS.escape(curId)}"]`);
+  if (el) { el.classList.add('speaking'); if (speaking) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+}
+function listenNow() {
+  if (speaking) { stopListen(); return; }
+  const code = isPhone() ? tab : 'top';
+  const list = (lists[code] || []).slice(0, code === 'top' ? 12 : 10);
+  startListen(list, code === 'top' && filter === 'all');
+}
+$('bListen').onclick = listenNow;
+$('plStop').onclick = () => stopListen();
+$('plNext').onclick = () => { if (!speaking) return; const keep = qAt + 1; synth.cancel(); qAt = keep; paused = false; $('plPause').textContent = '❚❚'; setTimeout(playItem, 150); };
+// pause: cancel and restart the current sentence on resume (pause/resume is unreliable on some phones)
+$('plPause').onclick = () => {
+  if (!speaking) return;
+  if (!paused) { paused = true; synth.cancel(); $('plPause').textContent = '▶'; }
+  else { paused = false; $('plPause').textContent = '❚❚'; speakPart(); }
+};
+$('plSpeed').onclick = () => { const R = [1, 1.15, 1.3, 0.9]; rate = R[(R.indexOf(rate) + 1) % R.length]; store.set('nc-rate', rate); $('plSpeed').textContent = rate + '×'; };
+if (synth) synth.onvoiceschanged = () => {};
+
+// ---------- keys ----------
+addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey || /input|textarea|select/i.test(e.target.tagName) || $('reader').open) return;
+  if (e.key === 'f' || e.key === 'F') $('bFull').click();
+  if (e.key === 'l' || e.key === 'L') listenNow();
+  const n = '0123456'.indexOf(e.key);
+  if (n >= 0) { const code = ['top', ...AREAS][n]; if (isPhone()) setTab(code); const el = $('p-' + code); el.scrollIntoView({ block: 'nearest' }); el.focus({ preventScroll: true }); }
+});
+
+// ---------- clock + load ----------
+function tick() {
+  const d = new Date();
+  $('clk').textContent = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  if (last) {
+    const s = Math.round((Date.now() - last) / 1000), stale = s > 600;
+    $('upd').textContent = stale ? `NOT UPDATED for ${Math.round(s / 60)} min · retrying` : `updated ${s < 60 ? s + 's' : Math.round(s / 60) + 'm'} ago`;
+    $('upd').classList.toggle('stale', stale);
+  }
+}
+setInterval(tick, 1000);
+let edBusy = false, edAt = 0;
+async function load() {
+  try {
+    const r = await fetch('/api/news', { cache: 'no-store' });
+    const d = await r.json();
+    if (!d.ok) throw new Error('bad');
+    D = d; last = Date.now();
+    byId = new Map(d.stories.map(s => [s.id, s]));
+    const now = Date.now();
+    d.stories.forEach(s => { if (!seen.has(s.id)) seen.set(s.id, now); });
+    render();
+    const ok = d.feeds.filter(f => f.ok).length;
+    $('bFeeds').textContent = `sources: ${ok}/${d.feeds.length} answering`;
+    $('feedlist').innerHTML = d.feeds.map(f => `<span class="feed${f.ok ? '' : ' bad'}" title="${esc(f.ok ? `${f.n} headlines · checked ${ago(f.fetched)}` : 'Error: ' + (f.error || 'no answer'))}"><i></i>${esc(f.name)} <span style="color:var(--faint)">(${esc(NAME[f.topic] || f.topic)})</span></span>`).join('');
+    const done = d.stories.filter(s => s.ai).length;
+    $('edn').textContent = d.brief.status === 'off' ? 'headlines only' : `${done}/${d.stories.length} summarized`;
+    // a new edition is due: ask for it (that request waits for Claude), then reload
+    if (d.brief && d.brief.due && !edBusy && Date.now() - edAt > 60e3) {
+      edBusy = true; edAt = Date.now();
+      fetch('/api/news?edition=1', { cache: 'no-store' }).then(r => r.json()).catch(() => null).then(() => { edBusy = false; load(); });
+    }
+    seen = new Map([...seen].slice(-2000)); store.set('nc-seen', Object.fromEntries(seen));
+    store.set('nc-last', Date.now());
+    tick();
+  } catch (e) {
+    $('upd').textContent = 'couldn\'t reach the news feed, retrying'; $('upd').classList.add('stale');
+  }
+}
+await load();
+if (firstVisit) prevVisit = Date.now();      // first visit: what's on screen now is the baseline, not "new"
+firstVisit = false;
+setInterval(load, REFRESH * 1000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - last > REFRESH * 1000) load(); });
+</script>
+<script src="/lab/explain.js?v=2" defer></script>
+<script src="/lab/track.js" defer></script>
+</body>
+</html>
