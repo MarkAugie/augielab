@@ -67,6 +67,10 @@ const FEEDS = [
   { name: 'Portland Mercury', topic: 'ore', url: 'https://www.portlandmercury.com/feeds/latest' },
 ];
 
+// Shopping "deals" and sponsored posts are ads, so they're dropped from every feed.
+const ADS = /\$\d[\d,.]*\s*off\b|\b\d+% off\b|\bbest deals?\b|\bdeals? of the (day|week)\b|\b(holiday|tech|amazon|walmart|target|early|top) deals\b|\bbest .{0,40}\bgifts?\b|\bgift guide\b|\bcoupon|\bpromo code|\bsponsored\b|\bon sale\b|\bshop (now|these)\b/i;
+// Oregon outlets also carry national wire stories; those only count as Oregon news if they name a local place.
+const LOCAL = /\b(oregon|oregonians?|portland|salem|eugene|bend|medford|beaverton|hillsboro|gresham|tigard|tualatin|lake oswego|milwaukie|oak grove|clackamas|multnomah|washington county|happy valley|oregon city|corvallis|albany|astoria|hood river|mount hood|mt\.? hood|willamette|columbia river|columbia gorge|vancouver|washington state|pacific northwest|trimet|odot|ohsu|blazers|timbers|thorns|ducks|beavers|klamath|deschutes|lincoln city|coos bay|roseburg|grants pass|ashland|pendleton)\b/i;
 const json = (o) => new Response(JSON.stringify(o), { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
 const key = (k, origin) => new Request(new URL('/__news/' + encodeURIComponent(k), origin).toString());
 
@@ -167,14 +171,20 @@ async function buildRaw(origin) {
   res.forEach((r, i) => {
     const f = FEEDS[i];
     feeds.push({ name: f.name, topic: f.topic, ok: r.ok, n: (r.data || []).length, fetched: r.fetched, error: r.ok ? undefined : r.error });
-    (r.data || []).forEach(x => { const age = hours(x.time); if (age < (f.topic === 'ore' ? 96 : 48) && age > -2) items.push({ ...x, src: f.name, topic: f.topic }); });
+    (r.data || []).forEach(x => {
+      const age = hours(x.time);
+      if (!(age < (f.topic === 'ore' ? 96 : 48) && age > -2) || ADS.test(x.title)) return;
+      const wire = f.topic === 'ore' && !LOCAL.test(x.title + ' ' + x.desc);
+      items.push({ ...x, src: f.name, topic: wire ? 'us' : f.topic, wire });
+    });
   });
   const groups = group(items);
   const stories = [];
   for (const g of groups) {
+    if (g.items.every(x => x.wire)) continue;        // a national story seen only on an Oregon outlet: the national feeds cover it
     const lead = g.items[0];
     const votes = {}; g.items.forEach(x => { votes[x.topic] = (votes[x.topic] || 0) + 1; });
-    const topic = votes.ore ? 'ore' : Object.entries(votes).sort((a, b) => b[1] - a[1] || (a[0] === lead.topic ? -1 : 1))[0][0];
+    const topic = Object.entries(votes).sort((a, b) => b[1] - a[1] || (a[0] === lead.topic ? -1 : 1))[0][0];
     const latest = g.items.reduce((a, x) => (x.time || '') > a ? x.time : a, lead.time || '');
     const s = { id: 's' + await sha(lead.url), topic, time: latest || lead.time, first: lead.time, n: g.items.length,
       outlets: g.items.map(x => ({ src: x.src, url: x.url, title: x.title, desc: x.desc })) };
