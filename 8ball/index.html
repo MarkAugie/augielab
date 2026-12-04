@@ -40,7 +40,7 @@
 
 <style>
   .top { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
-  .top a { color: var(--dim); text-decoration: none; font-weight: 600; }
+  .top a { display: inline-flex; align-items: center; min-height: 44px; color: var(--dim); text-decoration: none; font-weight: 600; }
   .top a:hover { color: var(--ink); }
   h1 { margin: 0; font: 400 clamp(2rem, 5.4vw, 3rem)/1.05 "Archivo Black", sans-serif; letter-spacing: .005em; }
   .sub { margin: 4px 0 18px; color: var(--dim); max-width: 60ch; }
@@ -49,7 +49,7 @@
     background: var(--panel); border: 1px solid var(--line); color: var(--dim); }
   .tabs button:hover { color: var(--ink); border-color: rgba(255,255,255,.35); }
   .tabs button[aria-selected="true"] { background: var(--ink); color: #111; border-color: var(--ink); }
-  .tabs small { display: block; font-size: .72rem; font-weight: 500; opacity: .8; line-height: 1.1; }
+  .tabs small { display: block; font-size: .9rem; font-weight: 500; opacity: .8; line-height: 1.1; }
 </style>
 <div class="top">
   <a href="/">← AugieLab</a>
@@ -67,10 +67,13 @@
 </nav>
 
 <style>
-  .stage { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: clamp(20px, 4vw, 56px); align-items: start; }
-  @media (max-width: 860px) { .stage { grid-template-columns: minmax(0, 1fr); } }
+  .stage { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); grid-template-areas: "ball ask" "ball panel"; grid-template-rows: auto 1fr;
+    column-gap: clamp(20px, 4vw, 56px); row-gap: 22px; align-items: start; }
+  .left { grid-area: ball; } .stage > .ask { grid-area: ask; width: 100%; } .right { grid-area: panel; }
+  @media (max-width: 860px) { .stage { grid-template-columns: minmax(0, 1fr); grid-template-areas: "ball" "ask" "panel"; grid-template-rows: auto; }
+    .stage > .ask { width: min(100%, 520px); justify-self: center; } }
   .left { display: flex; flex-direction: column; align-items: center; gap: 18px; }
-  .ballbox { --B: min(84vw, 450px); position: relative; width: var(--B); height: calc(var(--B) * 1.1); display: grid; place-items: start center; }
+  .ballbox { --B: min(88vw, 450px, 42vh); position: relative; width: var(--B); height: calc(var(--B) * 1.1); display: grid; place-items: start center; }
   .floor { position: absolute; left: 12%; right: 12%; bottom: 0; height: 9%; border-radius: 50%; background: radial-gradient(closest-side, rgba(0,0,0,.75), transparent); }
   .ball { position: relative; width: var(--B); height: var(--B); border-radius: 50%; cursor: pointer; border: 0; padding: 0;
     background: radial-gradient(circle at 34% 26%, #6A6875 0, #2A2930 16%, #0B0B0F 52%, #000 100%);
@@ -81,11 +84,11 @@
   .face8 { width: 46%; height: 46%; transform: translate(-50%, -50%); display: grid; place-items: center;
     background: radial-gradient(circle at 40% 35%, #FFFFFF, #E9E6EF 60%, #BDB9C6); box-shadow: inset -4px -6px 10px rgba(0,0,0,.25);
     font: 400 calc(var(--B) * .28)/1 "Archivo Black", sans-serif; color: #111; padding-bottom: 2%; }
-  .window { width: 54%; height: 54%; transform: translate(-50%, -50%) scale(.85); opacity: 0; overflow: hidden; container-type: size;
+  .window { width: 58%; height: 58%; transform: translate(-50%, -50%) scale(.85); opacity: 0; overflow: hidden; container-type: size;
     background: radial-gradient(circle at 50% 40%, #0B1A55, #030716 72%); box-shadow: 0 0 0 calc(var(--B) * .022) #1A1A20, 0 0 0 calc(var(--B) * .03) #000, inset 0 0 calc(var(--B) * .08) #000; }
   .ball.open .face8 { opacity: 0; transform: translate(-50%, -50%) scale(.6); }
   .ball.open .window { opacity: 1; transform: translate(-50%, -50%) scale(1); }
-  .tri { position: absolute; inset: 9%; transform-origin: 50% 62%; }
+  .tri { position: absolute; inset: 7%; transform-origin: 50% 62%; }
   .tri svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
   .tri .t { position: absolute; left: 21%; right: 21%; top: 37%; bottom: 15%; display: flex; align-items: center; justify-content: center; text-align: center;
     font: 600 calc(var(--k, 9) * 1cqw)/1.02 "Oswald", sans-serif; text-transform: uppercase; letter-spacing: .01em; color: #EEF2FF;
@@ -117,9 +120,11 @@
   @keyframes spin { to { transform: rotate(360deg); } }
   body[data-mode="quantum"] .orbit, body[data-mode="super"] .orbit { opacity: 1; }
 
-  .answer { min-height: 4.2em; text-align: center; max-width: 30ch; }
+  .answer { min-height: 3.6em; text-align: center; max-width: 30ch; }
   .answer .a { font: 600 clamp(1.5rem, 4.6vw, 2.1rem)/1.15 "Oswald", sans-serif; letter-spacing: .01em; }
-  .answer .k { display: inline-block; margin-top: 6px; padding: 2px 12px; border-radius: 999px; font-size: .85rem; font-weight: 600; color: #111; }
+  .answer .k { display: inline-block; margin-top: 6px; padding: 2px 12px; border-radius: 999px; font-size: .9rem; font-weight: 600; color: #111; }
+  .k.s { background: rgba(255,255,255,.12); color: var(--ink); border: 1px solid var(--line); }
+  .k.s.q { background: #4EE08F; color: #08200F; border-color: #4EE08F; }
   .k.y { background: var(--yes); } .k.m { background: var(--maybe); } .k.n { background: var(--no); } .k.p { background: var(--accent); }
   .ask { width: min(100%, 520px); display: flex; flex-direction: column; gap: 10px; }
   .ask label { color: var(--dim); font-size: .9rem; }
@@ -130,8 +135,8 @@
   .big:disabled { opacity: .55; cursor: wait; }
   .chip { min-height: 46px; padding: 6px 16px; border-radius: 999px; cursor: pointer; border: 1px solid var(--line); background: var(--panel); font-weight: 500; }
   .chip[aria-pressed="true"] { background: var(--ink); color: #111; border-color: var(--ink); }
-  .hint { color: var(--dim); font-size: .88rem; text-align: center; }
-  .src { display: inline-flex; align-items: center; gap: 8px; color: var(--dim); font-size: .86rem; max-width: 46ch; }
+  .hint { color: var(--dim); font-size: .9rem; text-align: center; }
+  .src { display: inline-flex; align-items: center; gap: 8px; color: var(--dim); font-size: .9rem; max-width: 46ch; }
   .src .dot { flex: none; width: 12px; height: 12px; border-radius: 50%; background: #E8B23A; box-shadow: 0 0 8px #E8B23A; }
   .src.quantum .dot { background: #4EE08F; box-shadow: 0 0 10px #4EE08F; }
 </style>
@@ -152,30 +157,30 @@
         </span>
       </button>
     </div>
-    <div class="answer" aria-live="polite"><div class="a" id="ansText">Ask, then shake.</div><span class="k" id="ansKind" hidden></span></div>
-    <div class="ask">
-      <label for="q">Your question (optional, it never leaves this page)</label>
-      <input id="q" type="text" maxlength="140" autocomplete="off" placeholder="Will it rain on Saturday?">
-      <div class="row">
-        <button class="big" id="shakeBtn" type="button">Shake</button>
-        <button class="chip" id="soundBtn" type="button" aria-pressed="true">Sound</button>
-        <button class="chip" id="speakBtn" type="button" aria-pressed="false">Read aloud</button>
-        <button class="chip" id="motionBtn" type="button" hidden>Shake my phone</button>
-      </div>
-      <p class="hint" id="hint">Tap the ball, press Shake, or press the space bar.</p>
+    <div class="answer" aria-live="polite"><div class="a" id="ansText">Ask, then shake.</div><span class="k" id="ansKind" hidden></span> <span class="k s" id="ansSrc" hidden></span></div>
+  </div>
+  <div class="ask">
+    <label for="q">Your question (optional, it never leaves this page)</label>
+    <input id="q" type="text" maxlength="140" autocomplete="off" placeholder="Will it rain on Saturday?">
+    <div class="row">
+      <button class="big" id="shakeBtn" type="button">Shake</button>
+      <button class="chip" id="soundBtn" type="button" aria-pressed="false">Sound</button>
+      <button class="chip" id="speakBtn" type="button" aria-pressed="false">Read aloud</button>
+      <button class="chip" id="motionBtn" type="button" hidden>Shake my phone</button>
     </div>
+    <p class="hint" id="hint">Tap the ball, press Shake, or press the space bar.</p>
   </div>
 
 <style>
   .panel { border: 1px solid var(--line); background: rgba(10,10,16,.55); border-radius: 18px; padding: clamp(18px, 3vw, 28px); }
   .panel h2 { margin: 0 0 8px; font: 600 1.45rem/1.2 "Oswald", sans-serif; letter-spacing: .01em; }
   .panel p { margin: 0 0 12px; color: #D9D4E3; }
-  .panel .note { color: var(--dim); font-size: .86rem; }
-  .split { display: flex; height: 34px; border-radius: 8px; overflow: hidden; margin: 8px 0 6px; font-size: .84rem; font-weight: 600; color: #111; }
+  .panel .note { color: var(--dim); font-size: .9rem; }
+  .split { display: flex; height: 34px; border-radius: 8px; overflow: hidden; margin: 8px 0 6px; font-size: .9rem; font-weight: 600; color: #111; }
   .split span { display: grid; place-items: center; }
-  .mono { font-family: "IBM Plex Mono", monospace; font-size: .86rem; color: #CFE9FF; background: rgba(0,0,0,.35); border-radius: 10px; padding: 12px 14px; overflow-wrap: anywhere; }
+  .mono { font-family: "IBM Plex Mono", monospace; font-size: .9rem; color: #CFE9FF; background: rgba(0,0,0,.35); border-radius: 10px; padding: 12px 14px; overflow-wrap: anywhere; }
   .worlds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
-  .worlds div { padding: 6px 10px; border-radius: 8px; font-size: .84rem; border: 1px solid var(--line); background: var(--panel); transition: opacity .5s, background .5s; }
+  .worlds div { padding: 6px 10px; border-radius: 8px; font-size: .9rem; border: 1px solid var(--line); background: var(--panel); transition: opacity .5s, background .5s; }
   .worlds.done div { opacity: .32; }
   .worlds.done div.here { opacity: 1; background: #5FE3F2; color: #04121A; font-weight: 600; border-color: #5FE3F2; }
   .amps { display: flex; align-items: flex-end; gap: 3px; height: 130px; margin: 14px 0 6px; }
@@ -187,16 +192,17 @@
   textarea { width: 100%; min-height: 190px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: rgba(0,0,0,.35); font-size: 1.05rem; line-height: 1.5; }
   .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 14px; }
   .hist { display: grid; gap: 4px; margin-top: 12px; }
-  .hist .r { display: grid; grid-template-columns: minmax(0, 11em) minmax(0, 1fr) 3.4em; gap: 8px; align-items: center; font-size: .8rem; }
-  .hist .r b { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hist .r { display: grid; grid-template-columns: minmax(0, 11em) minmax(0, 1fr) 3em; gap: 8px; align-items: center; font-size: .9rem; line-height: 1.2; }
+  .hist .r b { font-weight: 500; }
   .hist .bar { position: relative; height: 16px; background: rgba(255,255,255,.06); border-radius: 4px; }
   .hist .bar span { position: absolute; inset: 0 auto 0 0; border-radius: 4px; }
   .hist .bar em { position: absolute; top: -3px; bottom: -3px; width: 2px; background: #fff; opacity: .8; }
-  .hist .r code { text-align: right; font-size: .8rem; }
-  @media (max-width: 520px) { .hist .r { grid-template-columns: minmax(0, 7.5em) minmax(0, 1fr) 3em; } }
+  .hist .r code { text-align: right; font-size: .9rem; }
+  @media (max-width: 520px) { .hist .r { grid-template-columns: minmax(0, 8.5em) minmax(0, 1fr) 2.6em; } }
   .verdict { margin-top: 14px; padding: 12px 16px; border-radius: 12px; font-weight: 600; }
   .verdict.ok { background: rgba(91,214,154,.16); border: 1px solid var(--yes); }
   .verdict.bad { background: rgba(255,123,123,.16); border: 1px solid var(--no); }
+  .verdict.odd { background: rgba(242,193,78,.16); border: 1px solid var(--maybe); }
 </style>
   <div class="right">
     <section class="panel" data-for="classic">
@@ -209,7 +215,7 @@
 
     <section class="panel" data-for="quantum" hidden>
       <h2>Quantum ball</h2>
-      <p>Same 20 answers, but the pick comes from the lab's quantum stick, a Crypta Labs QCicada on a Raspberry Pi. It measures single particles of light, and nothing in the universe decides those results ahead of time.</p>
+      <p>Same 20 answers, but the pick comes from the lab's quantum stick, a Crypta Labs QCicada on a Raspberry Pi. It turns the quantum behaviour of light into random bytes, and as far as physics can tell, nothing fixes those results ahead of time.</p>
       <div class="mono" id="qBytes">Shake to fetch quantum bytes.</div>
       <p style="margin-top:14px"><b>Many worlds view.</b> In one reading of quantum physics, every answer happens, each in its own branch of the universe. <span id="splitCount"></span></p>
       <div class="worlds" id="worlds"></div>
@@ -221,12 +227,12 @@
       <div class="psi">|ψ⟩ = (1/√20) · ( |It is certain⟩ + |Very doubtful⟩ + … 20 terms )</div>
       <div class="amps live" id="amps" aria-hidden="true"></div>
       <p class="note" id="ampNote">Each bar is one answer. All are equal: amplitude 1/√20 ≈ 0.224, so each has a 5% chance (0.224² = 0.05).</p>
-      <p class="note">Honest physics: a real superposition can't be kept inside a toy. The actual quantum event is a photon measured in the lab's stick at the moment you press Observe; the flicker is a picture of the idea.</p>
+      <p class="note">Honest physics: a real superposition can't be kept inside a toy. The real quantum event happened in the lab's stick, which measured the byte shortly before you pressed Observe; the flicker is a picture of the idea.</p>
     </section>
 
     <section class="panel" data-for="decide" hidden>
       <h2>Decide for me</h2>
-      <p>Type your own choices, one per line (2 to 12). The ball picks one, fairly, with quantum randomness.</p>
+      <p>Type your own choices, one per line (2 to 12). The ball picks one fairly, with quantum randomness when the stick is online.</p>
       <label for="opts" class="note">Your choices (sample list shown, replace it with yours)</label>
       <textarea id="opts"></textarea>
       <div class="chips" id="presets"></div>
@@ -249,7 +255,7 @@
         <button class="big" id="run1" type="button">Shake 1,000 times</button>
         <button class="chip" id="run5" type="button">5,000 times</button>
       </div>
-      <div id="fairOut"><p class="note" style="margin-top:12px">Pick a source, then run. Try the Cheater ball to watch the test catch it.</p></div>
+      <div id="fairOut"><p class="note" style="margin-top:12px">Pick a source, then run. Try the Cheater ball (75% yes) to watch the test catch it.</p></div>
     </section>
   </div>
 </div>
@@ -259,7 +265,7 @@
   .log h2 { font: 600 1.35rem "Oswald", sans-serif; margin: 0 0 10px; display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
   .log ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
   .log li { display: grid; grid-template-columns: 4.6em minmax(0, 1fr) auto; gap: 12px; padding: 10px 14px; border-radius: 10px; background: var(--panel); border: 1px solid var(--line); align-items: baseline; }
-  .log li time { color: var(--dim); font-size: .85rem; }
+  .log li time { color: var(--dim); font-size: .9rem; }
   .log li .qq { color: var(--dim); }
   .log li .aa { font-weight: 600; text-align: right; }
   @media (max-width: 600px) { .log li { grid-template-columns: minmax(0, 1fr); gap: 2px; } .log li .aa { text-align: left; } }
@@ -277,41 +283,41 @@
   <h3>Quantum ball</h3>
   <p>The Quantum, Superposition, Decide and Personalities balls ask the lab's quantum stick (a Crypta Labs QCicada on a Raspberry Pi) for random bytes. Each byte is a number 0 to 255. To pick 1 of 20 answers fairly, the page keeps bytes under 240 (12 full rounds of 20) and uses the remainder after dividing by 20. Bytes of 240 or more are thrown away, because keeping them would favor the first 16 answers. If the stick is offline, the page says so and uses your browser's secure generator.</p>
   <h3>Superposition and many worlds</h3>
-  <p>These are two ways of picturing the same quantum fact: before a measurement, physics gives only chances, not a hidden answer. The flicker and the branching list are pictures, not physics happening in your screen. The real quantum event is the photon measurement in the stick.</p>
+  <p>These are two ways of picturing the same quantum idea: before a measurement, physics gives only chances. The flicker and the branching list are pictures, not physics happening in your screen. The real quantum event is the measurement inside the stick, which happens shortly before you shake (the page keeps a small supply of bytes ready).</p>
   <h3>Fairness lab</h3>
   <p>The chi-square test adds up how far each count is from its expected value. With 20 answers it has 19 degrees of freedom. A p-value above 0.01 means the counts look like a fair ball; the Cheater ball, which favors yes, usually fails badly.</p>
   <h3>Privacy</h3>
   <p>Your questions never leave this page. The recent-answers list is kept only in this browser.</p>
 </template>
-<script src="/lab/explain.js" defer></script>
+<script src="/lab/explain.js?v=2" defer></script>
 
 <script>
 {
   // ================= Answers =================
   const tag = (ys, ms, ns) => [...ys.map(t => ({ t, c: 'y' })), ...ms.map(t => ({ t, c: 'm' })), ...ns.map(t => ({ t, c: 'n' }))];
   const CLASSIC = tag(
-    ['It is certain.', 'It is decidedly so.', 'Without a doubt.', 'Yes, definitely.', 'You may rely on it.', 'As I see it, yes.', 'Most likely.', 'Outlook good.', 'Yes.', 'Signs point to yes.'],
+    ['It is certain.', 'It is decidedly so.', 'Without a doubt.', 'Yes definitely.', 'You may rely on it.', 'As I see it, yes.', 'Most likely.', 'Outlook good.', 'Yes.', 'Signs point to yes.'],
     ['Reply hazy, try again.', 'Ask again later.', 'Better not tell you now.', 'Cannot predict now.', 'Concentrate and ask again.'],
     ["Don't count on it.", 'My reply is no.', 'My sources say no.', 'Outlook not so good.', 'Very doubtful.']);
   const PACKS = {
-    sysadmin: { name: 'Sysadmin', about: 'Has been on call since 2006. Speaks fluent log file.', c: ['#2FB868', '#0E5A30'],
-      a: tag(['Ship it.', 'Green across the board.', 'All nodes healthy.', 'Tests passed.', 'Approved for prod.', 'Works on my machine.', 'Uptime looks great.', 'Ticket resolved.', 'Ping is fine. Yes.', 'Load average: yes.'],
+    sysadmin: { name: 'Sysadmin', about: 'Has been on call since 2006. Speaks fluent log file.', c: ['#18783F', '#0C4A27'],
+      a: tag(['Ship it.', 'Green across the board.', 'All nodes healthy.', 'Tests passed.', 'Approved for prod.', 'Change approved.', 'Uptime looks great.', 'Ticket resolved.', 'Ping is fine. Yes.', 'Load average: yes.'],
         ['Have you tried rebooting?', 'Check the logs.', 'Waiting on the vendor.', 'Node draining. Ask later.', 'Cannot reproduce.'],
         ['Xid error. No.', 'Not on a Friday.', 'Kernel panic.', 'Permission denied.', 'Out of memory.']) },
-    pirate: { name: 'Pirate', about: 'Found floating off the Oregon coast. Smells faintly of rum.', c: ['#D9A23F', '#6E4512'],
+    pirate: { name: 'Pirate', about: 'Found floating off the Oregon coast. Smells faintly of rum.', c: ['#8A5C16', '#563809'],
       a: tag(['Aye, cap\'n!', 'Hoist the sails!', 'X marks the yes.', 'Fair winds ahead.', 'By my beard, yes.', 'The parrot agrees.', 'Gold in that chest.', 'Aye, no doubt.', 'Full speed ahead!', 'The map says aye.'],
         ['Fog on the water.', 'Ask after the rum.', 'The tide be turning.', 'Consult the parrot.', 'Squall ahead. Wait.'],
         ['Walk the plank.', 'Nay, matey.', 'Davy Jones says no.', 'Mutiny brewing.', 'Abandon ship!']) },
-    weather: { name: 'Portland weather', about: 'Forecasts your future like a Portland TV meteorologist in November.', c: ['#7C93B0', '#34465E'],
+    weather: { name: 'Portland weather', about: 'Forecasts your future like a Portland TV meteorologist in November.', c: ['#4E6480', '#2E3E55'],
       a: tag(['Clear skies. Yes.', 'Sun breaks ahead!', 'Rare dry day: yes.', 'The mountain is out!', 'Forecast: yes.', '100% chance of yes.', 'Warm front of yes.', 'Blue sky. Go.', 'High pressure: yes.', 'Perfect bike weather.'],
         ['Partly cloudy.', 'Drizzle. Ask later.', 'Fog until noon.', 'Marine layer moving in.', 'Check the radar.'],
-        ['Atmospheric river.', 'Ice storm. No.', 'Rain. Lots of rain.', 'Stay indoors.', 'Freezing fog. No.']) },
-    zen: { name: 'Zen', about: 'Calm, unhurried, and slightly smug about it.', c: ['#4FB3A0', '#16564B'],
+        ['Atmospheric river.', 'Ice storm. No.', 'Rain. Lots of rain.', 'Snow level 500 feet.', 'East wind out of the Gorge.']) },
+    zen: { name: 'Zen', about: 'Calm, unhurried, and slightly smug about it.', c: ['#1F7366', '#123F38'],
       a: tag(['The river says yes.', 'Yes, as the moon rises.', 'It already is.', 'The path is open.', 'Breathe. Then yes.', 'The bamboo bends: yes.', 'Yes, in time.', 'The bell rings yes.', 'Trust the way.', 'As water flows, yes.'],
         ['Sit with it.', 'Empty your cup first.', 'The mountain waits.', 'Ask the silence.', 'Not yet.'],
         ['Release it.', 'The pond is still: no.', 'Not this path.', 'Snow does not fall up.', 'No. And that is fine.']) },
-    cat: { name: 'Cat', about: 'Answers when it feels like it. Expects a treat either way.', c: ['#F09A4A', '#8A3F10'],
-      a: tag(['Purr. Yes.', 'I will allow it.', 'Treats approved.', 'Slow blink: yes.', 'Yes. Now feed me.', 'Sunbeam of yes.', 'The box approves.', 'Mrrp. Certainly.', 'Knead it. Yes.', 'I meant to do that.'],
+    cat: { name: 'Cat', about: 'Answers when it feels like it. Expects a treat either way.', c: ['#A24E15', '#6A300C'],
+      a: tag(['Purr. Yes.', 'I will allow it.', 'Treats approved.', 'Slow blink: yes.', 'Yes. Now feed me.', 'Sunbeam of yes.', 'The box approves.', 'Mrrp. Certainly.', 'Knead it. Yes.', 'Fine. You may proceed.'],
         ['Ask after my nap.', 'Busy grooming.', 'Pet me first.', 'Try the other door.', 'The red dot knows.'],
         ['Hiss.', 'Knocked it off the table.', 'No. Leave.', 'Tail flick: no.', 'Absolutely not, human.']) }
   };
@@ -323,8 +329,8 @@
   };
   const KIND = { y: 'Yes', m: 'Maybe', n: 'No', p: 'The pick' };
   const MODE_LOOK = {   // lamp glow, triangle colours
-    classic: ['#2747D6', '#3559F0', '#1B2E9E'], quantum: ['#13A7C0', '#2FD0E6', '#0B5E8A'], super: ['#4C6BFF', '#7FD8FF', '#3A4FD0'],
-    decide: ['#C98A1E', '#E8B23A', '#8E5A10'], fair: ['#5B5F78', '#3559F0', '#1B2E9E'] };
+    classic: ['#2747D6', '#3559F0', '#1B2E9E'], quantum: ['#13A7C0', '#0B7389', '#064A5E'], super: ['#4C6BFF', '#3B4FD0', '#28339A'],
+    decide: ['#C98A1E', '#8F5D07', '#5E3C04'], fair: ['#5B5F78', '#3559F0', '#1B2E9E'] };
 
   // ================= Randomness source (same pattern as /dice/) =================
   const SOURCE = { ENDPOINT: '/api/qrng', NAME: 'Crypta Labs QCicada quantum stick' };
@@ -332,7 +338,7 @@
   async function topUp(n) {
     if (pool.length >= n) return;
     try { const r = await fetch(SOURCE.ENDPOINT + '?n=' + Math.max(256, n), { cache: 'no-store' }); const j = await r.json();
-      if (j.ok && Array.isArray(j.values)) { pool.push(...j.values); quantum = true; } else quantum = false; } catch (e) { quantum = false; }
+      if (j.ok && Array.isArray(j.values)) { pool.push(...j.values); quantum = true; } else quantum = pool.length > 0; } catch (e) { quantum = pool.length > 0; }
     paintSource();
   }
   function byte(useQ) {
@@ -353,14 +359,14 @@
   // ================= Settings and history (this browser only) =================
   const store = { get(k, d) { try { const v = localStorage.getItem('eightball-' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
     set(k, v) { try { localStorage.setItem('eightball-' + k, JSON.stringify(v)); } catch (e) {} } };
-  let sound = store.get('sound', true), speak = store.get('speak', false), pack = store.get('pack', 'sysadmin'), fairSrc = 'q';
+  let sound = store.get('sound', false), speak = store.get('speak', false), pack = store.get('pack', 'sysadmin'), fairSrc = 'q';
   let history = store.get('history', []);
   if (!Array.isArray(history)) history = [];
   $('soundBtn').setAttribute('aria-pressed', sound); $('speakBtn').setAttribute('aria-pressed', speak);
   $('soundBtn').onclick = () => { sound = !sound; $('soundBtn').setAttribute('aria-pressed', sound); store.set('sound', sound); };
   $('speakBtn').onclick = () => { speak = !speak; $('speakBtn').setAttribute('aria-pressed', speak); store.set('speak', speak); };
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const MODE_NAME = { classic: 'Classic', quantum: 'Quantum', super: 'Superposition', decide: 'Decide', persona: 'Personality' };
+  const MODE_NAME = { classic: 'Classic', quantum: 'Quantum', super: 'Superposition', decide: 'Decide', persona: 'Personality', fair: 'Fairness' };
   function paintLog() {
     $('log').innerHTML = history.length ? history.map(h => `<li><time>${esc(h.time)}</time><span class="qq">${esc(MODE_NAME[h.mode] || '')}${h.q ? ': ' + esc(h.q) : ''}</span><span class="aa">${esc(h.a)}</span></li>`).join('')
       : '<li><span></span><span class="qq">Nothing yet. Answers you get show up here, on this device only.</span><span></span></li>';
@@ -397,13 +403,15 @@
   const wait = ms => new Promise(r => setTimeout(r, reduce ? 0 : ms));
   function play(el, cls, ms) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); return wait(ms).then(() => el.classList.remove(cls)); }
   function setTri(text) {
+    if (text.length > 40) text = text.slice(0, 39).trimEnd() + '…';
     const words = text.split(/\s+/), longest = Math.max(...words.map(w => w.length));
-    triText.style.setProperty('--k', Math.max(3.6, Math.min(10.5, 68 / longest, 250 / text.length)).toFixed(2));
+    triText.style.setProperty('--k', Math.max(5, Math.min(11, 69 / longest, 250 / text.length)).toFixed(2));
     triText.textContent = text.replace(/\.$/, '');
   }
   function showAnswer(item) {
     $('ansText').textContent = item.t;
     const k = $('ansKind'); k.hidden = false; k.className = 'k ' + item.c; k.textContent = KIND[item.c];
+    const s = $('ansSrc'); s.hidden = false; s.className = 'k s' + (lastWasQ ? ' q' : ''); s.textContent = lastWasQ ? 'Quantum' : 'Browser';
   }
   async function reveal(item) {
     if (!ball.classList.contains('open')) {
@@ -440,7 +448,9 @@
     if (location.hash.slice(1) !== m) try { window.history.replaceState(null, '', '#' + m); } catch (e) {}
   }
   document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { if (!busy) setMode(b.dataset.mode); });
-  addEventListener('hashchange', () => { const h = location.hash.slice(1); if (h && h !== mode && !busy) setMode(h); });
+  let pending = null;
+  addEventListener('hashchange', () => { const h = location.hash.slice(1); if (!h || h === mode) return; if (busy) pending = h; else setMode(h); });
+  function done() { busy = false; $('shakeBtn').disabled = false; $('run1').disabled = $('run5').disabled = false; if (pending) { const h = pending; pending = null; if (h !== mode) setMode(h); } }
 
   // Superposition: flicker through every answer until observed
   const amps = $('amps'); amps.innerHTML = CLASSIC.map((_, i) => `<i style="animation-delay:${-(i * 173) % 1100}ms"></i>`).join('');
@@ -449,7 +459,7 @@
     amps.className = 'amps live'; [...amps.children].forEach(i => i.classList.remove('here'));
     $('ampNote').textContent = 'Each bar is one answer. All are equal: amplitude 1/√20 ≈ 0.224, so each has a 5% chance (0.224² = 0.05).';
     $('shakeBtn').textContent = 'Observe';
-    $('ansText').textContent = 'All 20 answers at once. Press Observe.'; $('ansKind').hidden = true;
+    $('ansText').textContent = 'All 20 answers at once. Press Observe.'; $('ansKind').hidden = $('ansSrc').hidden = true;
     let i = 0; stopFlicker();
     const tick = () => { i = (i + 7) % 20; setTri(CLASSIC[i].t); };
     tick(); if (!reduce) flick = setInterval(tick, 120);
@@ -462,7 +472,9 @@
   worlds.innerHTML = CLASSIC.map(a => `<div>${esc(a.t)}</div>`).join('');
   function paintWorlds(idx) {
     worlds.classList.add('done'); [...worlds.children].forEach((d, i) => d.classList.toggle('here', i === idx));
-    splits++; $('splitCount').textContent = `Your shakes have split the universe ${splits} time${splits === 1 ? '' : 's'} so far (in that reading). Highlighted: the branch you're in.`;
+    if (lastWasQ) splits++;
+    $('splitCount').textContent = (lastWasQ ? '' : 'This shake used the browser generator, so it didn\'t count. ') +
+      `Quantum shakes have split the universe ${splits} time${splits === 1 ? '' : 's'} so far (in that reading). Highlighted: the branch you're in.`;
   }
   function paintBytes(idx, n) {
     const lim = 256 - (256 % n);
@@ -481,12 +493,12 @@
     const useQ = mode !== 'classic';
     if (useQ) await topUp(32);
     const idx = below(d.length, useQ), item = d[idx];
-    $('ansText').textContent = mode === 'super' ? 'Collapsing…' : 'Shaking…'; $('ansKind').hidden = true;
+    $('ansText').textContent = mode === 'super' ? 'Collapsing…' : 'Shaking…'; $('ansKind').hidden = $('ansSrc').hidden = true;
     slosh();
     if (mode === 'super') {
       stopFlicker(); collapsed = true; ball.classList.add('flash'); setTri(item.t); tri.classList.remove('ghost');
       amps.className = 'amps done'; amps.children[idx].classList.add('here');
-      $('ampNote').textContent = `Observed: answer #${idx + 1}. Its chance became 100% and the other 19 went to zero.` + (lastWasQ ? ' Decided by a photon in the stick.' : ' (Stick offline: browser generator.)');
+      $('ampNote').textContent = `Observed: answer #${idx + 1}. Its chance became 100% and the other 19 went to zero.` + (lastWasQ ? ' Picked by a byte the quantum stick measured shortly before.' : ' (Stick offline: browser generator.)');
       await wait(700); ball.classList.remove('flash');
       $('shakeBtn').textContent = 'New superposition';
     } else await reveal(item);
@@ -496,7 +508,7 @@
     history.unshift({ time: now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }), mode, q: $('q').value.trim(), a: item.t });
     history = history.slice(0, 12); store.set('history', history); paintLog();
     if (window.labTrack) labTrack(mode === 'super' ? 'observe' : 'shake');
-    busy = false; $('shakeBtn').disabled = false;
+    done();
   }
   $('shakeBtn').onclick = shake; ball.onclick = shake;
   $('q').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); shake(); } });
@@ -526,7 +538,10 @@
   // ================= Decide =================
   const opts = $('opts');
   opts.value = store.get('opts', PRESETS['Dinner']);
-  function paintOdds() { const n = deck().length; $('optOdds').textContent = n >= 2 ? `${n} choices, each with a 1 in ${n} chance (${(100 / n).toFixed(n === 3 || n > 8 ? 1 : 0)}%).` : 'Add at least two choices.'; }
+  function paintOdds() {
+    const n = deck().length, typed = opts.value.split('\n').filter(l => l.trim()).length;
+    $('optOdds').textContent = n >= 2 ? `${n} choices, each with a 1 in ${n} chance (${(100 / n).toFixed(n === 3 || n > 8 ? 1 : 0)}%).` + (typed > 12 ? ` You typed ${typed}: only the first 12 are used.` : '') : 'Add at least two choices.';
+  }
   opts.addEventListener('input', () => { store.set('opts', opts.value); if (mode === 'decide') paintOdds(); });
   $('presets').innerHTML = Object.keys(PRESETS).map(k => `<button class="chip" type="button" data-p="${esc(k)}">${esc(k)}</button>`).join('');
   $('presets').onclick = e => { const b = e.target.closest('[data-p]'); if (!b) return; opts.value = PRESETS[b.dataset.p]; store.set('opts', opts.value); paintOdds(); };
@@ -555,26 +570,26 @@
     let bytes = [], note = '';
     if (fairSrc === 'q') {
       try { const r = await fetch(SOURCE.ENDPOINT + '?n=' + Math.min(16384, Math.ceil(N * 1.12) + 32), { cache: 'no-store' }); const j = await r.json();
-        if (j.ok && Array.isArray(j.values)) { bytes = j.values; quantum = true; } else quantum = false; } catch (e) { quantum = false; }
+        if (j.ok && Array.isArray(j.values)) { bytes = j.values; quantum = true; } } catch (e) {}
       paintSource();
       if (!bytes.length) note = 'The quantum stick is offline, so this run used your browser\'s generator instead.';
     }
     const counts = Array(20).fill(0); let bi = 0;
     const next = () => { if (bi < bytes.length) return bytes[bi++]; const a = new Uint8Array(1); crypto.getRandomValues(a); return a[0]; };
     for (let s = 0; s < N; s++) {
-      if (fairSrc === 'c') { const r = Math.random() * 30; counts[r < 20 ? Math.floor(r / 2) : 10 + Math.floor(r - 20)]++; continue; }   // yes faces get double weight
+      if (fairSrc === 'c') { const r = Math.random() * 40; counts[r < 30 ? Math.floor(r / 3) : 10 + Math.floor(r - 30)]++; continue; }   // yes faces get triple weight: 75% yes
       let b; do b = next(); while (b >= 240); counts[b % 20]++;
     }
     const e = N / 20, chi = counts.reduce((s, o) => s + (o - e) ** 2 / e, 0), p = chiP(chi, 19), max = Math.max(...counts, e) * 1.08;
     const pct = c => (100 * counts.filter((_, i) => CLASSIC[i].c === c).reduce((a, b) => a + b, 0) / N).toFixed(1);
     const col = { y: 'var(--yes)', m: 'var(--maybe)', n: 'var(--no)' };
-    const fair = p > 0.01;
+    const level = p > 0.01 ? 'ok' : p >= 0.0001 ? 'odd' : 'bad';
     $('fairOut').innerHTML = (note ? `<p class="note" style="margin-top:12px">${note}</p>` : '') +
       `<div class="hist">${counts.map((c, i) => `<div class="r"><b title="${esc(CLASSIC[i].t)}">${esc(CLASSIC[i].t)}</b><div class="bar"><span style="width:${(100 * c / max).toFixed(1)}%;background:${col[CLASSIC[i].c]}"></span><em style="left:${(100 * e / max).toFixed(1)}%"></em></div><code>${c}</code></div>`).join('')}</div>` +
       `<p class="note" style="margin-top:10px">${N.toLocaleString()} shakes with the ${SRCS[fairSrc].toLowerCase()}${note ? ' (browser fallback)' : ''}. Yes ${pct('y')}% · Maybe ${pct('m')}% · No ${pct('n')}% (a fair ball: 50 · 25 · 25). White line = expected ${e.toFixed(0)} per answer.</p>` +
-      `<div class="verdict ${fair ? 'ok' : 'bad'}">${fair ? 'Looks fair.' : 'Rigged! This ball is not fair.'} Chi-square ${chi.toFixed(1)} with 19 degrees of freedom, p = ${p < 0.0001 ? 'below 0.0001' : p.toFixed(3)}.</div>`;
-    if (window.labTrack) labTrack('fairness-run');
-    busy = false; $('run1').disabled = $('run5').disabled = false;
+      `<div class="verdict ${level}">${{ ok: 'Looks fair.', odd: 'Unusual. A fair ball does this about 1 time in 100. Run it again.', bad: 'Rigged! This ball is not fair.' }[level]} Chi-square ${chi.toFixed(1)} with 19 degrees of freedom, p = ${p < 0.0001 ? 'below 0.0001' : p.toFixed(3)}.</div>`;
+    if (window.labTrack) labTrack('fairrun');
+    done();
   }
   $('run1').onclick = () => runFair(1000); $('run5').onclick = () => runFair(5000);
 
