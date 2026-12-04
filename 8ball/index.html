@@ -527,11 +527,17 @@
     prev = { x: a.x, y: a.y, z: a.z };
   }
   if ('DeviceMotionEvent' in window && matchMedia('(pointer: coarse)').matches) {
-    const mb = $('motionBtn'); mb.hidden = false;
+    const mb = $('motionBtn'); mb.hidden = false; mb.setAttribute('aria-pressed', 'false');
+    const HINT = $('hint').textContent;
     mb.onclick = async () => {
+      if (motionOn) {   // tap again: turn phone shake off
+        removeEventListener('devicemotion', onMotion); motionOn = false; prev = null;
+        mb.setAttribute('aria-pressed', 'false'); mb.textContent = 'Shake my phone'; $('hint').textContent = 'Phone shake is off. ' + HINT;
+        return;
+      }
       try { if (typeof DeviceMotionEvent.requestPermission === 'function' && await DeviceMotionEvent.requestPermission() !== 'granted') { $('hint').textContent = 'Motion permission was not given.'; return; } } catch (e) { $('hint').textContent = 'This browser would not share motion.'; return; }
-      if (!motionOn) addEventListener('devicemotion', onMotion); motionOn = true;
-      mb.setAttribute('aria-pressed', 'true'); $('hint').textContent = 'Phone shake is on. Give it a good shake.';
+      addEventListener('devicemotion', onMotion); motionOn = true; prev = null;
+      mb.setAttribute('aria-pressed', 'true'); mb.textContent = 'Phone shake: on'; $('hint').textContent = 'Phone shake is on. Give it a good shake. Tap "Phone shake: on" to turn it off.';
     };
   }
 
