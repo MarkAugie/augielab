@@ -34,18 +34,18 @@
   :focus-visible { outline: 3px solid #FFD36E; outline-offset: 2px; }
   select, input[type=range] { font: 600 1rem "IBM Plex Sans", sans-serif; }
   select { color: var(--ink); background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; min-height: 46px; }
-  input[type=range] { width: 100%; accent-color: var(--blue); height: 30px; }
+  input[type=range] { width: 100%; accent-color: var(--blue); height: 44px; }
   .wrap { max-width: 1280px; margin: 0 auto; }
   .muted { color: var(--dim); }
-  .small { font-size: .88rem; }
+  .small { font-size: .9rem; }
 
   /* header + hero */
-  .back { color: var(--dim); text-decoration: none; font-weight: 600; font-size: .92rem; }
+  .back { color: var(--dim); text-decoration: none; font-weight: 600; font-size: .95rem; display: inline-flex; align-items: center; min-height: 44px; }
   h1 { font: 700 clamp(2rem, 5vw, 3.1rem)/1.05 "IBM Plex Sans Condensed", sans-serif; margin: 6px 0 4px; letter-spacing: .01em; }
   h1 span { color: var(--blue); }
   .lede { font-size: 1.12rem; color: var(--dim); max-width: 62ch; }
   .hero { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 20px; align-items: center; margin: 14px 0 18px; }
-  @media (max-width: 900px) { .hero { grid-template-columns: 1fr; } }
+  @media (max-width: 900px) { .hero { grid-template-columns: minmax(0, 1fr); } }
   .hero figure img { width: 100%; height: auto; border-radius: 12px; border: 1px solid var(--line); display: block; }
   figcaption { color: var(--dim); font-size: .9rem; margin-top: 6px; }
   .stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 14px; }
@@ -67,12 +67,12 @@
   .card h3 { font: 700 1.2rem "IBM Plex Sans Condensed", sans-serif; margin-bottom: 8px; letter-spacing: .01em; }
   .card + .card { margin-top: 14px; }
   .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
-  @media (max-width: 960px) { .two { grid-template-columns: 1fr; } }
+  @media (max-width: 960px) { .two { grid-template-columns: minmax(0, 1fr); } }
   .nextrow { display: flex; justify-content: space-between; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
   .note { border-left: 4px solid var(--amber); background: #2A2618; padding: 10px 14px; border-radius: 0 10px 10px 0; margin-top: 12px; }
   .note b { color: var(--amber); }
   .quote { border-left: 4px solid var(--green); background: #17291F; padding: 10px 14px; border-radius: 0 10px 10px 0; margin-top: 12px; }
-  .quote .who { color: var(--green); font-weight: 700; font-size: .92rem; display: block; margin-top: 4px; }
+  .quote .who { color: var(--green); font-weight: 700; font-size: .95rem; display: block; margin-top: 4px; }
 
   /* ch1 timeline */
   .rail { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; }
@@ -83,13 +83,16 @@
   .rail button[aria-pressed=true] .nm { color: #fff; }
   .rail button.gpu .yr { color: var(--green); }
   #tlDetail { margin-top: 12px; min-height: 230px; }
-  #tlDetail .tag { display: inline-block; font: 600 .82rem "IBM Plex Mono", monospace; border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; color: var(--dim); margin-right: 6px; }
+  #tlDetail .tag { display: inline-block; font: 600 .9rem "IBM Plex Mono", monospace; border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; color: var(--dim); margin-right: 6px; }
   #tlDetail h3 { font-size: 1.45rem; margin: 8px 0; }
   #tlDetail ul { margin: 8px 0 0 1.2em; }
   #tlDetail li { margin: 4px 0; }
 
   /* ch2 chip */
-  .chipwrap { background: #0F151D; border: 1px solid var(--line); border-radius: 12px; padding: 8px; }
+  .chipwrap { background: #0F151D; border: 1px solid var(--line); border-radius: 12px; padding: 8px; overflow-x: auto; }
+  .scrollx { overflow-x: auto; }
+  @media (max-width: 700px) { #chip { min-width: 640px; } #mesh { min-width: 600px; } #coh { min-width: 600px; } .scrollhint { display: block !important; } }
+  .scrollhint { display: none; color: var(--dim); font-size: .9rem; margin-top: 4px; }
   svg text { font-family: "IBM Plex Sans", sans-serif; }
   .tileR { cursor: pointer; }
   .tileR:hover rect.body { stroke: #FFD36E; }
@@ -99,12 +102,12 @@
   .isl { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
   .isl.bad { border-color: var(--red); background: #3A1D24; }
   .isl h4 { font-size: .95rem; margin-bottom: 4px; }
-  .isl label { display: block; font-size: .86rem; color: var(--dim); margin-top: 4px; }
+  .isl label { display: block; font-size: .9rem; color: var(--dim); margin-top: 4px; }
   .isl .w { font: 700 1rem "IBM Plex Mono", monospace; color: var(--amber); }
   .gauge { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
   .gauge div { background: #121922; border: 1px solid var(--line); border-radius: 10px; padding: 10px; text-align: center; }
   .gauge b { display: block; font: 700 1.8rem/1.1 "IBM Plex Mono", monospace; }
-  .gauge span { color: var(--dim); font-size: .86rem; }
+  .gauge span { color: var(--dim); font-size: .9rem; }
   .bar { height: 14px; background: #121922; border-radius: 99px; border: 1px solid var(--line); overflow: hidden; margin-top: 6px; }
   .bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--green), var(--amber), var(--red)); transition: width .3s; }
   .presets { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
@@ -125,27 +128,28 @@
 
   /* ch4 lab */
   .lab { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 14px; align-items: start; }
-  @media (max-width: 1050px) { .lab { grid-template-columns: 1fr; } }
+  @media (max-width: 1050px) { .lab { grid-template-columns: minmax(0, 1fr); } .lab > div:last-child { order: -1; } }
   .racks { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
   .rack { background: #0E1318; border: 2px solid #2A3644; border-radius: 6px; padding: 5px 4px; }
-  .rack .rl { text-align: center; font: 600 .7rem "IBM Plex Mono", monospace; color: var(--faint); margin-bottom: 3px; }
-  .sys { display: block; width: 100%; min-height: 40px; margin: 3px 0; padding: 4px 3px; border-radius: 4px; background: #1A222C; border: 1px solid #303E4E;
-    font: 600 .7rem "IBM Plex Mono", monospace; color: var(--dim); text-align: left; position: relative; }
-  .sys .led { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 10px; height: 10px; border-radius: 50%; background: var(--green); box-shadow: 0 0 6px var(--green); }
+  .rack .rl { text-align: center; font: 600 .9rem "IBM Plex Mono", monospace; color: var(--faint); margin-bottom: 3px; }
+  .sys { display: block; width: 100%; min-height: 46px; margin: 3px 0; padding: 4px 3px; border-radius: 4px; background: #1A222C; border: 1px solid #303E4E;
+    font: 600 .9rem "IBM Plex Mono", monospace; color: var(--dim); text-align: left; position: relative; }
+  .sys .led { position: absolute; right: 3px; bottom: 4px; width: 9px; height: 9px; border-radius: 50%; background: var(--green); box-shadow: 0 0 6px var(--green); }
   .sys.off .led { background: #3A3A3A; box-shadow: none; }
   .sys.hung .led { background: var(--amber); box-shadow: 0 0 6px var(--amber); animation: blink 1s steps(2) infinite; }
   .sys.net .led { background: var(--red); box-shadow: 0 0 6px var(--red); }
   .sys.tgt { border-color: #FFD36E; }
-  .sys .ld { display: block; height: 4px; margin-top: 3px; background: #0B1016; border-radius: 2px; overflow: hidden; }
+  .sys .ld { display: block; height: 4px; margin-top: 4px; width: calc(100% - 13px); background: #0B1016; border-radius: 2px; overflow: hidden; }
+  @media (max-width: 700px) { .rack .rw { display: none; } }
   .sys .ld i { display: block; height: 100%; background: var(--blue); }
   .sys.nodata .ld i { background: #555; }
   @keyframes blink { 50% { opacity: .2; } }
-  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: .86rem; color: var(--dim); margin-top: 8px; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: .9rem; color: var(--dim); margin-top: 8px; }
   .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
   #rackPanel { margin-top: 10px; }
   .tlist { display: grid; gap: 8px; }
   .tlist button { text-align: left; display: flex; gap: 10px; align-items: center; width: 100%; }
-  .tlist button .n { font: 700 .9rem "IBM Plex Mono", monospace; color: var(--faint); min-width: 2.2ch; }
+  .tlist button .n { font: 700 .95rem "IBM Plex Mono", monospace; color: var(--faint); min-width: 2.2ch; }
   .tlist button .ck { margin-left: auto; color: var(--green); font-weight: 700; }
   .tlist button.cur { border-color: var(--blue); background: #1B3048; }
   #ticket .from { color: var(--faint); font-size: .9rem; }
@@ -153,15 +157,15 @@
   .hintbox { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
   .hintbox .cmd { font: 600 1rem "IBM Plex Mono", monospace; color: var(--green); background: var(--con); border: 1px solid var(--line); padding: 6px 10px; border-radius: 8px; }
   .term { background: var(--con); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
-  .term .bar2 { display: flex; justify-content: space-between; padding: 6px 12px; background: #16202B; font: 600 .85rem "IBM Plex Mono", monospace; color: var(--faint); }
+  .term .bar2 { display: flex; justify-content: space-between; gap: 8px; padding: 6px 12px; background: #16202B; font: 600 .9rem "IBM Plex Mono", monospace; color: var(--faint); }
   #out { height: min(50vh, 520px); overflow: auto; padding: 10px 12px; font: 400 .93rem/1.42 "IBM Plex Mono", monospace; white-space: pre-wrap; overflow-wrap: anywhere; color: #D6E4EF; }
-  @media (max-width: 700px) { #out { font-size: .8rem; height: 46vh; } }
+  @media (max-width: 700px) { #out { font-size: .9rem; height: 46vh; } }
   #out .p { color: var(--green); } #out .e { color: var(--red); } #out .w { color: var(--amber); } #out .i { color: var(--blue); } #out .g { color: var(--green); } #out .d { color: var(--faint); }
   .inrow { display: flex; gap: 8px; padding: 8px; border-top: 1px solid var(--line); align-items: center; }
   .inrow .pr { font: 600 .92rem "IBM Plex Mono", monospace; color: var(--green); white-space: nowrap; }
   #cmd { flex: 1; min-width: 0; font: 500 1.02rem "IBM Plex Mono", monospace; color: #fff; background: #0F1620; border: 1px solid var(--line); border-radius: 8px; padding: 10px; min-height: 46px; }
   .chips { display: flex; gap: 6px; flex-wrap: wrap; padding: 0 8px 8px; }
-  .chips button { font: 600 .85rem "IBM Plex Mono", monospace; min-height: 38px; padding: 6px 10px; }
+  .chips button { font: 600 .9rem "IBM Plex Mono", monospace; min-height: 44px; padding: 6px 12px; }
   .replies { display: grid; gap: 8px; margin-top: 8px; }
   .replies button { text-align: left; }
   .replies button.right { border-color: var(--green); background: #1F4A33; }
@@ -169,7 +173,7 @@
   .win { border: 2px solid var(--green); background: #17291F; border-radius: 12px; padding: 12px 14px; margin-top: 10px; }
   table.bugs { width: 100%; border-collapse: collapse; font-size: .92rem; }
   table.bugs th, table.bugs td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
-  table.bugs th { color: var(--faint); font-weight: 600; font-size: .82rem; }
+  table.bugs th { color: var(--faint); font-weight: 600; font-size: .9rem; }
   table.bugs td.sev-blocker, table.bugs td.sev-critical { color: var(--red); font-weight: 700; }
   table.bugs td.sev-major { color: var(--amber); }
   table.bugs .sim { color: var(--green); font-weight: 600; white-space: nowrap; }
@@ -177,13 +181,13 @@
 
   /* ch5 */
   .lived { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
-  @media (max-width: 900px) { .lived { grid-template-columns: 1fr; } }
+  @media (max-width: 900px) { .lived { grid-template-columns: minmax(0, 1fr); } }
   .lived .card h3 { color: var(--green); }
   .credit { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 18px; align-items: center; }
-  @media (max-width: 900px) { .credit { grid-template-columns: 1fr; } }
+  @media (max-width: 900px) { .credit { grid-template-columns: minmax(0, 1fr); } }
   .credit img { width: 100%; height: auto; border-radius: 12px; border: 1px solid var(--line); }
   .sig { font: 700 1.4rem "IBM Plex Sans Condensed", sans-serif; color: var(--blue); margin-top: 10px; }
-  .foot { color: var(--faint); font-size: .86rem; margin-top: 24px; border-top: 1px solid var(--line); padding-top: 12px; }
+  .foot { color: var(--dim); font-size: .9rem; margin-top: 24px; border-top: 1px solid var(--line); padding-top: 12px; }
   .foot p + p { margin-top: 6px; }
 </style>
 </head>
@@ -192,7 +196,7 @@
 
 <a class="back" href="/">← AugieLab</a>
 <h1>SCC: The 48-Core <span>Cloud on a Chip</span></h1>
-<p class="lede">In 2009 Intel built a research chip with 48 x86 cores and made a bold bet: no shared, self-synchronizing memory. Cores would pass messages instead, like computers in a data center. Intel sent the systems to universities around the world and hosted dozens more in one lab, which I ran. This is the story of that chip, the lab and where the idea went.</p>
+<p class="lede">In 2009 Intel built a research chip with 48 x86 cores and left out something almost every multi-core chip has: hardware that keeps each core's copy of memory in sync with the others. Instead, the cores sent each other messages, the way separate computers in a data center do. Intel sent these systems to universities around the world and hosted 42 of them in one lab, which I ran. This page covers the chip, the lab, and what came after.</p>
 
 <div class="hero">
   <figure>
@@ -204,7 +208,7 @@
       <div class="stat"><b>48</b><span>x86 cores on one chip (2009)</span></div>
       <div class="stat"><b>42</b><span>SCC systems in the MARC lab</span></div>
       <div class="stat"><b>2,016</b><span>cores in the lab, all told</span></div>
-      <div class="stat"><b>0</b><span>bytes of hardware cache coherence</span></div>
+      <div class="stat"><b>None</b><span>hardware keeping the 48 cores' caches in sync</span></div>
     </div>
     <p class="muted" style="margin-top:12px">Five short chapters. Each one has something to click. Chapter 4 lets you work real tickets from my 2012 lab.</p>
   </div>
@@ -221,7 +225,7 @@
 <!-- ===================== CHAPTER 1 ===================== -->
 <section class="chap" id="ch1" role="tabpanel">
   <h2>1 · The family tree, 2007 to today</h2>
-  <p class="intro">The SCC sits in the middle of a short, dramatic family history: a record-setting research chip before it, a product line after it that lost to GPUs, and one idea that won anyway. Tap a year.</p>
+  <p class="intro">Where the SCC came from and what came after it: a record-setting research chip before it, an Intel product line after it, and the GPU clusters that replaced that line. Tap a year.</p>
   <div class="rail" id="rail"></div>
   <div class="card" id="tlDetail" aria-live="polite"></div>
   <div class="nextrow"><span></span><button class="go" data-goto="2">Next: inside the chip →</button></div>
@@ -230,32 +234,32 @@
 <!-- ===================== CHAPTER 2 ===================== -->
 <section class="chap" id="ch2" role="tabpanel" hidden>
   <h2>2 · Inside the chip</h2>
-  <p class="intro">24 tiles in a 6 × 4 grid. Each tile holds two Pentium-class cores, a small router and a 16 KB message-passing buffer. The routers form a mesh, like streets in a city. Tap a tile to look inside.</p>
+  <p class="intro">24 tiles in a 6 × 4 grid. Each tile holds two Pentium-class cores, a small router and a 16 KB message-passing buffer. The routers are wired to their neighbors in a grid, called a mesh. Tap a tile to look inside.</p>
   <div class="two">
     <div>
-      <div class="chipwrap"><svg id="chip" viewBox="0 0 680 450" role="img" aria-label="Map of the SCC chip: 24 tiles in 6 columns and 4 rows, grouped into 6 voltage islands"></svg></div>
+      <p class="scrollhint">Swipe the map sideways to see all of it.</p><div class="chipwrap"><svg id="chip" viewBox="0 0 680 450" role="img" aria-label="Map of the SCC chip: 24 tiles in 6 columns and 4 rows, grouped into 6 voltage islands"></svg></div>
       <p class="muted small" style="margin-top:6px">Dashed boxes are the 6 voltage islands (4 tiles each). MC = memory controller (4, at the edges). Simplified layout.</p>
     </div>
     <div class="card" id="tileInfo" aria-live="polite"></div>
   </div>
 
   <div class="card" style="margin-top:14px">
-    <h3>Software power control: be the power manager</h3>
-    <p class="muted">Programs on the SCC could change the voltage and speed of parts of the chip while running. Intel quoted about <b>125 W flat out</b> down to <b>25 W</b> slowed down. Lower voltage saves a lot of power, but a core can only run so fast at a given voltage. Push the speed too high and the cores hang.</p>
+    <h3>Software power control</h3>
+    <p class="muted">A researcher's program on the SCC could change the voltage and speed of each part of the chip while it ran. Intel quoted the chip at about <b>125 W</b> at its fastest settings and about <b>25 W</b> at its slowest. Lower voltage saves a lot of power, but a core can only run so fast at a given voltage. Push the speed too high and the cores hang.</p>
     <div class="gauge">
       <div><b id="gW">0</b><span>watts (whole chip)</span><div class="bar"><i id="gWb"></i></div></div>
-      <div><b id="gP">0%</b><span>work per second vs flat out</span></div>
+      <div><b id="gP">0%</b><span>work per second, vs 800 MHz on every core</span></div>
       <div><b id="gE">0</b><span>work per watt (higher is better)</span></div>
     </div>
     <div class="presets">
-      <button data-pre="max">Flat out</button>
+      <button data-pre="max">Fast (800 MHz)</button>
       <button data-pre="def">Default (533 MHz)</button>
       <button data-pre="save">Power saver</button>
       <button data-pre="mix">Busy here, idle there</button>
       <button data-pre="oops">The overclocking mistake</button>
     </div>
     <div class="islands" id="islands"></div>
-    <p class="muted small" style="margin-top:8px">Teaching model, calibrated to Intel's published 25 W to 125 W range. On the real chip each tile could set its own speed (24 frequency domains); here a whole island shares one speed to keep the screen simple.</p>
+    <p class="muted small" style="margin-top:8px">Why isn't "Power saver" the most efficient? The chip uses some power just by being switched on, so at the slowest speed that fixed cost is spread over very little work.</p><p class="muted small" style="margin-top:6px">Teaching model, fitted to Intel's published 25 W to 125 W range. It stops at 800 MHz; the real chip could be clocked higher (sources list up to 1 GHz). On the real chip each tile could set its own speed (24 frequency domains); here a whole island shares one speed to keep the screen simple.</p>
   </div>
   <div class="nextrow"><button data-goto="1">← Family tree</button><button class="go" data-goto="3">Next: the memory gamble →</button></div>
 </section>
@@ -279,17 +283,17 @@
         <label style="flex:1;min-width:200px">Cores on the chip: <b id="nV">16</b><input type="range" id="nR" min="4" max="48" step="2" value="16"></label>
         <label style="flex:1;min-width:200px">Cores that need the new value: <b id="kV">3</b><input type="range" id="kR" min="1" max="15" value="3"></label>
       </div>
-      <canvas id="coh" width="640" height="300" aria-label="Animation of messages between cores"></canvas>
-      <div class="ctrls"><button class="go" id="cohGo">▶ Update the value</button><span>Messages this update: <span class="big" id="cohN">–</span></span></div>
+      <p class="scrollhint">Swipe sideways to see all the cores.</p><div class="scrollx"><canvas id="coh" width="640" height="300" aria-label="Animation of messages between cores"></canvas></div>
+      <div class="ctrls"><button class="go" id="cohGo">▶ Update the value</button><span><span id="cohLbl">Messages this update</span>: <span class="big" id="cohN">–</span></span></div>
       <p id="cohTxt" class="muted"></p>
     </div>
     <div class="card">
       <h3>B: RCCE ping-pong across the mesh</h3>
       <p class="muted">RCCE was the SCC's little message-passing library. Tap a tile for the sender, then another for the receiver, then send. The data stays in the sender's buffer until the receiver pulls it.</p>
-      <svg id="mesh" viewBox="0 0 620 330" role="img" aria-label="6 by 4 mesh of tiles for choosing a sender and receiver"></svg>
+      <p class="scrollhint">Swipe the grid sideways to see all of it.</p><div class="scrollx"><svg id="mesh" viewBox="0 0 620 330" role="img" aria-label="6 by 4 mesh of tiles for choosing a sender and receiver"></svg></div>
       <div class="ctrls">
         <button class="go" id="sendGo">▶ RCCE_send</button>
-        <button id="ringGo">Ring test (SHIFT): all 48 pass at once</button>
+        <button id="ringGo">Ring test (SHIFT): pass along a ring</button>
         <span>Hops: <span class="big" id="hops">–</span></span>
       </div>
       <ol class="steps" id="rsteps">
@@ -302,9 +306,10 @@
     </div>
   </div>
   <div class="card" style="margin-top:14px">
-    <h3>So who was right?</h3>
-    <p>Both, in a way. Mainstream server chips kept coherence, and engineers kept finding clever ways to scale it (directories, as in mode A). But the SCC's style, <b>"don't pretend it's one memory; move data with explicit messages,"</b> is exactly how today's AI clusters work. Thousands of GPUs in many servers don't share one coherent memory; libraries like NCCL send their data as messages over NVLink and InfiniBand. The SCC tried it on one chip in 2009.</p>
-    <p class="muted small" style="margin-top:6px">Mode A is simplified: real coherence protocols batch, filter and cache a lot of this traffic. The point is the trend, not exact counts. I haven't found a source saying the SCC directly led to NCCL; it's the same idea winning at bigger scale.</p>
+    <h3>Which approach lasted?</h3>
+    <p>Mainstream server chips kept coherence, and engineers found ways to scale it, such as the directories in mode A. Message passing was already the normal way for separate computers in a cluster to work together (MPI, for example) long before the SCC. What the SCC tried was using that cluster approach between cores on a single chip.</p>
+    <p style="margin-top:8px">Today's AI clusters use the same kind of approach between servers: thousands of GPUs that don't share one coherent memory, with libraries such as NCCL moving data over NVLink and InfiniBand. I'm not claiming the SCC led to that; it's the same idea, used at a much bigger scale.</p>
+    <p class="muted small" style="margin-top:6px">Mode A is simplified: real coherence protocols batch, filter and cache much of this traffic, and each SCC send is really several trips across the mesh (panel B). The point is how the counts grow, not the exact numbers.</p>
   </div>
   <div class="nextrow"><button data-goto="2">← Inside the chip</button><button class="go" data-goto="4">Next: run the MARC lab →</button></div>
 </section>
@@ -313,6 +318,7 @@
 <section class="chap" id="ch4" role="tabpanel" hidden>
   <h2>4 · Run the MARC lab</h2>
   <p class="intro">MARC (Many-core Applications Research Community) was Intel's program for SCC researchers. Universities got their own systems, and many researchers logged in remotely to the lab I ran: <b>42 SCC systems</b>, each with a management PC (the <b>MCPC</b>) running Ubuntu 10.04. The researchers were my customers. Here are six tickets based on my real 2012 queue and runbook. Type the commands; 💡 shows them if you get stuck.</p>
+  <p class="note" style="margin:-4px 0 14px"><b>A re-creation.</b> The real lab and its tools are long gone. The commands and their output here are simplified from my notes and public documentation.</p>
   <div class="lab">
     <div>
       <div class="card">
@@ -348,25 +354,25 @@
 <!-- ===================== CHAPTER 5 ===================== -->
 <section class="chap" id="ch5" role="tabpanel" hidden>
   <h2>5 · Why GPUs won</h2>
-  <p class="intro">The SCC was never a product. It was a research platform, and MARC wound down around 2013. Intel's product bet on many x86 cores was Xeon Phi, and that is what lost to GPUs.</p>
+  <p class="intro">The SCC was never a product. It was a research platform, and MARC wound down around 2013. Intel's product line built on many x86 cores was Xeon Phi, and that is the line that lost to GPUs.</p>
   <div class="card">
-    <p>Xeon Phi's pitch was that ordinary x86 software could run on it without a full rewrite. GPUs asked programmers to learn CUDA, and the programmers did. Then deep learning took off around 2012, and its math (huge piles of matrix multiplication) was a perfect fit for GPUs. NVIDIA's chips and software kept pulling ahead. Intel cancelled the next Phi, Knights Hill, in 2017 and wound down the rest by 2018.</p>
+    <p>Xeon Phi's selling point was that ordinary x86 software could run on it without a full rewrite. GPUs needed programs rewritten for CUDA, and many programmers made that switch. Then deep learning took off around 2012. Its math is mostly very large matrix multiplications, which GPUs handle well. NVIDIA's chips and software kept pulling ahead. Intel cancelled the next Phi, Knights Hill, in 2017; the rest of the line began winding down in 2018, and the last chips shipped in 2020.</p>
     <p style="margin-top:10px">Years later, one of the architects told me the same thing over a cube wall: GPU-style vector processing is what finished off the many-small-x86-cores idea.</p>
   </div>
-  <h3 style="margin:18px 0 0;font:700 1.35rem 'IBM Plex Sans Condensed',sans-serif">What lived on</h3>
+  <h3 style="margin:18px 0 0;font:700 1.35rem 'IBM Plex Sans Condensed',sans-serif">Ideas that are still around</h3>
   <div class="lived">
-    <div class="card"><h3>The mesh</h3><p>The grid of routers from Polaris and the SCC went into Knights Landing, then into Intel's mainstream Skylake server Xeons in 2017, replacing the older ring.</p></div>
-    <div class="card"><h3>Message passing</h3><p>GPU clusters don't share one coherent memory across servers. They move data with explicit messages (NCCL over NVLink and InfiniBand), the SCC's bet at data-center scale.</p></div>
-    <div class="card"><h3>Software power control</h3><p>Changing voltage and speed from software, per part of the chip, is now everyday: data centers cap and tune GPU power to fit racks and budgets.</p></div>
+    <div class="card"><h3>A mesh of routers</h3><p>Polaris and the SCC connected their cores with a grid of routers. Intel's later chips use the same kind of layout: Knights Landing (2016), then mainstream Skylake server Xeons (2017), whose mesh replaced the older ring.</p></div>
+    <div class="card"><h3>Message passing</h3><p>Clusters of separate computers have always shared work by sending messages. The SCC tried that between cores on one chip. Today's GPU clusters use the same kind of approach between servers (NCCL over NVLink and InfiniBand).</p></div>
+    <div class="card"><h3>Power control by the program</h3><p>Laptops already changed voltage and speed by software before 2009. What the SCC added was handing that control, part by part of the chip, to the researcher's own program. Data centers now cap and tune GPU power routinely.</p></div>
   </div>
 
   <div class="card credit" style="margin-top:18px">
     <img src="augie-marc-lab-2012-800.jpg" alt="Mark in front of the SCC racks in 2012" width="800" height="600" loading="lazy">
     <div>
       <h3 style="font-size:1.5rem">I ran this lab</h3>
-      <p>From about 2010 to 2013 I was the lead for the MARC lab at Intel's Jones Farm campus in Hillsboro, Oregon: 42 SCC systems, 2,016 cores, over $4 million of rare research hardware, used remotely by researchers around the world. Monitoring, a ticket queue, outside researchers as customers, remote fixes, and the occasional board sent out for an expensive rework because there were no spares.</p>
+      <p>From about 2010 to 2013 I was the lead for the MARC lab at Intel's Jones Farm campus in Hillsboro, Oregon: 42 SCC systems and 2,016 cores, by my estimate over $4 million of rare research hardware, used remotely by researchers around the world. The work was monitoring, a ticket queue, outside researchers as customers, remote fixes, and the occasional board sent out for an expensive rework because there were few spares.</p>
       <p style="margin-top:10px">I sat a few cubes from <b>Jim Held</b>, the Intel Fellow who led the Tera-scale research program behind Polaris and the SCC. <b>Tim Mattson</b>, who co-designed the RCCE library, came through our building often.</p>
-      <p style="margin-top:10px">Today the same job is about GPU clusters. The tools changed; keeping rare, expensive research machines healthy for people who depend on them didn't.</p>
+      <p style="margin-top:10px">Today the same kind of job is about GPU clusters. The work is much the same: keeping rare, expensive research machines running for the people who depend on them.</p>
       <p class="sig">Mark "Augie" Aughenbaugh</p>
     </div>
   </div>
@@ -389,7 +395,7 @@
   <h3>What's real and what's a model</h3>
   <p>The chip facts come from public sources. The power numbers in chapter 2 are a teaching model fitted to Intel's published 25–125 W range. The message counts in chapter 3 are simplified to show the trend. The lab console in chapter 4 is a re-creation, not the real tools.</p>
   <h3>Why it matters now</h3>
-  <p>Today's AI clusters connect thousands of GPUs that don't share one memory; they pass messages. The SCC tried that idea on a single chip.</p>
+  <p>Today's AI clusters connect thousands of GPUs that don't share one memory; they pass messages, as computer clusters always have. The SCC tried that approach between the cores of a single chip.</p>
 </template>
 
 <script>
@@ -409,11 +415,12 @@ function showCh(n, push, quiet) {
   n = Math.max(1, Math.min(5, n | 0)); curCh = n;
   document.querySelectorAll('section.chap').forEach(s => { s.hidden = s.id !== 'ch' + n; });
   document.querySelectorAll('nav.ch button').forEach(b => b.setAttribute('aria-selected', String(+b.dataset.ch === n)));
-  if (push) { history.replaceState(null, '', '#ch' + n); const nav = document.querySelector('nav.ch'); window.scrollTo({ top: nav.offsetTop - 4, behavior: 'smooth' }); }
+  if (push) { if (location.hash !== '#ch' + n) history.pushState(null, '', '#ch' + n); const nav = document.querySelector('nav.ch'); window.scrollTo({ top: nav.offsetTop - 4, behavior: 'smooth' }); }
   if (!quiet) track('open');
   if (n === 4) setTimeout(() => $('cmd').focus({ preventScroll: true }), 50);
 }
 document.querySelectorAll('nav.ch button').forEach(b => b.onclick = () => showCh(+b.dataset.ch, true));
+addEventListener('hashchange', () => { const m = location.hash.match(/^#ch([1-5])$/); if (m && +m[1] !== curCh) showCh(+m[1], false); });
 document.querySelectorAll('[data-goto]').forEach(b => b.onclick = () => showCh(+b.dataset.goto, true));
 
 // ===================== CH1 timeline =====================
@@ -421,19 +428,19 @@ const TL = [
   { yr: '2007', nm: 'Polaris', tags: ['research chip', '80 cores'], title: 'Polaris, the Teraflops Research Chip',
     pts: ['80 simple floating-point cores (not x86) on a 10 × 8 grid of tiles.', 'Each tile had a 5-port router: the first big on-chip <b>mesh</b> network in this family.', 'Reached about a trillion calculations a second on one chip, a famous milestone.', 'A proof of concept: you could not run ordinary software on it.'] },
   { yr: '2009', nm: 'The SCC', tags: ['research chip', '48 x86 cores'], title: 'Single-chip Cloud Computer (SCC)', hl: true,
-    pts: ['Unveiled in December 2009: <b>48 Pentium-class x86 cores</b> on 24 tiles, a 6 × 4 mesh, 45 nm.', 'Real x86 cores, so it ran Linux and normal compilers. Each core even booted its own copy of Linux.', '<b>No hardware cache coherence.</b> Cores passed messages through a 16 KB buffer on every tile.', 'Software could tune voltage and speed: about 25 W to 125 W.', 'Called a "cloud on a chip" because it looked like a small data center: 48 computers and a network, on one piece of silicon.'] },
+    pts: ['Unveiled in December 2009: <b>48 Pentium-class x86 cores</b> on 24 tiles, a 6 × 4 mesh, 45 nm.', 'Real x86 cores, so it ran Linux and ordinary C and Fortran programs (built with older Intel compilers). Each core booted its own copy of Linux.', '<b>No hardware cache coherence.</b> Cores passed messages through a 16 KB buffer on every tile.', 'Software could tune voltage and speed: about 25 W to 125 W.', 'Called a "cloud on a chip" because it looked like a small data center: 48 computers and a network, on one piece of silicon.'] },
   { yr: '2010–13', nm: 'MARC', tags: ['research community'], title: 'MARC: Many-core Applications Research Community',
-    pts: ['Intel gave SCC systems to universities and research labs; Intel said more than 100 chips would go to researchers.', 'Yearly MARC symposiums, many in Germany, where groups showed operating systems, compilers and programming models built on the SCC.', 'Intel hosted 42 systems in the MARC lab in Hillsboro for remote researchers. I ran it.', 'By 2013 the community was also using Xeon Phi, and the program wound down.'] },
+    pts: ['Intel gave SCC systems to universities and research labs; Intel said more than 100 chips would go to researchers.', 'MARC symposiums, two or three a year and most of them in Germany, where groups showed operating systems, compilers and programming models built on the SCC.', 'Intel hosted 42 systems in the MARC lab in Hillsboro for remote researchers. I ran it.', 'By 2013 the community was also using Xeon Phi, and the program wound down.'] },
   { yr: '2010', nm: 'Knights Ferry', tags: ['product path'], title: 'Knights Ferry and the MIC program',
     pts: ['Announced May 2010: Intel\'s product path for many x86 cores, called MIC (Many Integrated Core).', 'It grew out of Larrabee, an earlier Intel graphics-chip project.', 'A separate effort from the SCC: a developer board, the step before a product.'] },
   { yr: '2012', nm: 'Xeon Phi', tags: ['product', '~60 cores'], title: 'Xeon Phi (Knights Corner)',
     pts: ['Launched late 2012 as a plug-in coprocessor card with around 60 x86 cores and wide vector units.', 'Unlike the SCC, it kept cache coherence.', 'Powered Tianhe-2, the world\'s fastest supercomputer from 2013 to 2015.', 'The pitch: x86 code runs with less rewriting than a GPU needs.'] },
   { yr: '2016', nm: 'Knights Landing', tags: ['product', 'mesh'], title: 'Knights Landing',
-    pts: ['A Xeon Phi that could boot on its own, with up to 72 cores.', 'Its cores were connected by a 2-D <b>mesh</b>, the idea from Polaris and the SCC, now in a shipping product.'] },
+    pts: ['A Xeon Phi that could boot on its own, with up to 72 cores.', 'Its cores were connected by a 2-D <b>mesh</b>, the same kind of layout Polaris and the SCC used.'] },
   { yr: '2017', nm: 'Mesh in Xeon', tags: ['mainstream'], title: 'The mesh goes mainstream',
-    pts: ['Intel\'s Skylake server Xeons (2017) replaced the old ring bus with a mesh, very close to Knights Landing\'s.', 'The research idea now sat inside ordinary data-center servers.', 'The same year, Intel cancelled Knights Hill, the next Xeon Phi. The rest of the line wound down by 2018.'] },
+    pts: ['Intel\'s Skylake server Xeons (2017) replaced the old ring bus with a mesh, very close to Knights Landing\'s.', 'A mesh layout was now inside ordinary data-center servers.', 'Intel cancelled Knights Hill, the next Xeon Phi, in 2017. The rest of the line began winding down in 2018; the last chips shipped in 2020.'] },
   { yr: 'Today', nm: 'GPU clusters', tags: ['where it ended up'], title: 'GPU clusters won', gpu: true,
-    pts: ['AI training runs on thousands of GPUs in many servers.', 'They don\'t share one coherent memory. Libraries like NCCL move data as messages over NVLink and InfiniBand.', 'Power is managed by software, per GPU and per rack.', 'The many-small-x86-cores chip lost; its message-passing, mesh-connected, power-managed thinking didn\'t.'] },
+    pts: ['AI training runs on thousands of GPUs in many servers.', 'They don\'t share one coherent memory. Libraries like NCCL move data as messages over NVLink and InfiniBand.', 'Power is managed by software, per GPU and per rack.', 'Many small x86 cores on one chip lost out to GPUs. Meshes, message passing and software power control are all still in use.'] },
 ];
 let tlSel = 1;
 function drawTL() {
@@ -554,7 +561,7 @@ const PRE = {
 };
 document.querySelectorAll('[data-pre]').forEach(b => b.onclick = () => { isl = PRE[b.dataset.pre](); refreshPower(); track('calc'); });
 refreshPower();
-$('tileInfo').innerHTML = '<h3>Tap a tile</h3><p class="muted">Each tile is a tiny two-computer building with its own mailbox (the MPB) and a crossroads (the router) onto the mesh. Tap one to see its cores\' names, addresses and power setting.</p><p class="muted">The core names (rck00 to rck47) and addresses are the real ones from the SCC Linux build kit.</p>';
+$('tileInfo').innerHTML = '<h3>Tap a tile</h3><p class="muted">Each tile has two cores, a 16 KB message buffer (MPB) they share, and a router that connects it to the neighboring tiles. Tap one to see its cores\' names, addresses and power setting.</p><p class="muted">The core names (rck00 to rck47) and addresses are the real ones from the SCC Linux build kit.</p>';
 
 // ===================== CH3a coherence =====================
 const coh = $('coh'), cx = coh.getContext('2d');
@@ -564,6 +571,7 @@ document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => {
 $('nR').oninput = () => { cN = +$('nR').value; $('nV').textContent = cN; $('kR').max = cN - 1; if (cK > cN - 1) { cK = cN - 1; $('kR').value = cK; $('kV').textContent = cK; } cohStatic(); };
 $('kR').oninput = () => { cK = +$('kR').value; $('kV').textContent = cK; cohStatic(); };
 const cohCount = () => cMode === 'snoop' ? 2 * (cN - 1) : cMode === 'dir' ? 2 + 2 * cK : cK;
+const cohLabel = () => cMode === 'msg' ? 'Sends this update (each is a few mesh trips, see B)' : 'Messages this update';
 function cohPos(i) {
   const cols = cN <= 16 ? 8 : 12, rows = Math.ceil(cN / cols);
   const w = coh.width, h = coh.height, gx = (w - 60) / (cols - 1 || 1), gy = rows > 1 ? (h - 90) / (rows - 1) : 0;
@@ -595,16 +603,16 @@ function cohDraw(prog) {
   }
 }
 function cohStatic() {
-  if (cAnim) cancelAnimationFrame(cAnim); cAnim = null; cohDraw(null); $('cohN').textContent = '–';
+  if (cAnim) cancelAnimationFrame(cAnim); cAnim = null; cohDraw(null); $('cohN').textContent = '–'; $('cohLbl').textContent = cohLabel();
   const T = { snoop: `<b>Broadcast (snooping):</b> the writer shouts "I changed it!" to every core, and every core has to answer, even the ones that never had a copy. Fine for 4 cores; with ${cN} it's ${2 * (cN - 1)} messages for one tiny change.`,
-    dir: `<b>Directory:</b> a bookkeeping table remembers who has a copy, so only those ${cK} cores are told. Much less traffic, but the chip needs a big table that tracks every cached line, plus extra round trips.`,
-    msg: `<b>SCC message passing:</b> no automatic bookkeeping at all. The program knows which ${cK} core${cK === 1 ? '' : 's'} need${cK === 1 ? 's' : ''} the new value and sends it. Cheapest on the wire, but the programmer must get it right. Intel spent the saved chip area on more cores.` };
+    dir: `<b>Directory:</b> a bookkeeping table remembers who has a copy, so only those ${cK} cores are told. ${cK <= cN / 2 ? 'When only a few cores share the value, that is much less traffic than a broadcast.' : 'When almost every core shares the value, it is no better than a broadcast.'} The chip also needs a table that tracks every cached line, plus extra round trips.`,
+    msg: `<b>SCC message passing:</b> no automatic bookkeeping at all. The program knows which ${cK} core${cK === 1 ? '' : 's'} need${cK === 1 ? 's' : ''} the new value and sends it. Only the cores that need it are involved, but the programmer must get it right.` };
   $('cohTxt').innerHTML = T[cMode] + ' <span style="color:var(--faint)">Blue cores hold a copy.</span>';
 }
 $('cohGo').onclick = () => {
   if (cAnim) cancelAnimationFrame(cAnim);
   const t0 = performance.now(), dur = cMode === 'dir' ? 2600 : 1600;
-  const step = now => { const p = Math.min(1, (now - t0) / dur); cohDraw(p); if (p < 1) cAnim = requestAnimationFrame(step); else { cAnim = null; $('cohN').textContent = cohCount(); } };
+  const step = now => { const p = Math.max(0, Math.min(1, (now - t0) / dur)); cohDraw(p); if (p < 1) cAnim = requestAnimationFrame(step); else { cAnim = null; $('cohN').textContent = cohCount(); } };
   cAnim = requestAnimationFrame(step); track('ring');
 };
 cohStatic();
@@ -648,7 +656,7 @@ function animPath(pts, color, ms) {
   return new Promise(res => {
     const t0 = performance.now(), n = pts.length - 1;
     const step = now => {
-      const p = n ? Math.min(1, (now - t0) / ms) : 1, f = p * n, i = Math.min(n - 1, Math.floor(f)), r = f - i;
+      const p = n ? Math.max(0, Math.min(1, (now - t0) / ms)) : 1, f = p * n, i = Math.max(0, Math.min(n - 1, Math.floor(f))), r = f - i;
       const a = pts[Math.max(0, i)], b = pts[Math.min(n, i + 1)];
       drawMesh([{ x: MX(a[0]) + (MX(b[0]) - MX(a[0])) * r, y: MY(a[1]) + (MY(b[1]) - MY(a[1])) * r, c: color }]);
       if (p < 1) mAnim = requestAnimationFrame(step); else { mAnim = null; res(); }
@@ -672,17 +680,17 @@ $('sendGo').onclick = async () => {
 $('ringGo').onclick = () => {
   if (mAnim) return; track('ring');
   $('sendGo').disabled = $('ringGo').disabled = true;
-  const order = []; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) order.push(y % 2 ? tileIdx(W - 1 - x, y) : tileIdx(x, y));
+  const order = []; for (let t = 0; t < W * H; t++) order.push(t); // real core order: row by row
   const t0 = performance.now(), ms = 2400;
   const step = now => {
-    const p = Math.min(1, (now - t0) / ms), dots = [];
+    const p = Math.max(0, Math.min(1, (now - t0) / ms)), dots = [];
     order.forEach((ti, k) => { const nx = order[(k + 1) % order.length]; const a = [ti % W, Math.floor(ti / W)], b = [nx % W, Math.floor(nx / W)];
-      const seg = meshRoute(ti, nx), f = p * (seg.length - 1), i = Math.min(seg.length - 2, Math.floor(f)), r = f - i;
-      if (seg.length < 2) return; const A2 = seg[i], B2 = seg[i + 1];
+      const seg = meshRoute(ti, nx); if (seg.length < 2) return;
+      const f = p * (seg.length - 1), i = Math.max(0, Math.min(seg.length - 2, Math.floor(f))), r = f - i; const A2 = seg[i], B2 = seg[i + 1];
       dots.push({ x: MX(A2[0]) + (MX(B2[0]) - MX(A2[0])) * r, y: MY(A2[1]) + (MY(B2[1]) - MY(A2[1])) * r, c: k === order.length - 1 ? '#FF5C6C' : '#FFD36E' }); });
     drawMesh(dots);
     if (p < 1) mAnim = requestAnimationFrame(step); else { mAnim = null; drawMesh(); $('sendGo').disabled = $('ringGo').disabled = false;
-      $('rcode').textContent = 'SHIFT test: every core sends to the next one around a ring, all at the same time.\nOne tile per step, so each hop is short and the whole chip stays busy.\nThe red one is the long trip back to the start.'; }
+      $('rcode').textContent = 'SHIFT test: every core sends to the next core in number order, all at the same time,\nand the last one sends back to core 0. One dot per tile (each tile has two cores).\nAt the end of each row the message travels back across the chip; the red one is the\nlongest trip, from the last tile back to the first.'; }
   };
   mAnim = requestAnimationFrame(step);
 };
@@ -722,7 +730,7 @@ const TICKETS = [
     note: 'Again, a reboot and checking the network connections should fix.' },
   { id: 't5', host: 'marc031', title: 'Problem about dynamic overclocking', from: 'Bugzilla #419 · blocker, P1', bug: 419,
     ask: 'I raised the clock on one island to test my power-management code and 8 cores stopped answering. Is the hardware broken?',
-    setup: m => { m.oc = true; m.hung = [16, 17, 18, 19, 28, 29, 30, 31]; },
+    setup: m => { m.oc = true; m.hung = [4, 5, 6, 7, 16, 17, 18, 19]; },
     done: m => m.booted === 48 && !m.hung.length && m.replied,
     steps: [['Log in to the MCPC', 'ssh marc031'], ['Which cores are down?', 'sccBoot -s'], ['Put the chip back on safe settings', 'sccBmc -i'], ['Boot Linux on all cores', 'sccBoot -l'], ['Answer the researcher (below)', '(pick a reply)']],
     reply: { q: 'What do you tell the researcher?', opts: [
@@ -744,7 +752,7 @@ const hist = []; let hi = 0;
 const out = $('out');
 function print(s, cls) { const d = document.createElement('div'); if (cls) d.className = cls; d.textContent = s; out.appendChild(d); out.scrollTop = out.scrollHeight; }
 function printHTML(h) { const d = document.createElement('div'); d.innerHTML = h; out.appendChild(d); out.scrollTop = out.scrollHeight; }
-const promptStr = () => sub === 'bmc' ? 'BMC>' : sub ? `root@${sub}:~#` : `augie@${host}:~$`;
+const promptStr = () => sub === 'bmc' ? 'BMC>' : sub ? `root@${sub}:~#` : rootShell ? `root@${host}:/home/augie#` : `augie@${host}:~$`;
 function setPrompt() { $('prompt').textContent = promptStr(); $('termHost').textContent = sub === 'bmc' ? `telnet bmc 5010 (${host})` : sub ? `${sub} (on ${host})` : `augie@${host}`; drawChips(); }
 
 const BANNER = [String.raw` ____   ____ ____   _     _`, String.raw`/ ___| / ___/ ___| | |   (_)_ __  _   ___  __`, String.raw`\___ \| |  | |     | |   | | '_ \| | | \ \/ /`, String.raw` ___) | |__| |___  | |___| | | | | |_| |>  < `, String.raw`|____/ \____\____| |_____|_|_| |_|\__,_/_/\_\ `];
@@ -752,7 +760,7 @@ const BANNER = [String.raw` ____   ____ ____   _     _`, String.raw`/ ___| / ___
 function drawRacks() {
   let h = '';
   for (let r = 0; r < 6; r++) {
-    h += `<div class="rack"><div class="rl">RACK ${r + 1}</div>`;
+    h += `<div class="rack"><div class="rl"><span class="rw">RACK </span>${r + 1}</div>`;
     for (let k = 1; k <= 7; k++) {
       const nm = sysName(r * 7 + k), m = M[nm];
       const st = !m.power ? 'off' : m.hung.length ? 'hung' : !m.cable ? 'net' : '';
@@ -783,30 +791,57 @@ function drawTList() {
   $('tlist').querySelectorAll('button').forEach(b => b.onclick = () => startTicket(b.dataset.t));
   const ra = $('resetAll'); if (ra) ra.onclick = e => { e.preventDefault(); done = {}; store.set('done', done); startTicket('t1'); };
 }
-let stepI = 0;
+let rootShell = false;
+const umaskGood = u => { const g = +u[u.length - 2], o = +u[u.length - 1]; return !!(g & 2) && !!(o & 2); };
+// The next hint comes from the machine's state, not from what was typed.
+function curStep(t) {
+  const m = M[t.host], S = i => t.steps[i];
+  if (host !== 'marchome' && host !== t.host) return ['This is the wrong system for this ticket. Go back to the lab console', sub === 'bmc' ? 'quit' : 'exit'];
+  if (sub === 'bmc' && t.id !== 't2') return ['Leave the BMC', 'quit'];
+  if (sub && sub !== 'bmc' && t.id !== 't6') return ['Leave the core and go back to the MCPC', 'exit'];
+  if (rootShell && t.id !== 't1') return ['Leave the root shell', 'exit'];
+  if (host === 'marchome' && !(t.id === 't1' && m.gmond)) return S(0);
+  switch (t.id) {
+    case 't1': if (m.gmond) return S(2); return rootShell ? ['Restart the Ganglia monitor daemon (gmond)', '/etc/init.d/ganglia-monitor restart'] : S(1);
+    case 't2':
+      if (sub === 'bmc') return !m.power ? (m.bmcStatus ? S(4) : S(3)) : S(5);
+      if (!m.power) return m.sawStatus ? S(2) : S(1);
+      if (!m.init) return S(6);
+      if (m.booted < 48) return S(7);
+      return S(8);
+    case 't3': if (m.hung.length) return m.sawStatus ? S(2) : S(1); if (m.booted < 48) return S(3); return S(4);
+    case 't4': if (!m.sawStatus) return S(1); if (!m.cable) return m.pingFail ? S(3) : S(2); return S(4);
+    case 't5': if (m.hung.length) return m.sawStatus ? S(2) : S(1); if (m.booted < 48) return S(3); return S(4);
+    case 't6':
+      if (!m.triedSsh) return S(1);
+      if (m.badImage) { if (!umaskGood(m.umask)) return m.sawUmask ? S(3) : S(2); if (!m.rebuilt) return S(4); return S(5); }
+      return S(6);
+  }
+  return S(0);
+}
 function drawTicket() {
   const t = TICKETS.find(x => x.id === curT), m = M[t.host];
   const solved = t.done(m);
   let h = `<div class="from">${esc(t.from)}</div><h3>${esc(t.title)}</h3><p class="ask">"${esc(t.ask)}"</p>`;
   if (!solved) {
-    const s = t.steps[Math.min(stepI, t.steps.length - 1)];
+    const s = curStep(t);
     h += `<p><b>Next:</b> ${esc(s[0])}</p><div class="hintbox"><button id="hintBtn">💡 Show the command</button><span class="cmd" id="hintCmd" hidden>${esc(s[1])}</span>${s[1][0] !== '(' ? '<button id="useBtn" hidden>Put it in the box</button>' : ''}</div>`;
   }
   if (t.reply && m.booted === 48 && !m.hung.length) {
     h += `<p style="margin-top:10px"><b>${esc(t.reply.q)}</b></p><div class="replies">${t.reply.opts.map((o, i) => `<button data-r="${i}" class="${m.replyPick === i ? (o[1] ? 'right' : 'wrong') : ''}">${esc(o[0])}</button>`).join('')}</div>`;
     if (m.replyPick != null) h += `<p style="margin-top:6px">${esc(t.reply.opts[m.replyPick][2])}</p>`;
   }
-  if (solved) h += `<div class="win"><b style="color:var(--green)">✓ Ticket closed.</b><div class="quote" style="margin-top:8px">"${esc(t.note)}"<span class="who">My 2012 notes</span></div>${nextT() ? `<div class="presets"><button class="go" id="nextT">Next ticket →</button></div>` : '<p style="margin-top:8px"><b>All six done.</b> That was a normal week in the MARC lab. On to <a href="#ch5" id="toCh5">why GPUs won</a>.</p>'}</div>`;
+  if (solved) h += `<div class="win"><b style="color:var(--green)">✓ Ticket closed.</b><div class="quote" style="margin-top:8px">"${esc(t.note)}"<span class="who">My 2012 notes</span></div>${nextT() ? `<div class="presets"><button class="go" id="nextT">Next ticket →</button></div>` : '<p style="margin-top:8px"><b>All six done.</b> Next: <a href="#ch5" id="toCh5">why GPUs won</a>.</p>'}</div>`;
   $('ticket').innerHTML = h;
   const hb = $('hintBtn'); if (hb) hb.onclick = () => { $('hintCmd').hidden = false; const u = $('useBtn'); if (u) u.hidden = false; hb.hidden = true; track('hint'); };
-  const ub = $('useBtn'); if (ub) ub.onclick = () => { $('cmd').value = t.steps[Math.min(stepI, t.steps.length - 1)][1]; $('cmd').focus(); };
+  const ub = $('useBtn'); if (ub) ub.onclick = () => { $('cmd').value = curStep(t)[1]; $('cmd').focus(); };
   $('ticket').querySelectorAll('[data-r]').forEach(b => b.onclick = () => { m.replyPick = +b.dataset.r; if (t.reply.opts[m.replyPick][1]) m.replied = true; checkDone(); drawTicket(); });
   const nb = $('nextT'); if (nb) nb.onclick = () => startTicket(nextT());
   const c5 = $('toCh5'); if (c5) c5.onclick = e => { e.preventDefault(); showCh(5, true); };
 }
 const nextT = () => { const i = TICKETS.findIndex(t => t.id === curT); const rest = TICKETS.slice(i + 1).concat(TICKETS.slice(0, i)).find(t => !done[t.id]); return rest ? rest.id : null; };
 function startTicket(id, quiet) {
-  const t = TICKETS.find(x => x.id === id); curT = id; stepI = 0;
+  const t = TICKETS.find(x => x.id === id); curT = id; rootShell = false;
   M[t.host] = fresh(); t.setup(M[t.host]);
   host = 'marchome'; sub = null; out.innerHTML = '';
   print(`--- Ticket: ${t.title} (${t.host}) ---`, 'i');
@@ -814,20 +849,9 @@ function startTicket(id, quiet) {
   setPrompt(); drawRacks(); drawTList(); drawTicket(); $('rackPanel').innerHTML = '';
   if (!quiet) track('launch');
 }
-function advance(cmdline) {
-  const t = TICKETS.find(x => x.id === curT); if (!t) return;
-  const want = t.steps[stepI]; if (!want) return;
-  const norm = s => s.trim().replace(/\s+/g, ' ');
-  if (norm(cmdline) === norm(want[1])) stepI++;
-  else { // jump ahead if a later step matches
-    const j = t.steps.findIndex((s, k) => k > stepI && norm(s[1]) === norm(cmdline)); if (j > 0) stepI = j + 1; }
-  // skip non-typable step if its condition is already met
-  while (t.steps[stepI] && t.steps[stepI][1][0] === '(' && ((t.id === 't4' && M[t.host].cable) || (t.id === 't5' && M[t.host].replied))) stepI++;
-}
 function checkDone() {
   const t = TICKETS.find(x => x.id === curT); if (!t) return;
-  if (t.id === 't4' && M[t.host].cable && stepI < 4) stepI = 4;
-  if (t.done(M[t.host]) && !done[t.id]) { done[t.id] = 1; store.set('done', done); track('solved'); print('✓ Ticket closed. Nice work.', 'g'); drawTList(); }
+  if (t.done(M[t.host]) && !done[t.id]) { done[t.id] = 1; store.set('done', done); track('solved'); print('✓ Ticket closed.', 'g'); drawTList(); }
   drawTicket(); drawRacks();
 }
 
@@ -852,12 +876,12 @@ function run(raw) {
   // ---- BMC ----
   if (sub === 'bmc') {
     if (line === 'help' || line === '?') { print('BMC commands: status, power on, power off, quit'); }
-    else if (line === 'status') { print(`Board power: ${m.power ? 'ON' : 'OFF'}`, m.power ? 'g' : 'w'); print('Fans: ' + (m.power ? 'OK' : 'stopped') + ' · Temperatures: OK'); }
+    else if (line === 'status') { m.bmcStatus = true; print(`Board power: ${m.power ? 'ON' : 'OFF'}`, m.power ? 'g' : 'w'); print('Fans: ' + (m.power ? 'OK' : 'stopped') + ' · Temperatures: OK'); }
     else if (line === 'power on') { if (m.power) print('Board is already on.'); else { m.power = true; m.init = false; m.booted = 0; print('Powering on the SCC board... done.', 'g'); print('Next: set up the chip from the MCPC with sccBmc -i.', 'd'); } }
     else if (line === 'power off') { m.power = false; m.init = false; m.booted = 0; print('Board powered off.', 'w'); }
     else if (['quit', 'exit', 'logout'].includes(line)) { sub = null; print('Connection closed by foreign host.'); }
     else print(`Unknown BMC command: ${line}. Type help.`, 'e');
-    advance(line); setPrompt(); checkDone(); drawRacks(); return;
+    setPrompt(); checkDone(); drawRacks(); return;
   }
   // ---- on a core ----
   if (sub) {
@@ -866,10 +890,10 @@ function run(raw) {
     else if (line === 'cat /proc/scc/pid') print(String(id));
     else if (line === 'hostname') print(sub);
     else if (line === 'ifconfig mb0' || line === 'ifconfig') { print(`mb0       inet addr:192.168.0.${id + 1}  Mask:255.255.255.0`); print('          UP RUNNING  (IP over the on-chip message-passing buffers)', 'd'); }
-    else if (line === 'uname -a') print(`Linux ${sub} 3.1.4-scc #1 SMP i586 GNU/Linux`);
+    else if (line === 'uname -a') print(`Linux ${sub} 3.1.4-scc #1 i586 GNU/Linux`);
     else if (line === 'help') print('On a core: cat /proc/scc/pid, ifconfig mb0, hostname, uname -a, exit');
     else print(`-sh: ${c0}: not found`, 'e');
-    advance(line); setPrompt(); return;
+    setPrompt(); return;
   }
   // ---- lab console ----
   if (host === 'marchome') {
@@ -881,7 +905,7 @@ function run(raw) {
     else if (line === 'ganglia') { const dark = Object.keys(M).filter(k => !M[k].gmond || !M[k].power); print(dark.length ? `No data from: ${dark.join(' ')}` : 'All 42 systems reporting.', dark.length ? 'w' : 'g'); }
     else if (line === 'exit') print('This is the lab console; there\'s nowhere to exit to.', 'd');
     else print(`${c0}: try "ssh marcNNN" to log in to a system's MCPC.`, 'e');
-    advance(line); setPrompt(); checkDone(); return;
+    setPrompt(); checkDone(); return;
   }
   // ---- on an MCPC ----
   if (line === 'help') {
@@ -891,11 +915,13 @@ function run(raw) {
     print('  sccBoot -l            boot Linux on all 48 cores');
     print('  telnet bmc 5010       talk to the board\'s management controller');
     print('  ping rck00 · ssh rck00');
-    print('  sudo /etc/init.d/ganglia-monitor restart');
+    print('  sudo /etc/init.d/ganglia-monitor restart   (or sudo su first)');
     print('  umask · umask 022 · make · cat /etc/lsb-release · exit');
   }
+  else if ((line === 'exit' || line === 'logout') && rootShell) { rootShell = false; print('exit'); }
   else if (line === 'exit' || line === 'logout') { print(`Connection to ${host} closed.`); host = 'marchome'; }
-  else if (line === 'sccBoot -s') sccStatus(m).forEach(([s, c]) => print(s, c));
+  else if (line === 'sudo su' || line === 'sudo -i' || line === 'sudo -s') { if (rootShell) print('Already root.', 'd'); else { print('[sudo] password for augie: ********', 'd'); rootShell = true; } }
+  else if (line === 'sccBoot -s') { m.sawStatus = true; sccStatus(m).forEach(([s, c]) => print(s, c)); }
   else if (line === 'sccBmc -i') {
     if (!m.power) print('BMC reports board power is OFF. Turn the board on first (telnet bmc 5010).', 'e');
     else { print('Resetting the SCC platform...'); print('Using default settings: tiles 533 MHz, mesh 800 MHz, memory 800 MHz', 'd'); print('Voltage and clocks set. Chip ready (cores held in reset).', 'g'); m.init = true; m.hung = []; m.oc = false; m.booted = 0; }
@@ -913,30 +939,34 @@ function run(raw) {
     print('Trying bmc... Connected to bmc.'); print('SCC board management controller. Type help.', 'd'); sub = 'bmc';
   }
   else if (c0 === 'ping' && /^rck\d\d$/.test(words[1] || '')) {
-    if (reachable(m)) { const id = parseInt(words[1].slice(3), 10); print(`PING ${words[1]} (192.168.0.${id + 1}): 56 data bytes`); print(`64 bytes from 192.168.0.${id + 1}: icmp_seq=1 ttl=64 time=0.4 ms`, 'g'); m.pinged = true; }
-    else { print(`PING ${words[1]}: 56 data bytes`); print('From MCPC: Destination Host Unreachable', 'e'); }
+    const id = parseInt(words[1].slice(3), 10), ip = `192.168.0.${id + 1}`;
+    print(`PING ${words[1]} (${ip}) 56(84) bytes of data.`);
+    if (reachable(m)) { print(`64 bytes from ${words[1]} (${ip}): icmp_seq=1 ttl=64 time=0.412 ms`, 'g'); m.pinged = true; }
+    else { print(`From 192.168.0.254 icmp_seq=1 Destination Host Unreachable`, 'e'); m.pingFail = true; }
   }
+  else if (c0 === 'ssh' && /^marc\d{3}$/.test(words[1] || '')) print(`You're already logged in to ${host}. Type exit to go back to the lab console first.`, 'w');
   else if (c0 === 'ssh' && /^rck\d\d$/.test(words[1] || '')) {
+    m.triedSsh = true;
     if (!reachable(m)) print(`ssh: connect to host ${words[1]} port 22: No route to host`, 'e');
     else if (m.badImage) { print(`root@${words[1]}'s password:`, 'w'); print('Permission denied, please try again.', 'e'); print('(The image\'s SSH key files got the wrong permissions when it was built, so the core won\'t accept the key.)', 'd'); }
     else { BANNER.forEach(b => print(b, 'i')); print(''); print('Welcome to SCC-Linux', 'g'); sub = words[1]; m.sshOk = true; }
   }
-  else if (line === 'sudo /etc/init.d/ganglia-monitor restart' || line === 'sudo service ganglia-monitor restart') { print('Stopping Ganglia Monitor Daemon: gmond.'); print('Starting Ganglia Monitor Daemon: gmond.', 'g'); m.gmond = true; }
-  else if (line === '/etc/init.d/ganglia-monitor restart') print('Permission denied. (Try it with sudo.)', 'e');
-  else if (line === 'umask') print(m.umask, m.umask === '0002' ? 'w' : '');
-  else if (/^umask 0?022$/.test(line)) { m.umask = '0022'; print('(umask now 0022)', 'd'); }
+  else if (line === 'sudo /etc/init.d/ganglia-monitor restart' || line === 'sudo service ganglia-monitor restart' || (rootShell && (line === '/etc/init.d/ganglia-monitor restart' || line === 'service ganglia-monitor restart'))) { print('Stopping Ganglia Monitor Daemon: gmond.'); print('Starting Ganglia Monitor Daemon: gmond.', 'g'); m.gmond = true; }
+  else if (line === '/etc/init.d/ganglia-monitor restart') print('Permission denied. (Try it with sudo, or sudo su first.)', 'e');
+  else if (line === 'umask') { m.sawUmask = true; print(m.umask, umaskGood(m.umask) ? '' : 'w'); }
+  else if (/^umask [0-7]{3,4}$/.test(line)) { m.umask = words[1].padStart(4, '0'); m.sawUmask = true; print(`(umask now ${m.umask})`, umaskGood(m.umask) ? 'd' : 'w'); }
   else if (line === 'make' || /^cd .*buildroot.*&& *make$/.test(line)) {
-    print('make: building SCC Linux with Buildroot (i586 cross-compiler)...'); print('  ... busybox, dropbear, sccmb driver, target filesystem ...', 'd');
-    if (m.umask !== '0022') { print('Image built. (Built with umask 0002: files in the image will be group-writable.)', 'w'); }
+    print('make: building SCC Linux with Buildroot (i586 cross-compiler)...'); print('  ... busybox, openssh, sccmb driver, target filesystem ...', 'd');
+    if (!umaskGood(m.umask)) { m.rebuilt = false; print(`Image built. (Built with umask ${m.umask}: files in the image will be group-writable.)`, 'w'); }
     else { print('Image built: output/images/rootfs.cpio, files with correct permissions.', 'g'); m.rebuilt = true; }
   }
   else if (line === 'cat /etc/lsb-release') { print('DISTRIB_ID=Ubuntu'); print('DISTRIB_RELEASE=10.04'); print('DISTRIB_CODENAME=lucid'); print('DISTRIB_DESCRIPTION="Ubuntu 10.04.4 LTS"'); }
   else if (line === 'nproc') print('8');
   else if (line === 'hostname') print(host);
-  else if (line === 'sudo reboot') { print('The MCPC is going down for reboot NOW!', 'w'); print('(MCPC back up a minute later. Rebooting the MCPC doesn\'t reset the SCC chip; use sccBmc -i for that.)', 'd'); host = 'marchome'; }
+  else if (line === 'sudo reboot' || (rootShell && line === 'reboot')) { rootShell = false; print('The MCPC is going down for reboot NOW!', 'w'); print('(MCPC back up a minute later. Rebooting the MCPC doesn\'t reset the SCC chip; use sccBmc -i for that.)', 'd'); host = 'marchome'; }
   else if (c0 === 'sccGui') print('sccGui is the graphical tool (over VNC). Here, use the command-line tools: sccBmc -i, sccBoot -l, sccBoot -s.', 'd');
   else print(`${c0}: command not found. Type help.`, 'e');
-  advance(line); setPrompt(); checkDone();
+  setPrompt(); checkDone();
 }
 function drawChips() {
   const c = sub === 'bmc' ? ['status', 'power on', 'quit', 'help'] : sub ? ['cat /proc/scc/pid', 'ifconfig mb0', 'exit'] : host === 'marchome' ? ['help', 'ganglia'] : ['help', 'sccBoot -s', 'exit'];
@@ -949,7 +979,8 @@ $('cmd').addEventListener('keydown', e => {
   else if (e.key === 'ArrowDown') { if (hi < hist.length - 1) { hi++; $('cmd').value = hist[hi]; } else { hi = hist.length; $('cmd').value = ''; } e.preventDefault(); }
 });
 // ticking Ganglia load
-setInterval(() => { if (curCh !== 4) return; for (const k in load) load[k] = Math.max(0.05, Math.min(1, load[k] + (Math.random() - .5) * .15)); drawRacks(); }, 3000);
+setInterval(() => { if (curCh !== 4) return; for (const k in load) load[k] = Math.max(0.05, Math.min(1, load[k] + (Math.random() - .5) * .15));
+  $('racks').querySelectorAll('.sys').forEach(b => { const m = M[b.dataset.sys], nod = !m.gmond || !m.power, i = b.querySelector('.ld i'); if (i) i.style.width = (nod ? 100 : (!m.power || m.hung.length ? 0 : Math.round(load[b.dataset.sys] * 100))) + '%'; }); }, 3000);
 
 // real bug table (assignee left off)
 const BUGS = [[405, 'minor', 'P2', 'Other', 'sccMerge and sccBoot', ''], [419, 'blocker', 'P1', 'Other', 'Problem about dynamic overclocking', 'Ticket 5'], [422, 'normal', 'P5', 'Linux', 'Unexpected behavior with RCCE barriers', ''],
