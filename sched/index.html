@@ -32,7 +32,7 @@
   .wrap { max-width: 1500px; margin: 0 auto; }
 
   header.top { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
-  .brand a { color: var(--dim); text-decoration: none; font-weight: 600; font-size: .9rem; }
+  .brand a { color: var(--dim); text-decoration: none; font-weight: 600; font-size: 1rem; display: inline-block; padding: 10px 0; }
   .brand h1 { font: 700 clamp(1.6rem, 3.4vw, 2.3rem)/1.1 "IBM Plex Sans Condensed", sans-serif; }
   .brand h1 span { color: var(--ok); } .brand h1 i { font-style: normal; color: var(--k8s); }
   .brand .sub { color: var(--dim); font-size: 1rem; max-width: 60ch; }
@@ -77,24 +77,24 @@
 
   /* nodes */
   .nodes { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px; }
-  .node { border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; background: #0E151E; font: 500 .86rem "IBM Plex Mono", monospace; cursor: pointer; text-align: left; min-height: 0; }
+  .node { border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; background: #0E151E; font: 500 .95rem "IBM Plex Mono", monospace; cursor: pointer; text-align: left; min-height: 0; }
   .node .stt, .node .g { display: inline-block; }
-  .node b { display: block; font-size: .95rem; color: var(--ink); }
+  .node b { display: block; font-size: 1rem; color: var(--ink); }
   .node .g { color: var(--dim); }
   .node .bar { display: block; height: 7px; border-radius: 4px; background: #1D2833; margin-top: 4px; overflow: hidden; }
   .node .bar i { display: block; height: 100%; background: var(--ok); }
   .node.s-mix .bar i, .node.s-alloc .bar i { background: var(--info); }
-  .node .stt { font-size: .8rem; }
+  .node .stt { font-size: .95rem; }
   .node.s-idle .stt { color: var(--ok); } .node.s-mix .stt, .node.s-alloc .stt { color: var(--info); }
   .node.s-drain, .node.s-drng, .node.s-cordon { border-color: #7A5A12; background: #1B1509; } .node.s-drain .stt, .node.s-drng .stt, .node.s-cordon .stt { color: var(--warn); }
   .node.s-down { border-color: #6A1E27; background: #1C0C10; } .node.s-down .stt { color: var(--bad); }
-  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--dim); font-size: .88rem; margin-top: 8px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--dim); font-size: 1rem; margin-top: 8px; }
 
   /* terminal */
   .term { background: #05080B; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
   .term .bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 12px; background: #101820; color: var(--dim); font: 600 .9rem "IBM Plex Mono", monospace; }
   #out { height: min(52vh, 560px); overflow: auto; padding: 10px 12px; font: 400 .94rem/1.42 "IBM Plex Mono", monospace; white-space: pre-wrap; overflow-wrap: anywhere; color: #D7E2EC; }
-  @media (max-width: 700px) { #out { font-size: .82rem; white-space: pre; overflow-wrap: normal; height: 46vh; } .inrow .pr { display: none; } }
+  @media (max-width: 700px) { #out { font-size: .95rem; white-space: pre; overflow-wrap: normal; height: 46vh; } .inrow .pr { display: none; } }
   #out .p { color: var(--ok); } #out.k .p { color: var(--k8s); }
   #out .e { color: #FF8A95; } #out .n { color: var(--faint); } #out .h { color: var(--warn); }
   .inrow { display: flex; gap: 8px; padding: 8px; border-top: 1px solid var(--line); background: #0A1017; align-items: center; }
@@ -102,7 +102,7 @@
   .inrow.k .pr { color: var(--k8s); }
   #cmd { flex: 1; min-width: 0; font: 500 1.05rem "IBM Plex Mono", monospace; color: #fff; background: #05080B; border: 1px solid #2E3E50; border-radius: 8px; padding: 10px; }
   .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
-  .chips button { font: 600 .95rem "IBM Plex Mono", monospace; padding: 8px 11px; min-height: 42px; }
+  .chips button { font: 600 1rem "IBM Plex Mono", monospace; padding: 8px 12px; min-height: 46px; }
   .chips button.w { font-family: "IBM Plex Sans", sans-serif; background: #1A2430; }
 
   /* editor */
@@ -162,7 +162,7 @@
       <section class="card" style="margin-top:12px">
         <h2>Missions on this cluster</h2>
         <div class="mlist" id="mList"></div>
-        <p class="muted" style="margin-top:8px;font-size:.92rem">Starting a mission resets this cluster to its starting state. <button id="free" style="min-height:38px;padding:6px 10px;margin-top:6px">Free play (no ticket)</button></p>
+        <p class="muted" style="margin-top:8px;font-size:.92rem">Starting a mission resets this cluster to its starting state. <button id="free" style="margin-top:6px">Free play (no ticket)</button></p>
       </section>
     </div>
   </div>
@@ -173,12 +173,14 @@
       <p>Both clusters have the same kind of hardware: GPU nodes of different ages plus a few CPU-only nodes. Users log in to a <b>login node</b> and submit work from there. The difference is <b>what</b> they hand the scheduler:</p>
       <div class="twocol" style="margin-top:10px">
         <div class="say2"><b>Slurm</b> takes a <b>command or script</b> and runs it directly on a node that has what the job asks for (GPUs, CPUs, memory, time). The software comes from the node itself (modules, conda).</div>
-        <div class="say2" style="border-color:var(--k8s)"><b>Kubernetes</b> takes a <b>container image</b> (a self-contained OS with everything the job needs, a bit like a small VM) and runs it in a container. Kubernetes picks the node by matching the job's requests to the node's resources. Data comes in from outside, for example over NFS.</div>
+        <div class="say2" style="border-color:var(--k8s)"><b>Kubernetes</b> takes a <b>container image</b> (the job's own software and libraries, packed up; it shares the node's Linux kernel and GPU driver) and runs it in a container. Kubernetes picks the node by matching the job's requests to the node's resources. Data comes in from outside, for example over NFS.</div>
       </div>
+      <p style="margin-top:10px"><b>Rancher</b> is a management layer on top of Kubernetes: a web UI, user access, and tools to build and upgrade clusters (here RKE2). Day-to-day work still goes through kubectl.</p>
       <p style="margin-top:10px">In Slurm the request is the <code>#SBATCH</code> lines and you submit with <code>sbatch</code> or <code>srun</code>. In Kubernetes the request is a YAML config file and you submit it with <code>kubectl apply</code>.</p>
     </section>
     <section class="card">
       <h2>The same task in each</h2>
+      <div style="overflow-x:auto">
       <table class="cmp">
         <thead><tr><th>Task</th><th>Slurm</th><th>Kubernetes</th></tr></thead>
         <tbody>
@@ -194,15 +196,18 @@
           <tr><td>No new work on a node</td><td><code>scontrol update nodename=gpu09 state=drain reason="..."</code></td><td><code>kubectl cordon gpu-n09</code></td></tr>
           <tr><td>Move running work off</td><td>Let the jobs finish (drain waits), or <code>scancel</code></td><td><code>kubectl drain gpu-n09 --ignore-daemonsets --delete-emptydir-data</code></td></tr>
           <tr><td>Put the node back</td><td><code>scontrol update nodename=gpu09 state=resume</code></td><td><code>kubectl uncordon gpu-n09</code></td></tr>
+          <tr><td>Why did it end?</td><td><code>sacct -j 4855 -o jobid,state,exitcode</code> (TIMEOUT, OUT_OF_MEMORY, NODE_FAIL)</td><td><code>kubectl describe pod</code> Last State (OOMKilled, exit 137), <code>kubectl logs --previous</code></td></tr>
+          <tr><td>Keep some work off some nodes</td><td>Partitions (<code>-p gpu</code>)</td><td>Taints on nodes, tolerations in the job</td></tr>
           <tr><td>Ask for a GPU type</td><td><code>--gres=gpu:a100:1</code></td><td><code>nodeSelector</code> on <code>nvidia.com/gpu.product</code></td></tr>
         </tbody>
       </table>
+      </div>
     </section>
     <section class="card">
       <h2>Say it in the interview</h2>
       <div class="say2">"Both clusters had a login node. On Slurm, researchers submitted batch scripts with sbatch; the #SBATCH lines said how many GPUs and what time limit, and Slurm put the job on a node that matched. On Kubernetes, they built a container image and a YAML job file and deployed it with kubectl; Kubernetes picked the node."</div>
       <div class="say2">"My side was the hardware. When a node had a bad GPU, the admin drained it in Slurm, or cordoned and drained it in Kubernetes. I fixed the hardware, and then it was resumed or uncordoned. I've practiced the admin commands myself, so I know both halves of that hand-off."</div>
-      <div class="say2">"Where my experience stops: I'm user level on the scheduler side. I can read the state, find out why a job is waiting, and drain or resume a node, but I didn't write the Slurm config or run the Kubernetes control plane."</div>
+      <div class="say2">"Where my experience stops: I'm user level on the scheduler side. I can read the state and find out why a job is waiting. I've practiced draining and resuming nodes in a simulator I built; on the real clusters the admin did that, and I didn't write the Slurm config or run the Kubernetes control plane."</div>
     </section>
   </div>
 
@@ -248,6 +253,7 @@ function dur(min) {             // Slurm D-HH:MM:SS or H:MM:SS / M:SS
   if (h) return `${h}:${pad(mm)}:00`;
   return `${mm}:00`;
 }
+function hms(min) { min = Math.max(0, Math.round(min)); const d = Math.floor(min / DAYM), h = Math.floor(min % DAYM / 60), m = min % 60; return (d ? d + '-' : '') + pad(h) + ':' + pad(m) + ':00'; }
 function age(min) { min = Math.max(0, Math.round(min)); if (min < 1) return '20s'; if (min < 120) return min + 'm'; if (min < 2 * DAYM) return Math.floor(min / 60) + 'h'; return Math.floor(min / DAYM) + 'd'; }
 const cols = (rows, gap = 3) => {     // left-aligned columns
   const w = []; rows.forEach(r => r.forEach((c, i) => { w[i] = Math.max(w[i] || 0, String(c).length); }));
@@ -346,13 +352,14 @@ const running = (S, node) => S.jobs.filter(j => j.state === 'R' && j.node === no
 function usage(S, node) { const r = running(S, node); return { g: r.reduce((a, j) => a + (j.gres ? j.gres.n : 0), 0), c: r.reduce((a, j) => a + j.cpus, 0), r }; }
 function sState(S, node) {
   const u = usage(S, node);
-  if (node.down) return 'down';
+  if (node.down) return node.noResp ? 'down*' : 'down';
   if (node.drain) return u.r.length ? 'drng' : 'drain';
   if (!u.r.length) return 'idle';
   if ((node.gpus && u.g >= node.gpus) || u.c >= node.cpus) return 'alloc';
   return 'mix';
 }
-const sLong = { idle: 'IDLE', mix: 'MIXED', alloc: 'ALLOCATED', drain: 'IDLE+DRAIN', drng: 'MIXED+DRAIN', down: 'DOWN' };
+const sLong = { idle: 'IDLE', mix: 'MIXED', alloc: 'ALLOCATED', drain: 'IDLE+DRAIN', drng: 'MIXED+DRAIN', down: 'DOWN', 'down*': 'DOWN+NOT_RESPONDING' };
+const sWord = { idle: 'idle', mix: 'mixed', alloc: 'allocated', drain: 'drained', drng: 'draining', down: 'down', 'down*': 'down*' };   // sinfo long form
 function fits(node, j) {
   if (node.part !== j.part) return false;
   if (j.gres) { if (!node.type) return false; if (j.gres.type && j.gres.type !== node.type) return false; if (node.gpus < j.gres.n) return false; }
@@ -403,7 +410,9 @@ const sCmd = {
   sbatch job.sh                     submit a batch script
   srun [--gres=gpu:1] [-w gpu09] nvidia-smi       run one command on a node
   scancel <jobid>                   cancel a job
-  sacct [-j id] [-u user]           job history
+  sacct [-j id] [-u user] [-o jobid,state%20,exitcode,elapsed,timelimit]   job history
+  sprio · sshare                    why one pending job is ahead of another
+  scontrol show reservation · scontrol create reservation starttime=now duration=120 user=root flags=maint nodes=gpu12
   scontrol show node <n> | show job <id> | show partition
   scontrol update nodename=<n> state=drain|resume|down reason="..."
   ls · cat/head/tail <file> · nano <file> (editor) · sleep 120 (wait) · clear
@@ -421,15 +430,30 @@ const sCmd = {
       nodes.filter(n => n.drain || n.down).forEach(n => { const k = n.reason + '|' + n.rUser + '|' + n.rTime; (g[k] = g[k] || []).push(n.name); });
       return cols([['REASON', 'USER', 'TIMESTAMP', 'NODELIST'], ...Object.entries(g).map(([k, ns]) => { const [r, u, t] = k.split('|'); return [r.slice(0, 20), u, t, compress(ns)]; })]);
     }
+    const fmt = optv(a, '-o', '--format');
+    if (fmt) {          // a few common format letters
+      const F = { N: ['NODELIST', n => n.name], n: ['HOSTNAMES', n => n.name], t: ['STATE', n => sState(S, n)], T: ['STATE', n => sWord[sState(S, n)]], G: ['GRES', n => n.type ? `gpu:${n.type}:${n.gpus}` : '(null)'],
+        P: ['PARTITION', n => n.part + (n.part === 'gpu' ? '*' : '')], c: ['CPUS', n => n.cpus], m: ['MEMORY', n => n.mem], E: ['REASON', n => n.reason || 'none'], f: ['AVAIL_FEATURES', n => n.type ? n.type + ',gpu' + GPU[n.type].gb + 'g' : 'cpu'] };
+      const keys = [...fmt.matchAll(/%[\d.]*([A-Za-z])/g)].map(m => m[1]).filter(k => F[k]);
+      if (!keys.length) return { err: 'sinfo: error: this lab knows these format letters: %N %t %T %G %P %c %m %E %f' };
+      const rows = nodes.map(n => keys.map(k => String(F[k][1](n))));
+      let body = rows;
+      if (!(a.includes('-N') || a.includes('--Node')) && keys[0] === 'N') {     // without -N, sinfo groups matching nodes
+        const g = new Map(); rows.forEach((r, i) => { const k = r.slice(1).join('\u0000'); if (!g.has(k)) g.set(k, [r.slice(1), []]); g.get(k)[1].push(nodes[i].name); });
+        body = [...g.values()].map(([rest, ns]) => [compress(ns), ...rest]);
+      }
+      return cols([keys.map(k => F[k][0]), ...body], 1);
+    }
     if (a.includes('-N') || a.includes('--Node')) {
       const long = a.includes('-l') || a.includes('--long');
-      return cols([long ? ['NODELIST', 'NODES', 'PARTITION', 'STATE', 'CPUS', 'MEMORY', 'GRES', 'REASON'] : ['NODELIST', 'NODES', 'PARTITION', 'STATE'],
-        ...nodes.map(n => { const st = sState(S, n); const r = [n.name, '1', n.part + (n.part === 'gpu' ? '*' : ''), long ? sLong[st].toLowerCase().replace('+', '+') : st]; return long ? [...r, n.cpus, n.mem, n.type ? `gpu:${n.type}:${n.gpus}` : '(null)', n.reason || 'none'] : r; })]);
+      const head = long ? ['NODELIST', 'NODES', 'PARTITION', 'STATE', 'CPUS', 'S:C:T', 'MEMORY', 'TMP_DISK', 'WEIGHT', 'AVAIL_FE', 'REASON'] : ['NODELIST', 'NODES', 'PARTITION', 'STATE'];
+      return (long ? 'Fri Dec 04 ' + clockOf(S.t) + ':00 2026\n' : '') + cols([head,
+        ...nodes.map(n => { const st = sState(S, n); const r = [n.name, '1', n.part + (n.part === 'gpu' ? '*' : ''), long ? sWord[st] : st]; return long ? [...r, n.cpus, `2:${n.cpus / 4}:2`, n.mem, 0, 1, (n.type ? n.type + ',gpu' + GPU[n.type].gb + 'g' : 'cpu').slice(0, 10), n.reason || 'none'] : r; })]);
     }
     const rows = [['PARTITION', 'AVAIL', 'TIMELIMIT', 'NODES', 'STATE', 'NODELIST']];
     ['gpu', 'cpu'].forEach(p => {
       const g = {}; nodes.filter(n => n.part === p).forEach(n => { const st = sState(S, n); (g[st] = g[st] || []).push(n.name); });
-      ['drng', 'drain', 'down', 'alloc', 'mix', 'idle'].forEach(st => { if (g[st]) rows.push([p + (p === 'gpu' ? '*' : ''), 'up', '3-00:00:00', g[st].length, st, compress(g[st])]); });
+      ['drng', 'drain', 'down*', 'down', 'alloc', 'mix', 'idle'].forEach(st => { if (g[st]) rows.push([p + (p === 'gpu' ? '*' : ''), 'up', '3-00:00:00', g[st].length, st, compress(g[st])]); });
     });
     return cols(rows);
   },
@@ -450,11 +474,31 @@ const sCmd = {
     const jv = optv(a, '-j', '--jobs'); if (jv) { const ids = jv.split(',').map(Number); js = S.jobs.filter(j => ids.includes(j.id)); }
     const u = optv(a, '-u', '--user'); if (u) js = S.jobs.filter(j => j.user === u);
     if (a.includes('-a') || a.includes('--allusers')) js = S.jobs;
-    const st = { R: 'RUNNING', PD: 'PENDING', CD: 'COMPLETED', CA: 'CANCELLED', F: 'FAILED' };
-    const rows = [['JobID', 'JobName', 'Partition', 'Account', 'AllocCPUS', 'State', 'ExitCode'], ['------------', '----------', '----------', '----------', '----------', '----------', '--------']];
-    js.forEach(j => { rows.push([j.id, j.name.slice(0, 10), j.part, 'research', j.state === 'PD' ? 0 : j.cpus, j.state === 'CA' ? `CANCELLED by ${j.by || 'admin'}` : st[j.state], j.exit]); if (j.state !== 'PD') rows.push([j.id + '.batch', 'batch', '', 'research', j.cpus, j.state === 'R' ? 'RUNNING' : j.state === 'CA' ? 'CANCELLED' : st[j.state], j.state === 'CA' ? '0:15' : j.exit]); });
-    return cols(rows, 1);
+    const st = { R: 'RUNNING', PD: 'PENDING', CD: 'COMPLETED', CA: 'CANCELLED', F: 'FAILED', NF: 'NODE_FAIL', TO: 'TIMEOUT', OOM: 'OUT_OF_MEMORY' };
+    const stateOf = j => j.state === 'CA' ? `CANCELLED by ${1000 + (j.by === ME ? 23 : 0)}` : st[j.state];
+    const FIELDS = { jobid: ['JobID', 12, j => j.id], jobname: ['JobName', 10, j => j.name], partition: ['Partition', 10, j => j.part], account: ['Account', 10, () => 'research'], user: ['User', 9, j => j.user],
+      alloccpus: ['AllocCPUS', 10, j => j.state === 'PD' ? 0 : j.cpus], state: ['State', 10, stateOf], exitcode: ['ExitCode', 8, j => j.exit],
+      elapsed: ['Elapsed', 10, j => j.start == null ? '00:00:00' : hms((j.end ?? S.t) - j.start)], timelimit: ['Timelimit', 10, j => dur(j.limit)], nodelist: ['NodeList', 15, j => j.node || 'None assigned'], maxrss: ['MaxRSS', 10, j => j.maxrss || ''] };
+    const spec = optv(a, '-o', '--format') || 'jobid,jobname,partition,account,alloccpus,state,exitcode';
+    const want = spec.split(',').map(x => { const m = x.trim().toLowerCase().match(/^([a-z]+)(?:%(\d+))?$/); return m && FIELDS[m[1]] ? [FIELDS[m[1]], m[2] ? +m[2] : null] : null; });
+    if (want.some(x => !x)) return { err: 'sacct: error: this lab knows these fields: ' + Object.keys(FIELDS).join(',') };
+    const cell = (v, w) => { v = String(v); return (v.length > w ? v.slice(0, w - 1) + '+' : v).padStart(w); };
+    const lines = [want.map(([f, w]) => f[0].padStart(w || f[1])).join(' '), want.map(([f, w]) => '-'.repeat(w || f[1])).join(' ')];
+    js.forEach(j => {
+      lines.push(want.map(([f, w]) => cell(f[2](j), w || f[1])).join(' '));
+      if (j.state !== 'PD' && !spec.includes('%')) lines.push(want.map(([f, w]) => cell(f[0] === 'JobID' ? j.id + '.batch' : f[0] === 'JobName' ? 'batch' : f[0] === 'State' ? (j.state === 'CA' ? 'CANCELLED' : st[j.state]) : f[0] === 'Partition' || f[0] === 'User' ? '' : f[2](j), w || f[1])).join(' '));
+    });
+    return lines.join('\n');
   },
+  sprio(S, a) {
+    const pd = S.jobs.filter(j => j.state === 'PD');
+    const rows = [['JOBID', 'PARTITION', 'USER', 'PRIORITY', 'SITE', 'AGE', 'FAIRSHARE', 'JOBSIZE']];
+    pd.forEach(j => { const ag = Math.min(1000, Math.round((S.t - j.submit) / 10)), fs = { 'r.chen': 410, 'j.silva': 780, 'k.novak': 120, 'a.patel': 350, 'm.okafor': 600, augie: 900 }[j.user] || 500, js = j.gres ? j.gres.n * 10 : 5;
+      rows.push([j.id, j.part, j.user, ag + fs + js, 0, ag, fs, js]); });
+    return pd.length ? cols(rows, 2) + '\n(PRIORITY = AGE + FAIRSHARE + JOBSIZE here. Fair share drops for users who have used a lot lately.)' : cols(rows, 2);
+  },
+  sshare: S => cols([['Account', 'User', 'RawShares', 'NormShares', 'RawUsage', 'EffectvUsage', 'FairShare'], ['research', '', 1, '1.000000', 9120330, '1.000000', ''],
+    ...[['a.patel', .21, .350], ['j.silva', .08, .780], ['k.novak', .39, .120], ['m.okafor', .14, .600], ['r.chen', .18, .410]].map(([u, e, f]) => [' research', u, 1, '0.200000', Math.round(e * 9120330), e.toFixed(6), f.toFixed(6)])], 1),
   sbatch(S, a) {
     const file = a.filter(x => !x.startsWith('-')).pop();
     if (!file) return { err: 'sbatch: error: Batch script is empty! (give it a file, e.g. sbatch job.sh)' };
@@ -483,7 +527,7 @@ const sCmd = {
     if (!free) { S.nextId--; return { err: `srun: job ${j.id} queued and waiting for resources\n(all matching nodes are busy right now; this lab gives up instead of waiting)` }; }
     j.node = free.name; j.state = 'CD'; j.start = S.t; j.end = S.t; S.jobs.push(j);
     const u = usage(S, free).g;
-    let out = `srun: job ${j.id} queued and waiting for resources\nsrun: job ${j.id} has been allocated resources\n`;
+    let out = '';
     if (prog[0] === 'hostname') return out + free.name;
     if (prog[0] === 'nvidia-smi') {
       if (!j.gres) return out + 'No devices were found  (you asked for no GPUs; add --gres=gpu:1)';
@@ -531,7 +575,7 @@ const sCmd = {
       if (what.startsWith('job')) {
         const j = S.jobs.find(x => x.id === +id);
         if (!j) return { err: 'slurm_load_jobs error: Invalid job id specified' };
-        const st = { R: 'RUNNING', PD: 'PENDING', CD: 'COMPLETED', CA: 'CANCELLED', F: 'FAILED' }[j.state];
+        const st = { R: 'RUNNING', PD: 'PENDING', CD: 'COMPLETED', CA: 'CANCELLED', F: 'FAILED', NF: 'NODE_FAIL', TO: 'TIMEOUT', OOM: 'OUT_OF_MEMORY' }[j.state];
         return `JobId=${j.id} JobName=${j.name}
    UserId=${j.user}(${1000 + j.id % 97}) Account=research
    JobState=${st} Reason=${j.state === 'PD' ? j.reason : 'None'} Dependency=(null)
@@ -544,6 +588,7 @@ const sCmd = {
    Command=/home/${j.user}/${j.user === ME ? 'job.sh' : j.name + '.sh'}
    StdOut=/home/${j.user}/slurm-${j.id}.out`;
       }
+      if (what.startsWith('res')) return !(S.resv || []).length ? 'No reservations in the system' : S.resv.map(r => `ReservationName=${r.name} StartTime=${r.start === 'now' ? stamp(S.t) : r.start} Duration=${r.dur}\n   Nodes=${r.nodes} NodeCnt=${expand(r.nodes).length} Flags=${r.flags || '(null)'}\n   Users=${r.users} State=ACTIVE`).join('\n\n');
       if (what.startsWith('part')) return `PartitionName=gpu\n   AllowGroups=ALL Default=YES MaxTime=3-00:00:00\n   Nodes=gpu[01-20]\n   State=UP TotalCPUs=${S.nodes.filter(n => n.part === 'gpu').reduce((x, n) => x + n.cpus, 0)} TotalNodes=20\n\nPartitionName=cpu\n   AllowGroups=ALL Default=NO MaxTime=3-00:00:00\n   Nodes=cpu[01-04]\n   State=UP TotalCPUs=512 TotalNodes=4`;
       return { err: `scontrol: show what? Try: scontrol show node gpu15, scontrol show job ${S.jobs[0].id}, scontrol show partition` };
     }
@@ -554,13 +599,20 @@ const sCmd = {
       const st = (kv.state || '').toLowerCase();
       if (st === 'drain' || st === 'down') {
         if (!kv.reason) return { err: 'You must specify a reason when DOWNING or DRAINING a node. Request denied' };
-        list.forEach(n => { n.drain = true; if (st === 'down') { n.down = true; running(S, n).forEach(j => { j.state = 'F'; j.exit = '0:9'; j.end = S.t; }); } n.reason = kv.reason; n.rUser = ME; n.rTime = stamp(S.t); });
+        list.forEach(n => { n.drain = true; if (st === 'down') { n.down = true; running(S, n).forEach(j => { j.state = 'NF'; j.exit = '0:0'; j.end = S.t; }); } n.reason = kv.reason; n.rUser = ME; n.rTime = stamp(S.t); });
         return '';
       }
       if (st === 'resume' || st === 'idle' || st === 'undrain') { list.forEach(n => { n.drain = false; n.down = false; n.reason = ''; n.rUser = ''; n.rTime = ''; }); slurmSchedule(S); return ''; }
       return { err: `scontrol: error: Invalid node state specified "${kv.state || ''}" (use drain, resume or down)` };
     }
     if (sub === 'reconfigure') return '';
+    if (sub === 'create' && /^res/i.test(a[1] || '')) {
+      const kv = {}; a.slice(2).forEach(x => { const m = x.match(/^(\w+)=(.*)$/); if (m) kv[m[1].toLowerCase()] = m[2]; });
+      if (!kv.nodes || !kv.starttime || !(kv.duration || kv.endtime)) return { err: 'Error creating the reservation: need starttime=, duration= and nodes= (e.g. scontrol create reservation starttime=now duration=120 user=root flags=maint nodes=gpu12)' };
+      const name = kv.reservationname || 'maint_' + (S.res = (S.res || 0) + 1);
+      (S.resv = S.resv || []).push({ name, nodes: kv.nodes, start: kv.starttime, dur: kv.duration || '', users: kv.users || kv.user || 'root', flags: (kv.flags || '').toUpperCase() });
+      return `Reservation created: ${name}`;
+    }
     return { err: 'scontrol: try "scontrol show node <name>", "scontrol show job <id>" or "scontrol update nodename=<n> state=drain reason=\\"...\\""' };
   },
 };
@@ -602,12 +654,18 @@ spec:
         volumeMounts:
         - name: data
           mountPath: /data
+        - name: shm
+          mountPath: /dev/shm
       volumes:
       - name: data
         nfs:
           server: nfs1.lab.local
           path: /export/datasets
+      - name: shm
+        emptyDir:
+          medium: Memory
 `;
+const NEED = { 'embed-build': 40 };      // GiB of RAM these jobs really use
 const IMAGES = ['registry.lab.local/research/train:v1', 'registry.lab.local/research/train:v2', 'nvcr.io/nvidia/pytorch:24.05-py3'];
 function k8sBase() {
   const nodes = [{ name: 'k8s-cp1', type: null, gpus: 0, cpus: 16, mem: 64, cp: true, cordon: false, bad: false }];
@@ -624,7 +682,7 @@ function k8sBase() {
   });
   const bg = (name, user, node, gpu, sel, elapsed, remain) => {
     const job = kJob(S, { name, image: IMAGES[1], gpu, sel, data: true, restart: 'Never', backoff: 2, text: '' }, user, -elapsed - 2);
-    const p = newPod(S, job, -elapsed); p.node = node; p.phase = 'Running'; p.status = 'Running'; p.started = -elapsed + 1; p.runFor = elapsed + remain;
+    const p = newPod(S, job, -elapsed); p.node = node; p.phase = 'Running'; p.status = 'Running'; p.ready = '1/1'; p.shm = true; p.started = -elapsed + 1; p.runFor = elapsed + remain;
     p.events = [ev(-elapsed, 'Normal', 'Scheduled', `Successfully assigned research/${p.name} to ${node}`), ev(-elapsed + 1, 'Normal', 'Started', 'Started container train')];
   };
   bg('bert-ft', 'm.okafor', 'gpu-n09', 3, null, 300, 900);
@@ -647,12 +705,14 @@ function parseYaml(text) {
   if (sel && !typeOfProd(sel)) return { name, image, gpu: g ? +g[1] : 0, sel, data: false, restart: 'Never', backoff: 2, text, badSel: true };
   const data = /mountPath:\s*["']?\/data\b/.test(text) && /^\s*nfs:\s*$/m.test(text) && /server:\s*\S+/.test(text);
   const restart = (text.match(/restartPolicy:\s*(\w+)/) || [])[1] || 'Never';
+  const shm = /emptyDir:/.test(text);
+  const memGi = +((text.match(/^\s*memory:\s*["']?(\d+)Gi/m) || [])[1] || 0);
   const backoff = +((text.match(/backoffLimit:\s*(\d+)/) || [])[1] || 6);
-  return { name, image, gpu: g ? +g[1] : 0, sel, data, restart, backoff, text };
+  return { name, image, gpu: g ? +g[1] : 0, sel, data, restart, backoff, text, shm, memGi };
 }
 function kJob(S, spec, user, t) { const j = { name: spec.name, ns: 'research', spec, user, created: t ?? S.t, pods: [], failed: 0, done: false }; S.jobs.push(j); return j; }
 function newPod(S, job, t) {
-  const p = { name: job.name + '-' + R5(), ns: 'research', job: job.name, node: null, phase: 'Pending', status: 'Pending', restarts: 0, created: t ?? S.t, gpu: job.spec.gpu, cpu: 8, image: job.spec.image, sel: job.spec.sel, data: job.spec.data, restart: job.spec.restart, runFor: 5, started: null, events: [], since: t ?? S.t, ready: '0/1' };
+  const p = { name: job.name + '-' + R5(), ns: 'research', job: job.name, node: null, phase: 'Pending', status: 'Pending', restarts: 0, created: t ?? S.t, gpu: job.spec.gpu, cpu: 8, image: job.spec.image, sel: job.spec.sel, data: job.spec.data, restart: job.spec.restart, runFor: 5, started: null, events: [], since: t ?? S.t, ready: '0/1', shm: !!job.spec.shm, memGi: job.spec.memGi || 0, need: NEED[job.name] || 0 };
   S.pods.push(p); job.pods.push(p.name); return p;
 }
 const kNode = (S, n) => S.nodes.find(x => x.name === n);
@@ -669,7 +729,7 @@ function schedMsg(S, p) {
     if (p.gpu && alloc(n) - gpuUsed(S, n) < p.gpu) { gpu++; return; }
   });
   const parts = [];
-  if (taint) parts.push(`${taint} node(s) had untolerated taint {node-role.kubernetes.io/control-plane: }`);
+  if (taint) parts.push(`${taint} node(s) had untolerated taint {CriticalAddonsOnly: true}`);
   if (gpu) parts.push(`${gpu} Insufficient nvidia.com/gpu`);
   if (unsched) parts.push(`${unsched} node(s) were unschedulable`);
   if (sel) parts.push(`${sel} node(s) didn't match Pod's node affinity/selector`);
@@ -696,10 +756,21 @@ function k8sTick(S) {
       return;
     }
     if (p.phase === 'Running') {
-      if (!p.data && p.job) {
+      const jb = S.jobs.find(x => x.name === p.job && !x.gone);
+      const crash = (why, code) => {
         if (S.t - p.since < 1) return;
-        if (p.restart === 'OnFailure') { p.restarts++; p.status = 'CrashLoopBackOff'; p.ready = '0/1'; p.since = S.t; if (!p.events.some(e => e.reason === 'BackOff')) p.events.push(ev(S.t, 'Warning', 'BackOff', `Back-off restarting failed container train in pod ${p.name}`)); return; }
-        p.phase = 'Failed'; p.status = 'Error'; p.ready = '0/1'; const j = S.jobs.find(x => x.name === p.job && !x.gone); if (j) j.failed++; return;
+        if (p.restart === 'OnFailure') {
+          p.restarts++; p.lastReason = why; p.lastCode = code; p.ready = '0/1'; p.since = S.t;
+          p.status = why === 'OOMKilled' && p.restarts === 1 ? 'OOMKilled' : 'CrashLoopBackOff';
+          if (!p.events.some(e => e.reason === 'BackOff')) p.events.push(ev(S.t, 'Warning', 'BackOff', `Back-off restarting failed container train in pod ${p.name}`));
+          if (jb && p.restarts > jb.spec.backoff) { p.phase = 'Failed'; p.status = 'Error'; jb.failed = jb.spec.backoff + 1; jb.backoffFail = true; }
+          return;
+        }
+        p.phase = 'Failed'; p.status = why === 'OOMKilled' ? 'OOMKilled' : 'Error'; p.lastReason = why; p.lastCode = code; p.ready = '0/1'; if (jb) jb.failed++;
+      };
+      if (p.need && p.memGi && p.memGi < p.need) { crash('OOMKilled', 137); return; }
+      if (!p.data && p.job) {
+        crash('Error', 1); return;
       }
       if (p.started != null && S.t >= p.started + p.runFor) { p.phase = 'Succeeded'; p.status = 'Completed'; p.ready = '0/1'; const j = S.jobs.find(x => x.name === p.job && !x.gone); if (j) { j.done = true; j.doneAt = S.t; } }
     }
@@ -727,7 +798,7 @@ const kCmd = {
   kubectl get pods [-o wide] [-A] [-n namespace]     kubectl get jobs
   kubectl describe node <node> | describe pod <pod>
   kubectl apply -f job.yaml          kubectl delete job <name> | delete -f job.yaml
-  kubectl logs <pod>
+  kubectl logs <pod> [--previous]     kubectl get events     kubectl exec <pod> -- nvidia-smi
   kubectl cordon <node> · kubectl drain <node> --ignore-daemonsets --delete-emptydir-data · kubectl uncordon <node>
   skopeo list-tags docker://registry.lab.local/research/train      (which image tags exist)
   ls · cat/head/tail <file> · nano <file> (editor) · sleep 120 (wait) · clear
@@ -741,13 +812,19 @@ const kCmd = {
     const res = (rest[0] || '').toLowerCase();
     const isNode = /^(no|node|nodes)$/.test(res), isPod = /^(po|pod|pods)$/.test(res), isJob = /^(job|jobs|jobs\.batch)$/.test(res);
     if (!verb) return { err: 'kubectl controls the Kubernetes cluster manager. Type help for the commands this lab knows.' };
-    if (verb === 'version') return 'Client Version: v1.30.4\nServer Version: v1.30.4+rke2r1';
+    if (verb === 'version') return 'Client Version: v1.31.4\nServer Version: v1.31.4+rke2r1';
     if (verb === 'config' && rest[0] === 'current-context') return 'research-k8s';
+    if (verb === 'get' && /^(ev|event|events)$/.test(res)) {
+      const evs = []; S.pods.filter(p => !p.ds && !p.gone).forEach(p => p.events.forEach(e => evs.push([e, p])));
+      if (!evs.length) return 'No resources found in research namespace.';
+      evs.sort((x, y) => x[0].t - y[0].t);
+      return cols([['LAST SEEN', 'TYPE', 'REASON', 'OBJECT', 'MESSAGE'], ...evs.slice(-15).map(([e, p]) => [age(S.t - e.t), e.type, e.reason, 'pod/' + p.name, e.msg])], 2);
+    }
     if (verb === 'get') {
       if (isNode) {
         const wide = rest.includes('wide') || rest.includes('-owide'), L = optv(rest, '-L', '--label-columns');
         const head = ['NAME', 'STATUS', 'ROLES', 'AGE', 'VERSION']; if (wide) head.push('INTERNAL-IP', 'OS-IMAGE'); if (L) head.push(L.split('/').pop().toUpperCase());
-        return cols([head, ...S.nodes.map((n, i) => { const r = [n.name, n.cordon ? 'Ready,SchedulingDisabled' : 'Ready', n.cp ? 'control-plane,etcd,master' : '<none>', '412d', 'v1.30.4+rke2r1']; if (wide) r.push('10.40.0.' + (10 + i), 'Ubuntu 22.04.4 LTS'); if (L) r.push(L === 'nvidia.com/gpu.product' ? (n.type ? GPU[n.type].prod : '') : L === 'nvidia.com/gpu.memory' ? (n.type ? GPU[n.type].mib : '') : ''); return r; })]);
+        return cols([head, ...S.nodes.map((n, i) => { const r = [n.name, n.cordon ? 'Ready,SchedulingDisabled' : 'Ready', n.cp ? 'control-plane,etcd,master' : '<none>', '412d', 'v1.31.4+rke2r1']; if (wide) r.push('10.40.0.' + (10 + i), 'Ubuntu 22.04.4 LTS'); if (L) r.push(L === 'nvidia.com/gpu.product' ? (n.type ? GPU[n.type].prod : '') : L === 'nvidia.com/gpu.memory' ? (n.type ? GPU[n.type].mib : '') : ''); return r; })]);
       }
       if (isPod) {
         const ns = ns0(rest), wide = rest.includes('wide') || rest.includes('-owide');
@@ -774,7 +851,7 @@ Labels:             kubernetes.io/hostname=${n.name}${n.type ? `
                     nvidia.com/gpu.count=${n.gpus}
                     nvidia.com/gpu.memory=${GPU[n.type].mib}
                     nvidia.com/gpu.product=${GPU[n.type].prod}` : ''}
-Taints:             ${n.cp ? 'node-role.kubernetes.io/control-plane:NoSchedule' : n.cordon ? 'node.kubernetes.io/unschedulable:NoSchedule' : '<none>'}
+Taints:             ${n.cp ? 'CriticalAddonsOnly=true:NoExecute' : n.cordon ? 'node.kubernetes.io/unschedulable:NoSchedule' : '<none>'}
 Unschedulable:      ${n.cordon}
 Conditions:
   Type     Status  Reason          Message
@@ -787,7 +864,7 @@ Capacity:
 Allocatable:
   cpu:             ${n.cpus}
   memory:          ${n.mem - 2}Gi${n.type ? `
-  nvidia.com/gpu:  ${alloc(n)}${n.bad ? '      <-- one GPU fewer than Capacity: the device plugin marked a GPU unhealthy' : ''}` : ''}
+  nvidia.com/gpu:  ${alloc(n)}` : ''}
 Non-terminated Pods:          (${on.length} in total)
 ${cols([['  Namespace', 'Name', 'CPU Requests', 'GPU', 'Age'], ...on.map(p => ['  ' + p.ns, p.name, p.cpu >= 1 ? String(p.cpu) : Math.round(p.cpu * 1000) + 'm', String(p.gpu || 0), age(S.t - p.created)])], 2)}
 Allocated resources:
@@ -809,10 +886,11 @@ Controlled By:    Job/${p.job}` : ''}
 Containers:
   train:
     Image:          ${p.image || 'rancher/hardened-node'}
-    State:          ${p.status === 'Running' ? 'Running' : p.phase === 'Succeeded' ? 'Terminated\n      Reason:       Completed' : p.status === 'CrashLoopBackOff' ? 'Waiting\n      Reason:       CrashLoopBackOff\n    Last State:     Terminated\n      Reason:       Error\n      Exit Code:    1' : p.status === 'Error' ? 'Terminated\n      Reason:       Error\n      Exit Code:    1' : p.node ? `Waiting\n      Reason:       ${p.status}` : 'Waiting'}
+    State:          ${p.status === 'Running' ? 'Running' : p.phase === 'Succeeded' ? 'Terminated\n      Reason:       Completed' : p.status === 'CrashLoopBackOff' || p.status === 'OOMKilled' ? `Waiting\n      Reason:       CrashLoopBackOff\n    Last State:     Terminated\n      Reason:       ${p.lastReason || 'Error'}\n      Exit Code:    ${p.lastCode || 1}` : p.status === 'Error' ? 'Terminated\n      Reason:       Error\n      Exit Code:    1' : p.node ? `Waiting\n      Reason:       ${p.status}` : 'Waiting'}
     Restart Count:  ${p.restarts}
     Limits:
-      nvidia.com/gpu:  ${p.gpu || 0}
+      nvidia.com/gpu:  ${p.gpu || 0}${p.memGi ? `
+      memory:          ${p.memGi}Gi` : ''}
     Mounts:
       ${p.data ? '/data from data (rw)\n      ' : ''}/var/run/secrets/kubernetes.io/serviceaccount from kube-api-access (ro)${p.sel ? `
 Node-Selectors:   nvidia.com/gpu.product=${p.sel}` : `
@@ -829,6 +907,9 @@ ${evs.length ? cols([['  Type', 'Reason', 'Age', 'From', 'Message'], ['  ----', 
       const p = f.p, n = p.node && kNode(S, p.node);
       if (!p.node || (p.phase === 'Pending')) return { err: (f.note ? f.note + '\n' : '') + `Error from server (BadRequest): container "train" in pod "${p.name}" is waiting to start: ${p.node ? (p.status === 'ContainerCreating' ? 'ContainerCreating' : 'trying and failing to pull image') : 'PodInitializing'}` };
       const head = (f.note ? f.note + '\n' : '') + `Using ${p.gpu || 0} GPU(s): ${n && n.type ? GPU[n.type].name + ' (' + GPU[n.type].gb + ' GB)' : 'none'}\n`;
+      const prev = rest.includes('--previous') || rest.includes('-p');
+      if (p.lastReason === 'OOMKilled') return prev || p.status !== 'Running' ? head + `Building embeddings for 2.1M documents\nBatch 1/40 ... ok\nBatch 9/40 ... ok\nBatch 17/40 ... ok\nBatch 25/40 ...` + (prev ? '\n(the log stops here: the kernel killed the process, so it never got to print an error)' : '') : head + 'Building embeddings for 2.1M documents\nBatch 1/40 ... ok';
+      if (prev && !p.restarts) return { err: `Error from server (BadRequest): previous terminated container "train" in pod "${p.name}" not found` };
       if (!p.data) return head + `Traceback (most recent call last):\n  File "/app/train.py", line 41, in <module>\n    ds = load_dataset(args.data)\n  File "/app/data.py", line 12, in load_dataset\n    files = os.listdir(path)\nFileNotFoundError: [Errno 2] No such file or directory: '/data/${p.job === 'seg-train' ? 'cityscapes' : 'imagenet-mini'}'`;
       if (p.phase === 'Succeeded') return head + `Loading dataset from /data/imagenet-mini ... 3,923 images\nEpoch 1/1: 100%|█████████████| 123/123\nval_acc=0.712  done`;
       return head + `Loading dataset from /data/${p.job === 'seg-train' ? 'cityscapes' : 'imagenet-mini'} ... ok\nEpoch 1: step ${Math.max(1, (S.t - (p.started || S.t)) * 37)} loss=${(2.4 - Math.min(1.6, (S.t - (p.started || S.t)) * .21)).toFixed(3)}`;
@@ -877,7 +958,8 @@ ${evs.length ? cols([['  Type', 'Reason', 'Age', 'From', 'Message'], ['  ----', 
       const on = podsOn(S, n), ds = on.filter(p => p.ds), work = on.filter(p => !p.ds);
       const errs = [];
       if (ds.length && !ign) errs.push(`cannot delete DaemonSet-managed Pods (use --ignore-daemonsets to ignore): ${ds.map(p => p.ns + '/' + p.name).join(', ')}`);
-      if (work.length && !empt) errs.push(`cannot delete Pods with local storage (use --delete-emptydir-data to override): ${work.map(p => p.ns + '/' + p.name).join(', ')}`);
+      const local = work.filter(p => p.shm);
+      if (local.length && !empt) errs.push(`cannot delete Pods with local storage (use --delete-emptydir-data to override): ${local.map(p => p.ns + '/' + p.name).join(', ')}`);
       let out = `node/${n.name} cordoned\n`;
       if (errs.length) return { err: out + `error: unable to drain node "${n.name}" due to error: [${errs.join(', ')}], continuing command...\nThere are pending nodes to be drained:\n ${n.name}` };
       if (ds.length) out += `Warning: ignoring DaemonSet-managed Pods: ${ds.map(p => p.ns + '/' + p.name).join(', ')}\n`;
@@ -885,6 +967,16 @@ ${evs.length ? cols([['  Type', 'Reason', 'Age', 'From', 'Message'], ['  ----', 
       work.forEach(p => { p.gone = true; p.phase = 'Failed'; out += `pod/${p.name} evicted\n`; });
       k8sTick(S);
       return out + `node/${n.name} drained`;
+    }
+    if (verb === 'exec') {
+      const name = rest.find(x => !x.startsWith('-')), dd = rest.indexOf('--'), cmd = dd >= 0 ? rest.slice(dd + 1) : [];
+      const f = findPod(S, name || '', ns0(rest)); if (!f.p) return { err: `Error from server (NotFound): pods "${name || ''}" not found` };
+      const p = f.p, n = p.node && kNode(S, p.node);
+      if (p.phase !== 'Running' || p.status !== 'Running') return { err: (f.note ? f.note + '\n' : '') + `error: unable to upgrade connection: container not found ("train")  (the pod must be Running)` };
+      if (!cmd.length) return { err: 'error: you must specify a command after --, e.g. kubectl exec <pod> -- nvidia-smi' };
+      if (cmd[0] === 'nvidia-smi') return (f.note ? f.note + '\n' : '') + (p.gpu && n.type ? smi(n.type, Array.from({ length: p.gpu }, (_, i) => i), Array.from({ length: p.gpu }, (_, i) => i)) : 'No devices were found');
+      if (cmd[0] === 'df') return 'Filesystem                         Size  Used Avail Use% Mounted on\noverlay                            1.8T  412G  1.3T  24% /\n' + (p.data ? 'nfs1.lab.local:/export/datasets     80T   51T   29T  64% /data\n' : '') + (p.shm ? 'shm                                 64G     0   64G   0% /dev/shm' : '');
+      return `(lab: ran "${cmd.join(' ')}" in ${p.name}; try nvidia-smi or df -h)`;
     }
     if (verb === 'top') return { err: 'error: Metrics API not available (this lab skips metrics-server)' };
     return { err: `error: unknown command "${verb}" for "kubectl". Type help for the commands this lab knows.` };
@@ -897,7 +989,7 @@ function tokenize(s) { return (s.match(/(?:[^\s"']+|"[^"]*"|'[^']*')+/g) || []).
 function splitPipes(line) { const out = []; let cur = '', q = null; for (const ch of line) { if (q) { if (ch === q) q = null; cur += ch; continue; } if (ch === '"' || ch === "'") { q = ch; cur += ch; continue; } if (ch === '|') { out.push(cur.trim()); cur = ''; continue; } cur += ch; } out.push(cur.trim()); return out.filter(Boolean); }
 function filter(text, seg) {
   const a = tokenize(seg), c = a[0], lines = String(text).split('\n');
-  if (c === 'grep') { const flags = a.filter(x => x.startsWith('-')), pat = a.filter(x => !x.startsWith('-')).join(' '); let re; try { re = new RegExp(pat, flags.includes('-i') ? 'i' : ''); } catch (e) { re = { test: s => s.includes(pat) }; } return lines.filter(l => flags.includes('-v') ? !re.test(l) : re.test(l)).join('\n'); }
+  if (c === 'grep') { const flags = a.slice(1).filter(x => x.startsWith('-')), pat = a.slice(1).filter(x => !x.startsWith('-')).join(' '); let re; try { re = new RegExp(pat, flags.includes('-i') ? 'i' : ''); } catch (e) { re = { test: s => s.includes(pat) }; } return lines.filter(l => flags.includes('-v') ? !re.test(l) : re.test(l)).join('\n'); }
   if (c === 'head' || c === 'tail') { const n = +(optv(a, '-n') || (a[1] || '').replace('-', '') || 10) || 10; return (c === 'head' ? lines.slice(0, n) : lines.slice(-n)).join('\n'); }
   if (c === 'wc') return String(lines.filter(l => l !== '').length);
   if (c === 'less' || c === 'more' || c === 'cat' || c === 'sort') return c === 'sort' ? lines.sort().join('\n') : text;
@@ -915,7 +1007,7 @@ const SLURM_M = [
       { t: 'Look at one node in detail', hint: 'scontrol show node gpu15', ok: c => /^scontrol show node\S* \S+/.test(c.line), why: 'scontrol show node lists what Slurm knows about the hardware: CPUs, memory, the GPUs (Gres) and how many are in use (GresUsed), plus the State and any Reason.' },
       { t: 'List only the nodes that are out of service', hint: 'sinfo -R', ok: c => /^sinfo\b.*-R/.test(c.line), why: 'sinfo -R shows drained or down nodes with the reason, who set it and when. Check it at the start of every shift. Right now nothing is out: good.' },
     ],
-    say: 'Day to day I start with sinfo and sinfo -R to see node health, squeue for the jobs, and scontrol show node or show job when I need the details.' },
+    say: 'On the clusters I supported, the admin used sinfo and sinfo -R for node health, squeue for the jobs, and scontrol show node or show job for details. Those read-only commands I use myself, and I\'ve practiced the admin side in a lab I built.' },
   { id: 's2', title: 'Run your first GPU job', ticket: ['m.okafor', 'Can you show the new student how to run a quick 1-GPU test? Maybe try it yourself first.'],
     setup() {},
     steps: [
@@ -926,7 +1018,7 @@ const SLURM_M = [
       { t: 'Read the output file', hint: S => { const j = S.jobs.filter(j => j.user === ME && j.out === 'train').pop(); return `cat slurm-${j ? j.id : '4850'}.out`; }, ok: c => /^(cat|tail|head|less|more) slurm-\d+\.out/.test(c.line), why: 'Look at which GPU you got. Asking for just gpu:1 can land on an old 11 GB card. To be sure of 24 GB, ask for a type: --gres=gpu:rtx3090:1.' },
       { t: 'Check the job history', hint: S => { const j = S.jobs.filter(j => j.user === ME && j.out === 'train').pop(); return `sacct -j ${j ? j.id : '4850'}`; }, ok: c => /^sacct\b/.test(c.line), why: 'sacct is the accounting history: state and exit code, even after the job has left squeue. ExitCode 0:0 means it worked.' },
     ],
-    say: 'Users write a batch script; the #SBATCH lines say how many GPUs, CPUs and how long. They submit it with sbatch, watch it in squeue, read slurm-jobid.out, and sacct shows the history and exit code.' },
+    say: 'Researchers write a batch script; the #SBATCH lines are the request: GPUs, CPUs, memory and time. They submit it with sbatch, watch it in squeue, read slurm-jobid.out, and sacct shows the history and exit code. I\'ve used Slurm at that user level.' },
   { id: 's3', title: 'Why is my job still pending?', ticket: ['r.chen', 'My 8-GPU A100 job 4821 has been pending for TWO DAYS. The A100 nodes look empty. Help!'],
     setup(S) {
       ['gpu19', 'gpu20'].forEach(n => Object.assign(sNode(S, n), { drain: true, reason: 'fw update', rUser: 'admin', rTime: '2026-11-20T14:02:11' }));
@@ -940,7 +1032,7 @@ const SLURM_M = [
       { t: 'The update finished long ago. Put the nodes back in service', hint: 'scontrol update nodename=gpu[19-20] state=resume', ok: (c, S) => !sNode(S, 'gpu19').drain || !sNode(S, 'gpu20').drain, why: 'state=resume clears the drain and the reason. One command can take a range: gpu[19-20].' },
       { t: 'Check that the job starts', hint: 'squeue -j 4821', ok: (c, S) => /^squeue\b/.test(c.line) && S.jobs.find(j => j.id === 4821).state === 'R', why: 'It is running now. A good habit: when you drain a node, put a date or ticket number in the reason so someone knows when to resume it.' },
     ],
-    say: 'I check squeue for the pending reason, then scontrol show job for what it asked for. ReqNodeNotAvail means the matching nodes are drained or down; sinfo -R shows why. If the work is done, I resume them with scontrol update state=resume.' },
+    say: 'For a stuck job, squeue shows the pending reason and scontrol show job shows what it asked for. ReqNodeNotAvail means the matching nodes are drained or down, and sinfo -R shows why. Putting them back is the admin\'s call; I\'ve practiced it in a simulator I built.' },
   { id: 's4', title: 'Take a bad GPU node out of service', ticket: ['m.okafor', 'My jobs on gpu09 keep crashing with "CUDA error: unspecified launch failure", and dmesg on the node shows Xid 79 (GPU fell off the bus).'],
     setup(S) {
       sNode(S, 'gpu09').bad = 2;
@@ -953,12 +1045,12 @@ const SLURM_M = [
       { t: 'Wait until it is fully drained', hint: '⏱', ok: (c, S) => sState(S, sNode(S, 'gpu09')) === 'drain', why: 'Now the node is empty and safe to work on.' },
       { t: 'Hardware fix: reseat GPU 2 (your part of the job)', hint: '🔧', hw: true, ok: (c, S) => S.flags.hw, why: 'This is the hand-off: the admin drains, the hardware tech fixes, then the admin puts it back.' },
       { t: 'Put the node back in service', hint: 'scontrol update nodename=gpu09 state=resume', ok: (c, S) => !sNode(S, 'gpu09').drain, why: 'resume clears the drain and the reason.' },
-      { t: 'Test all four GPUs before telling the user', hint: 'srun -w gpu09 --gres=gpu:4 nvidia-smi', ok: c => /^srun\b.*gpu09.*nvidia-smi|^srun\b.*nvidia-smi.*gpu09/.test(c.line) && /has been allocated/.test(c.out), why: 'All four GPUs show up. Now reply to the user with what you found and fixed.' },
+      { t: 'Test all four GPUs before telling the user', hint: 'srun -w gpu09 --gres=gpu:4 nvidia-smi', ok: c => (/^srun\b.*gpu09.*nvidia-smi|^srun\b.*nvidia-smi.*gpu09/.test(c.line)) && /NVIDIA-SMI|GPU 0/.test(c.out), why: 'All four GPUs show up. Now reply to the user with what you found and fixed.' },
     ],
-    say: 'For a bad GPU I drain the node with a reason, so running jobs finish but nothing new lands there. Once it shows drained, the hardware gets fixed, I resume it and run a quick srun nvidia-smi on all its GPUs before telling the user.' },
-  { id: 's5', title: 'A job that is hogging the A100s', ticket: ['j.silva', 'I have been waiting a day for an A100. k.novak\'s sweep has had both A100 nodes for days. k.novak says it went off the rails and we can cancel it.'],
+    say: 'This was my side of it. The admin drains the node with a reason, so running jobs finish and nothing new lands there. Once it shows drained, I fix the hardware; then it gets resumed and we run a quick srun nvidia-smi on all its GPUs before telling the user. I\'ve practiced the admin half too, in a lab I built.' },
+  { id: 's5', title: 'A job that is hogging the A100s', ticket: ['j.silva', 'I have been waiting a day for an A100. k.novak\'s sweep has had an A100 node for days. k.novak says it went off the rails and we can cancel it.'],
     setup(S) {
-      S.jobs.push({ id: 4760, user: 'k.novak', name: 'hparam-sweep', part: 'gpu', gres: { type: 'a100', n: 8 }, cpus: 64, node: 'gpu19', state: 'R', submit: -3 * DAYM, start: -3 * DAYM + 10, runFor: 5 * DAYM, limit: 7 * DAYM, reason: 'None', exit: '0:0',
+      S.jobs.push({ id: 4760, user: 'k.novak', name: 'hparam-sweep', part: 'gpu', gres: { type: 'a100', n: 8 }, cpus: 64, node: 'gpu19', state: 'R', submit: -2 * DAYM - 400, start: -2 * DAYM - 390, runFor: 3 * DAYM, limit: 3 * DAYM, reason: 'None', exit: '0:0',
         out: (S, j) => `step 41200  loss=0.4113\nstep 41300  loss=0.4098\nstep 41400  loss=nan\n` + Array.from({ length: 6 }, (_, i) => `step ${41500 + i * 100}  loss=nan`).join('\n') + '\n... (loss has been nan for 2 days)' });
       S.jobs.push({ id: 4762, user: 'a.patel', name: 'llm-pretrain', part: 'gpu', gres: { type: 'a100', n: 8 }, cpus: 64, node: 'gpu20', state: 'R', submit: -DAYM, start: -DAYM, runFor: 2 * DAYM, limit: 3 * DAYM, reason: 'None', exit: '0:0' });
       S.jobs.push({ id: 4840, user: 'j.silva', name: 'a100-test', part: 'gpu', gres: { type: 'a100', n: 4 }, cpus: 32, node: null, state: 'PD', submit: -DAYM, start: null, runFor: 300, limit: DAYM, reason: 'Resources', exit: '0:0' });
@@ -966,24 +1058,41 @@ const SLURM_M = [
     },
     steps: [
       { t: 'See j.silva\'s pending job', hint: 'squeue -u j.silva', ok: c => /^squeue\b/.test(c.line) && /4840/.test(c.out), why: '(Resources) means the job is valid but every matching node is busy. Nothing is broken: it is waiting its turn.' },
-      { t: 'See who has the A100 nodes', hint: 'squeue -w gpu[19-20]', ok: c => /^squeue\b/.test(c.line) && /4760/.test(c.out), why: 'Job 4760 has been running for 3 days and its time limit is 7 days.' },
+      { t: 'See who has the A100 nodes', hint: 'squeue -w gpu[19-20]', ok: c => /^squeue\b/.test(c.line) && /4760/.test(c.out), why: 'Job 4760 has run for over 2 days and its limit is 3 days (the partition maximum), so it could hold gpu19 most of another day.' },
       { t: 'Look at that job\'s output', hint: 'tail slurm-4760.out', ok: c => /^(tail|cat|head|less) .*slurm-4760\.out/.test(c.line), why: 'loss=nan means the training blew up two days ago. The GPUs are busy doing nothing useful.' },
       { t: 'The owner agreed: cancel it', hint: 'scancel 4760', ok: (c, S) => S.jobs.find(j => j.id === 4760).state === 'CA', why: 'In real life always ask the owner first, like here. Admins can cancel anyone\'s job.' },
-      { t: 'Check the history shows it', hint: 'sacct -j 4760', ok: c => /^sacct\b.*4760/.test(c.line), why: 'CANCELLED by augie: the record shows who did it.' },
+      { t: 'Check the history shows it', hint: 'sacct -j 4760 -o jobid,state%20,exitcode', ok: c => /^sacct\b.*4760/.test(c.line), why: 'The State column is only 10 wide, so plain sacct shows CANCELLED+ (the + means "cut off"). With state%20 you see CANCELLED by 1023: the user ID of whoever cancelled it.' },
       { t: 'Check j.silva\'s job started', hint: 'squeue -j 4840', ok: (c, S) => /^squeue\b/.test(c.line) && S.jobs.find(j => j.id === 4840).state === 'R', why: 'It started on the freed node within seconds.' },
     ],
-    say: 'A pending job with reason Resources is just waiting. If a running job looks stuck, I read its output file, check with the owner, and cancel it with scancel. sacct keeps the record of who cancelled it.' },
+    say: 'A pending job with reason Resources is just waiting its turn. If a running job looks stuck, you read its output file and check with the owner; then the admin cancels it with scancel, and sacct keeps the record.' },
   { id: 's6', title: 'Retire the old GPU nodes', ticket: ['Lab manager', 'We are consolidating clusters. Retire the six old 11 GB nodes (gpu01 to gpu06) today, but don\'t kill anyone\'s running work.'],
     setup() {},
     steps: [
-      { t: 'Find the old nodes', hint: 'sinfo -N -l -p gpu', ok: c => /^(sinfo|scontrol show node)\b/.test(c.line), why: 'gpu01 to gpu06 have gpu:rtx2080ti:4, the old 11 GB cards. Two of them still have jobs.' },
+      { t: 'Find the old nodes and their GPUs', hint: 'sinfo -N -o "%N %t %G"', ok: c => /^(sinfo|scontrol show node)\b/.test(c.line), why: 'sinfo -o picks the columns: %N node, %t state, %G GPUs (GRES). gpu01 to gpu06 have gpu:rtx2080ti:4, the old 11 GB cards. Two of them still have jobs.' },
       { t: 'Drain all six in one command', hint: 'scontrol update nodename=gpu[01-06] state=drain reason="retiring: cluster consolidation"', ok: (c, S) => expand('gpu[01-06]').every(n => sNode(S, n).drain), why: 'A host range like gpu[01-06] saves typing six commands. Drain, not down: down would kill the running jobs.' },
       { t: 'See which jobs are still running there', hint: 'squeue -w gpu[01-06]', ok: c => /^squeue\b.*(-w|--nodelist)/.test(c.line), why: 'Let them finish. The nodes show drng until they do.' },
       { t: 'Wait until all six are drained', hint: '⏱', ok: (c, S) => expand('gpu[01-06]').every(n => sState(S, sNode(S, n)) === 'drain'), why: 'All six are empty now.' },
       { t: 'Mark them down for good', hint: 'scontrol update nodename=gpu[01-06] state=down reason="retired"', ok: (c, S) => expand('gpu[01-06]').every(n => sNode(S, n).down), why: 'down tells everyone they are gone. In real life you would then remove them from slurm.conf, run scontrol reconfigure, and hand the hardware over for removal.' },
       { t: 'Check the result', hint: 'sinfo', ok: c => /^sinfo\b/.test(c.line), why: 'The gpu partition now lists gpu[01-06] as down and the rest working normally.' },
     ],
-    say: 'To retire nodes I drain them first with a reason, so running jobs finish. When they show drained I set them down, then remove them from slurm.conf and reconfigure.' },
+    say: 'To retire nodes the admin drains them with a reason so running work finishes, sets them down once they show drained, then removes them from slurm.conf and reconfigures. Then the hardware comes to me to pull.' },
+  { id: 's7', title: 'Why did my jobs die?', ticket: ['j.silva', 'Three of my jobs died overnight: 4855, 4856 and 4857. Nothing changed in my code. What happened?'],
+    setup(S) {
+      const g12 = sNode(S, 'gpu12'); Object.assign(g12, { down: true, drain: true, noResp: true, reason: 'Not responding', rUser: 'slurm', rTime: '2026-12-04T05:47:12' });
+      const fin = (id, name, node, n, st, exit, start, end, limit, tail) => S.jobs.push({ id, user: 'j.silva', name, part: 'gpu', gres: { type: null, n }, cpus: 8 * n, node, state: st, submit: start - 5, start, end, runFor: end - start, limit, reason: 'None', exit,
+        out: () => `Loading dataset from /data/imagenet ... ok\nEpoch 1/20 ... ok\nEpoch 2/20 ... ok\n` + tail });
+      fin(4855, 'long-train', 'gpu11', 2, 'TO', '0:0', -600, -120, 480, `Epoch 9/20 ... ok\nEpoch 10/20 ...\nslurmstepd: error: *** JOB 4855 ON gpu11 CANCELLED AT 2026-12-04T07:00:00 DUE TO TIME LIMIT ***`);
+      fin(4856, 'big-batch', 'gpu13', 1, 'OOM', '0:125', -300, -290, 480, `Building batch cache in RAM ...\nslurmstepd: error: Detected 1 oom_kill event in StepId=4856.batch. Some of the step tasks have been OOM Killed.`);
+      fin(4857, 'eval-sweep', 'gpu12', 1, 'NF', '0:0', -420, -193, 480, `Epoch 3/20 ...`);
+    },
+    steps: [
+      { t: 'See how each job ended', hint: 'sacct -u j.silva -o jobid,jobname,state%15,exitcode,elapsed,timelimit', ok: c => /^sacct\b/.test(c.line) && /4855/.test(c.out), why: 'Three different endings: TIMEOUT, OUT_OF_MEMORY and NODE_FAIL. sacct is always the first stop for "why did my job die?".' },
+      { t: 'Look at the timed-out job\'s output', hint: 'tail slurm-4855.out', ok: c => /^(tail|cat|head|less) .*slurm-4855\.out/.test(c.line), why: 'TIMEOUT: it reached its --time limit (8 hours) and Slurm stopped it. Fix: ask for more time (up to the partition maximum), or save checkpoints and resubmit to continue.' },
+      { t: 'Look at the out-of-memory job\'s output', hint: 'tail slurm-4856.out', ok: c => /^(tail|cat|head|less) .*slurm-4856\.out/.test(c.line), why: 'OUT_OF_MEMORY: it used more system RAM than its --mem request, so the kernel killed it (oom_kill). This is RAM, not GPU memory. Fix: ask for more (--mem=128G) or use less.' },
+      { t: 'Check which node the third job was on', hint: 'sacct -j 4857 -o jobid,state,nodelist', ok: c => /^sacct\b.*4857/.test(c.line), why: 'NODE_FAIL on gpu12: the node itself died under the job. Not the user\'s fault: they can just resubmit.' },
+      { t: 'Look at that node', hint: 'sinfo -R', ok: c => /^sinfo\b.*-R/.test(c.line), why: 'down* with "Not responding": the controller lost contact with slurmd on gpu12. Next step is yours: check it through the BMC (power, console, SEL log) and whether slurmd is running (systemctl status slurmd).' },
+    ],
+    say: 'sacct tells you why a job ended. TIMEOUT means it hit its time limit, OUT_OF_MEMORY means it used more RAM than it asked for, and NODE_FAIL means the node died under it. A node showing down* isn\'t answering, so I\'d check it through the BMC and see whether slurmd is running.' },
 ];
 const K8S_M = [
   { id: 'k1', title: 'Look around the cluster', ticket: ['You', 'Same hardware as the Slurm cluster, but run by Kubernetes (installed and managed with Rancher). Get your bearings.'],
@@ -994,18 +1103,18 @@ const K8S_M = [
       { t: 'Look at one node in detail', hint: 'kubectl describe node gpu-n15', ok: c => /^kubectl describe no\w* \S+/.test(c.line), why: 'Capacity and Allocatable show nvidia.com/gpu: the GPUs Kubernetes can hand out. Non-terminated Pods shows what is running there.' },
       { t: 'See the pods (running jobs)', hint: 'kubectl get pods -o wide', ok: c => /^kubectl get po\w*/.test(c.line), why: 'A pod is one running copy of a job\'s container. -o wide adds the node it runs on.' },
     ],
-    say: 'kubectl get nodes for health, describe node for capacity and what is running, and get pods -o wide to see where each job landed.' },
+    say: 'kubectl get nodes for health, describe node for capacity and what is running, and get pods -o wide to see where each job landed. I\'ve used kubectl at that level, running benchmarks through Kubernetes.' },
   { id: 'k2', title: 'Run your first GPU job', ticket: ['m.okafor', 'Can you show the new student how to run a 1-GPU test on the Kubernetes cluster?'],
     setup() {},
     steps: [
-      { t: 'Read the job file', hint: 'cat job.yaml', ok: c => /^(cat|less|more|head|nano|vi|vim) job\.yaml/.test(c.line), why: 'kind: Job runs to completion. image is the container (its own OS and software). limits nvidia.com/gpu: 1 asks for one GPU. The /data volume is an NFS share with the datasets.' },
+      { t: 'Read the job file', hint: 'cat job.yaml', ok: c => /^(cat|less|more|head|nano|vi|vim) job\.yaml/.test(c.line), why: 'kind: Job runs to completion. image is the container: the job\'s own software and libraries, sharing the node\'s kernel and GPU driver. limits nvidia.com/gpu: 1 asks for one GPU. The /data volume is an NFS share with the datasets.' },
       { t: 'Deploy it', hint: 'kubectl apply -f job.yaml', ok: (c, S) => S.jobs.some(j => j.name === 'resnet-test' && !j.gone), why: 'apply sends the file to the cluster. Kubernetes creates a pod and its scheduler picks a node with a free GPU.' },
       { t: 'Watch the pod start', hint: 'kubectl get pods', ok: (c, S) => /^kubectl get po/.test(c.line) && S.pods.some(p => p.job === 'resnet-test' && !p.gone && ['Running', 'Succeeded'].includes(p.phase)), why: 'Pending, then ContainerCreating (starting the image), then Running. Tap ⏱ Wait if it is not Running yet.' },
       { t: 'Read its output', hint: S => { const p = S.pods.filter(p => p.job === 'resnet-test' && !p.gone).pop(); return 'kubectl logs ' + (p ? p.name : 'resnet-test'); }, ok: c => /^kubectl logs\b/.test(c.line) && !/Error from server/.test(c.out), why: 'kubectl logs is the Kubernetes version of reading slurm-jobid.out.' },
       { t: 'Wait until the job completes', hint: '⏱', ok: (c, S) => S.jobs.some(j => j.name === 'resnet-test' && j.done), why: 'The pod shows Completed and kubectl get jobs shows 1/1.' },
       { t: 'Check the job', hint: 'kubectl get jobs', ok: c => /^kubectl get jobs?\b/.test(c.line), why: 'Complete, 1/1. Finished jobs stay listed until someone deletes them.' },
     ],
-    say: 'On Kubernetes a job is a YAML file with a container image and a GPU limit. kubectl apply -f deploys it, get pods shows it, kubectl logs shows the output, and get jobs shows when it completed.' },
+    say: 'On Kubernetes a job is a YAML file with a container image and a GPU limit. kubectl apply -f deploys it, get pods and kubectl logs show it running, and get jobs shows when it completed.' },
   { id: 'k3', title: 'Pod stuck in Pending', ticket: ['a.patel', 'My job big-train has been Pending all morning. Is the cluster full?'],
     setup(S) {
       S.files['big-train.yaml'] = JOB_YAML.replace('resnet-test', 'big-train').replace('nvidia.com/gpu: 1', 'nvidia.com/gpu: 8').replace('      containers:', '      nodeSelector:\n        nvidia.com/gpu.product: NVIDIA-GeForce-RTX-3090\n      containers:');
@@ -1020,7 +1129,7 @@ const K8S_M = [
       { t: 'Deploy the fixed file', hint: 'kubectl apply -f big-train.yaml', ok: (c, S) => S.jobs.some(j => j.name === 'big-train' && !j.gone), why: 'A new pod is created from the fixed file.' },
       { t: 'Check it is running', hint: 'kubectl get pods', ok: (c, S) => /^kubectl get po/.test(c.line) && S.pods.some(p => p.job === 'big-train' && !p.gone && p.phase === 'Running'), why: 'Running. If it is still Pending, tap ⏱ Wait, or describe it again.' },
     ],
-    say: 'For a Pending pod I run kubectl describe pod and read the FailedScheduling event. It says exactly why: not enough GPUs on any matching node, a selector nothing matches, or nodes cordoned. Then I fix the request with the user and redeploy.' },
+    say: 'For a Pending pod, kubectl describe pod and its FailedScheduling event say exactly why: not enough free GPUs on any matching node, a selector nothing matches, or cordoned nodes. Then the request gets fixed with the user and redeployed.' },
   { id: 'k4', title: 'ImagePullBackOff', ticket: ['j.silva', 'My eval-v3 job never starts. It says ImagePullBackOff?'],
     setup(S) {
       S.files['eval-v3.yaml'] = JOB_YAML.replace('resnet-test', 'eval-v3').replace('train:v2', 'train:v3');
@@ -1035,10 +1144,10 @@ const K8S_M = [
       { t: 'Deploy the fixed file', hint: 'kubectl apply -f eval-v3.yaml', ok: (c, S) => S.jobs.some(j => j.name === 'eval-v3' && !j.gone), why: '' },
       { t: 'Check it is running', hint: 'kubectl get pods', ok: (c, S) => /^kubectl get po/.test(c.line) && S.pods.some(p => p.job === 'eval-v3' && !p.gone && p.phase === 'Running'), why: 'Running. Tap ⏱ Wait if it is still ContainerCreating.' },
     ],
-    say: 'ImagePullBackOff means the node couldn\'t pull the image. kubectl describe pod shows the exact error: wrong tag, wrong registry name, or no permission. I check the registry for the right tag and redeploy.' },
+    say: 'ImagePullBackOff means the node couldn\'t pull the image. kubectl describe pod shows the exact error, usually a wrong tag, a wrong registry name or no permission.' },
   { id: 'k5', title: 'Crashes: data not found', ticket: ['k.novak', 'seg-train keeps restarting. CrashLoopBackOff. It runs fine on my workstation!'],
     setup(S) {
-      S.files['seg-train.yaml'] = JOB_YAML.replace('resnet-test', 'seg-train').replace('restartPolicy: Never', 'restartPolicy: OnFailure').replace(/        volumeMounts:[\s\S]*$/, '');
+      S.files['seg-train.yaml'] = JOB_YAML.replace('resnet-test', 'seg-train').replace('restartPolicy: Never', 'restartPolicy: OnFailure').replace('backoffLimit: 2', 'backoffLimit: 6').replace(/        volumeMounts:[\s\S]*$/, '');
       const j = kJob(S, parseYaml(S.files['seg-train.yaml']), 'k.novak', -30); newPod(S, j, -30); for (let i = 0; i < 4; i++) { S.t++; k8sTick(S); }
     },
     steps: [
@@ -1050,19 +1159,35 @@ const K8S_M = [
       { t: 'Deploy the fixed file', hint: 'kubectl apply -f seg-train.yaml', ok: (c, S) => S.jobs.some(j => j.name === 'seg-train' && !j.gone), why: '' },
       { t: 'Check it stays running', hint: 'kubectl get pods', ok: (c, S) => /^kubectl get po/.test(c.line) && S.pods.some(p => p.job === 'seg-train' && !p.gone && p.phase === 'Running' && S.t - p.started >= 1), why: 'Running with 0 restarts. "Works on my workstation" usually means the data or a setting is local to their machine.' },
     ],
-    say: 'CrashLoopBackOff means the program itself is failing, so I read kubectl logs. Here it couldn\'t find its data: the image is self-contained but the datasets live on NFS, so the job needs the volume mounted.' },
+    say: 'CrashLoopBackOff means the program itself keeps failing, so read kubectl logs (add --previous for the crashed run). Here the data wasn\'t mounted: the image carries the software, but the datasets live on NFS.' },
   { id: 'k6', title: 'Bad GPU node: cordon and drain', ticket: ['m.okafor', 'bert-ft on gpu-n09 keeps dying with Xid 79, and kubectl shows that node with one GPU fewer than usual.'],
     setup(S) { kNode(S, 'gpu-n09').bad = true; },
     steps: [
-      { t: 'Look at the node', hint: 'kubectl describe node gpu-n09', ok: c => /^kubectl describe no\w* gpu-n09/.test(c.line), why: 'Capacity says 4 GPUs but Allocatable says 3: the GPU device plugin marked one GPU unhealthy. That matches the Xid 79.' },
+      { t: 'Look at the node', hint: 'kubectl describe node gpu-n09', ok: c => /^kubectl describe no\w* gpu-n09/.test(c.line), why: 'Capacity says 4 GPUs but Allocatable says 3: the NVIDIA device plugin marked one GPU unhealthy, so Kubernetes won\'t hand it out. That matches the Xid 79.' },
       { t: 'See what runs where', hint: 'kubectl get pods -o wide', ok: c => /^kubectl get po.*(wide)/.test(c.line), why: 'bert-ft is on gpu-n09.' },
       { t: 'Cordon it: no new pods', hint: 'kubectl cordon gpu-n09', ok: (c, S) => kNode(S, 'gpu-n09').cordon, why: 'Cordon is like a Slurm drain: nothing new lands there, but running pods stay. get nodes now shows SchedulingDisabled.' },
-      { t: 'Drain it: move the running work off', hint: 'kubectl drain gpu-n09 --ignore-daemonsets --delete-emptydir-data', ok: (c, S) => !podsOn(S, kNode(S, 'gpu-n09')).some(p => !p.ds), why: 'Unlike Slurm, drain evicts the pods. The Job notices its pod is gone and creates a new one on another node. Try it without the two flags first if you want to see the errors.' },
+      { t: 'Tell the job\'s owner before you move it', hint: '📨', msg: 'm.okafor', ok: (c, S) => S.flags.told, why: 'Drain kills the running pod. The Job starts a new one on another node, and it picks up from its last checkpoint only if the code saves them. Always warn the user first, the same way the Slurm missions let jobs finish.' },
+      { t: 'Drain it: move the running work off', hint: 'kubectl drain gpu-n09 --ignore-daemonsets --delete-emptydir-data', ok: (c, S) => !podsOn(S, kNode(S, 'gpu-n09')).some(p => !p.ds), why: 'Unlike a Slurm drain, kubectl drain evicts the pods. The Job notices its pod is gone and starts a new one on another node. --ignore-daemonsets skips the per-node system pods; --delete-emptydir-data is needed because the job uses a scratch emptyDir (/dev/shm). Try it without the flags to see the errors.' },
       { t: 'Hardware fix: reseat the GPU (your part of the job)', hint: '🔧', hw: true, ok: (c, S) => S.flags.hw, why: 'Same hand-off as on Slurm: admin takes it out, hardware tech fixes, admin puts it back.' },
       { t: 'Put it back in service', hint: 'kubectl uncordon gpu-n09', ok: (c, S) => !kNode(S, 'gpu-n09').cordon, why: '' },
       { t: 'Check all 4 GPUs are back', hint: 'kubectl describe node gpu-n09', ok: (c, S) => /^kubectl describe no\w* gpu-n09/.test(c.line) && S.flags.hw, why: 'Allocatable is 4 again. Tell the user their job moved and the node is fixed.' },
     ],
-    say: 'On Kubernetes I cordon the node so nothing new lands, then drain it with --ignore-daemonsets and --delete-emptydir-data to move the pods off. After the hardware fix I uncordon it and check Allocatable shows every GPU.' },
+    say: 'On Kubernetes the admin cordons the node so nothing new lands, warns the owner, then drains it with --ignore-daemonsets and --delete-emptydir-data; the Job restarts on another node from its last checkpoint. I fix the hardware, then it\'s uncordoned and we check Allocatable shows every GPU.' },
+  { id: 'k7', title: 'OOMKilled: exit code 137', ticket: ['a.patel', 'embed-build keeps restarting. kubectl says OOMKilled and exit code 137? It has a whole GPU!'],
+    setup(S) {
+      S.files['embed-build.yaml'] = JOB_YAML.replace('resnet-test', 'embed-build').replace('restartPolicy: Never', 'restartPolicy: OnFailure').replace('backoffLimit: 2', 'backoffLimit: 6').replace('            nvidia.com/gpu: 1', '            nvidia.com/gpu: 1\n            memory: 16Gi');
+      const j = kJob(S, parseYaml(S.files['embed-build.yaml']), 'a.patel', -20); newPod(S, j, -20); for (let i = 0; i < 4; i++) { S.t++; k8sTick(S); }
+    },
+    steps: [
+      { t: 'See the pod', hint: 'kubectl get pods', ok: c => /^kubectl get po/.test(c.line) && /embed-build/.test(c.out), why: 'It keeps restarting: RESTARTS counts up and the status flips between OOMKilled and CrashLoopBackOff.' },
+      { t: 'Read why the container stopped', hint: 'kubectl describe pod embed-build', ok: c => /^kubectl describe po\w* embed-build/.test(c.line), why: 'Last State: Terminated, Reason: OOMKilled, Exit Code: 137 (128 + signal 9, a hard kill). Limits shows memory: 16Gi. The container went over its memory limit, so the kernel killed it. That is system RAM, not GPU memory.' },
+      { t: 'Read the log of the run that crashed', hint: 'kubectl logs embed-build --previous', ok: c => /^kubectl logs\b.*(--previous|-p\b)/.test(c.line), why: '--previous shows the log of the crashed run, not the fresh restart. It just stops: a killed process never gets to print an error.' },
+      { t: 'Raise the memory limit to 48Gi', hint: 'nano embed-build.yaml', edit: 'embed-build.yaml', tip: 'Change "memory: 16Gi" to "memory: 48Gi" under limits, then Save. (The job needs about 40 GiB of RAM.)', ok: (c, S) => (parseYaml(S.files['embed-build.yaml'] || '').memGi || 0) >= 40, why: 'Requests are what the scheduler reserves; limits are the hard cap where the kernel steps in.' },
+      { t: 'Delete the old job', hint: 'kubectl delete job embed-build', ok: (c, S) => S.jobs.filter(j => j.name === 'embed-build').every(j => j.gone), why: '' },
+      { t: 'Deploy the fixed file', hint: 'kubectl apply -f embed-build.yaml', ok: (c, S) => S.jobs.some(j => j.name === 'embed-build' && !j.gone), why: '' },
+      { t: 'Check it stays running', hint: 'kubectl get pods', ok: (c, S) => /^kubectl get po/.test(c.line) && S.pods.some(p => p.job === 'embed-build' && !p.gone && p.status === 'Running' && S.t - p.started >= 1), why: 'Running with 0 restarts. Tap ⏱ Wait if it is still starting.' },
+    ],
+    say: 'OOMKilled with exit code 137 means the container used more memory than its limit and the kernel killed it. kubectl describe pod shows it under Last State, logs --previous shows the crashed run, and the fix is a higher memory limit or less memory use. It\'s system RAM, not GPU memory.' },
 ];
 
 // ---------- app state ----------
@@ -1092,7 +1217,7 @@ function execute(line) {
     const s = +(a[1] || '').replace(/[a-z]/g, '') || 120, mins = /m$/.test(a[1] || '') ? +a[1].replace('m', '') : Math.max(1, Math.round(s / 60));
     tick(cl, Math.min(mins, 60)); res = { note: `(lab clock moved forward ${Math.min(mins, 60)} min)` };
   } else {
-    tick(cl, 1);
+    if (/^(sbatch|srun|scancel|scontrol (update|create|delete)|kubectl (apply|create|delete|drain|cordon|uncordon))\b/.test(main.trim())) tick(cl, 1);
     if (['cat', 'head', 'tail', 'less', 'more'].includes(name)) {
       const f = a.slice(1).filter(x => !x.startsWith('-') && !/^\d+$/.test(x)).pop();
       const base = f ? f.split('/').pop() : '';
@@ -1138,8 +1263,8 @@ function renderNodes(cl) {
   const S = cl.S, box = $('nodes');
   if (S.kind === 'slurm') {
     box.innerHTML = S.nodes.map(n => { const u = usage(S, n), st = sState(S, n); const tot = n.gpus || n.cpus, used = n.gpus ? u.g : u.c;
-      return `<button class="node s-${st}" data-n="${n.name}" title="scontrol show node ${n.name}"><b>${n.name}</b><span class="g">${n.type ? `${n.gpus}×${GPU[n.type].gb}GB` : `${n.cpus} CPU`}</span> <span class="stt">${st}</span><span class="bar"><i style="width:${Math.round(used / tot * 100)}%"></i></span></button>`; }).join('');
-    $('legend').innerHTML = '<span>idle = free</span><span>mix = partly used</span><span>alloc = full</span><span>drng/drain = admin took it out</span><span>down = off</span><span>Tap a node to look at it.</span>';
+      return `<button class="node s-${st.replace('*', '')}" data-n="${n.name}" title="scontrol show node ${n.name}"><b>${n.name}</b><span class="g">${n.type ? `${n.gpus}×${GPU[n.type].gb}GB` : `${n.cpus} CPU`}</span> <span class="stt">${st}</span><span class="bar"><i style="width:${Math.round(used / tot * 100)}%"></i></span></button>`; }).join('');
+    $('legend').innerHTML = '<span>idle = free</span><span>mix = partly used</span><span>alloc = full</span><span>drng/drain = admin took it out</span><span>down = off</span><span>down* = not responding</span><span>Tap a node to look at it.</span>';
   } else {
     box.innerHTML = S.nodes.map(n => { const st = kState(S, n), u = gpuUsed(S, n);
       return `<button class="node s-${st}" data-n="${n.name}" title="kubectl describe node ${n.name}"><b>${n.name}</b><span class="g">${n.cp ? 'control' : n.type ? `${alloc(n)}${n.bad ? '/' + n.gpus : ''}×${GPU[n.type].gb}GB` : `${n.cpus} CPU`}</span> <span class="stt">${st === 'cordon' ? 'cordoned' : n.cp ? 'ready' : st}</span><span class="bar"><i style="width:${n.type ? Math.round(u / Math.max(1, alloc(n)) * 100) : n.cp ? 0 : podsOn(S, n).some(p => !p.ds) ? 50 : 0}%"></i></span></button>`; }).join('');
@@ -1159,8 +1284,9 @@ function renderMission(cl) {
     if (i === st) {
       const hint = typeof s.hint === 'function' ? s.hint(cl.S) : s.hint;
       if (s.hw) h += `<div class="hintbox"><button class="hwbtn" id="hwBtn">🔧 Do the hardware fix</button></div>`;
+      else if (s.msg) h += `<div class="hintbox"><button class="hwbtn" id="msgBtn">📨 Message ${esc(s.msg)}</button></div>`;
       else if (hint === '⏱') h += `<div class="hintbox"><button id="waitBtn">⏱ Wait 2 min</button><span class="muted">Moves the lab clock forward.</span></div>`;
-      else h += `<div class="hintbox"><button id="hintBtn" aria-expanded="false">💡 Show the command</button><span class="cmd" id="hintCmd" hidden>${esc(hint)}</span><button id="useBtn" hidden>Put it in the box</button></div>${s.tip ? `<div class="why muted" style="white-space:pre-wrap">${esc(s.tip)}</div>` : ''}`;
+      else h += `<div class="hintbox"><button id="hintBtn" aria-expanded="false">💡 Show the command</button><span class="cmd" id="hintCmd" hidden>${esc(hint)}</span><button id="useBtn" hidden>Put it in the box</button><button id="runBtn" hidden>▶ Run it</button></div>${s.tip ? `<div class="why muted" style="white-space:pre-wrap">${esc(s.tip)}</div>` : ''}`;
     }
     h += '</li>';
   });
@@ -1171,7 +1297,13 @@ function renderMission(cl) {
   }
   b.innerHTML = h;
   const hb = $('hintBtn');
-  if (hb) hb.onclick = () => { $('hintCmd').hidden = false; $('useBtn').hidden = false; hb.hidden = true; track('hint'); };
+  if (hb) hb.onclick = () => { $('hintCmd').hidden = false; $('useBtn').hidden = false; $('runBtn').hidden = false; hb.hidden = true; track('hint'); };
+  const rb = $('runBtn'); if (rb) rb.onclick = () => execute($('hintCmd').textContent);
+  const mb = $('msgBtn'); if (mb) mb.onclick = () => {
+    cl.S.flags.told = true;
+    print(cl, `<span class="h">[you → ${esc(m.steps[cl.step].msg)}] Heads-up: gpu-n09 has a bad GPU. I'm moving your job off it now; it will restart on another node from its last checkpoint.\n[${esc(m.steps[cl.step].msg)}] Thanks, it saves a checkpoint every 30 min. Go ahead.</span>`);
+    check(cl, { line: '', out: '' }); render();
+  };
   const ub = $('useBtn'); if (ub) ub.onclick = () => { $('cmd').value = $('hintCmd').textContent; $('cmd').focus(); };
   const wb = $('waitBtn'); if (wb) wb.onclick = () => execute('sleep 120');
   const hw = $('hwBtn'); if (hw) hw.onclick = () => {
@@ -1237,6 +1369,7 @@ $('edSave').onclick = () => {
   $('editor').hidden = true; check(cl, { line: '(save ' + edFile + ')', out: '' }); render(); $('cmd').focus();
 };
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('editor').hidden) $('edCancel').click(); });
+$('edText').addEventListener('keydown', e => { if (e.key === 'Tab' && !e.shiftKey) { e.preventDefault(); const t = e.target, a = t.selectionStart; t.setRangeText('  ', a, t.selectionEnd, 'end'); } });
 
 // ---------- input ----------
 let hi = 0;

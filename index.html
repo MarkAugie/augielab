@@ -192,7 +192,8 @@
   .jsub { text-align: center; color: #E8CFA4; font-size: .95rem; margin-bottom: 16px; }
   .jwin { position: relative; margin: 0 auto; max-width: 560px; border-radius: 22px; padding: 22px; background: radial-gradient(ellipse at 50% 30%, #2A2430, #0E0B12 70%);
     box-shadow: inset 0 0 0 3px #C9A15C, inset 0 0 40px rgba(0,0,0,.8); overflow: hidden; }
-  .recview .jwin { scroll-margin-top: 12px; }
+  .recview .jwin, .recview .now { scroll-margin: 12px 0; }
+  .recview .now .back { display: block; margin: 12px auto 0; min-height: 46px; padding: 10px 16px; font: 600 1rem inherit; color: inherit; background: transparent; border: 1px solid currentColor; border-radius: 10px; opacity: .85; cursor: pointer; }
   .recview .now.flash { animation: nowflash 1.2s ease-out; }
   .recview .now:focus { outline: none; }
   @keyframes nowflash { 0% { box-shadow: 0 0 0 4px rgba(255, 196, 80, .85); } 100% { box-shadow: 0 0 0 4px rgba(255, 196, 80, 0); } }
@@ -1035,10 +1036,13 @@
       lab.style.setProperty('--c', x.c);
       lab.innerHTML = `<b>${esc(x.a.name)}</b><i>${x.code}</i>`;
       deck.classList.remove('drop', 'spin'); void deck.offsetWidth; deck.classList.add('drop');
-      now.innerHTML = `<div class="np">Now playing · ${x.code}</div><h3>${esc(x.a.name)}</h3><p class="why">${esc(x.a.why)}</p><p class="txt">${esc(x.a.text)}</p><a class="go" href="${x.a.href}">▶ Play ${esc(x.a.name)}</a>`;
+      now.innerHTML = `<div class="np">Now playing · ${x.code}</div><h3>${esc(x.a.name)}</h3><p class="why">${esc(x.a.why)}</p><p class="txt">${esc(x.a.text)}</p><a class="go" href="${x.a.href}">▶ Play ${esc(x.a.name)}</a><button class="back" type="button">↓ Back to the records</button>`;
+      now.querySelector('.back').onclick = () => { s.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); s.focus({ preventScroll: true }); };
       // bring the player and its description into view (the record list is long), and flash it so the change is obvious
       const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-      recV.querySelector('.jwin').scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' });
+      // if the turntable + description don't fit (long text on a phone), show the description and Play button instead
+      const win = recV.querySelector('.jwin'), fitsAll = win.getBoundingClientRect().height <= innerHeight - 16;
+      (fitsAll ? win : now).scrollIntoView({ block: fitsAll || now.getBoundingClientRect().height > innerHeight ? 'start' : 'end', behavior: reduce ? 'auto' : 'smooth' });
       now.classList.remove('flash'); void now.offsetWidth; now.classList.add('flash');
       now.setAttribute('tabindex', '-1'); now.focus({ preventScroll: true });
     }));
