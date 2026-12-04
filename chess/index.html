@@ -9,7 +9,7 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="description" content="Drop in a chess game from GameKnot (or any PGN file). Stockfish, running right in your browser, replays it with the turning points, blunders, brilliant moves and a momentum graph.">
 <meta property="og:title" content="Chess Replay">
-<meta property="og:description" content="Drop in your GameKnot game. Stockfish finds the turning points and replays it like a TV broadcast.">
+<meta property="og:description" content="Drop in a finished GameKnot game. Stockfish replays it move by move and finds the turning points.">
 <meta property="og:url" content="https://augielab.dev/chess/">
 <meta name="theme-color" content="#10141C">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -159,6 +159,16 @@
   .wod .small { color: var(--dim); font-size: 1rem; margin-top: 10px; }
   .wod .warn { margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: rgba(232,184,92,.12); border: 1px solid rgba(232,184,92,.45); font-size: 1.04rem; }
   .wod .acts { margin-top: 10px; }
+  /* readability: 17 px minimum text, 44 px tap targets */
+  .btn { min-height: 44px; }
+  .btn.small { font-size: max(17px, .9rem); }
+  .top a { display: inline-flex; align-items: center; min-height: 44px; }
+  .pl .sd, .vs, .graphcard .lbl, .rec span, .game .meta, .game .done, .mom .k, .mom .d, .seg button, .controls .key { font-size: max(17px, .9rem); }
+  .chip { font-size: 17px; }
+  .moves button { min-height: 44px; }
+  .moves .m { width: 2em; height: 2em; font-size: 17px; }
+  .seg button { min-height: 44px; }
+
   .comment .acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
   .story { font-size: 1.02rem; color: #DCE2EC; }
   .story b { color: var(--brass); }
@@ -208,11 +218,11 @@
   }
 </style>
 </head>
-<body data-explain-bottom="16">
+<body data-explain-bottom="16" data-explain-inline>
 <div class="wrap">
   <div class="top"><a href="/">← AugieLab</a><span></span></div>
   <h1>Chess <span>Replay</span></h1>
-  <p class="sub">Drop in a game from GameKnot (or any PGN file). Stockfish replays it like a TV broadcast and finds the turning points.</p>
+  <p class="sub">Drop in a finished game from GameKnot (or any PGN file). Stockfish replays it move by move and finds the turning points.</p>
 
   <!-- ===== Load a game ===== -->
   <section id="loader" class="card">
@@ -242,7 +252,7 @@
         <li>Click <b>Download all available games in PGN format</b>. For one game, open it and use the board's <b>Get PGN</b> / save option.</li>
         <li>Drop that <b>.pgn</b> file on the box above.</li>
       </ol>
-      <p style="color:var(--dim);margin-top:6px">Free accounts can usually only download the last 30 days of games, so grab them while they're fresh. Your games never leave your device: Stockfish runs right here in your browser.</p>
+      <p style="color:var(--dim);margin-top:6px">Free accounts can usually only download the last 30 days of games, so grab them while they're fresh. Your games never leave your device: Stockfish runs right here in your browser. (The one exception: the "Win or draw?" button sends the single position you ask about to lichess.org.)</p>
     </details>
   </section>
 
@@ -295,8 +305,9 @@
           <button type="button" data-d="deep">Deep</button>
         </div>
         <button class="btn gold" id="goBtn" type="button">▶ Analyze this game</button>
+        <div id="fairBox" class="wod" style="text-align:left"></div>
       </div>
-      <div style="color:var(--dim);font-size:.9rem;margin-top:8px" id="depthNote"></div>
+      <div style="color:var(--dim);font-size:max(17px, .9rem);margin-top:8px" id="depthNote"></div>
     </div>
 
     <div class="stage">
@@ -339,11 +350,11 @@
 
 <template id="explain">
   <h2>What's happening?</h2>
-  <p>You give it a chess game, and it replays the game like a TV broadcast. A world-class chess engine, Stockfish, checks every position and marks the moments where the game was won or lost.</p>
+  <p>You give it a chess game, and it replays the game move by move. A world-class chess engine, Stockfish, checks every position and marks the moments where the game was won or lost.</p>
   <h3>Getting your games from GameKnot</h3>
   <p>On gameknot.com, open <b>My past game history</b> and choose <b>Download all available games in PGN format</b>. PGN is the standard "sheet music" file for chess. Drop that file here. A file with many games shows a list, plus your record against each opponent.</p>
   <h3>Where the analysis comes from</h3>
-  <p>Stockfish 19 (the "lite" web edition) runs right inside your browser. Nothing is uploaded and no account is needed, so it works for anyone you send the link to. It is weaker than full Stockfish on a big computer, but still far stronger than any human player. <b>Deep</b> looks further ahead and takes longer.</p>
+  <p>Stockfish 19 (the "lite" web edition) runs right inside your browser. Nothing is uploaded (except the single position you send to lichess.org with "Win or draw?") and no account is needed, so it works for anyone you send the link to. It is weaker than full Stockfish on a big computer, but still far stronger than any human player. <b>Deep</b> looks further ahead and takes longer.</p>
   <h3>The colors and badges</h3>
   <p>For each position, Stockfish works out each side's winning chances, from 0% to 100%. A move is judged by how much of your winning chance it gives away compared with Stockfish's best move: <b style="color:var(--inacc)">?! inaccuracy</b> (5 or more points), <b style="color:var(--mistake)">? mistake</b> (10 or more), <b style="color:var(--blunder)">?? blunder</b> (15 or more), the same scale Lichess uses. <b style="color:var(--best)">★ Best</b> is the move Stockfish liked most. <b style="color:var(--only)">! Only move</b> means every other choice was clearly worse. <b style="color:var(--brilliant)">!! Brilliant</b> is a good sacrifice: you gave up material and it still worked.</p>
   <h3>Accuracy</h3>
@@ -351,13 +362,15 @@
   <h3>The plain-English notes</h3>
   <p>Stockfish only gives numbers and move lists. This page turns them into words by looking at what the engine's best replies win (material, checkmate threats). Treat the notes as a coach's hints, not the whole truth.</p>
   <h3>Win or draw?</h3>
-  <p>For any position with 7 pieces or fewer (kings included), the button looks up the proven result in the Syzygy endgame tables through lichess.org's free service: win, loss or draw with perfect play, and which moves keep it. Only the position is sent, never your names or games. With more pieces, no one has solved the position, so it shows Stockfish's estimate and says so. For games still in progress it asks first, because GameKnot doesn't allow computer help during a game.</p>
+  <p>For any position with 7 pieces or fewer (kings included), the button looks up the proven result in the Syzygy endgame tables through lichess.org's free service: win, loss or draw with perfect play, and which moves keep it. Only the position is sent, never your names or games (lichess.org also sees your internet address, like any website you visit). With more pieces, no one has solved the position, so it shows Stockfish's estimate and says so.</p>
+  <h3>Fair play</h3>
+  <p>GameKnot doesn't allow engine analysis or endgame databases while a game is being played. The one exception is an unrated game where both players agreed beforehand that outside help is allowed. For games still marked as in progress, the page asks before it analyzes or checks anything.</p>
   <h3>Credits</h3>
   <p>Stockfish (GPL-3) by the Stockfish team, web build by Nathan Rugg. Move rules by chess.js (BSD-2). Pieces by Colin M. L. Burnett (GPL). Analysis results are saved on this device so a game opens instantly the next time.</p>
 </template>
 
-<script type="module" src="app.js?v=wod1"></script>
-<script src="/lab/explain.js" defer></script>
+<script type="module" src="app.js?v=wod2"></script>
+<script src="/lab/explain.js?v=2" defer></script>
 <script src="/lab/track.js" defer></script>
 </body>
 </html>
