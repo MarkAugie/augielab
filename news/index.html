@@ -7,7 +7,7 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.ico" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<meta name="description" content="The news with no ads and no paywalls: headlines from public news feeds, grouped by story and summarized in plain English, on a wall screen or your phone. It can read the news to you.">
+<meta name="description" content="The news with no ads: headlines from public news feeds, grouped by story and summarized in plain English, on a wall screen or your phone. It can read the news to you.">
 <meta property="og:title" content="NEWSCON: the news, no ads">
 <meta property="og:description" content="What's going on, in plain English: World, U.S., Tech & AI, Science, Business and Oregon. No ads, no paywalls, and it can read it to you.">
 <meta property="og:url" content="https://augielab.dev/news/">
@@ -19,7 +19,7 @@
   :root { --bg: #0B0A08; --pane: #13110D; --line: #2A251C; --ink: #F1EBDD; --dim: #B9AE98; --faint: #8F8470;
     --bar: #F2C14E; --barink: #1A1405; --new: #FF7A45;
     --world: #5AB8FF; --us: #FF6B6B; --tech: #B48CFF; --sci: #4FD1A5; --biz: #FFB224; --ore: #9BE15D; --good: #FFD36E;
-    --scale: 1; }
+    --scale: 1; --min: calc(17px * var(--scale)); }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   /* grows with the screen: 17px on a laptop, about 20px at 1920 wide, up to 26px on a 4K wall; A-/A+ scale it */
   html { background: var(--bg); color: var(--ink); font: calc(clamp(17px, 1.05vw, 26px) * var(--scale))/1.4 "IBM Plex Mono", ui-monospace, monospace; -webkit-text-size-adjust: 100%; }
@@ -34,11 +34,11 @@
   .bar .ttl { font: 700 1.15rem "IBM Plex Sans Condensed", sans-serif; letter-spacing: .14em; }
   .bar .sp { flex: 1; }
   .bar .clk { font-variant-numeric: tabular-nums; }
-  .bar button, .bar a.btn { background: var(--barink); color: var(--bar); border: 0; border-radius: 4px; padding: 6px 10px; min-height: 40px; min-width: 40px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; font-weight: 600; }
+  .bar button, .bar a.btn { background: var(--barink); color: var(--bar); border: 0; border-radius: 4px; padding: 6px 10px; min-height: 44px; min-width: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; font-weight: 600; }
   .bar button[aria-pressed=true] { background: #FFF; color: var(--barink); }
   .bar.bottom { background: #221E16; color: var(--dim); font-weight: 500; flex-wrap: wrap; white-space: normal; gap: 6px 14px; }
   .bar.bottom .tab { color: var(--bar); }
-  .bar.bottom button { background: transparent; color: var(--dim); border: 1px solid var(--line); min-height: 36px; }
+  .bar.bottom button { background: transparent; color: var(--dim); border: 1px solid var(--line); min-height: 44px; }
   #upd.stale { color: #3A2500; background: #FFB224; border-radius: 4px; padding: 2px 8px; }
 
   /* ticker */
@@ -47,17 +47,22 @@
   .ticker .lane { flex: 1; overflow: hidden; height: 100%; display: flex; align-items: center; }
   .ticker .track { display: inline-flex; gap: 56px; white-space: nowrap; padding-left: 100%; animation: scroll var(--dur, 120s) linear infinite; font-size: 1.12rem; }
   .ticker:hover .track, .ticker:focus-within .track, .ticker.paused .track { animation-play-state: paused; }
-  .ticker .track button { background: none; border: 0; cursor: pointer; text-align: left; }
+  .ticker .track button { background: none; border: 0; cursor: pointer; text-align: left; min-height: 44px; display: inline-flex; align-items: center; }
   .ticker .track button:hover b { text-decoration: underline; }
   @keyframes scroll { from { transform: translateX(0); } to { transform: translateX(-100%); } }
   .ticker.static .track { animation: none; padding-left: 12px; }
 
+  .ailine { padding: 5px 12px; background: #17140F; border-bottom: 1px solid var(--line); color: var(--ink); font-size: var(--min); }
+  .ailine b { color: var(--bar); font-weight: 600; }
+  .pb { position: relative; }
+  .showS { display: none; }
+
   /* topic chips */
-  .chip { display: inline-block; font: 700 .78rem "IBM Plex Sans Condensed", sans-serif; letter-spacing: .1em; text-transform: uppercase; padding: 1px 8px; border-radius: 3px; color: #0B0A08; background: var(--c, var(--faint)); white-space: nowrap; }
+  .chip { display: inline-block; font: 700 max(var(--min), .78rem) "IBM Plex Sans Condensed", sans-serif; letter-spacing: .1em; text-transform: uppercase; padding: 1px 8px; border-radius: 3px; color: #0B0A08; background: var(--c, var(--faint)); white-space: nowrap; }
   [data-t=world] { --c: var(--world); } [data-t=us] { --c: var(--us); } [data-t=tech] { --c: var(--tech); }
   [data-t=sci] { --c: var(--sci); } [data-t=biz] { --c: var(--biz); } [data-t=ore] { --c: var(--ore); }
-  .newb { color: #fff; background: var(--new); border-radius: 3px; padding: 0 6px; font-weight: 700; font-size: .8rem; }
-  .goodb { color: #1A1405; background: var(--good); border-radius: 3px; padding: 0 6px; font-weight: 700; font-size: .8rem; }
+  .newb { color: #fff; background: var(--new); border-radius: 3px; padding: 0 6px; font-weight: 700; font-size: max(var(--min), .8rem); }
+  .goodb { color: #1A1405; background: var(--good); border-radius: 3px; padding: 0 6px; font-weight: 700; font-size: max(var(--min), .8rem); }
   .dots { display: inline-flex; gap: 3px; vertical-align: middle; }
   .dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--c, var(--dim)); display: inline-block; }
 
@@ -69,26 +74,26 @@
   .pane { grid-area: var(--a); display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--pane); border: 1px solid var(--line); border-top: 3px solid var(--c, var(--bar)); border-radius: 6px; }
   .ph { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; padding: 7px 12px; border-bottom: 1px solid var(--line); }
   .ph h2 { white-space: nowrap; font: 700 1.08rem "IBM Plex Sans Condensed", sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--c, var(--ink)); }
-  .ph .n { color: var(--dim); font-size: .88rem; }
+  .ph .n { color: var(--dim); font-size: max(var(--min), .88rem); }
   .ph .sp { flex: 1; }
   .pb { flex: 1; min-height: 0; overflow-y: auto; scrollbar-color: #3A3326 transparent; }
   .seg { display: inline-flex; gap: 4px; flex-wrap: wrap; }
-  .seg button { background: #1E1A13; color: var(--dim); border: 1px solid var(--line); border-radius: 4px; padding: 4px 10px; min-height: 36px; cursor: pointer; font-size: .9rem; }
+  .seg button { background: #1E1A13; color: var(--dim); border: 1px solid var(--line); border-radius: 4px; padding: 4px 10px; min-height: 44px; cursor: pointer; font-size: max(var(--min), .9rem); }
   .seg button[aria-pressed=true] { background: #3A3020; color: #fff; border-color: var(--bar); }
 
   /* briefing */
   .brief { margin: 10px 12px 4px; padding: 10px 14px; border: 1px solid #4A3E22; border-left: 5px solid var(--bar); border-radius: 6px; background: rgba(242,193,78,.06); }
-  .brief .bh { display: flex; flex-wrap: wrap; gap: 4px 10px; color: var(--bar); font-size: .84rem; font-weight: 600; letter-spacing: .05em; }
-  .brief .bh .cv { color: var(--faint); font-weight: 500; letter-spacing: 0; }
+  .brief .bh { display: flex; flex-wrap: wrap; gap: 4px 10px; color: var(--bar); font-size: max(var(--min), .84rem); font-weight: 600; letter-spacing: .05em; }
+  .brief .bh .cv { color: var(--ink); font-weight: 500; letter-spacing: 0; }
   .brief p { margin-top: 5px; font: 1.12rem/1.5 "Source Serif 4", Georgia, serif; }
 
   /* rich story card (top pane, phone) */
   .card { display: block; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid #221E16; padding: 12px 14px; cursor: pointer; }
   .card:hover, .card:focus-visible { background: #1B1812; outline: none; }
-  .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; color: var(--dim); font-size: .84rem; }
+  .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; color: var(--dim); font-size: max(var(--min), .84rem); }
   .card h3 { font: 700 1.3rem/1.25 "Source Serif 4", Georgia, serif; margin: 5px 0 4px; }
   .card .sum p { font: 1.02rem/1.5 "Source Serif 4", Georgia, serif; color: #E4DCCB; margin-top: 6px; }
-  .card .sum.wait { color: var(--faint); font-size: .9rem; }
+  .card .sum.wait { color: var(--faint); font-size: max(var(--min), .9rem); }
   .card.lead h3 { font-size: 1.55rem; }
   .speaking { box-shadow: inset 4px 0 0 var(--bar); background: #1E1A11 !important; }
 
@@ -96,11 +101,11 @@
   .row { display: block; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid #1E1A13; padding: 8px 12px; cursor: pointer; }
   .row:hover, .row:focus-visible { background: #1B1812; outline: none; }
   .row h4 { font: 600 1.06rem/1.3 "Source Serif 4", Georgia, serif; margin: 2px 0; }
-  .row .dek { color: var(--dim); font-size: .9rem; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .row .dek { color: var(--dim); font-size: max(var(--min), .9rem); line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .row .sum { display: none; }
   .pane:not(#p-top) .row .chip { display: none; }      /* the pane already says the topic */
   .empty { padding: 16px 12px; color: var(--dim); }
-  .hidnote { padding: 8px 12px; color: var(--faint); font-size: .85rem; }
+  .hidnote { padding: 8px 12px; color: var(--faint); font-size: max(var(--min), .85rem); }
 
   /* map */
   #map { width: 100%; height: auto; display: block; }
@@ -108,7 +113,7 @@
   #map .land.has { cursor: pointer; }
   #map .land.sel { stroke: #fff; stroke-width: 1.2; }
   #map .grat { fill: none; stroke: #1A1711; stroke-width: .6; }
-  .mapcap { padding: 6px 12px; color: var(--dim); font-size: .86rem; }
+  .mapcap { padding: 6px 12px; color: var(--dim); font-size: max(var(--min), .86rem); }
 
   /* reader */
   dialog#reader { margin: auto; width: min(860px, 94vw); max-height: 90vh; background: #17140F; color: var(--ink); border: 1px solid #4A3E22; border-top: 4px solid var(--c, var(--bar)); border-radius: 8px; padding: 0; }
@@ -118,20 +123,21 @@
   .rd .dek { color: var(--dim); font: italic 1.1rem/1.45 "Source Serif 4", Georgia, serif; }
   .rd .sum p { font: 1.15rem/1.6 "Source Serif 4", Georgia, serif; margin-top: 12px; }
   .rd .who { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 10px; }
-  .rd .who h3 { font: 700 .95rem "IBM Plex Sans Condensed", sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
+  .rd .who h3 { font: 700 max(var(--min), .95rem) "IBM Plex Sans Condensed", sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
   .rd .who li { list-style: none; padding: 6px 0; border-bottom: 1px solid #221E16; }
   .rd .who a { text-decoration: none; } .rd .who a:hover { text-decoration: underline; }
+  .rd .who .tz { color: var(--dim); font-size: var(--min); line-height: 1.45; margin-top: 2px; }
   .rd .who b { color: var(--c, var(--bar)); font-weight: 600; margin-right: 8px; }
   .rd .tools { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
   .rd .tools button, .rd .x { background: #2A2419; border: 1px solid var(--line); border-radius: 5px; padding: 6px 14px; min-height: 44px; cursor: pointer; }
   .rd .x { float: right; }
-  .rd .ai { margin-top: 10px; color: var(--faint); font-size: .82rem; }
+  .rd .ai { margin-top: 12px; color: var(--ink); font-size: var(--min); border-left: 3px solid var(--bar); padding-left: 10px; }
 
   /* mute words */
   dialog#mute { margin: auto; width: min(560px, 94vw); background: #17140F; color: var(--ink); border: 1px solid #4A3E22; border-top: 4px solid var(--bar); border-radius: 8px; padding: 18px 20px; }
   dialog#mute::backdrop { background: rgba(0,0,0,.7); }
   #mute h2 { font: 700 1.3rem "IBM Plex Sans Condensed", sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--bar); }
-  #mute p { color: var(--dim); font-size: .92rem; margin: 6px 0 12px; }
+  #mute p { color: var(--dim); font-size: max(var(--min), .92rem); margin: 6px 0 12px; }
   #mute form { display: flex; gap: 8px; }
   #mute input { flex: 1; min-width: 0; font: inherit; font-size: 1.05rem; background: #0B0A08; color: var(--ink); border: 1px solid var(--line); border-radius: 5px; padding: 8px 10px; min-height: 46px; }
   #mute button { background: #2A2419; border: 1px solid var(--line); border-radius: 5px; padding: 6px 14px; min-height: 46px; cursor: pointer; }
@@ -139,14 +145,14 @@
   #muteList { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; min-height: 30px; }
   #muteList button { border-radius: 999px; padding: 4px 14px; min-height: 40px; }
   #muteList button::after { content: "  ✕"; color: var(--faint); }
-  #mute .foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; color: var(--dim); font-size: .9rem; }
+  #mute .foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; color: var(--dim); font-size: max(var(--min), .9rem); }
 
   /* listen player */
   #player { position: fixed; left: 50%; bottom: 58px; transform: translateX(-50%); z-index: 20; display: flex; align-items: center; gap: 8px; background: #221E16; border: 1px solid var(--bar); border-radius: 999px; padding: 6px 8px 6px 16px; box-shadow: 0 6px 30px #000a; max-width: 96vw; }
-  #player .what { max-width: 40vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dim); font-size: .9rem; }
+  #player .what { max-width: 40vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dim); font-size: max(var(--min), .9rem); }
   #player button { background: var(--bar); color: var(--barink); border: 0; border-radius: 999px; min-width: 44px; min-height: 44px; padding: 0 12px; font-weight: 700; cursor: pointer; }
 
-  #feedlist { padding: 8px 12px; background: #17140F; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: .85rem; color: var(--dim); max-height: 30vh; overflow: auto; }
+  #feedlist { padding: 8px 12px; background: #17140F; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: max(var(--min), .85rem); color: var(--dim); max-height: 30vh; overflow: auto; }
   .feed { display: inline-flex; align-items: center; gap: 6px; }
   .feed i { width: 10px; height: 10px; border-radius: 50%; background: #34D58A; display: inline-block; }
   .feed.bad i { background: #FF4D5E; } .feed.bad { color: #FFB3BC; }
@@ -159,10 +165,13 @@
     body { height: auto; min-height: 100vh; }
     .bar.top { flex-wrap: wrap; white-space: normal; gap: 6px 8px; }
     .bar.top #upd { display: none; }
+    .bar.top { font-size: 17px; }
+    .bar.top .ttl { font-size: 20px; }
     .bar.top .sp { display: none; }
     .bar.top .ttl { margin-right: auto; }
     .row .dek { font: italic 1.02rem/1.45 "Source Serif 4", Georgia, serif; }
-    .bar .hideS { display: none; }
+    .bar .hideS, .ailine .hideS { display: none; }
+    .ailine .showS { display: inline; }
     .bar.bottom .keys { display: none; }
     .ticker { height: 48px; }
     #tabs { display: flex; gap: 6px; overflow-x: auto; padding: 8px; position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line); scrollbar-width: none; }
@@ -187,7 +196,7 @@
 <body data-explain-bottom="96" data-explain-autohide data-explain-inline>
 <div class="bar top">
   <span class="ttl">NEWSCON</span>
-  <span class="hideS">no ads · no paywalls</span>
+  <span class="hideS">no ads here</span>
   <span class="sp"></span>
   <span id="upd">loading…</span><span class="sr" id="live" aria-live="polite"></span>
   <span class="clk hideS" id="clk">--:--</span>
@@ -200,6 +209,7 @@
   <a class="btn" href="/">AugieLab</a>
 </div>
 <div class="ticker" id="ticker"><button class="lbl" id="tickBtn" title="Pause or resume the ticker" aria-pressed="false">TOP</button><div class="lane"><div class="track" id="track"></div></div></div>
+<div class="ailine"><b>AI-written:</b> <span class="hideS">headlines and summaries are written by Claude from news feeds' headlines and teasers, and can be wrong. Open a story to see the originals.</span><span class="showS">summaries by Claude from news feeds; can be wrong. Tap a story for the originals.</span></div>
 <nav id="tabs" role="tablist" aria-label="Topics"></nav>
 
 <main id="grid">
@@ -235,19 +245,21 @@
 <template id="explain">
   <h2>What's happening?</h2>
   <h3>What this is</h3>
-  <p>The news without the ads. No pop-ups, no "subscribe to keep reading," no autoplay video: just what's going on, in plain English, sorted by topic. Leave it up on a spare monitor or read it on your phone.</p>
+  <p>The news without the ads. No pop-ups, no "subscribe to keep reading," no autoplay video on this page: just what's going on, in plain English, sorted by topic. Leave it up on a spare monitor or read it on your phone. The links to the original stories go to the outlets' own sites, which have their own ads and sometimes paywalls.</p>
   <h3>Where the news comes from</h3>
-  <p>Public news feeds (RSS) from free-to-read outlets: BBC, NPR, PBS NewsHour, CBS, ABC, Al Jazeera, The Guardian, DW, Ars Technica, The Verge, TechCrunch, Tom's Hardware, ScienceDaily, NASA, CNBC, OPB, KOIN, OregonLive, the Portland Mercury and others. A feed gives the headline, a link and a short teaser. This page never loads the articles themselves and doesn't get around anyone's paywall. The "sources" button at the bottom shows which feeds answered.</p>
+  <p>Public news feeds (RSS) from BBC, NPR, PBS NewsHour, CBS, ABC, Fox News, the Washington Examiner, Al Jazeera, The Guardian, DW, Ars Technica, The Verge, TechCrunch, Tom's Hardware, ScienceDaily, NASA, CNBC, OPB, KOIN, OregonLive, the Oregon Capital Chronicle and others. A feed gives the headline, a link and a short teaser. This page never loads the articles themselves. Shopping deals and sponsored posts are filtered out. National stories that Oregon outlets carry are left to the national feeds. The "sources" button at the bottom shows which feeds answered.</p>
   <h3>How stories are picked</h3>
-  <p>When several outlets run the same story, their headlines are grouped together. The more outlets carry a story, the bigger it is; stories fade over about a day (Oregon news more slowly, since there's less of it). The dots on each story show how many outlets covered it.</p>
+  <p>When several outlets run the same story, their headlines are grouped together. The more news organizations carry a story, the bigger it is (BBC World and BBC US count as one). Stories fade over about a day; Oregon news fades more slowly and leans more on how important the story is. The dots on each story show how many outlets covered it.</p>
   <h3>The summaries</h3>
-  <p>Claude (Anthropic's AI) reads each new story group and writes a plain headline, a one-line takeaway and a one- or two-paragraph summary in its own words, using only what the outlets reported. It also writes the three-sentence "big picture" at the top about once an hour. Each story is written once and shared by everyone, so it costs pennies. AI summaries can be wrong: open a story to see every outlet's headline with a link to the original.</p>
+  <p>Claude (Anthropic's AI) reads each new story group and writes a plain headline, a one-line takeaway and a one- or two-paragraph summary in its own words. It only sees the outlets' headlines and teasers, not the full articles, and is told to state no more than they do and to use "says" for claims. Opinion and question pieces are marked "Analysis:". It also writes the three-sentence "big picture" at the top about once an hour. Each story is written once and shared by everyone. AI summaries can be wrong: open a story to see every outlet's headline and teaser, with a link to the original.</p>
   <h3>Listen</h3>
   <p>Press Listen (or L) and your device reads the big picture and the stories aloud, one after another, like a radio bulletin. On a phone it reads the topic you're looking at. Pause, skip to the next story or change the speed from the little player. It uses your device's own voice, so nothing extra is sent anywhere.</p>
   <h3>Calm mode and good news</h3>
   <p>Calm hides stories that are mainly about death, violence or disaster, for when you want to know what's going on without the worst of it. "Good news" shows only the uplifting stories. "Since last visit" shows what's new since you last had the page open. All three settings, and the text size, are remembered on this device only.</p>
   <h3>Mute words</h3>
-  <p>Tired of a name or a subject? Press Mute and type it. Any story that mentions it, in the headline, the summary or any outlet's headline, disappears from every panel, the ticker, the map and Listen. Whole words only, any capitals ("Musk" won't hide "musket"). Tap a muted word to bring it back. Saved on this device only.</p>
+  <p>Press Mute and type a name, word or phrase. Any story that mentions it, in the headline, the summary or any outlet's headline, disappears from every panel, the ticker, the map and Listen. Whole words only, any capitals ("Musk" won't hide "musket"). Tap a muted word to bring it back. Saved on this device only.</p>
+  <h3>On a wall screen</h3>
+  <p>When nobody has touched the page for a minute, the panels slowly scroll through their stories, one every few seconds, and start over at the top. Move the mouse or press a key and they stop.</p>
   <h3>Where it's happening</h3>
   <p>The World panel has a Map view: countries are shaded by how many stories are about them. Tap a country to see its stories.</p>
 </template>
@@ -366,7 +378,7 @@ function row(s) {
 function briefHTML(b) {
   if (!b) return '';
   if (b.status === 'ok' && b.text && muteRe && muteRe.test(b.text)) return `<div class="hidnote">The big picture is hidden because it mentions a muted word.</div>`;
-  if (b.status === 'ok' && b.text) return `<div class="brief" role="note"><div class="bh"><span>THE BIG PICTURE</span><span class="cv">${esc(ago(b.made))} · written by Claude, may be wrong</span></div><p>${esc(b.text)}</p></div>`;
+  if (b.status === 'ok' && b.text) return `<div class="brief" role="note"><div class="bh"><span>THE BIG PICTURE</span><span class="cv">${esc(ago(b.made))} · written by AI (Claude), can be wrong</span></div><p>${esc(b.text)}</p></div>`;
   if (b.status === 'pending') return `<div class="brief"><div class="bh"><span>THE BIG PICTURE</span></div><p style="color:var(--dim)">Claude is reading the latest stories. Summaries fill in over the next few minutes.</p></div>`;
   if (b.status === 'error') return `<div class="brief"><div class="bh"><span>THE BIG PICTURE</span></div><p style="color:var(--dim)">Summaries are paused right now (${esc(b.reason || 'temporarily unavailable')}). Headlines still update.</p></div>`;
   return '';
@@ -459,8 +471,8 @@ function fillReader() {
   $('reader').dataset.t = s.topic;
   $('rd').innerHTML = `<button class="x" id="rdX" aria-label="Close">✕ Close</button>${meta(s)}
     <h2 id="rdH">${esc(s.h)}</h2>${s.d ? `<div class="dek">${esc(s.d)}</div>` : ''}
-    ${s.ai ? `<div class="sum">${paras(s.s)}</div><div class="ai">Summary written by Claude from the outlets' headlines and teasers. It may be wrong; the originals are below.</div>` : '<div class="sum"><p style="color:var(--dim)">Claude hasn\'t summarized this one yet. It will in the next edition (a few minutes). The original headlines are below.</p></div>'}
-    <div class="who"><h3>Covered by ${s.n} outlet${s.n > 1 ? 's' : ''}</h3><ul>${s.outlets.map(o => `<li><b>${esc(o.src)}</b><a href="${esc(safeUrl(o.url))}" target="_blank" rel="noopener">${esc(o.title)} ↗</a></li>`).join('')}</ul></div>
+    ${s.ai ? `<div class="sum">${paras(s.s)}</div><div class="ai">Written by AI (Claude) from the outlets' headlines and teasers below, not the full articles. It can be wrong: check the originals.</div>` : '<div class="sum"><p style="color:var(--dim)">Claude hasn\'t summarized this one yet. It will in the next edition (a few minutes). The original headlines are below.</p></div>'}
+    <div class="who"><h3>Covered by ${s.outlets.length} outlet${s.outlets.length > 1 ? 's' : ''}</h3><ul>${s.outlets.map(o => `<li><b>${esc(o.src)}</b><a href="${esc(safeUrl(o.url))}" target="_blank" rel="noopener">${esc(o.title)} ↗</a>${o.desc ? `<div class="tz">${esc(o.desc)}</div>` : ''}</li>`).join('')}</ul></div>
     <div class="tools"><button id="rdPrev" ${readAt ? '' : 'disabled'}>← Previous</button><button id="rdNext" ${readAt < readList.length - 1 ? '' : 'disabled'}>Next →</button><button id="rdListen">▶ Read this to me</button></div>`;
   $('rdX').onclick = () => $('reader').close();
   $('rdPrev').onclick = () => { if (readAt > 0) { readAt--; fillReader(); } };
@@ -546,6 +558,25 @@ $('plPause').onclick = () => {
 };
 $('plSpeed').onclick = () => { const R = [1, 1.15, 1.3, 0.9]; rate = R[(R.indexOf(rate) + 1) % R.length]; store.set('nc-rate', rate); $('plSpeed').textContent = rate + '×'; };
 if (synth) synth.onvoiceschanged = () => {};
+
+// ---------- wall screen: panels slowly step through their stories when nobody is using the page ----------
+let idleAt = Date.now();
+['mousemove', 'keydown', 'pointerdown', 'wheel', 'touchstart'].forEach(ev => addEventListener(ev, () => { idleAt = Date.now(); }, { passive: true }));
+const calmMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+setInterval(() => {
+  if (isPhone() || Date.now() - idleAt < 60e3 || speaking || $('reader').open || $('mute').open) return;
+  for (const code of ['top', ...AREAS]) {
+    const b = $('b-' + code);
+    if (!b || b.scrollHeight - b.clientHeight < 8) continue;
+    if (b.scrollTop + b.clientHeight >= b.scrollHeight - 4) {            // at the end: wait one step, then back to the top
+      b._hold = (b._hold || 0) + 1;
+      if (b._hold > 1) { b._hold = 0; b.scrollTo({ top: 0, behavior: calmMotion ? 'auto' : 'smooth' }); }
+      continue;
+    }
+    const next = [...b.children].find(el => el.offsetTop > b.scrollTop + 4);
+    if (next) b.scrollTo({ top: next.offsetTop, behavior: calmMotion ? 'auto' : 'smooth' });
+  }
+}, 9000);
 
 // ---------- keys ----------
 addEventListener('keydown', e => {
