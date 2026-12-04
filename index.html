@@ -198,7 +198,8 @@
   .recview .now:focus { outline: none; }
   @keyframes nowflash { 0% { box-shadow: 0 0 0 4px rgba(255, 196, 80, .85); } 100% { box-shadow: 0 0 0 4px rgba(255, 196, 80, 0); } }
   @media (prefers-reduced-motion: reduce) { .recview .now.flash { animation: none; } }
-  .deck { position: relative; width: min(330px, 74vw); aspect-ratio: 1; margin: 0 auto; }
+  .deck { position: relative; width: min(330px, 74vw); aspect-ratio: 1; margin: 0 auto; transition: width .3s ease; }
+  @media (max-width: 720px) { .recview .picked .deck { width: 160px; } .recview .picked .dlabel b { font-size: .6rem; } }
   .platter { position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle, #3A3A40 0 62%, #1A1A1E 63% 100%); box-shadow: 0 8px 20px rgba(0,0,0,.6); }
   .disc { position: absolute; inset: 3%; border-radius: 50%;
     background: radial-gradient(circle, transparent 0 31%, #111 31.5%), repeating-radial-gradient(circle, #151515 0 2px, #222 2.5px 3.5px);
@@ -219,18 +220,18 @@
   .arm i { position: absolute; left: 50%; bottom: -8px; width: 16px; height: 22px; margin-left: -8px; background: #DDD; border-radius: 3px; }
   .spin .arm, .drop .arm { transform: rotate(4deg); }
   .now { margin-top: 18px; text-align: center; }
-  .now .np { font: 700 .78rem "IBM Plex Sans Condensed", sans-serif; letter-spacing: .14em; text-transform: uppercase; color: #F0B848; }
+  .now .np { font: 700 max(17px, .78rem) "IBM Plex Sans Condensed", sans-serif; letter-spacing: .14em; text-transform: uppercase; color: #F0B848; }
   .now h3 { font: 700 1.45rem/1.15 "IBM Plex Sans Condensed", sans-serif; text-transform: uppercase; letter-spacing: .04em; color: #FFF4DD; margin-top: 4px; }
   .now .why { font-weight: 600; color: #FFE7B8; margin-top: 4px; }
   .now p.txt { color: #E8D8BC; font-size: 1rem; margin: 8px auto 0; max-width: 60ch; text-align: left; }
   .now .go { display: inline-block; margin: 14px 0 0; box-shadow: 0 3px 0 #7D0C1E, 0 0 18px rgba(255,61,110,.45); }
   .selector { margin-top: 22px; background: linear-gradient(180deg, #C9A15C, #8E6A2C); border-radius: 14px; padding: 10px; box-shadow: inset 0 2px 0 rgba(255,255,255,.4), 0 4px 10px rgba(0,0,0,.5); }
-  .selector h4 { margin: 10px 6px 6px; font: 700 .82rem "IBM Plex Sans Condensed", sans-serif; letter-spacing: .14em; text-transform: uppercase; color: #2A1307; }
+  .selector h4 { margin: 10px 6px 6px; font: 700 max(17px, .82rem) "IBM Plex Sans Condensed", sans-serif; letter-spacing: .14em; text-transform: uppercase; color: #2A1307; }
   .strips { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-  .strip { display: flex; align-items: center; gap: 10px; border: 0; cursor: pointer; text-align: left; border-radius: 5px; padding: 9px 11px;
+  .strip { display: flex; align-items: center; gap: 10px; min-height: 46px; border: 0; cursor: pointer; text-align: left; border-radius: 5px; padding: 9px 11px;
     background: linear-gradient(180deg, #FFFBEF, #F2E6C8); color: #2A1307; box-shadow: inset 0 0 0 1px rgba(80,40,0,.25);
     font: 700 1rem/1.15 "IBM Plex Sans Condensed", sans-serif; letter-spacing: .02em; text-transform: uppercase; }
-  .strip em { font-style: normal; flex: none; min-width: 2.4em; text-align: center; padding: 3px 5px; border-radius: 4px; background: #B3122B; color: #fff; font-size: .85rem; letter-spacing: .04em; }
+  .strip em { font-style: normal; flex: none; min-width: 2.4em; text-align: center; padding: 3px 5px; border-radius: 4px; background: #B3122B; color: #fff; font-size: max(17px, .85rem); letter-spacing: .04em; }
   .strip:hover { background: linear-gradient(180deg, #FFFFFF, #FFF1CC); }
   .strip[aria-pressed="true"] { background: linear-gradient(180deg, #FFE48A, #F6C94A); box-shadow: inset 0 0 0 2px #B3122B; }
   .strip:focus-visible { outline: 3px solid #8FD3FF; outline-offset: 2px; }
@@ -1033,7 +1034,7 @@
         <p class="jsub">Pick a record. Every one plays a different project.</p>
         <div class="jwin">
           <div class="deck" id="deck" aria-hidden="true"><div class="platter"></div><div class="disc"><div class="dlabel" id="dlabel"><b>Pick a record</b><i>AUGIELAB</i></div></div><div class="arm"><i></i></div></div>
-          <div class="now" id="now" aria-live="polite"><div class="np">Now playing</div><h3>Nothing yet</h3><p class="why">Choose a selection below.</p></div>
+          <div class="now" id="now"><div class="np">Now playing</div><h3>Nothing yet</h3><p class="why">Choose a selection below.</p></div>
         </div>
         <div class="selector">
           ${bySec.map((sec) => `<h4>${LETTERS[sec.i]} · ${esc(sec.name)}</h4><div class="strips">${codes.filter((x) => x.sec === sec).map((x) => `<button class="strip" type="button" aria-pressed="false" data-code="${x.code}"><em>${x.code}</em>${esc(x.a.name)}</button>`).join('')}</div>`).join('')}
@@ -1046,13 +1047,15 @@
       lab.style.setProperty('--c', x.c);
       lab.innerHTML = `<b>${esc(x.a.name)}</b><i>${x.code}</i>`;
       deck.classList.remove('drop', 'spin'); void deck.offsetWidth; deck.classList.add('drop');
-      now.innerHTML = `<div class="np">Now playing · ${x.code}</div><h3>${esc(x.a.name)}</h3><p class="why">${esc(x.a.why)}</p><p class="txt">${esc(x.a.text)}</p><a class="go" href="${x.a.href}">▶ Play ${esc(x.a.name)}</a><button class="back" type="button">↓ Back to the records</button>`;
+      now.innerHTML = `<div class="np">Now playing · ${x.code}</div><h3>${esc(x.a.name)}</h3><p class="why">${esc(x.a.why)}</p><a class="go" href="${x.a.href}">▶ Play ${esc(x.a.name)}</a><p class="txt">${esc(x.a.text)}</p><button class="back" type="button">↓ Back to the records</button>`;
       now.querySelector('.back').onclick = () => { s.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); s.focus({ preventScroll: true }); };
       // bring the player and its description into view (the record list is long), and flash it so the change is obvious
       const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
       // if the turntable + description don't fit (long text on a phone), show the description and Play button instead
-      const win = recV.querySelector('.jwin'), fitsAll = win.getBoundingClientRect().height <= innerHeight - 16;
-      (fitsAll ? win : now).scrollIntoView({ block: fitsAll || now.getBoundingClientRect().height > innerHeight ? 'start' : 'end', behavior: reduce ? 'auto' : 'smooth' });
+      recV.querySelector('.jbox').classList.add('picked');
+      const win = recV.querySelector('.jwin');
+      // the turntable shrinks on phones (CSS); scroll so the record, the title and Play are all in view
+      win.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' });
       now.classList.remove('flash'); void now.offsetWidth; now.classList.add('flash');
       now.setAttribute('tabindex', '-1'); now.focus({ preventScroll: true });
     }));
