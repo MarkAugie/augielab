@@ -127,6 +127,20 @@
   .rd .x { float: right; }
   .rd .ai { margin-top: 10px; color: var(--faint); font-size: .82rem; }
 
+  /* mute words */
+  dialog#mute { margin: auto; width: min(560px, 94vw); background: #17140F; color: var(--ink); border: 1px solid #4A3E22; border-top: 4px solid var(--bar); border-radius: 8px; padding: 18px 20px; }
+  dialog#mute::backdrop { background: rgba(0,0,0,.7); }
+  #mute h2 { font: 700 1.3rem "IBM Plex Sans Condensed", sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--bar); }
+  #mute p { color: var(--dim); font-size: .92rem; margin: 6px 0 12px; }
+  #mute form { display: flex; gap: 8px; }
+  #mute input { flex: 1; min-width: 0; font: inherit; font-size: 1.05rem; background: #0B0A08; color: var(--ink); border: 1px solid var(--line); border-radius: 5px; padding: 8px 10px; min-height: 46px; }
+  #mute button { background: #2A2419; border: 1px solid var(--line); border-radius: 5px; padding: 6px 14px; min-height: 46px; cursor: pointer; }
+  #mute form button { background: var(--bar); color: var(--barink); font-weight: 700; border: 0; }
+  #muteList { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; min-height: 30px; }
+  #muteList button { border-radius: 999px; padding: 4px 14px; min-height: 40px; }
+  #muteList button::after { content: "  ✕"; color: var(--faint); }
+  #mute .foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; color: var(--dim); font-size: .9rem; }
+
   /* listen player */
   #player { position: fixed; left: 50%; bottom: 58px; transform: translateX(-50%); z-index: 20; display: flex; align-items: center; gap: 8px; background: #221E16; border: 1px solid var(--bar); border-radius: 999px; padding: 6px 8px 6px 16px; box-shadow: 0 6px 30px #000a; max-width: 96vw; }
   #player .what { max-width: 40vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dim); font-size: .9rem; }
@@ -179,6 +193,7 @@
   <span class="clk hideS" id="clk">--:--</span>
   <button id="bListen" title="Read the news to me (L)">▶ Listen</button>
   <button id="bCalm" aria-pressed="false" title="Calm mode: hide stories mainly about death, violence or disaster">Calm</button>
+  <button id="bMute" title="Mute words: hide stories that mention them">Mute</button>
   <button id="bSmall" title="Smaller text" aria-label="Smaller text">A−</button>
   <button id="bBig" title="Bigger text" aria-label="Bigger text">A+</button>
   <button id="bFull" class="hideS" title="Full screen (F)">Full screen</button>
@@ -207,6 +222,14 @@
   <span id="edn"></span><button id="bFeeds" aria-expanded="false">sources</button></div>
 <div id="feedlist" hidden></div>
 
+<dialog id="mute" aria-labelledby="muteH">
+  <h2 id="muteH">Mute words</h2>
+  <p>Stories that mention any of these words (in the headline or the summary) are hidden everywhere: panes, ticker, map and Listen. Saved on this device only.</p>
+  <form id="muteForm"><input id="muteIn" placeholder="a name, a word or a phrase" aria-label="Word to mute" maxlength="40" autocomplete="off"><button type="submit">Mute</button></form>
+  <div id="muteList" aria-label="Muted words"></div>
+  <div class="foot"><span id="muteCount"></span><button id="muteDone" type="button">Done</button></div>
+</dialog>
+
 <dialog id="reader" aria-labelledby="rdH"><div class="rd" id="rd"></div></dialog>
 
 <template id="explain">
@@ -223,6 +246,8 @@
   <p>Press Listen (or L) and your device reads the big picture and the stories aloud, one after another, like a radio bulletin. On a phone it reads the topic you're looking at. Pause, skip to the next story or change the speed from the little player. It uses your device's own voice, so nothing extra is sent anywhere.</p>
   <h3>Calm mode and good news</h3>
   <p>Calm hides stories that are mainly about death, violence or disaster, for when you want to know what's going on without the worst of it. "Good news" shows only the uplifting stories. "Since last visit" shows what's new since you last had the page open. All three settings, and the text size, are remembered on this device only.</p>
+  <h3>Mute words</h3>
+  <p>Tired of a name or a subject? Press Mute and type it. Any story that mentions it, in the headline, the summary or any outlet's headline, disappears from every panel, the ticker, the map and Listen. Whole words only, any capitals ("Musk" won't hide "musket"). Tap a muted word to bring it back. Saved on this device only.</p>
   <h3>Where it's happening</h3>
   <p>The World panel has a Map view: countries are shaded by how many stories are about them. Tap a country to see its stories.</p>
 </template>
@@ -290,6 +315,26 @@ async function wakeLock(on) {
 }
 document.addEventListener('fullscreenchange', () => wakeLock(!!document.fullscreenElement || speaking));
 
+let mutes = store.get('nc-mute', []), muteRe = null;
+function buildMute() {
+  const w = mutes.map(x => x.trim()).filter(Boolean).map(x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+'));
+  muteRe = w.length ? new RegExp(`(^|[^\\p{L}\\p{N}])(${w.join('|')})(?=$|[^\\p{L}\\p{N}])`, 'iu') : null;
+}
+buildMute();
+function paintMute() {
+  $('bMute').textContent = mutes.length ? `Mute (${mutes.length})` : 'Mute';
+  $('bMute').setAttribute('aria-pressed', String(!!mutes.length));
+  $('muteList').innerHTML = mutes.length ? mutes.map((w, i) => `<button type="button" data-i="${i}" aria-label="Unmute ${esc(w)}">${esc(w)}</button>`).join('') : '<span style="color:var(--faint)">Nothing muted.</span>';
+}
+function saveMute() { store.set('nc-mute', mutes); buildMute(); paintMute(); render(); }
+$('bMute').onclick = () => { paintMute(); render(); $('mute').showModal(); $('muteIn').focus(); };
+$('muteForm').onsubmit = e => { e.preventDefault(); const w = $('muteIn').value.trim().replace(/\s+/g, ' ');
+  if (w && !mutes.some(x => x.toLowerCase() === w.toLowerCase())) { mutes.push(w); track('mute'); saveMute(); } $('muteIn').value = ''; $('muteIn').focus(); };
+$('muteList').onclick = e => { const b = e.target.closest('[data-i]'); if (b) { mutes.splice(+b.dataset.i, 1); saveMute(); } };
+$('muteDone').onclick = () => $('mute').close();
+$('mute').addEventListener('click', e => { if (e.target === $('mute')) $('mute').close(); });
+paintMute();
+
 // ---------- seen / since last visit ----------
 // seen: story id -> when this browser first saw it. Stories first seen after your previous visit are "new".
 let seen = new Map(Object.entries(store.get('nc-seen', {})));
@@ -300,7 +345,10 @@ const sinceLast = id => !firstVisit && seen.has(id) && seen.get(id) > prevVisit;
 
 // ---------- data + render ----------
 let D = null, byId = new Map(), last = 0, lists = {};
-const visible = s => !(calm && s.heavy);
+// mute words: whole words, any case, in the headline, takeaway, summary or any outlet's headline
+const muted = s => !!muteRe && muteRe.test([s.h, s.d, s.s, ...s.outlets.map(o => o.title)].join(' \n '));
+const visible = s => !(calm && s.heavy) && !muted(s);
+const hideWhy = () => [calm && 'Calm', mutes.length && 'Mute'].filter(Boolean).join(' / ');
 function meta(s) {
   const n = Math.min(s.n, 8);
   return `<span class="meta"><span class="chip" data-t="${esc(s.topic)}">${esc(NAME[s.topic] || s.topic)}</span>${isNew(s.id) ? '<span class="newb">NEW</span>' : ''}${s.good ? '<span class="goodb">GOOD NEWS</span>' : ''}
@@ -317,6 +365,7 @@ function row(s) {
 }
 function briefHTML(b) {
   if (!b) return '';
+  if (b.status === 'ok' && b.text && muteRe && muteRe.test(b.text)) return `<div class="hidnote">The big picture is hidden because it mentions a muted word.</div>`;
   if (b.status === 'ok' && b.text) return `<div class="brief" role="note"><div class="bh"><span>THE BIG PICTURE</span><span class="cv">${esc(ago(b.made))} · written by Claude, may be wrong</span></div><p>${esc(b.text)}</p></div>`;
   if (b.status === 'pending') return `<div class="brief"><div class="bh"><span>THE BIG PICTURE</span></div><p style="color:var(--dim)">Claude is reading the latest stories. Summaries fill in over the next few minutes.</p></div>`;
   if (b.status === 'error') return `<div class="brief"><div class="bh"><span>THE BIG PICTURE</span></div><p style="color:var(--dim)">Summaries are paused right now (${esc(b.reason || 'temporarily unavailable')}). Headlines still update.</p></div>`;
@@ -334,7 +383,8 @@ function render() {
   lists.top = top;
   const sinceN = all.filter(s => sinceLast(s.id)).length;
   $('fSince').textContent = `Since last visit${sinceN ? ` (${sinceN})` : ''}`;
-  $('n-top').textContent = hiddenN && calm ? `${hiddenN} hidden by Calm` : '';
+  $('n-top').textContent = hiddenN ? `${hiddenN} hidden by ${hideWhy()}` : '';
+  $('muteCount').textContent = mutes.length ? `${D.stories.filter(muted).length} of ${D.stories.length} stories muted right now` : '';
   $('b-top').innerHTML = (filter === 'all' ? briefHTML(D.brief) : '') + (top.length ? top.map((s, i) => card(s, i === 0 && filter === 'all')).join('')
     : `<div class="empty">${filter === 'good' ? 'No stories marked as good news right now.' : filter === 'since' ? (firstVisit ? 'This is your first visit, so everything is new.' : 'Nothing new since your last visit.') : 'Nothing yet. The feeds may still be loading.'}</div>`);
   // topic panes
@@ -344,8 +394,8 @@ function render() {
     $('n-' + t).textContent = list.length ? `${list.length} stor${list.length > 1 ? 'ies' : 'y'}` : '';
     if (t === 'world' && worldView === 'map') { lists.world = mapList(); drawMapPane(all); continue; }
     lists[t] = list;
-    $('b-' + t).innerHTML = list.length ? list.map(row).join('') + (n > list.length ? `<div class="hidnote">${n - list.length} hidden by Calm</div>` : '')
-      : `<div class="empty">${n ? 'All stories here are hidden by Calm.' : 'No stories yet.'}</div>`;
+    $('b-' + t).innerHTML = list.length ? list.map(row).join('') + (n > list.length ? `<div class="hidnote">${n - list.length} hidden by ${hideWhy()}</div>` : '')
+      : `<div class="empty">${n ? `All stories here are hidden by ${hideWhy()}.` : 'No stories yet.'}</div>`;
   }
   renderTicker();
   markSpeaking();
@@ -499,7 +549,7 @@ if (synth) synth.onvoiceschanged = () => {};
 
 // ---------- keys ----------
 addEventListener('keydown', e => {
-  if (e.ctrlKey || e.metaKey || e.altKey || /input|textarea|select/i.test(e.target.tagName) || $('reader').open) return;
+  if (e.ctrlKey || e.metaKey || e.altKey || /input|textarea|select/i.test(e.target.tagName) || $('reader').open || $('mute').open) return;
   if (e.key === 'f' || e.key === 'F') $('bFull').click();
   if (e.key === 'l' || e.key === 'L') listenNow();
   const n = '0123456'.indexOf(e.key);
