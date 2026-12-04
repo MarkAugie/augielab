@@ -25,12 +25,18 @@ export async function onRequestGet({ request, env }) {
   const t = today();
   const since = new Date(Date.now() - 29 * 864e5).toISOString().slice(0, 10);
   const q = (sql, ...args) => DB.prepare(sql).bind(...args).all().then(r => r.results);
-  const [totals, todayRows, daily, countries, refs] = await Promise.all([
-    q(`SELECT page, kind, SUM(n) AS n FROM hits GROUP BY page, kind`),
-    q(`SELECT page, kind, SUM(n) AS n FROM hits WHERE day = ?1 GROUP BY page, kind`, t),
-    q(`SELECT day, page, SUM(n) AS n FROM hits WHERE kind = 'view' AND day >= ?1 GROUP BY day, page ORDER BY day`, since),
-    q(`SELECT country, SUM(n) AS n FROM hits WHERE kind = 'view' GROUP BY country ORDER BY n DESC LIMIT 12`),
-    q(`SELECT ref, SUM(n) AS n FROM hits WHERE kind = 'view' AND ref <> '' GROUP BY ref ORDER BY n DESC LIMIT 12`)
+  const LAB = "page NOT LIKE 'fam:%'", FAM = "page LIKE 'fam:%'";
+  const [totals, todayRows, daily, countries, refs, famTotals, famToday, famDaily, famCountries, famRefs] = await Promise.all([
+    q(`SELECT page, kind, SUM(n) AS n FROM hits WHERE ${LAB} GROUP BY page, kind`),
+    q(`SELECT page, kind, SUM(n) AS n FROM hits WHERE ${LAB} AND day = ?1 GROUP BY page, kind`, t),
+    q(`SELECT day, page, SUM(n) AS n FROM hits WHERE ${LAB} AND kind = 'view' AND day >= ?1 GROUP BY day, page ORDER BY day`, since),
+    q(`SELECT country, SUM(n) AS n FROM hits WHERE ${LAB} AND kind = 'view' GROUP BY country ORDER BY n DESC LIMIT 12`),
+    q(`SELECT ref, SUM(n) AS n FROM hits WHERE ${LAB} AND kind = 'view' AND ref <> '' GROUP BY ref ORDER BY n DESC LIMIT 12`),
+    q(`SELECT page, SUM(n) AS n FROM hits WHERE ${FAM} AND kind = 'view' GROUP BY page`),
+    q(`SELECT page, SUM(n) AS n FROM hits WHERE ${FAM} AND kind = 'view' AND day = ?1 GROUP BY page`, t),
+    q(`SELECT day, SUM(n) AS n FROM hits WHERE ${FAM} AND kind = 'view' AND day >= ?1 GROUP BY day ORDER BY day`, since),
+    q(`SELECT country, SUM(n) AS n FROM hits WHERE ${FAM} AND kind = 'view' GROUP BY country ORDER BY n DESC LIMIT 12`),
+    q(`SELECT ref, SUM(n) AS n FROM hits WHERE ${FAM} AND kind = 'view' AND ref <> '' GROUP BY ref ORDER BY n DESC LIMIT 12`)
   ]);
   let api = [];
   try {
@@ -39,5 +45,6 @@ export async function onRequestGet({ request, env }) {
       const p = priceOf(r.model); return Object.assign(r, { cost: p ? (r.tin * p[0] + r.tout * p[1]) / 1e6 : null });
     });
   } catch (e) {}
-  return json({ ok: true, today: t, since, totals, todayRows, daily, countries, refs, api });
+  return json({ ok: true, today: t, since, totals, todayRows, daily, countries, refs, api,
+    fam: { totals: famTotals, today: famToday, daily: famDaily, countries: famCountries, refs: famRefs } });
 }

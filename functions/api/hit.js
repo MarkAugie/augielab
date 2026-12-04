@@ -2,6 +2,10 @@
 // Stores only: day, page, kind, country, referring website, count. Nothing personal.
 const PAGES = ['/', '/split/', '/darts/', '/passwords/', '/dice/', '/pomodoro/', '/opscon/', '/jukebox/', '/monkeys/', '/future/', '/glitch/', '/train/', '/nopeek/', '/mexican/', '/dominoes/', '/benford/', '/fibonacci/', '/refinery/', '/muons/', '/gps/', '/chaos/', '/coast/', '/lightning/', '/mt/', '/showdown/', '/puzzle/', '/bridge/', '/ss/', '/triplets/', '/feelings/', '/norad/', '/cluster/', '/triage/', '/bkm/', '/redfish/', '/scanner/', '/traverse/', '/inside/', '/chess/', '/dots/', '/radar/', '/gpumem/', '/broken/', '/credits/', '/keyforge/', '/scaleout/', '/threatcon/'];
 const KINDS = ['view', 'split', 'darts', 'password', 'roll', 'flip', 'lotto', 'round', 'minute', 'kkeys', 'phrase', 'guess', 'deal', 'hand', 'draw', 'kdigits', 'kbytes', 'muon', 'fix', 'kdots', 'flame', 'measure', 'growth', 'kparticles', 'solve', 'count', 'kbits', 'puzzle', 'solved', 'klives', 'named', 'photo', 'run', 'shift', 'analyze', 'bkm', 'bkmsave', 'quiz', 'cmd', 'demo', 'guide', 'drive', 'blunder', 'traverse', 'export', 'look', 'proof', 'share', 'dots', 'calc', 'hint', 'coach', 'launch', 'story', 'forge', 'seal', 'check', 'infer', 'ring', 'nccl', 'nccluse', 'open', 'alerts'];
+// The family site (aughenbaugh.com) reports here too, with pages kept apart under "fam:".
+const FAM_PAGES = ['fam:/', 'fam:tree', 'fam:person', 'fam:album', 'fam:esmond', 'fam:trail', 'fam:about'];
+const FAM_ORIGIN = /^https:\/\/((www\.)?aughenbaugh\.com|([a-z0-9-]+\.)?aughenbaugh-family\.pages\.dev)$/;
+const OWN_HOST = /(augielab\.(dev|pages\.dev)|aughenbaugh\.com|aughenbaugh-family\.pages\.dev)$/;
 let ready = false;
 
 export async function ensureTable(db) {
@@ -22,19 +26,20 @@ export async function onRequestPost({ request, env }) {
   try {
     if (!DB) return done;
     const b = await request.json().catch(() => ({}));
-    const page = PAGES.includes(b.page) ? b.page : null;
+    const origin = request.headers.get('origin') || '';
+    const fam = FAM_ORIGIN.test(origin);
+    const page = fam ? (FAM_PAGES.includes(b.page) ? b.page : null) : (PAGES.includes(b.page) ? b.page : null);
     const kind = KINDS.includes(b.kind) ? b.kind : null;
     if (!page || !kind) return done;
     // Only our own pages may count, and each beacon (sent every 8 s at most) gets a sensible ceiling.
-    const origin = request.headers.get('origin') || '';
     const sameSite = request.headers.get('sec-fetch-site') === 'same-origin';
-    if (!sameSite && !/^https:\/\/([a-z0-9-]+\.)?augielab\.(dev|pages\.dev)$/.test(origin)) return done;
+    if (!fam && !sameSite && !/^https:\/\/([a-z0-9-]+\.)?augielab\.(dev|pages\.dev)$/.test(origin)) return done;
     const ceiling = kind === 'view' ? 1 : kind[0] === 'k' ? 5000 : 500;
     const n = Math.min(ceiling, Math.max(1, parseInt(b.n, 10) || 1));
     const country = (request.cf && request.cf.country) || '??';
     let ref = '';
     if (kind === 'view' && b.ref) {
-      try { const h = new URL(b.ref).hostname.replace(/^www\./, ''); if (!/augielab\.(dev|pages\.dev)$/.test(h)) ref = h.slice(0, 60); } catch (e) {}
+      try { const h = new URL(b.ref).hostname.replace(/^www\./, ''); if (!OWN_HOST.test(h)) ref = h.slice(0, 60); } catch (e) {}
     }
     await ensureTable(DB);
     await DB.prepare(`INSERT INTO hits (day, page, kind, country, ref, n) VALUES (?1, ?2, ?3, ?4, ?5, ?6)

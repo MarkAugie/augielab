@@ -100,6 +100,26 @@
       <p class="label" style="margin-top:12px" id="apiNote">Worked out from the token counts Claude reports for each call. Your exact bill is at console.anthropic.com under Usage and Cost. Counting started Nov 26, 2026.</p>
     </section>
 
+    <section class="card" id="famCard">
+      <h2>Family site (aughenbaugh.com)</h2>
+      <div class="grid">
+        <div><div class="label">Visits today</div><div class="big" id="fToday">0</div></div>
+        <div><div class="label">Last 30 days</div><div class="big" id="f30">0</div></div>
+        <div><div class="label">Visits all time</div><div class="big" id="fAll">0</div></div>
+        <div><div class="label">AI uploads all time</div><div class="big" id="fApiN">0</div></div>
+        <div><div class="label">AI cost all time</div><div class="big" id="fApiC">$0.00</div></div>
+      </div>
+      <h2 style="margin-top:18px">What people look at</h2>
+      <div class="bars" id="fBars"></div>
+      <h2 style="margin-top:18px">Visits per day, last 30 days</h2>
+      <canvas id="fChart"></canvas>
+      <div class="two" style="margin-top:14px">
+        <div><h2>Where visitors are</h2><table id="fCountries"></table></div>
+        <div><h2>Websites that sent visitors</h2><table id="fRefs"></table></div>
+      </div>
+      <p class="label" style="margin-top:12px">Counts the test link (aughenbaugh-family.pages.dev) now and aughenbaugh.com once it's live. Only numbers are kept: no names, no addresses, no cookies. AI cost shows the Claude API used to sort family photo uploads, once that feature is built; it's left out of the AugieLab API totals above.</p>
+    </section>
+
     <section class="card" id="lambdaCard">
       <h2>Lambda Cloud credits</h2>
       <div id="lSetup" class="msg" hidden></div>
@@ -292,7 +312,7 @@
 
     // photo reading costs
     // Totals add up every priced row; if a model has no known price, the total gets a "+" (at least this much).
-    const api = d.api || [], money = (v, unk) => '$' + (v < 1 ? v.toFixed(3) : v.toFixed(2)) + (unk ? '+' : '');
+    const FAMTOOL = '|Family site', api = (d.api || []).filter(r => !String(r.model || '').includes(FAMTOOL)), money = (v, unk) => '$' + (v < 1 ? v.toFixed(3) : v.toFixed(2)) + (unk ? '+' : '');
     const tot = rows => rows.reduce((a, r) => ({ n: a.n + r.photos, c: a.c + (r.cost || 0), unk: a.unk || r.cost === null }), { n: 0, c: 0, unk: false });
     const tA = tot(api), tT = tot(api.filter(r => r.day === d.today));
     $('pToday').textContent = fmt(tT.n); $('cToday').textContent = money(tT.c, tT.unk);
@@ -310,6 +330,8 @@
         const a = tot(api.filter(mine)), t = tot(api.filter(r => mine(r) && r.day === d.today));
         return `<tr>${cell(m.replace(/[<>&]/g, ''))}${cell(u.replace(/[<>&]/g, ''))}${cell(fmt(t.n), 1)}${cell(money(t.c, t.unk), 1)}${cell(fmt(a.n), 1)}${cell(money(a.c, a.unk), 1)}</tr>`; }).join('') : '';
 
+    paintFam(d, tot, money);
+
     // popularity bars, by visits
     const rows = Object.entries(PROJECTS).map(([path, p]) => {
       const views = sum(d.totals, r => r.page === path && r.kind === 'view');
@@ -323,6 +345,27 @@
     $('countries').innerHTML = d.countries.length ? d.countries.map(c => `<tr><td>${flag(c.country)} ${regionName(c.country)}</td><td>${fmt(c.n)}</td></tr>`).join('') : '<tr><td class="muted">No visits yet.</td><td></td></tr>';
     $('refs').innerHTML = d.refs.length ? d.refs.map(r => `<tr><td>${r.ref.replace(/[<>&]/g, '')}</td><td>${fmt(r.n)}</td></tr>`).join('') : '<tr><td class="muted">None yet. Visitors so far typed the address or used a bookmark.</td><td></td></tr>';
     $('updated').textContent = 'Updated ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  }
+
+  const FAMNAMES = { 'fam:/': 'Home page', 'fam:tree': 'Family tree', 'fam:person': 'Person pages', 'fam:album': 'Photo album', 'fam:esmond': 'Around Esmond', 'fam:trail': 'The trail west', 'fam:about': 'About' };
+  function paintFam(d, tot, money) {
+    const f = d.fam || { totals: [], today: [], daily: [], countries: [], refs: [] }, add = rows => rows.reduce((s, r) => s + r.n, 0);
+    $('fToday').textContent = fmt(add(f.today)); $('f30').textContent = fmt(add(f.daily)); $('fAll').textContent = fmt(add(f.totals));
+    const fa = tot((d.api || []).filter(r => String(r.model || '').includes('|Family site')));
+    $('fApiN').textContent = fmt(fa.n); $('fApiC').textContent = money(fa.c, fa.unk);
+    const rows = Object.keys(FAMNAMES).map(p => ({ p, n: add(f.totals.filter(r => r.page === p)) })).sort((a, b) => b.n - a.n), max = Math.max(1, ...rows.map(r => r.n));
+    $('fBars').innerHTML = rows.map(r => `<div class="bar"><span class="name">${FAMNAMES[r.p]}</span><span class="track"><span class="fill" style="width:${r.n / max * 100}%;background:#c98a4b"></span></span><span class="num">${fmt(r.n)}</span></div>`).join('');
+    const cv = $('fChart'), x = cv.getContext('2d'), dpr = Math.min(devicePixelRatio || 1, 2);
+    const W = cv.clientWidth * dpr, H = cv.clientHeight * dpr; cv.width = W; cv.height = H; x.clearRect(0, 0, W, H);
+    const days = []; for (let i = 29; i >= 0; i--) days.push(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles' }).format(new Date(Date.now() - i * 864e5)));
+    const vals = days.map(day => add(f.daily.filter(r => r.day === day))), maxV = Math.max(4, ...vals);
+    const padL = 44 * dpr, padB = 26 * dpr, bw = (W - padL) / days.length;
+    x.font = `${12 * dpr}px "IBM Plex Mono", monospace`; x.fillStyle = '#9BA7B4'; x.strokeStyle = '#2E3843';
+    for (let g = 0; g <= 4; g++) { const v = Math.round(maxV * g / 4), y = H - padB - (H - padB - 8 * dpr) * g / 4; x.beginPath(); x.moveTo(padL, y); x.lineTo(W, y); x.stroke(); x.fillText(v, 4 * dpr, y + 4 * dpr); }
+    vals.forEach((v, i) => { if (v) { const h = v / maxV * (H - padB - 8 * dpr); x.fillStyle = '#c98a4b'; x.fillRect(padL + i * bw + 2 * dpr, H - padB - h, bw - 4 * dpr, h); }
+      if (i % 5 === 4 || i === 29) { x.fillStyle = '#9BA7B4'; x.fillText(days[i].slice(5).replace('-', '/'), padL + i * bw - 4 * dpr, H - 6 * dpr); } });
+    $('fCountries').innerHTML = f.countries.length ? f.countries.map(c => `<tr><td>${flag(c.country)} ${regionName(c.country)}</td><td>${fmt(c.n)}</td></tr>`).join('') : '<tr><td class="muted">No visits yet.</td><td></td></tr>';
+    $('fRefs').innerHTML = f.refs.length ? f.refs.map(r => `<tr><td>${r.ref.replace(/[<>&]/g, '')}</td><td>${fmt(r.n)}</td></tr>`).join('') : '<tr><td class="muted">None yet.</td><td></td></tr>';
   }
 
   function chart(d) {
