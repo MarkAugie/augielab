@@ -424,6 +424,7 @@ function showFen(fen, animate) {
 function setIdx(k, animate = true) {
   const g = S.g; k = Math.max(0, Math.min(g.fens.length - 1, k));
   const step = k - S.idx; S.idx = k;
+  if (step) wodReset();
   showFen(g.fens[k], animate && Math.abs(step) <= 2);
   if (animate && Math.abs(step) === 1) sound(k > 0 && g.moves[k - 1].captured);
   drawExtras(); renderComment(); markMove(); renderGraphCursor(); updateEvalBar();
@@ -460,6 +461,85 @@ function updateEvalBar() {
   const el = w >= 50 ? whiteEnd : blackEnd; el.textContent = t.replace('checkmate', '#').replace('draw', '½');
   el.style.color = w >= 50 ? '#222' : '#EEE';
 }
+
+// ---------------------------------------------------------------- win or draw?
+// 7 pieces or fewer: a proven answer from the Syzygy endgame tables (lichess.org's free lookup).
+// More pieces: Stockfish's estimate, clearly labelled as not proven.
+let wodBusy = false;
+function wodReset() { const o = $('wodOut'); if (o) o.innerHTML = ''; }
+const wodList = (arr) => { const n = 12; return arr.slice(0, n).map(x => `<b>${esc(x)}</b>`).join(', ') + (arr.length > n ? ` and ${arr.length - n} more` : ''); };
+async function winOrDraw(confirmed) {
+  const g = S.g; if (!g || wodBusy) return;
+  const k = S.idx, fen = g.fens[k], out = $('wodOut');
+  const mover = stm(fen) === 'w' ? g.white : g.black, other = stm(fen) === 'w' ? g.black : g.white;
+  if (g.result === '*' && !confirmed) {
+    out.innerHTML = `<div class="warn"><b>This game isn't finished yet.</b> GameKnot and most chess sites don't allow help from a computer or an endgame database while a game is still being played. Use this on finished games, or when both players agree.</div>
+      <div class="acts"><button class="btn small" id="wodOk" type="button">Both players agree: show it</button></div>`;
+    $('wodOk').addEventListener('click', () => winOrDraw(true)); return;
+  }
+  const c = new Chess(fen);
+  const big = (txt, cls) => `<div class="big ${cls}">${txt}</div>`;
+  if (c.isCheckmate()) { out.innerHTML = big(`Checkmate. ${esc(other)} won.`, 'w'); return; }
+  if (c.isStalemate()) { out.innerHTML = big('Stalemate: a draw.', 'd'); return; }
+  if (c.isInsufficientMaterial()) { out.innerHTML = big('Draw', 'd') + '<p>Neither side has enough pieces left to checkmate.</p>'; return; }
+  const pieces = fen.split(' ')[0].replace(/[^a-zA-Z]/g, '').length;
+  wodBusy = true; $('wodBtn').disabled = true;
+  out.innerHTML = '<p class="small">Checking…</p>';
+  try {
+    if (pieces <= 7 && fen.split(' ')[2] === '-') {
+      const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 10000);
+      let d = null;
+      try { const r = await fetch('https://tablebase.lichess.ovh/standard?fen=' + encodeURIComponent(fen), { signal: ctl.signal }); if (r.ok) d = await r.json(); } catch (e) {}
+      clearTimeout(to);
+      if (S.idx !== k) return;
+      if (d && d.category) { track('check'); out.innerHTML = tbText(d, mover, other, pieces); return; }
+      out.innerHTML = '<p class="small">The endgame database didn\'t answer (no internet, or it\'s busy). Using Stockfish instead…</p>';
+    }
+    await sfText(fen, k, mover, other, pieces, out);
+  } finally { wodBusy = false; $('wodBtn').disabled = false; }
+}
+function tbText(d, mover, other, pieces) {
+  const big = (txt, cls) => `<div class="big ${cls}">${txt}</div>`;
+  const H = { win: [`${esc(mover)} wins`, 'w'], loss: [`${esc(other)} wins`, 'w'], draw: ['Draw', 'd'],
+    'cursed-win': ['Draw (50-move rule)', 'd'], 'blessed-loss': ['Draw (50-move rule)', 'd'],
+    'maybe-win': [`Probably ${esc(mover)} wins`, 'w'], 'maybe-loss': [`Probably ${esc(other)} wins`, 'w'], unknown: ['Unknown', 'd'] }[d.category] || ['Unknown', 'd'];
+  let h = big('With best play: ' + H[0], H[1]) + '<span class="proof yes">✓ Proven</span>';
+  if (d.category === 'cursed-win') h += `<p>${esc(mover)} could force a win, but not before the 50-move rule makes it a draw.</p>`;
+  if (d.category === 'blessed-loss') h += `<p>${esc(other)} could force a win, but not before the 50-move rule makes it a draw.</p>`;
+  // Each move's category is given from the other player's side, so "loss" means the move wins.
+  const G = { win: [], draw: [], lose: [], other: [] };
+  (d.moves || []).forEach(m => { const c = m.category; (c === 'loss' ? G.win : c === 'win' ? G.lose : (c === 'draw' || c === 'cursed-win' || c === 'blessed-loss') ? G.draw : G.other).push(m.san); });
+  const who = esc(mover);
+  if (G.win.length) h += `<div class="grp">✅ Moves that win for ${who}: ${wodList(G.win)}</div>`;
+  if (G.draw.length) h += `<div class="grp">🤝 Moves that keep the draw: ${wodList(G.draw)}</div>`;
+  if (G.lose.length) h += `<div class="grp">❌ Moves that would lose: ${wodList(G.lose)}</div>`;
+  if (d.category === 'draw' && !G.lose.length && G.draw.length) h += `<p>Every legal move for ${who} keeps the draw.</p>`;
+  h += `<p class="small">Every position with 7 or fewer pieces has been solved completely by computers, so this isn't a guess. Looked up in the Syzygy endgame tables through lichess.org. This position has ${pieces} pieces.</p>`;
+  return h;
+}
+async function sfText(fen, k, mover, other, pieces, out) {
+  let lines = null; const pos = S.an && S.an.pos[k];
+  if (pos && pos.lines) lines = pos.lines;
+  else if (S.running) { out.innerHTML = '<p class="small">Stockfish is busy analyzing the game. Try again when it finishes, or after pressing Stop.</p>'; return; }
+  else {
+    out.innerHTML = '<p class="small">Asking Stockfish (a few seconds)…</p>';
+    try { await engine.start(); lines = await engine.analyse(fen, { depth: 20, ms: 3000 }); } catch (e) { out.innerHTML = '<p class="small">Stockfish could not start in this browser.</p>'; return; }
+    if (S.idx !== k) return;
+  }
+  track('check');
+  const l = lines[0]; let head, p;
+  if (l.mate != null) { head = `${esc(l.mate > 0 ? mover : other)} wins`; p = `Stockfish sees a forced checkmate in ${Math.abs(l.mate)}.`; }
+  else {
+    const w = winPct(l.cp); const d = Math.abs(w - 50); const lead = w >= 50 ? mover : other;
+    if (d < 8) { head = 'Probably a draw'; p = 'Stockfish rates it about even, which usually means a draw with best play.'; }
+    else if (d < 20) { head = `Unclear, ${esc(lead)} a little better`; p = `${esc(lead)} has a small edge. Small edges often end in a draw with best play.`; }
+    else if (d < 35) { head = `${esc(lead)} is clearly better`; p = `${esc(lead)} has good winning chances, but it isn't certain.`; }
+    else { head = `${esc(lead)} should win`; p = `Stockfish thinks ${esc(lead)} is winning.`; }
+  }
+  out.innerHTML = `<div class="big ${/draw/i.test(head) ? 'd' : 'w'}">Best guess: ${head}</div><span class="proof est">Stockfish's estimate, not proven</span><p>${p}</p>
+    <p class="small">With ${pieces} pieces on the board, no one has solved this position. A proven answer is only possible with 7 pieces or fewer.</p>`;
+}
+$('wodBtn').addEventListener('click', () => winOrDraw(false));
 
 // ---------------------------------------------------------------- panels
 function renderPlayers() {

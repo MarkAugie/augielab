@@ -147,6 +147,18 @@
   .comment .swing { margin-top: 8px; font: 600 .95rem "IBM Plex Mono", monospace; color: var(--dim); }
   .comment .better { margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: rgba(127,211,91,.12); border: 1px solid rgba(127,211,91,.35); }
   .comment .better b { color: var(--best); }
+  .wod-sub { color: var(--dim); font-size: 1rem; margin: -4px 0 12px; }
+  .wod .big { font: 700 1.6rem "IBM Plex Sans", sans-serif; margin-top: 14px; }
+  .wod .big.w { color: #F3F3F3; } .wod .big.d { color: var(--brass); }
+  .wod .proof { display: inline-block; margin-top: 6px; padding: 3px 10px; border-radius: 999px; font: 700 .95rem "IBM Plex Sans", sans-serif; }
+  .wod .proof.yes { background: rgba(127,211,91,.16); color: #9BE27E; border: 1px solid rgba(127,211,91,.45); }
+  .wod .proof.est { background: rgba(232,184,92,.14); color: var(--brass); border: 1px solid rgba(232,184,92,.45); }
+  .wod p { margin-top: 10px; font-size: 1.04rem; color: #DCE2EC; }
+  .wod .grp { margin-top: 10px; font-size: 1.04rem; }
+  .wod .grp b { font-family: "IBM Plex Mono", monospace; }
+  .wod .small { color: var(--dim); font-size: 1rem; margin-top: 10px; }
+  .wod .warn { margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: rgba(232,184,92,.12); border: 1px solid rgba(232,184,92,.45); font-size: 1.04rem; }
+  .wod .acts { margin-top: 10px; }
   .comment .acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
   .story { font-size: 1.02rem; color: #DCE2EC; }
   .story b { color: var(--brass); }
@@ -310,6 +322,12 @@
 
       <div class="side">
         <div class="card comment" id="comment"></div>
+        <div class="card wod" id="wodCard">
+          <div class="h2">Win or draw?</div>
+          <p class="wod-sub">With perfect play from the position on the board, how should the game end?</p>
+          <button class="btn gold" id="wodBtn" type="button">♔ Check this position</button>
+          <div id="wodOut" aria-live="polite"></div>
+        </div>
         <div class="card"><div class="h2">The story of the game</div><div class="story" id="story">Press <b>Analyze</b> and Stockfish will write it.</div></div>
         <div class="card"><div class="h2">Turning points</div><div class="moments" id="moments"><span style="color:var(--dim)">Shows up after the analysis.</span></div></div>
         <div class="card"><div class="h2">Moves</div><div class="moves" id="moves"></div></div>
@@ -332,6 +350,8 @@
   <p>Each move scores 100 if it keeps all your winning chances and less the more it gives away. The ring is the average for the game, worked out the way Lichess does it.</p>
   <h3>The plain-English notes</h3>
   <p>Stockfish only gives numbers and move lists. This page turns them into words by looking at what the engine's best replies win (material, checkmate threats). Treat the notes as a coach's hints, not the whole truth.</p>
+  <h3>Win or draw?</h3>
+  <p>For any position with 7 pieces or fewer (kings included), the button looks up the proven result in the Syzygy endgame tables through lichess.org's free service: win, loss or draw with perfect play, and which moves keep it. Only the position is sent, never your names or games. With more pieces, no one has solved the position, so it shows Stockfish's estimate and says so. For games still in progress it asks first, because GameKnot doesn't allow computer help during a game.</p>
   <h3>Credits</h3>
   <p>Stockfish (GPL-3) by the Stockfish team, web build by Nathan Rugg. Move rules by chess.js (BSD-2). Pieces by Colin M. L. Burnett (GPL). Analysis results are saved on this device so a game opens instantly the next time.</p>
 </template>
