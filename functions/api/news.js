@@ -70,18 +70,6 @@ const FEEDS = [
 const json = (o) => new Response(JSON.stringify(o), { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
 const key = (k, origin) => new Request(new URL('/__news/' + encodeURIComponent(k), origin).toString());
 
-// ---------- cached fetch ----------
-async function cached(k, seconds, origin, loader) {
-  const cache = caches.default, ck = key(k, origin);
-  const hit = await cache.match(ck);
-  if (hit) return hit.json();
-  let out;
-  try { out = { ok: true, fetched: new Date().toISOString(), data: await loader() }; }
-  catch (e) { out = { ok: false, fetched: new Date().toISOString(), error: String(e && e.message || e).slice(0, 120) }; }
-  const life = out.ok ? seconds : 180;          // a down site is retried after 3 minutes, not hammered
-  try { await cache.put(ck, new Response(JSON.stringify(out), { headers: { 'content-type': 'application/json', 'cache-control': `public, max-age=${life}` } })); } catch (e) {}
-  return out;
-}
 async function getText(url) {
   const r = await fetch(url, { headers: { 'user-agent': UA, accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml, */*' }, signal: AbortSignal.timeout(9000), cf: { cacheTtl: 120 } });
   if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -149,13 +137,37 @@ function scoreOf(s, imp) {
   return (1 + 0.9 * (s.n - 1)) * Math.exp(-Math.max(0, hours(s.time)) / fade) * (imp ? 0.5 + imp * 0.25 : 1);
 }
 
+// All feeds live in ONE cache entry with their own fetch times. Each request refreshes at most FETCH_MAX stale
+// feeds (oldest first), because Cloudflare allows only 50 outside requests per visit and cache calls count too.
+const FETCH_MAX = 14;
+async function loadFeeds(origin) {
+  const ck = key('feeds-v1', origin);
+  let have = {};
+  try { const hit = await caches.default.match(ck); if (hit) have = await hit.json(); } catch (e) {}
+  const now = Date.now();
+  const life = (f, i) => have[f.name] && have[f.name].ok ? (12 * 60 + (i * 37) % 360) * 1000 : 180e3;   // 12-18 min; a failed feed is retried after 3 min
+  const stale = FEEDS.map((f, i) => ({ f, i, age: have[f.name] ? now - Date.parse(have[f.name].fetched) : Infinity }))
+    .filter(x => x.age > life(x.f, x.i)).sort((a, b) => b.age - a.age).slice(0, FETCH_MAX);
+  if (stale.length) {
+    const got = await Promise.all(stale.map(({ f }) => getText(f.url).then(x => ({ ok: true, data: parseFeed(x) }), e => ({ ok: false, error: String(e && e.message || e).slice(0, 120) }))));
+    stale.forEach(({ f }, k) => {
+      const g = got[k], old = have[f.name];
+      // keep the last good headlines if a feed fails once
+      have[f.name] = g.ok ? { ok: true, fetched: new Date().toISOString(), data: g.data }
+        : { ok: false, fetched: new Date().toISOString(), error: g.error, data: old && old.data || [] };
+    });
+    try { await caches.default.put(ck, new Response(JSON.stringify(have), { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=86400' } })); } catch (e) {}
+  }
+  return FEEDS.map(f => have[f.name] || { ok: false, fetched: null, error: 'not checked yet', data: [] });
+}
+
 async function buildRaw(origin) {
-  const res = await Promise.all(FEEDS.map((f, i) => cached('feed:' + f.name, 12 * 60 + (i * 37) % 360, origin, () => getText(f.url).then(x => parseFeed(x)))));
+  const res = await loadFeeds(origin);
   const items = [], feeds = [];
   res.forEach((r, i) => {
     const f = FEEDS[i];
-    feeds.push({ name: f.name, topic: f.topic, ok: r.ok, n: r.ok ? r.data.length : 0, fetched: r.fetched, error: r.ok ? undefined : r.error });
-    if (r.ok) r.data.forEach(x => { const age = hours(x.time); if (age < (f.topic === 'ore' ? 96 : 48) && age > -2) items.push({ ...x, src: f.name, topic: f.topic }); });
+    feeds.push({ name: f.name, topic: f.topic, ok: r.ok, n: (r.data || []).length, fetched: r.fetched, error: r.ok ? undefined : r.error });
+    (r.data || []).forEach(x => { const age = hours(x.time); if (age < (f.topic === 'ore' ? 96 : 48) && age > -2) items.push({ ...x, src: f.name, topic: f.topic }); });
   });
   const groups = group(items);
   const stories = [];
@@ -322,11 +334,15 @@ async function makeEdition(env, raw) {
 // ---------- request ----------
 const RAW = origin => key('raw-v1', origin), FINAL = origin => key('final-v1', origin);
 
-export async function onRequestGet({ request, env }) {
+export async function onRequestGet(ctx) {
+  try { return await handle(ctx); }
+  catch (e) { return json({ ok: false, error: 'exception: ' + String(e && e.message || e).slice(0, 200) }); }
+}
+async function handle({ request, env }) {
   const origin = request.url;
   const hit = await caches.default.match(RAW(origin));
   const raw = hit ? await hit.json() : await buildRaw(origin);
-  if (!hit) { try { await caches.default.put(RAW(origin), new Response(JSON.stringify(raw), { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=120' } })); } catch (e) {} }
+  if (!hit) { const filling = raw.feeds.some(f => !f.fetched); try { await caches.default.put(RAW(origin), new Response(JSON.stringify(raw), { headers: { 'content-type': 'application/json', 'cache-control': `public, max-age=${filling ? 5 : 120}` } })); } catch (e) {} }
   const DB = dbOf(env);
   const aiOn = !!(DB && env.ANTHROPIC_API_KEY && parseInt(env.NEWS_DAILY_CAP ?? '60', 10) !== 0);
 
