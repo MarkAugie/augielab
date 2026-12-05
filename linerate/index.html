@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Line Rate Lab · AugieLab</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="description" content="How many packets per second hit a network port, how much time is there between them, and how much CPU work fits in that gap? Move the sliders and see why fast networks need offload, DPDK and RDMA.">
+<meta property="og:title" content="Line Rate Lab">
+<meta property="og:description" content="Packets per second, time between packets and the CPU's instruction budget per packet, from 1 Gb to 800 Gb Ethernet. Move the sliders.">
+<meta property="og:url" content="https://augielab.dev/linerate/">
+<meta name="theme-color" content="#0A0E13">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+  :root { --bg: #0A0E13; --panel: #111821; --panel2: #16202B; --line: #24313F; --ink: #E8EEF5; --dim: #A9B8C8; --faint: #7D8FA3;
+    --ok: #34D58A; --warn: #FFB224; --bad: #FF5263; --info: #5AB8FF; --acc: #FFD36E; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { background: var(--bg); font-size: 18px; -webkit-text-size-adjust: 100%; }
+  body { color: var(--ink); font-family: "IBM Plex Sans", system-ui, sans-serif; line-height: 1.5; padding: 12px 14px 90px; }
+  .wrap { max-width: 1180px; margin: 0 auto; }
+  .mono, code { font-family: "IBM Plex Mono", ui-monospace, monospace; }
+  code { background: #0C131B; border: 1px solid var(--line); border-radius: 5px; padding: 0 5px; font-size: .92em; }
+  a { color: var(--info); }
+  :focus-visible { outline: 3px solid var(--acc); outline-offset: 2px; }
+  header .back { color: var(--dim); text-decoration: none; font-weight: 600; display: inline-block; padding: 10px 0; }
+  h1 { font: 700 clamp(1.7rem, 4vw, 2.5rem)/1.1 "IBM Plex Sans Condensed", sans-serif; }
+  h1 span { color: var(--acc); }
+  .sub { color: var(--dim); max-width: 62ch; margin-top: 4px; }
+  .grid { display: grid; grid-template-columns: minmax(300px, 420px) 1fr; gap: 14px; margin-top: 14px; align-items: start; }
+  .grid > * { min-width: 0; }
+  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+  .card + .card { margin-top: 12px; }
+  .card h2 { font: 700 1.2rem "IBM Plex Sans Condensed", sans-serif; letter-spacing: .02em; margin-bottom: 8px; }
+  .muted { color: var(--dim); }
+
+  .ctl { margin-bottom: 16px; }
+  .ctl label { display: flex; justify-content: space-between; gap: 10px; font-weight: 600; }
+  .ctl label output { font: 700 1.05rem "IBM Plex Mono", monospace; color: var(--acc); white-space: nowrap; }
+  .ctl .hint { color: var(--faint); font-size: .92rem; }
+  input[type=range] { width: 100%; height: 44px; accent-color: var(--acc); cursor: pointer; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+  .chips button { font: 600 .98rem "IBM Plex Sans", sans-serif; color: var(--ink); background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 8px 11px; min-height: 44px; cursor: pointer; }
+  .chips button[aria-pressed=true] { background: #3A2E10; border-color: var(--acc); color: #fff; }
+
+  .big { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
+  .stat { background: #0C131B; border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
+  .stat .k { color: var(--dim); font-weight: 600; font-size: .95rem; }
+  .stat .v { font: 700 clamp(1.5rem, 3.4vw, 2.1rem)/1.15 "IBM Plex Mono", monospace; margin-top: 4px; }
+  .stat .u { color: var(--dim); font-size: .95rem; }
+  .verdict { margin-top: 12px; border-radius: 10px; padding: 12px 14px; font-size: 1.08rem; font-weight: 600; border: 2px solid; }
+  .verdict.ok { border-color: var(--ok); background: #0F1F18; } .verdict.warn { border-color: var(--warn); background: #1F180A; } .verdict.bad { border-color: var(--bad); background: #22090D; }
+
+  .budget { margin-top: 12px; }
+  .bar { position: relative; height: 34px; background: #1A2430; border-radius: 8px; overflow: hidden; border: 1px solid var(--line); }
+  .bar i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #2FA36E, #34D58A); }
+  .bar i.over { background: linear-gradient(90deg, #C23A48, #FF5263); }
+  .bar b { position: relative; display: block; padding: 4px 10px; font: 600 1rem "IBM Plex Mono", monospace; color: #fff; text-shadow: 0 1px 2px #000; }
+
+  ol.steps { padding-left: 1.4em; display: grid; gap: 10px; }
+  ol.steps li { padding-left: 4px; }
+  ol.steps .math { display: block; margin-top: 3px; font: 600 1rem "IBM Plex Mono", monospace; color: var(--acc); overflow-wrap: anywhere; }
+
+  .tscroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 1rem; }
+  th, td { padding: 9px 8px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: var(--dim); font-weight: 600; }
+  td { font-family: "IBM Plex Mono", monospace; }
+  tr.cur td { background: #1B1A0E; color: #fff; }
+  td.bad { color: #FF8A95; } td.ok { color: var(--ok); }
+  ul.tips { padding-left: 1.2em; display: grid; gap: 8px; }
+  .share { margin-top: 10px; }
+  .share button { font: 600 1rem "IBM Plex Sans", sans-serif; color: var(--ink); background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; min-height: 46px; cursor: pointer; }
+  .pin { display: none; }
+  @media (max-width: 900px) {
+    .pin { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
+      background: rgba(10, 14, 19, .96); border-top: 3px solid var(--ok); text-align: center; }
+    .pin.warn { border-top-color: var(--warn); } .pin.bad { border-top-color: var(--bad); }
+    .pin div { font-size: .85rem; color: var(--dim); line-height: 1.2; }
+    .pin b { display: block; font: 700 1.15rem "IBM Plex Mono", monospace; color: #fff; }
+    body { padding-bottom: 150px; }
+  }
+  footer { color: var(--faint); font-size: .95rem; margin-top: 18px; }
+</style>
+</head>
+<body data-explain-bottom="96" data-explain-inline>
+<div class="wrap">
+  <header>
+    <a class="back" href="/">← AugieLab</a>
+    <h1><span>Line Rate</span> Lab</h1>
+    <p class="sub">A network port can deliver packets faster than a CPU can think about them. Move the sliders to see how many packets arrive each second, how long the gap between them is, and how much CPU work fits in that gap.</p>
+  </header>
+
+  <div class="grid">
+    <div>
+      <section class="card" aria-labelledby="hIn">
+        <h2 id="hIn">Your settings</h2>
+        <div class="ctl">
+          <label>Link speed <output id="oLink"></output></label>
+          <div class="chips" id="cLink" role="group" aria-label="Link speed"></div>
+        </div>
+        <div class="ctl">
+          <label for="sPkt">Packet size <output id="oPkt"></output></label>
+          <input type="range" id="sPkt" min="64" max="9000" step="1" value="64">
+          <div class="chips" id="cPkt" role="group" aria-label="Packet size presets"></div>
+          <div class="hint">64 bytes is the smallest Ethernet frame (worst case). 1,500 is a normal full-size frame; 9,000 is a "jumbo" frame.</div>
+        </div>
+        <div class="ctl">
+          <label for="sGhz">CPU clock <output id="oGhz"></output></label>
+          <input type="range" id="sGhz" min="1" max="5" step="0.1" value="2.2">
+        </div>
+        <div class="ctl">
+          <label for="sIpc">Instructions per clock (IPC) <output id="oIpc"></output></label>
+          <input type="range" id="sIpc" min="0.5" max="4" step="0.1" value="2">
+          <div class="hint">How many instructions one core finishes per clock tick, on average. 1 to 3 is typical for packet code.</div>
+        </div>
+        <div class="ctl">
+          <label for="sWork">Work per packet <output id="oWork"></output></label>
+          <input type="range" id="sWork" min="50" max="5000" step="10" value="500">
+          <div class="chips" id="cWork" role="group" aria-label="Work per packet presets"></div>
+          <div class="hint">Instructions your software spends on each packet. Simple forwarding is cheap; a firewall or deep inspection costs much more.</div>
+        </div>
+        <div class="ctl">
+          <label for="sCores">CPU cores you can give it <output id="oCores"></output></label>
+          <input type="range" id="sCores" min="1" max="128" step="1" value="8">
+        </div>
+        <div class="share"><button id="bShare">Copy a link to these settings</button> <span id="shareMsg" class="muted" aria-live="polite"></span></div>
+      </section>
+    </div>
+
+    <div>
+      <section class="card" aria-labelledby="hOut">
+        <h2 id="hOut">What hits the port</h2>
+        <div class="big">
+          <div class="stat"><div class="k">Packets per second</div><div class="v" id="vPps"></div><div class="u" id="uPps"></div></div>
+          <div class="stat"><div class="k">Time between packets</div><div class="v" id="vGap"></div><div class="u" id="uGap"></div></div>
+          <div class="stat"><div class="k">Instruction budget per packet, one core</div><div class="v" id="vBud"></div><div class="u">instructions before the next packet arrives</div></div>
+          <div class="stat"><div class="k">Cores needed for your work</div><div class="v" id="vCores"></div><div class="u" id="uCores"></div></div>
+        </div>
+        <div class="budget">
+          <div class="muted" style="margin:10px 0 4px">Your work per packet compared with one core's budget</div>
+          <div class="bar"><i id="barI"></i><b id="barB"></b></div>
+        </div>
+        <div class="verdict" id="verdict" aria-live="polite"></div>
+      </section>
+
+      <section class="card" aria-labelledby="hMath">
+        <h2 id="hMath">The math, step by step</h2>
+        <ol class="steps" id="steps"></ol>
+      </section>
+
+      <section class="card" aria-labelledby="hTab">
+        <h2 id="hTab">Every link speed, same settings</h2>
+        <div class="tscroll"><table>
+          <thead><tr><th>Link</th><th>Packets/s</th><th>Gap</th><th>Budget/core</th><th>Cores needed</th></tr></thead>
+          <tbody id="tbody"></tbody>
+        </table></div>
+        <p class="muted" style="margin-top:8px">Faster links don't come with faster CPUs. The gap between packets shrinks, and so does the work one core can do per packet.</p>
+      </section>
+
+      <section class="card" aria-labelledby="hWhy">
+        <h2 id="hWhy">When the CPU can't keep up</h2>
+        <ul class="tips">
+          <li><b>Spread it over more cores.</b> The NIC splits traffic into many queues (RSS), one per core. That works until you run out of cores, or they cost too much.</li>
+          <li><b>Skip the operating system.</b> DPDK and AF_XDP let a program read packets straight from the NIC, cutting the Linux network stack's work per packet.</li>
+          <li><b>Use bigger packets.</b> Same link, far fewer packets per second. That's why storage and GPU clusters turn on jumbo frames (try 9,000 bytes above).</li>
+          <li><b>Let the NIC do the work.</b> Smart NICs and DPUs run the packet processing on the card itself, and the CPU sees almost none of it.</li>
+          <li><b>RDMA (InfiniBand, RoCE).</b> GPU clusters move data from one machine's memory straight into another's, without the CPU touching each packet. At 400 Gb, no CPU could keep up otherwise.</li>
+        </ul>
+      </section>
+    </div>
+  </div>
+
+  <footer>On the wire, every Ethernet frame also costs 20 bytes you never see: a 7-byte preamble, a 1-byte start-of-frame marker and a 12-byte gap before the next frame. That's why 10 Gb with 64-byte frames gives the famous 14.88 million packets per second, not 19.5 million. Real NICs and CPUs vary: this is the back-of-the-envelope math engineers use to size a design.</footer>
+</div>
+
+<div class="pin" id="pin" aria-hidden="true"><div><b id="pPps"></b>packets/s</div><div><b id="pBud"></b>budget/core</div><div><b id="pCores"></b>cores needed</div></div>
+<template id="explain">
+  <h2>What's this?</h2>
+  <p>A calculator for the first question in fast networking: <b>can the CPU keep up with the wire?</b></p>
+  <h3>How it works</h3>
+  <p>The link speed and packet size give packets per second. One over that is the time between packets. The CPU's clock times instructions per clock is how many instructions it can run per second; divide by packets per second and you get the budget: how many instructions one core can spend on each packet. Compare that with the work your software needs per packet to see how many cores it takes.</p>
+  <h3>Where it came from</h3>
+  <p>Inspired by a spreadsheet a networking engineer once used to teach me this. The same math explains why GPU clusters use RDMA and jumbo frames.</p>
+</template>
+
+<script type="module">
+const $ = id => document.getElementById(id);
+const OVER = 20;                                  // preamble 7 + SFD 1 + inter-frame gap 12
+const LINKS = [1, 10, 25, 40, 100, 200, 400, 800];
+const PKTS = [[64, '64 (smallest)'], [512, '512'], [1500, '1,500 (normal)'], [9000, '9,000 (jumbo)']];
+const WORK = [[100, 'Forward only (~100)'], [500, 'Firewall (~500)'], [2000, 'Deep inspection (~2,000)']];
+const st = { link: 10, pkt: 64, ghz: 2.2, ipc: 2, work: 500, cores: 8 };
+const track = k => { try { window.labTrack && labTrack(k, 1); } catch (e) {} };
+
+// read settings from the link, if any
+try {
+  const q = new URLSearchParams(location.hash.slice(1));
+  for (const k of Object.keys(st)) { const v = parseFloat(q.get(k)); if (isFinite(v) && v > 0) st[k] = v; }
+  if (!LINKS.includes(st.link)) st.link = 10;
+} catch (e) {}
+
+const fmt = (n, d = 0) => Number(n).toLocaleString('en-US', { maximumFractionDigits: d, minimumFractionDigits: d });
+function rate(pps) {      // packets per second, readable
+  if (pps >= 1e9) return [fmt(pps / 1e9, 2), 'billion per second'];
+  if (pps >= 1e6) return [fmt(pps / 1e6, pps >= 1e8 ? 0 : 2), 'million per second'];
+  if (pps >= 1e3) return [fmt(pps / 1e3, 1), 'thousand per second'];
+  return [fmt(pps), 'per second'];
+}
+function gap(ns) {
+  if (ns >= 1e6) return [fmt(ns / 1e6, 2), 'milliseconds'];
+  if (ns >= 1e3) return [fmt(ns / 1e3, 2), 'microseconds'];
+  return [fmt(ns, ns < 10 ? 2 : 1), 'nanoseconds'];
+}
+const coresTxt = n => n < 0.1 ? 'under 0.1' : n < 10 ? fmt(n, 1) : fmt(Math.ceil(n));
+const calc = (link, s = st) => {
+  const pps = link * 1e9 / ((s.pkt + OVER) * 8);
+  const ips = s.ghz * 1e9 * s.ipc;
+  return { pps, gapNs: 1e9 / pps, budget: ips / pps, need: pps * s.work / ips };
+};
+
+function chips(box, items, key, fmtLabel) {
+  $(box).innerHTML = items.map(([v, l]) => `<button type="button" data-v="${v}">${l ?? fmtLabel(v)}</button>`).join('');
+  $(box).addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b) return; st[key] = +b.dataset.v; sync(); render(); });
+}
+chips('cLink', LINKS.map(v => [v]), 'link', v => v >= 1000 ? v / 1000 + ' Tb' : v + ' Gb');
+chips('cPkt', PKTS, 'pkt');
+chips('cWork', WORK, 'work');
+const sliders = { sPkt: 'pkt', sGhz: 'ghz', sIpc: 'ipc', sWork: 'work', sCores: 'cores' };
+for (const [id, k] of Object.entries(sliders)) $(id).addEventListener('input', e => { st[k] = +e.target.value; render(); });
+function sync() { for (const [id, k] of Object.entries(sliders)) $(id).value = st[k]; }
+
+let touched = false;
+function render() {
+  const r = calc(st.link);
+  $('oLink').textContent = st.link + ' Gb/s';
+  $('oPkt').textContent = fmt(st.pkt) + ' bytes';
+  $('oGhz').textContent = st.ghz.toFixed(1) + ' GHz';
+  $('oIpc').textContent = st.ipc.toFixed(1);
+  $('oWork').textContent = fmt(st.work) + ' instr.';
+  $('oCores').textContent = st.cores;
+  document.querySelectorAll('#cLink [data-v]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.v === st.link)));
+  document.querySelectorAll('#cPkt [data-v]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.v === st.pkt)));
+  document.querySelectorAll('#cWork [data-v]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.v === st.work)));
+
+  const [pv, pu] = rate(r.pps); $('vPps').textContent = pv; $('uPps').textContent = pu;
+  const [gv, gu] = gap(r.gapNs); $('vGap').textContent = gv; $('uGap').textContent = gu;
+  $('vBud').textContent = fmt(r.budget, r.budget < 10 ? 1 : 0);
+  $('vCores').textContent = coresTxt(r.need);
+  $('uCores').textContent = `you have ${st.cores}`;
+
+  const pct = Math.min(100, st.work / r.budget * 100);
+  $('barI').style.width = pct + '%'; $('barI').className = st.work > r.budget ? 'over' : '';
+  $('barB').textContent = st.work > r.budget ? `${fmt(st.work)} needed, only ${fmt(r.budget)} fit: ${fmt(st.work / r.budget, 1)}× over` : `${fmt(st.work)} of ${fmt(r.budget)} used (${fmt(pct)}%)`;
+
+  $('pPps').textContent = pv + (pu.startsWith('million') ? ' M' : pu.startsWith('billion') ? ' B' : pu.startsWith('thousand') ? ' K' : '');
+  $('pBud').textContent = fmt(r.budget, r.budget < 10 ? 1 : 0);
+  $('pCores').textContent = (r.need < 0.1 ? '<0.1' : r.need < 10 ? fmt(r.need, 1) : fmt(Math.ceil(r.need))) + ' / ' + st.cores;
+  $('pin').className = 'pin ' + (r.need <= st.cores * .7 ? '' : r.need <= st.cores ? 'warn' : 'bad');
+  const v = $('verdict');
+  if (r.need <= st.cores * .7) { v.className = 'verdict ok'; v.textContent = `✓ Keeps up. ${fmt(Math.ceil(r.need))} of your ${st.cores} cores are enough, with room to spare.`; }
+  else if (r.need <= st.cores) { v.className = 'verdict warn'; v.textContent = `Just barely keeps up: it needs about ${fmt(r.need, 1)} of your ${st.cores} cores. Any burst or extra work and packets get dropped.`; }
+  else { v.className = 'verdict bad'; v.textContent = `✗ Can't keep up. It needs about ${fmt(Math.ceil(r.need))} cores and you have ${st.cores}. Roughly ${fmt(100 - st.cores / r.need * 100)}% of packets would be dropped. See "When the CPU can't keep up" below.`; }
+
+  const ips = st.ghz * 1e9 * st.ipc, onWire = st.pkt + OVER;
+  $('steps').innerHTML = `
+    <li><b>Bytes on the wire per packet.</b> Your ${fmt(st.pkt)}-byte frame plus 20 hidden bytes (preamble and the gap between frames).<span class="math">${fmt(st.pkt)} + 20 = ${fmt(onWire)} bytes = ${fmt(onWire * 8)} bits</span></li>
+    <li><b>Packets per second.</b> Link speed divided by bits per packet.<span class="math">${fmt(st.link)},000,000,000 ÷ ${fmt(onWire * 8)} = ${fmt(r.pps)} packets/s</span></li>
+    <li><b>Time between packets.</b> One second divided by packets per second.<span class="math">1 ÷ ${fmt(r.pps)} = ${gv} ${gu}</span></li>
+    <li><b>Instructions one core can run per second.</b> Clock speed times instructions per clock.<span class="math">${st.ghz.toFixed(1)} GHz × ${st.ipc.toFixed(1)} = ${fmt(ips / 1e9, 2)} billion/s</span></li>
+    <li><b>Budget per packet.</b> Instructions per second divided by packets per second.<span class="math">${fmt(ips / 1e9, 2)} billion ÷ ${fmt(r.pps)} = ${fmt(r.budget, 1)} instructions</span></li>
+    <li><b>Cores needed.</b> Your work per packet divided by one core's budget.<span class="math">${fmt(st.work)} ÷ ${fmt(r.budget, 1)} = ${fmt(r.need, 1)} cores</span></li>`;
+
+  $('tbody').innerHTML = LINKS.map(l => { const x = calc(l); const [a, au] = rate(x.pps), [g, gu2] = gap(x.gapNs);
+    return `<tr class="${l === st.link ? 'cur' : ''}"><td>${l} Gb</td><td>${a} ${au.split(' ')[0] === 'per' ? '' : au.split(' ')[0].replace('million', 'M').replace('billion', 'B').replace('thousand', 'K')}</td><td>${g} ${gu2.replace('nanoseconds', 'ns').replace('microseconds', 'µs').replace('milliseconds', 'ms')}</td><td>${fmt(x.budget, x.budget < 10 ? 1 : 0)}</td><td class="${x.need > st.cores ? 'bad' : 'ok'}">${coresTxt(x.need)}</td></tr>`; }).join('');
+
+  if (!touched) { touched = true; } else if (!render.t) { track('play'); render.t = 1; }
+}
+$('bShare').onclick = async () => {
+  const url = location.origin + location.pathname + '#' + new URLSearchParams(Object.entries(st).map(([k, v]) => [k, String(v)])).toString();
+  try { await navigator.clipboard.writeText(url); $('shareMsg').textContent = 'Link copied.'; } catch (e) { $('shareMsg').textContent = url; }
+  history.replaceState(null, '', url); track('share');
+};
+sync(); render();
+</script>
+<script src="/lab/explain.js?v=2" defer></script>
+<script src="/lab/track.js" defer></script>
+</body>
+</html>
