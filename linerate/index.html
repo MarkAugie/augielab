@@ -76,6 +76,32 @@
   ul.tips { padding-left: 1.2em; display: grid; gap: 8px; }
   .share { margin-top: 10px; }
   .share button { font: 600 1rem "IBM Plex Sans", sans-serif; color: var(--ink); background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; min-height: 46px; cursor: pointer; }
+  .modes { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+  .modes button { font: 600 1.08rem "IBM Plex Sans", sans-serif; color: var(--ink); background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 12px 18px; min-height: 48px; cursor: pointer; }
+  .modes button[aria-selected=true] { background: #3A2E10; border-color: var(--acc); color: #fff; }
+  .lesson { border: 2px solid var(--acc); }
+  .lesson .tag { font: 700 .95rem "IBM Plex Mono", monospace; color: var(--acc); }
+  .lesson h2 { font-size: 1.35rem; margin: 2px 0 8px; }
+  .lesson .q { font-size: 1.1rem; font-weight: 600; margin: 6px 0 8px; }
+  .lesson .choices { display: grid; gap: 8px; }
+  .lesson .choices button, .lesson .act { font: 600 1.05rem "IBM Plex Sans", sans-serif; color: var(--ink); background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; min-height: 50px; cursor: pointer; text-align: left; }
+  .lesson .choices button.right { border-color: var(--ok); background: #0F1F18; }
+  .lesson .choices button.wrong { border-color: var(--bad); background: #22090D; }
+  .lesson .fb { margin-top: 10px; padding: 10px 12px; border-radius: 8px; background: #0C131B; border-left: 4px solid var(--info); }
+  .lesson .task { margin-top: 12px; padding: 10px 12px; border-radius: 8px; background: #1B1A0E; border-left: 4px solid var(--acc); font-weight: 600; }
+  .lesson .goals { list-style: none; margin-top: 6px; display: grid; gap: 4px; font-weight: 500; }
+  .lesson .goals li::before { content: "☐ "; color: var(--faint); }
+  .lesson .goals li.ok::before { content: "☑ "; color: var(--ok); }
+  .lesson .done { margin-top: 12px; padding: 12px; border-radius: 10px; border: 2px solid var(--ok); background: #0F1F18; }
+  .lesson .done b { color: var(--ok); }
+  .lesson .model { margin-top: 10px; padding: 12px; border-radius: 8px; background: #0E171A; border-left: 4px solid var(--ok); font-size: 1.05rem; }
+  .lesson .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+  .lesson .act.primary { border-color: var(--acc); background: #3A2E10; }
+  .llist { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+  .llist button { font: 600 1rem "IBM Plex Mono", monospace; color: var(--ink); background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; min-width: 48px; min-height: 46px; cursor: pointer; }
+  .llist button.cur { border-color: var(--acc); background: #3A2E10; }
+  .llist button.ok { color: var(--ok); }
+  .toast { position: fixed; left: 50%; top: 10px; transform: translateX(-50%); z-index: 30; background: #0F1F18; border: 2px solid var(--ok); color: #fff; border-radius: 12px; padding: 12px 18px; font: 600 1.05rem "IBM Plex Sans", sans-serif; box-shadow: 0 6px 24px rgba(0,0,0,.5); cursor: pointer; max-width: calc(100% - 20px); }
   .pin { display: none; }
   @media (max-width: 900px) {
     .pin { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
@@ -95,6 +121,13 @@
     <h1><span>Line Rate</span> Lab</h1>
     <p class="sub">A network port can deliver packets faster than a CPU can think about them. Move the sliders to see how many packets arrive each second, how long the gap between them is, and how much CPU work fits in that gap.</p>
   </header>
+
+  <div class="modes" role="tablist" aria-label="Mode">
+    <button role="tab" id="mCalc" aria-selected="true">Calculator</button>
+    <button role="tab" id="mLes" aria-selected="false">Lessons (6)</button>
+  </div>
+
+  <section class="card lesson" id="lesson" hidden aria-live="polite"></section>
 
   <div class="grid">
     <div>
@@ -179,10 +212,11 @@
   <footer>On the wire, every Ethernet frame also costs 20 bytes you never see: a 7-byte preamble, a 1-byte start-of-frame marker and a 12-byte gap before the next frame. That's why 10 Gb with 64-byte frames gives the famous 14.88 million packets per second, not 19.5 million. Real NICs and CPUs vary: this is the back-of-the-envelope math engineers use to size a design.</footer>
 </div>
 
+<button class="toast" id="toast" hidden></button>
 <div class="pin" id="pin" aria-hidden="true"><div><b id="pPps"></b>packets/s</div><div><b id="pBud"></b>budget/core</div><div><b id="pCores"></b>cores needed</div></div>
 <template id="explain">
   <h2>What's this?</h2>
-  <p>A calculator for the first question in fast networking: <b>can the CPU keep up with the wire?</b></p>
+  <p>A calculator for the first question in fast networking: <b>can the CPU keep up with the wire?</b> Tap <b>Lessons</b> for 6 short guided challenges: guess first, then check it with the sliders.</p>
   <h3>How it works</h3>
   <p>The link speed and packet size give packets per second. One over that is the time between packets. The CPU's clock times instructions per clock is how many instructions it can run per second; divide by packets per second and you get the budget: how many instructions one core can spend on each packet. Compare that with the work your software needs per packet to see how many cores it takes.</p>
   <h3>Where it came from</h3>
@@ -194,7 +228,7 @@ const $ = id => document.getElementById(id);
 const OVER = 20;                                  // preamble 7 + SFD 1 + inter-frame gap 12
 const LINKS = [1, 10, 25, 40, 100, 200, 400, 800];
 const PKTS = [[64, '64 (smallest)'], [512, '512'], [1500, '1,500 (normal)'], [9000, '9,000 (jumbo)']];
-const WORK = [[100, 'Forward only (~100)'], [500, 'Firewall (~500)'], [2000, 'Deep inspection (~2,000)']];
+const WORK = [[100, 'Forward only (~100)'], [500, 'Firewall (~500)'], [2000, 'Deep inspection (~2,000)'], [3000, 'Kernel TCP (~3,000)']];
 const st = { link: 10, pkt: 64, ghz: 2.2, ipc: 2, work: 500, cores: 8 };
 const track = k => { try { window.labTrack && labTrack(k, 1); } catch (e) {} };
 
@@ -279,14 +313,113 @@ function render() {
   $('tbody').innerHTML = LINKS.map(l => { const x = calc(l); const [a, au] = rate(x.pps), [g, gu2] = gap(x.gapNs);
     return `<tr class="${l === st.link ? 'cur' : ''}"><td>${l} Gb</td><td>${a} ${au.split(' ')[0] === 'per' ? '' : au.split(' ')[0].replace('million', 'M').replace('billion', 'B').replace('thousand', 'K')}</td><td>${g} ${gu2.replace('nanoseconds', 'ns').replace('microseconds', 'µs').replace('milliseconds', 'ms')}</td><td>${fmt(x.budget, x.budget < 10 ? 1 : 0)}</td><td class="${x.need > st.cores ? 'bad' : 'ok'}">${coresTxt(x.need)}</td></tr>`; }).join('');
 
+  checkLesson();
   if (!touched) { touched = true; } else if (!render.t) { track('play'); render.t = 1; }
 }
+// ================= Lessons =================
+const need = (s = st) => calc(s.link, s).need;
+const red = () => need() > st.cores;
+const LESSONS = [
+  { title: 'The famous number', set: { link: 25, pkt: 1500, ghz: 2.2, ipc: 2, work: 500, cores: 8 },
+    q: 'Guess first: a 10 Gb link full of the smallest packets (64 bytes). About how many packets arrive each second?',
+    choices: ['About 20 million', 'About 14.9 million', 'About 10 million', 'About 1 million'], answer: 1,
+    fb: '14.88 million. It\'s not 10 billion ÷ 512 bits = 19.5 million, because every packet also carries 20 hidden bytes on the wire (preamble and the gap between packets). Network engineers know 14.88 by heart.',
+    task: 'Now check it: pick 10 Gb and the 64-byte packet size.', goals: [['10 Gb and 64-byte packets', () => st.link === 10 && st.pkt === 64]],
+    why: 'Look at the time between packets: about 67 nanoseconds. And one core\'s budget: about 296 instructions per packet. That\'s the whole lesson in two numbers.' },
+  { title: 'Where does it break?', set: { link: 10, pkt: 64, ghz: 2.2, ipc: 2, work: 500, cores: 8 },
+    q: 'A firewall that needs 500 instructions per packet, 8 cores, smallest packets. Click up through the link speeds. Guess first: at which speed does it go red (can\'t keep up)?',
+    choices: ['25 Gb', '40 Gb', '100 Gb', '400 Gb'], answer: 2,
+    fb: '100 Gb. At 25 Gb it needs about 4 cores (fine); at 40 Gb about 7 of your 8 (yellow: barely); at 100 Gb about 17. The traffic grew 10 times; the CPU didn\'t.',
+    task: 'Now check it: click up through the link speeds until the verdict turns red.', goals: [['Find the first red link speed', () => st.pkt === 64 && st.work === 500 && st.cores === 8 && st.link === 100]],
+    why: 'Same CPU, same software: the only thing that changed was the link. That\'s why moving a design from 10 Gb to 100 Gb is a redesign, not an upgrade.' },
+  { title: 'Fix it three ways', set: { link: 100, pkt: 64, ghz: 2.2, ipc: 2, work: 500, cores: 8 },
+    q: 'This 100 Gb design can\'t keep up. Which of these fixes the problem?',
+    choices: ['Bigger packets', 'More cores', 'Less work per packet', 'All three'], answer: 3,
+    fb: 'All three work, and each one is a real-world fix: jumbo frames (bigger packets), RSS spreading traffic over more cores, and DPDK or a smart NIC (less CPU work per packet).',
+    task: 'Now do all three. Get it out of the red by changing only one thing each time (set the others back between tries).',
+    goals: [['Bigger packets (cores 8, work 500)', () => !red() && st.pkt > 64 && st.cores === 8 && st.work === 500],
+            ['More cores (64-byte packets, work 500)', () => !red() && st.cores > 8 && st.pkt === 64 && st.work === 500],
+            ['Less work per packet (64-byte packets, 8 cores)', () => !red() && st.work < 500 && st.pkt === 64 && st.cores === 8]],
+    reset: true,
+    why: 'Engineers use all three together. Bigger packets is the cheapest when the traffic allows it; more cores costs money; less work means DPDK, AF_XDP or moving the work onto the NIC.' },
+  { title: 'Won\'t a faster CPU fix it?', set: { link: 100, pkt: 64, ghz: 2.2, ipc: 2, work: 1000, cores: 8 },
+    q: 'Firewall with logging: 1,000 instructions per packet at 100 Gb. Guess first: if you turn the CPU clock all the way up to 5 GHz, does it keep up on 8 cores?',
+    choices: ['Yes, a fast CPU fixes it', 'No, still red'], answer: 1,
+    fb: 'Still red. 5 GHz is about 2.3 times faster than 2.2 GHz, but going from 10 Gb to 100 Gb is 10 times more packets. And real server chips with lots of cores run nearer 2–3 GHz, not 5.',
+    task: 'Now check it: slide the CPU clock to 5.0 GHz and read the cores needed.', goals: [['CPU clock at 5.0 GHz', () => st.ghz >= 5 && st.link === 100 && st.work === 1000]],
+    why: 'Clock speeds stopped climbing around 2005. Network speeds didn\'t. That gap is why smart NICs, DPUs and RDMA exist.' },
+  { title: 'Why GPU clusters use RDMA', set: { link: 100, pkt: 1500, ghz: 2.2, ipc: 2, work: 500, cores: 8 },
+    q: 'Normal Linux networking (TCP through the kernel) costs a few thousand instructions per packet. Guess first: at 400 Gb with normal 1,500-byte packets and 3,000 instructions per packet, how many cores just to move the data?',
+    choices: ['About 2', 'About 22', 'About 220'], answer: 1,
+    fb: 'About 22 cores (the screen rounds up to 23) doing nothing but moving data, for one 400 Gb port. A GPU server has several of these ports, and those cores are needed to feed the GPUs.',
+    task: 'Now check it: set 400 Gb, 1,500-byte packets and the "Kernel TCP (~3,000)" work button.', goals: [['400 Gb, 1,500 bytes, 3,000 instructions', () => st.link === 400 && st.pkt === 1500 && st.work >= 2900 && st.work <= 3100]],
+    why: 'RDMA (InfiniBand or RoCE) lets the network card write data straight into the other machine\'s memory, even GPU memory. The CPU work per packet drops to almost zero. That\'s how a cluster keeps 400 Gb links full.' },
+  { title: 'Say it in the interview', set: { link: 400, pkt: 64, ghz: 2.2, ipc: 2, work: 500, cores: 8 },
+    q: 'Interview question: "Why does 400 Gb networking need offload?" Answer it out loud first, using the numbers on this screen. Then tap Show a model answer.',
+    choices: null, interview: true,
+    model: '"At 400 Gb with small packets that\'s about 600 million packets a second, a new one every 1.7 nanoseconds. A 2.2 GHz core gets about 7 instructions per packet, and real packet code needs hundreds or thousands. Even with bigger packets the CPU ends up spending dozens of cores just moving data. So you push the work off the CPU: RSS to spread it, DPDK or AF_XDP to skip the kernel, smart NICs to do it on the card, and RDMA for GPU clusters so the CPU barely touches the data."',
+    why: 'The method works for any speed: line rate → packets per second → time per packet → instructions per packet → compare with the work.' },
+];
+let lesMode = false, les = 0, picked = null, wasDone = false, prog = (() => { try { return JSON.parse(localStorage.getItem('lr-lessons') || '[]'); } catch (e) { return []; } })(), met = {}, said = false;
+const saveProg = () => { try { localStorage.setItem('lr-lessons', JSON.stringify(prog)); } catch (e) {} };
+function setMode(on) {
+  lesMode = on; $('mCalc').setAttribute('aria-selected', String(!on)); $('mLes').setAttribute('aria-selected', String(on));
+  $('lesson').hidden = !on; if (on) startLesson(Math.max(0, LESSONS.findIndex((_, i) => !prog.includes(i)))); else $('toast').hidden = true;
+}
+function startLesson(i) {
+  les = i < 0 ? 0 : i; picked = null; met = {}; said = false; wasDone = prog.includes(les);
+  Object.assign(st, LESSONS[les].set); sync(); render(); drawLesson(); track('lesson');
+  $('lesson').scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+}
+function lessonDone() { const L = LESSONS[les]; return L.interview ? said : picked !== null && L.goals.every((g, k) => met[k]); }
+function drawLesson() {
+  const L = LESSONS[les], box = $('lesson');
+  let h = `<div class="tag">Lesson ${les + 1} of ${LESSONS.length}${wasDone ? ' · ✓ done before' : ''}</div><h2>${L.title}</h2><p class="q">${L.q}</p>`;
+  if (L.choices) {
+    h += '<div class="choices">' + L.choices.map((c, k) => `<button data-c="${k}" class="${picked === null ? '' : k === L.answer ? 'right' : k === picked ? 'wrong' : ''}" ${picked !== null ? 'disabled' : ''}>${c}${picked !== null && k === L.answer ? ' ✓' : ''}</button>`).join('') + '</div>';
+    if (picked !== null) {
+      h += `<div class="fb">${picked === L.answer ? '<b>Right.</b> ' : '<b>Not quite.</b> '}${L.fb}</div>`;
+      h += `<div class="task">${L.task}<ul class="goals">${L.goals.map((g, k) => `<li class="${met[k] ? 'ok' : ''}">${g[0]}</li>`).join('')}</ul></div>`;
+    }
+  } else {
+    h += `<div class="row"><button class="act" id="lShow">Show a model answer</button></div>`;
+    if (said) h += `<div class="model">${L.model}</div>`;
+  }
+  if (lessonDone()) {
+    h += `<div class="done"><b>✓ Lesson done.</b> ${L.why}</div>`;
+    h += `<div class="row">${les < LESSONS.length - 1 ? `<button class="act primary" id="lNext">Next lesson →</button>` : `<button class="act primary" id="lCalc">All done! Back to the calculator</button>`}</div>`;
+  }
+  h += '<div class="llist" aria-label="All lessons">' + LESSONS.map((x, k) => `<button data-l="${k}" class="${k === les ? 'cur' : ''} ${prog.includes(k) ? 'ok' : ''}" title="${x.title}">${prog.includes(k) ? '✓' : k + 1}</button>`).join('') + '</div>';
+  box.innerHTML = h;
+  box.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { picked = +b.dataset.c; checkLesson(); drawLesson(); });
+  box.querySelectorAll('[data-l]').forEach(b => b.onclick = () => startLesson(+b.dataset.l));
+  const sh = $('lShow'); if (sh) sh.onclick = () => { said = true; checkLesson(); drawLesson(); };
+  const nx = $('lNext'); if (nx) nx.onclick = () => { $('toast').hidden = true; startLesson(les + 1); };
+  const bc = $('lCalc'); if (bc) bc.onclick = () => setMode(false);
+}
+function checkLesson() {
+  if (!lesMode) return;
+  const L = LESSONS[les]; if (picked === null && !L.interview) return;
+  let changed = false;
+  if (L.goals) L.goals.forEach((g, k) => { if (!met[k] && g[1]()) { met[k] = true; changed = true; } });
+  if (lessonDone() && !prog.includes(les)) { prog.push(les); saveProg(); track('lessondone'); }
+  if (changed) {
+    drawLesson();
+    const r = $('lesson').getBoundingClientRect();
+    if (r.bottom < 60 || r.top > innerHeight - 60) { $('toast').textContent = lessonDone() ? '✓ Lesson done! Tap to see why it matters' : '✓ Got one! Tap to see the lesson'; $('toast').hidden = false; clearTimeout(checkLesson.t); checkLesson.t = setTimeout(() => { $('toast').hidden = true; }, 6000); }
+  }
+}
+$('toast').onclick = () => { $('toast').hidden = true; $('lesson').scrollIntoView({ block: 'start', behavior: 'smooth' }); };
+$('mCalc').onclick = () => setMode(false);
+$('mLes').onclick = () => setMode(true);
+
 $('bShare').onclick = async () => {
   const url = location.origin + location.pathname + '#' + new URLSearchParams(Object.entries(st).map(([k, v]) => [k, String(v)])).toString();
   try { await navigator.clipboard.writeText(url); $('shareMsg').textContent = 'Link copied.'; } catch (e) { $('shareMsg').textContent = url; }
   history.replaceState(null, '', url); track('share');
 };
 sync(); render();
+if (/(^|&)lessons(=|&|$)/.test(location.hash.slice(1)) || location.search.includes('lessons')) setMode(true);
 </script>
 <script src="/lab/explain.js?v=2" defer></script>
 <script src="/lab/track.js" defer></script>
