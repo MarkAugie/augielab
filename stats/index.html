@@ -358,7 +358,7 @@
     $('updated').textContent = 'Updated ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   }
 
-  const FAMNAMES = { 'fam:/': 'Home page', 'fam:tree': 'Family tree', 'fam:person': 'Person pages', 'fam:album': 'Photo album', 'fam:esmond': 'Around Esmond', 'fam:trail': 'The trail west', 'fam:about': 'About', 'fam:a': 'The Aughenbaugh A' };
+  const FAMNAMES = { 'fam:/': 'Home page', 'fam:tree': 'Family tree', 'fam:person': 'Person pages', 'fam:album': 'Photo album', 'fam:esmond': 'Around Esmond', 'fam:trail': 'The trail west', 'fam:about': 'About', 'fam:a': 'The Aughenbaugh A', 'fam:museum': 'Museum' };
   function paintFam(d, tot, money) {
     const f = d.fam || { totals: [], today: [], daily: [], countries: [], refs: [] }, add = rows => rows.reduce((s, r) => s + r.n, 0);
     $('fToday').textContent = fmt(add(f.today)); $('f30').textContent = fmt(add(f.daily)); $('fAll').textContent = fmt(add(f.totals));
