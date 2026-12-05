@@ -41,7 +41,7 @@
   .ctl { margin-bottom: 16px; }
   .ctl label { display: flex; justify-content: space-between; gap: 10px; font-weight: 600; }
   .ctl label output { font: 700 1.05rem "IBM Plex Mono", monospace; color: var(--acc); white-space: nowrap; }
-  .ctl .hint { color: var(--faint); font-size: .92rem; }
+  .ctl .hint { color: var(--dim); font-size: .95rem; }
   input[type=range] { width: 100%; height: 44px; accent-color: var(--acc); cursor: pointer; }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
   .chips button { font: 600 .98rem "IBM Plex Sans", sans-serif; color: var(--ink); background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 8px 11px; min-height: 44px; cursor: pointer; }
@@ -80,6 +80,7 @@
   .modes button { font: 600 1.08rem "IBM Plex Sans", sans-serif; color: var(--ink); background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 12px 18px; min-height: 48px; cursor: pointer; }
   .modes button[aria-selected=true] { background: #3A2E10; border-color: var(--acc); color: #fff; }
   .lesson { border: 2px solid var(--acc); }
+  .lesson > * { max-width: 760px; }
   .lesson .tag { font: 700 .95rem "IBM Plex Mono", monospace; color: var(--acc); }
   .lesson h2 { font-size: 1.35rem; margin: 2px 0 8px; }
   .lesson .q { font-size: 1.1rem; font-weight: 600; margin: 6px 0 8px; }
@@ -107,7 +108,10 @@
     .pin { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
       background: rgba(10, 14, 19, .96); border-top: 3px solid var(--ok); text-align: center; }
     .pin.warn { border-top-color: var(--warn); } .pin.bad { border-top-color: var(--bad); }
-    .pin div { font-size: .85rem; color: var(--dim); line-height: 1.2; }
+    .pin div { font-size: .95rem; color: var(--dim); line-height: 1.2; }
+    .pin .pgoal { grid-column: 1 / -1; color: var(--acc); font-weight: 600; padding-bottom: 4px; }
+    .toast { top: auto; bottom: 120px; }
+    .hide-s { display: none; }
     .pin b { display: block; font: 700 1.15rem "IBM Plex Mono", monospace; color: #fff; }
     body { padding-bottom: 150px; }
   }
@@ -139,30 +143,32 @@
         </div>
         <div class="ctl">
           <label for="sPkt">Packet size <output id="oPkt"></output></label>
-          <input type="range" id="sPkt" min="64" max="9000" step="1" value="64">
+          <input type="range" id="sPkt" min="64" max="9018" step="1" value="64">
           <div class="chips" id="cPkt" role="group" aria-label="Packet size presets"></div>
-          <div class="hint">64 bytes is the smallest Ethernet frame (worst case). 1,500 is a normal full-size frame; 9,000 is a "jumbo" frame.</div>
+          <div class="hint">Frame size, header included. 64 bytes is the smallest Ethernet frame (the worst case). A full-size frame is 1,518 bytes: a 1,500-byte payload (the MTU) plus 18 bytes of header and checksum. A jumbo frame carries a 9,000-byte payload: 9,018 bytes.</div>
         </div>
         <div class="ctl">
           <label for="sGhz">CPU clock <output id="oGhz"></output></label>
           <input type="range" id="sGhz" min="1" max="5" step="0.1" value="2.2">
         </div>
         <div class="ctl">
-          <label for="sIpc">Instructions per clock (IPC) <output id="oIpc"></output></label>
+          <label for="sIpc">Instructions per cycle (IPC) <output id="oIpc"></output></label>
           <input type="range" id="sIpc" min="0.5" max="4" step="0.1" value="2">
-          <div class="hint">How many instructions one core finishes per clock tick, on average. 1 to 3 is typical for packet code.</div>
+          <div class="hint">How many instructions one core finishes per clock cycle, on average. 1 to 3 is typical for packet code.</div>
         </div>
         <div class="ctl">
           <label for="sWork">Work per packet <output id="oWork"></output></label>
           <input type="range" id="sWork" min="50" max="5000" step="10" value="500">
+          <div class="chips pm"><button type="button" data-step="work" data-d="-10" aria-label="10 less work">− 10</button><button type="button" data-step="work" data-d="10" aria-label="10 more work">+ 10</button></div>
           <div class="chips" id="cWork" role="group" aria-label="Work per packet presets"></div>
           <div class="hint">Instructions your software spends on each packet. Simple forwarding is cheap; a firewall or deep inspection costs much more.</div>
         </div>
         <div class="ctl">
           <label for="sCores">CPU cores you can give it <output id="oCores"></output></label>
           <input type="range" id="sCores" min="1" max="128" step="1" value="8">
+          <div class="chips pm"><button type="button" data-step="cores" data-d="-1" aria-label="One core fewer">− 1 core</button><button type="button" data-step="cores" data-d="1" aria-label="One more core">+ 1 core</button><button type="button" data-step="cores" data-set="8">8</button><button type="button" data-step="cores" data-set="16">16</button><button type="button" data-step="cores" data-set="32">32</button></div>
         </div>
-        <div class="share"><button id="bShare">Copy a link to these settings</button> <span id="shareMsg" class="muted" aria-live="polite"></span></div>
+        <div class="share"><button id="bShare">Copy a link to these settings</button> <span id="shareMsg" class="muted" aria-live="polite" style="word-break:break-all"></span></div>
       </section>
     </div>
 
@@ -190,7 +196,7 @@
       <section class="card" aria-labelledby="hTab">
         <h2 id="hTab">Every link speed, same settings</h2>
         <div class="tscroll"><table>
-          <thead><tr><th>Link</th><th>Packets/s</th><th>Gap</th><th>Budget/core</th><th>Cores needed</th></tr></thead>
+          <thead><tr><th>Link</th><th>Packets/s</th><th class="hide-s">Gap</th><th>Budget/core</th><th>Cores needed</th></tr></thead>
           <tbody id="tbody"></tbody>
         </table></div>
         <p class="muted" style="margin-top:8px">Faster links don't come with faster CPUs. The gap between packets shrinks, and so does the work one core can do per packet.</p>
@@ -199,11 +205,12 @@
       <section class="card" aria-labelledby="hWhy">
         <h2 id="hWhy">When the CPU can't keep up</h2>
         <ul class="tips">
-          <li><b>Spread it over more cores.</b> The NIC splits traffic into many queues (RSS), one per core. That works until you run out of cores, or they cost too much.</li>
+          <li><b>Spread it over more cores.</b> The NIC splits traffic into many queues (RSS), one per core. That works until you run out of cores, or they cost too much. It only helps with many flows: one big connection stays on one core, and GPU clusters have a few huge flows.</li>
+          <li><b>Everyday NIC offloads.</b> Almost every NIC computes checksums and cuts up or glues together big chunks of data (TSO, GRO/LRO), so the kernel handles one 64 KB chunk instead of 40-plus packets. That's why plain Linux TCP survives at 100 Gb.</li>
           <li><b>Skip the operating system.</b> DPDK and AF_XDP let a program read packets straight from the NIC, cutting the Linux network stack's work per packet.</li>
-          <li><b>Use bigger packets.</b> Same link, far fewer packets per second. That's why storage and GPU clusters turn on jumbo frames (try 9,000 bytes above).</li>
+          <li><b>Use bigger packets.</b> Same link, far fewer packets per second. That's why storage and GPU clusters turn on jumbo frames (try the 9,018-byte button above).</li>
           <li><b>Let the NIC do the work.</b> Smart NICs and DPUs run the packet processing on the card itself, and the CPU sees almost none of it.</li>
-          <li><b>RDMA (InfiniBand, RoCE).</b> GPU clusters move data from one machine's memory straight into another's, without the CPU touching each packet. At 400 Gb, no CPU could keep up otherwise.</li>
+          <li><b>RDMA (InfiniBand, RoCE, Omni-Path).</b> GPU clusters move data from one machine's memory straight into another's, even into GPU memory, without the CPU touching each packet. Otherwise 400 Gb links would eat dozens of cores that should be feeding the GPUs. RoCE runs over Ethernet but needs a lossless network (PFC and ECN set up on the switches).</li>
         </ul>
       </section>
     </div>
@@ -213,12 +220,12 @@
 </div>
 
 <button class="toast" id="toast" hidden></button>
-<div class="pin" id="pin" aria-hidden="true"><div><b id="pPps"></b>packets/s</div><div><b id="pBud"></b>budget/core</div><div><b id="pCores"></b>cores needed</div></div>
+<div class="pin" id="pin" aria-hidden="true"><div class="pgoal" id="pGoal" hidden></div><div><b id="pPps"></b>packets/s</div><div><b id="pBud"></b>budget/core</div><div><b id="pCores"></b>cores needed</div></div>
 <template id="explain">
   <h2>What's this?</h2>
   <p>A calculator for the first question in fast networking: <b>can the CPU keep up with the wire?</b> Tap <b>Lessons</b> for 6 short guided challenges: guess first, then check it with the sliders.</p>
   <h3>How it works</h3>
-  <p>The link speed and packet size give packets per second. One over that is the time between packets. The CPU's clock times instructions per clock is how many instructions it can run per second; divide by packets per second and you get the budget: how many instructions one core can spend on each packet. Compare that with the work your software needs per packet to see how many cores it takes.</p>
+  <p>The link speed and packet size give packets per second. One over that is the time between packets. The CPU's clock times instructions per cycle is how many instructions it can run per second; divide by packets per second and you get the budget: how many instructions one core can spend on each packet. Compare that with the work your software needs per packet to see how many cores it takes.</p>
   <h3>Where it came from</h3>
   <p>Inspired by a spreadsheet a networking engineer once used to teach me this. The same math explains why GPU clusters use RDMA and jumbo frames.</p>
 </template>
@@ -227,8 +234,8 @@
 const $ = id => document.getElementById(id);
 const OVER = 20;                                  // preamble 7 + SFD 1 + inter-frame gap 12
 const LINKS = [1, 10, 25, 40, 100, 200, 400, 800];
-const PKTS = [[64, '64 (smallest)'], [512, '512'], [1500, '1,500 (normal)'], [9000, '9,000 (jumbo)']];
-const WORK = [[100, 'Forward only (~100)'], [500, 'Firewall (~500)'], [2000, 'Deep inspection (~2,000)'], [3000, 'Kernel TCP (~3,000)']];
+const PKTS = [[64, '64 (smallest)'], [512, '512'], [1518, '1,518 (full-size)'], [9018, '9,018 (jumbo)']];
+const WORK = [[100, 'Forward only (~100)'], [500, 'Firewall (~500)'], [2000, 'Light deep inspection (~2,000)'], [3000, 'Kernel TCP (~3,000)']];
 const st = { link: 10, pkt: 64, ghz: 2.2, ipc: 2, work: 500, cores: 8 };
 const track = k => { try { window.labTrack && labTrack(k, 1); } catch (e) {} };
 
@@ -237,6 +244,9 @@ try {
   const q = new URLSearchParams(location.hash.slice(1));
   for (const k of Object.keys(st)) { const v = parseFloat(q.get(k)); if (isFinite(v) && v > 0) st[k] = v; }
   if (!LINKS.includes(st.link)) st.link = 10;
+  const R = { pkt: [64, 9018], ghz: [1, 5], ipc: [0.5, 4], work: [50, 5000], cores: [1, 128] };   // keep shared links inside the slider ranges
+  for (const [k, [a, b]] of Object.entries(R)) st[k] = Math.min(b, Math.max(a, st[k]));
+  st.pkt = Math.round(st.pkt); st.cores = Math.round(st.cores); st.work = Math.round(st.work / 10) * 10;
 } catch (e) {}
 
 const fmt = (n, d = 0) => Number(n).toLocaleString('en-US', { maximumFractionDigits: d, minimumFractionDigits: d });
@@ -267,6 +277,8 @@ chips('cPkt', PKTS, 'pkt');
 chips('cWork', WORK, 'work');
 const sliders = { sPkt: 'pkt', sGhz: 'ghz', sIpc: 'ipc', sWork: 'work', sCores: 'cores' };
 for (const [id, k] of Object.entries(sliders)) $(id).addEventListener('input', e => { st[k] = +e.target.value; render(); });
+document.addEventListener('click', e => { const b = e.target.closest('[data-step]'); if (!b) return; const k = b.dataset.step, lim = { work: [50, 5000], cores: [1, 128] }[k];
+  st[k] = b.dataset.set ? +b.dataset.set : Math.min(lim[1], Math.max(lim[0], st[k] + +b.dataset.d)); sync(); render(); });
 function sync() { for (const [id, k] of Object.entries(sliders)) $(id).value = st[k]; }
 
 let touched = false;
@@ -297,23 +309,26 @@ function render() {
   $('pCores').textContent = (r.need < 0.1 ? '<0.1' : r.need < 10 ? fmt(r.need, 1) : fmt(Math.ceil(r.need))) + ' / ' + st.cores;
   $('pin').className = 'pin ' + (r.need <= st.cores * .7 ? '' : r.need <= st.cores ? 'warn' : 'bad');
   const v = $('verdict');
+  const real = ' (That assumes every core adds its full share. Real cores share caches, memory and queues, so plan on needing more.)';
   if (r.need <= st.cores * .7) { v.className = 'verdict ok'; v.textContent = `✓ Keeps up. ${fmt(Math.ceil(r.need))} of your ${st.cores} cores are enough, with room to spare.`; }
-  else if (r.need <= st.cores) { v.className = 'verdict warn'; v.textContent = `Just barely keeps up: it needs about ${fmt(r.need, 1)} of your ${st.cores} cores. Any burst or extra work and packets get dropped.`; }
+  else if (r.need <= st.cores) { v.className = 'verdict warn'; v.textContent = `Just barely keeps up: it needs about ${fmt(r.need, 1)} of your ${st.cores} cores. Any burst or extra work and packets get dropped.` + real; }
   else { v.className = 'verdict bad'; v.textContent = `✗ Can't keep up. It needs about ${fmt(Math.ceil(r.need))} cores and you have ${st.cores}. Roughly ${fmt(100 - st.cores / r.need * 100)}% of packets would be dropped. See "When the CPU can't keep up" below.`; }
 
   const ips = st.ghz * 1e9 * st.ipc, onWire = st.pkt + OVER;
   $('steps').innerHTML = `
     <li><b>Bytes on the wire per packet.</b> Your ${fmt(st.pkt)}-byte frame plus 20 hidden bytes (preamble and the gap between frames).<span class="math">${fmt(st.pkt)} + 20 = ${fmt(onWire)} bytes = ${fmt(onWire * 8)} bits</span></li>
     <li><b>Packets per second.</b> Link speed divided by bits per packet.<span class="math">${fmt(st.link)},000,000,000 ÷ ${fmt(onWire * 8)} = ${fmt(r.pps)} packets/s</span></li>
-    <li><b>Time between packets.</b> One second divided by packets per second.<span class="math">1 ÷ ${fmt(r.pps)} = ${gv} ${gu}</span></li>
-    <li><b>Instructions one core can run per second.</b> Clock speed times instructions per clock.<span class="math">${st.ghz.toFixed(1)} GHz × ${st.ipc.toFixed(1)} = ${fmt(ips / 1e9, 2)} billion/s</span></li>
+    <li><b>Time between packets.</b> One second divided by packets per second.<span class="math">1 ÷ ${fmt(r.pps)} = ${gv} ${gu}</span>${r.gapNs < 200 ? '<span class="muted" style="display:block">For scale: one trip to main memory (a cache miss) takes roughly 70–100 ns.</span>' : ''}</li>
+    <li><b>Instructions one core can run per second.</b> Clock speed times instructions per cycle.<span class="math">${st.ghz.toFixed(1)} GHz × ${st.ipc.toFixed(1)} = ${fmt(ips / 1e9, 2)} billion/s</span></li>
     <li><b>Budget per packet.</b> Instructions per second divided by packets per second.<span class="math">${fmt(ips / 1e9, 2)} billion ÷ ${fmt(r.pps)} = ${fmt(r.budget, 1)} instructions</span></li>
     <li><b>Cores needed.</b> Your work per packet divided by one core's budget.<span class="math">${fmt(st.work)} ÷ ${fmt(r.budget, 1)} = ${fmt(r.need, 1)} cores</span></li>`;
 
   $('tbody').innerHTML = LINKS.map(l => { const x = calc(l); const [a, au] = rate(x.pps), [g, gu2] = gap(x.gapNs);
-    return `<tr class="${l === st.link ? 'cur' : ''}"><td>${l} Gb</td><td>${a} ${au.split(' ')[0] === 'per' ? '' : au.split(' ')[0].replace('million', 'M').replace('billion', 'B').replace('thousand', 'K')}</td><td>${g} ${gu2.replace('nanoseconds', 'ns').replace('microseconds', 'µs').replace('milliseconds', 'ms')}</td><td>${fmt(x.budget, x.budget < 10 ? 1 : 0)}</td><td class="${x.need > st.cores ? 'bad' : 'ok'}">${coresTxt(x.need)}</td></tr>`; }).join('');
+    return `<tr class="${l === st.link ? 'cur' : ''}"><td>${l} Gb</td><td>${a} ${au.split(' ')[0] === 'per' ? '' : au.split(' ')[0].replace('million', 'M').replace('billion', 'B').replace('thousand', 'K')}</td><td class="hide-s">${g} ${gu2.replace('nanoseconds', 'ns').replace('microseconds', 'µs').replace('milliseconds', 'ms')}</td><td>${fmt(x.budget, x.budget < 10 ? 1 : 0)}</td><td class="${x.need > st.cores ? 'bad' : 'ok'}">${coresTxt(x.need)}</td></tr>`; }).join('');
 
   checkLesson();
+  if (lesMode && LESSONS[les].goals && picked !== null && !lessonDone()) { const L = LESSONS[les], k = L.goals.findIndex((g, i) => !met[i]); $('pGoal').textContent = 'Goal: ' + L.goals[k][0]; $('pGoal').hidden = false; }
+  else $('pGoal').hidden = true;
   if (!touched) { touched = true; } else if (!render.t) { track('play'); render.t = 1; }
 }
 // ================= Lessons =================
@@ -331,6 +346,7 @@ const LESSONS = [
     choices: ['25 Gb', '40 Gb', '100 Gb', '400 Gb'], answer: 2,
     fb: '100 Gb. At 25 Gb it needs about 4 cores (fine); at 40 Gb about 7 of your 8 (yellow: barely); at 100 Gb about 17. The traffic grew 10 times; the CPU didn\'t.',
     task: 'Now check it: click up through the link speeds until the verdict turns red.', goals: [['Find the first red link speed', () => st.pkt === 64 && st.work === 500 && st.cores === 8 && st.link === 100]],
+    hint: () => st.link > 100 && red() ? 'Red, but is it the first? Try a slower speed.' : '',
     why: 'Same CPU, same software: the only thing that changed was the link. That\'s why moving a design from 10 Gb to 100 Gb is a redesign, not an upgrade.' },
   { title: 'Fix it three ways', set: { link: 100, pkt: 64, ghz: 2.2, ipc: 2, work: 500, cores: 8 },
     q: 'This 100 Gb design can\'t keep up. Which of these fixes the problem?',
@@ -345,29 +361,31 @@ const LESSONS = [
   { title: 'Won\'t a faster CPU fix it?', set: { link: 100, pkt: 64, ghz: 2.2, ipc: 2, work: 1000, cores: 8 },
     q: 'Firewall with logging: 1,000 instructions per packet at 100 Gb. Guess first: if you turn the CPU clock all the way up to 5 GHz, does it keep up on 8 cores?',
     choices: ['Yes, a fast CPU fixes it', 'No, still red'], answer: 1,
-    fb: 'Still red. 5 GHz is about 2.3 times faster than 2.2 GHz, but going from 10 Gb to 100 Gb is 10 times more packets. And real server chips with lots of cores run nearer 2–3 GHz, not 5.',
-    task: 'Now check it: slide the CPU clock to 5.0 GHz and read the cores needed.', goals: [['CPU clock at 5.0 GHz', () => st.ghz >= 5 && st.link === 100 && st.work === 1000]],
+    fb: 'Still red. 5 GHz is about 2.3 times faster than 2.2 GHz, but going from 10 Gb to 100 Gb is 10 times more packets. And real server chips with lots of cores run nearer 2–3 GHz, not 5. (The IPC slider is locked for this lesson: real packet code rarely gets much above 2.)',
+    task: 'Now check it: slide the CPU clock to 5.0 GHz and read the cores needed.', goals: [['CPU clock at 5.0 GHz', () => st.ghz >= 5 && st.link === 100 && st.work === 1000 && st.ipc === 2]], lockIpc: true,
     why: 'Clock speeds stopped climbing around 2005. Network speeds didn\'t. That gap is why smart NICs, DPUs and RDMA exist.' },
-  { title: 'Why GPU clusters use RDMA', set: { link: 100, pkt: 1500, ghz: 2.2, ipc: 2, work: 500, cores: 8 },
-    q: 'Normal Linux networking (TCP through the kernel) costs a few thousand instructions per packet. Guess first: at 400 Gb with normal 1,500-byte packets and 3,000 instructions per packet, how many cores just to move the data?',
+  { title: 'Why GPU clusters use RDMA', set: { link: 100, pkt: 1518, ghz: 2.2, ipc: 2, work: 500, cores: 8 },
+    q: 'Normal Linux networking (TCP through the kernel) costs a few thousand instructions per packet. Guess first: at 400 Gb with full-size frames (1,518 bytes) and 3,000 instructions per packet, how many cores just to move the data?',
     choices: ['About 2', 'About 22', 'About 220'], answer: 1,
     fb: 'About 22 cores (the screen rounds up to 23) doing nothing but moving data, for one 400 Gb port. A GPU server has several of these ports, and those cores are needed to feed the GPUs.',
-    task: 'Now check it: set 400 Gb, 1,500-byte packets and the "Kernel TCP (~3,000)" work button.', goals: [['400 Gb, 1,500 bytes, 3,000 instructions', () => st.link === 400 && st.pkt === 1500 && st.work >= 2900 && st.work <= 3100]],
-    why: 'RDMA (InfiniBand or RoCE) lets the network card write data straight into the other machine\'s memory, even GPU memory. The CPU work per packet drops to almost zero. That\'s how a cluster keeps 400 Gb links full.' },
+    task: 'Now check it: set 400 Gb, the 1,518 (full-size) button and the "Kernel TCP (~3,000)" work button.', goals: [['400 Gb, 1,518-byte frames, 3,000 instructions', () => st.link === 400 && st.pkt >= 1500 && st.pkt <= 1518 && st.work >= 2900 && st.work <= 3100]],
+    why: 'RDMA (InfiniBand, RoCE, or Cornelis Omni-Path) lets the network card write data straight into the other machine\'s memory, even GPU memory. The CPU work per packet drops to almost zero, so the cores stay free to feed the GPUs. That\'s how a cluster keeps 400 Gb links full.' },
   { title: 'Say it in the interview', set: { link: 400, pkt: 64, ghz: 2.2, ipc: 2, work: 500, cores: 8 },
     q: 'Interview question: "Why does 400 Gb networking need offload?" Answer it out loud first, using the numbers on this screen. Then tap Show a model answer.',
     choices: null, interview: true,
-    model: '"At 400 Gb with small packets that\'s about 600 million packets a second, a new one every 1.7 nanoseconds. A 2.2 GHz core gets about 7 instructions per packet, and real packet code needs hundreds or thousands. Even with bigger packets the CPU ends up spending dozens of cores just moving data. So you push the work off the CPU: RSS to spread it, DPDK or AF_XDP to skip the kernel, smart NICs to do it on the card, and RDMA for GPU clusters so the CPU barely touches the data."',
+    model: '"In the worst case, smallest packets, 400 Gb is about 600 million packets a second: a new one every 1.7 nanoseconds. A 2.2 GHz core gets about 7 instructions per packet, and real packet code needs hundreds or thousands. Even with full-size frames, normal kernel networking would eat dozens of cores that should be feeding the GPUs. So you spread the work across cores with RSS, bypass the kernel with DPDK or AF_XDP, or truly offload it to the NIC: smart NICs and DPUs, and RDMA for GPU clusters, so the CPU barely touches the data."',
     why: 'The method works for any speed: line rate → packets per second → time per packet → instructions per packet → compare with the work.' },
 ];
 let lesMode = false, les = 0, picked = null, wasDone = false, prog = (() => { try { return JSON.parse(localStorage.getItem('lr-lessons') || '[]'); } catch (e) { return []; } })(), met = {}, said = false;
 const saveProg = () => { try { localStorage.setItem('lr-lessons', JSON.stringify(prog)); } catch (e) {} };
 function setMode(on) {
   lesMode = on; $('mCalc').setAttribute('aria-selected', String(!on)); $('mLes').setAttribute('aria-selected', String(on));
+  if (!on) $('sIpc').disabled = false;
   $('lesson').hidden = !on; if (on) startLesson(Math.max(0, LESSONS.findIndex((_, i) => !prog.includes(i)))); else $('toast').hidden = true;
 }
 function startLesson(i) {
   les = i < 0 ? 0 : i; picked = null; met = {}; said = false; wasDone = prog.includes(les);
+  $('sIpc').disabled = !!LESSONS[les].lockIpc;
   Object.assign(st, LESSONS[les].set); sync(); render(); drawLesson(); track('lesson');
   $('lesson').scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 }
@@ -379,7 +397,8 @@ function drawLesson() {
     h += '<div class="choices">' + L.choices.map((c, k) => `<button data-c="${k}" class="${picked === null ? '' : k === L.answer ? 'right' : k === picked ? 'wrong' : ''}" ${picked !== null ? 'disabled' : ''}>${c}${picked !== null && k === L.answer ? ' ✓' : ''}</button>`).join('') + '</div>';
     if (picked !== null) {
       h += `<div class="fb">${picked === L.answer ? '<b>Right.</b> ' : '<b>Not quite.</b> '}${L.fb}</div>`;
-      h += `<div class="task">${L.task}<ul class="goals">${L.goals.map((g, k) => `<li class="${met[k] ? 'ok' : ''}">${g[0]}</li>`).join('')}</ul></div>`;
+      const hh = L.hint ? L.hint() : '';
+      h += `<div class="task">${L.task}<ul class="goals">${L.goals.map((g, k) => `<li class="${met[k] ? 'ok' : ''}">${g[0]}</li>`).join('')}</ul>${hh ? `<div style="margin-top:6px;color:var(--warn)">${hh}</div>` : ''}${L.reset && !lessonDone() ? `<div class="row"><button class="act" id="lReset">↺ Reset to 100 Gb · 64 bytes · 500 work · 8 cores</button></div>` : ''}</div>`;
     }
   } else {
     h += `<div class="row"><button class="act" id="lShow">Show a model answer</button></div>`;
@@ -391,8 +410,9 @@ function drawLesson() {
   }
   h += '<div class="llist" aria-label="All lessons">' + LESSONS.map((x, k) => `<button data-l="${k}" class="${k === les ? 'cur' : ''} ${prog.includes(k) ? 'ok' : ''}" title="${x.title}">${prog.includes(k) ? '✓' : k + 1}</button>`).join('') + '</div>';
   box.innerHTML = h;
-  box.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { picked = +b.dataset.c; checkLesson(); drawLesson(); });
+  box.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { picked = +b.dataset.c; checkLesson(); drawLesson(); render(); });
   box.querySelectorAll('[data-l]').forEach(b => b.onclick = () => startLesson(+b.dataset.l));
+  const rs = $('lReset'); if (rs) rs.onclick = () => { Object.assign(st, L.set); sync(); render(); };
   const sh = $('lShow'); if (sh) sh.onclick = () => { said = true; checkLesson(); drawLesson(); };
   const nx = $('lNext'); if (nx) nx.onclick = () => { $('toast').hidden = true; startLesson(les + 1); };
   const bc = $('lCalc'); if (bc) bc.onclick = () => setMode(false);
@@ -403,6 +423,7 @@ function checkLesson() {
   let changed = false;
   if (L.goals) L.goals.forEach((g, k) => { if (!met[k] && g[1]()) { met[k] = true; changed = true; } });
   if (lessonDone() && !prog.includes(les)) { prog.push(les); saveProg(); track('lessondone'); }
+  if (!changed && L.hint) { const t = $('lesson').querySelector('.task'); if (t && (L.hint() !== '') !== (t.textContent.includes('is it the first'))) drawLesson(); }
   if (changed) {
     drawLesson();
     const r = $('lesson').getBoundingClientRect();
@@ -416,6 +437,7 @@ $('mLes').onclick = () => setMode(true);
 $('bShare').onclick = async () => {
   const url = location.origin + location.pathname + '#' + new URLSearchParams(Object.entries(st).map(([k, v]) => [k, String(v)])).toString();
   try { await navigator.clipboard.writeText(url); $('shareMsg').textContent = 'Link copied.'; } catch (e) { $('shareMsg').textContent = url; }
+  clearTimeout($('bShare').t); $('bShare').t = setTimeout(() => { $('shareMsg').textContent = ''; }, 8000);
   history.replaceState(null, '', url); track('share');
 };
 sync(); render();
