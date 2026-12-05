@@ -30,7 +30,7 @@ export async function onRequestGet({ request, env }) {
     q(`SELECT page, kind, SUM(n) AS n FROM hits WHERE ${LAB} GROUP BY page, kind`),
     q(`SELECT page, kind, SUM(n) AS n FROM hits WHERE ${LAB} AND day = ?1 GROUP BY page, kind`, t),
     q(`SELECT day, page, SUM(n) AS n FROM hits WHERE ${LAB} AND kind = 'view' AND day >= ?1 GROUP BY day, page ORDER BY day`, since),
-    q(`SELECT country, SUM(n) AS n FROM hits WHERE ${LAB} AND kind = 'view' GROUP BY country ORDER BY n DESC LIMIT 12`),
+    q(`SELECT country, SUM(n) AS n FROM hits WHERE ${LAB} AND kind = 'view' GROUP BY country ORDER BY n DESC LIMIT 60`),
     q(`SELECT ref, SUM(n) AS n FROM hits WHERE ${LAB} AND kind = 'view' AND ref <> '' GROUP BY ref ORDER BY n DESC LIMIT 12`),
     q(`SELECT page, SUM(n) AS n FROM hits WHERE ${FAM} AND kind = 'view' GROUP BY page`),
     q(`SELECT page, SUM(n) AS n FROM hits WHERE ${FAM} AND kind = 'view' AND day = ?1 GROUP BY page`, t),
