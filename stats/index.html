@@ -106,26 +106,6 @@
       <a href="https://claude.ai/settings/usage" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:10px;min-height:56px;padding:12px 24px;border-radius:10px;background:#D97757;color:#fff;font-size:1.3rem;font-weight:700;text-decoration:none">Open Claude plan usage ↗</a>
     </section>
 
-    <section class="card" id="famCard">
-      <h2>Family site (aughenbaugh.com)</h2>
-      <div class="grid">
-        <div><div class="label">Visits today</div><div class="big" id="fToday">0</div></div>
-        <div><div class="label">Last 30 days</div><div class="big" id="f30">0</div></div>
-        <div><div class="label">Visits all time</div><div class="big" id="fAll">0</div></div>
-        <div><div class="label">AI uploads all time</div><div class="big" id="fApiN">0</div></div>
-        <div><div class="label">AI cost all time</div><div class="big" id="fApiC">$0.00</div></div>
-      </div>
-      <h2 style="margin-top:18px">What people look at</h2>
-      <div class="bars" id="fBars"></div>
-      <h2 style="margin-top:18px">Visits per day, last 30 days</h2>
-      <canvas id="fChart"></canvas>
-      <div class="two" style="margin-top:14px">
-        <div><h2>Where visitors are</h2><table id="fCountries"></table></div>
-        <div><h2>Websites that sent visitors</h2><table id="fRefs"></table></div>
-      </div>
-      <p class="label" style="margin-top:12px">Counts the test link (aughenbaugh-family.pages.dev) now and aughenbaugh.com once it's live. Only numbers are kept: no names, no addresses, no cookies. AI cost shows the Claude API used to sort family photo uploads, once that feature is built; it's left out of the AugieLab API totals above.</p>
-    </section>
-
     <section class="card" id="lambdaCard">
       <h2>Lambda Cloud credits</h2>
       <div id="lSetup" class="msg" hidden></div>
@@ -160,6 +140,26 @@
     <section class="two">
       <div class="card"><h2>Where visitors are</h2><table id="countries"></table></div>
       <div class="card"><h2>Websites that sent visitors</h2><table id="refs"></table></div>
+    </section>
+
+    <section class="card" id="famCard">
+      <h2>Family site (aughenbaugh.com)</h2>
+      <div class="grid">
+        <div><div class="label">Visits today</div><div class="big" id="fToday">0</div></div>
+        <div><div class="label">Last 30 days</div><div class="big" id="f30">0</div></div>
+        <div><div class="label">Visits all time</div><div class="big" id="fAll">0</div></div>
+        <div><div class="label">AI uploads all time</div><div class="big" id="fApiN">0</div></div>
+        <div><div class="label">AI cost all time</div><div class="big" id="fApiC">$0.00</div></div>
+      </div>
+      <h2 style="margin-top:18px">What people look at</h2>
+      <div class="bars" id="fBars"></div>
+      <h2 style="margin-top:18px">Visits per day, last 30 days</h2>
+      <canvas id="fChart"></canvas>
+      <div class="two" style="margin-top:14px">
+        <div><h2>Where visitors are</h2><table id="fCountries"></table></div>
+        <div><h2>Websites that sent visitors</h2><table id="fRefs"></table></div>
+      </div>
+      <p class="label" style="margin-top:12px">Counts the test link (aughenbaugh-family.pages.dev) now and aughenbaugh.com once it's live. Only numbers are kept: no names, no addresses, no cookies. AI cost shows the Claude API used to sort family photo uploads, once that feature is built; it's left out of the AugieLab API totals above.</p>
     </section>
 
     <div class="foot">
