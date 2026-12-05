@@ -7,7 +7,7 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.ico" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<meta name="description" content="Ask the eight ball. The drugstore classic, plus quantum, superposition, decision and personality balls.">
+<meta name="description" content="Ask the eight ball. The drugstore classic, plus quantum, split-universe, superposition, decision and personality balls.">
 <meta property="og:title" content="Eight Ball Lab">
 <meta property="og:description" content="The drugstore classic, plus a ball that asks a quantum stick for its answer.">
 <meta property="og:url" content="https://augielab.dev/8ball/">
@@ -60,6 +60,7 @@
 <nav class="tabs" role="tablist" aria-label="Ball type">
   <button role="tab" data-mode="classic">Classic<small>drugstore original</small></button>
   <button role="tab" data-mode="quantum">Quantum<small>photon-picked</small></button>
+  <button role="tab" data-mode="split">Split universe<small>both answers</small></button>
   <button role="tab" data-mode="super">Superposition<small>tap to observe</small></button>
   <button role="tab" data-mode="decide">Decide for me<small>your own choices</small></button>
   <button role="tab" data-mode="persona">Personalities<small>sysadmin, pirate…</small></button>
@@ -118,7 +119,22 @@
   .orbit g { transform-origin: 50% 50%; animation: spin 14s linear infinite; }
   .orbit circle { fill: #FFD36E; filter: drop-shadow(0 0 6px #FFB347); }
   @keyframes spin { to { transform: rotate(360deg); } }
-  body[data-mode="quantum"] .orbit, body[data-mode="super"] .orbit { opacity: 1; }
+  body[data-mode="quantum"] .orbit, body[data-mode="super"] .orbit, body[data-mode="split"] .orbit { opacity: 1; }
+  /* Split universe: two branches slide apart under the ball */
+  html, body { overflow-x: clip; }   /* the quantum orbit ring pokes a few px past narrow phones */
+  .splitview { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: min(100%, 520px); margin-top: 12px; }
+  .splitview[hidden] { display: none; }
+  .branch { border-radius: 14px; padding: 12px 14px; text-align: center; border: 1px solid var(--line); background: rgba(10,10,16,.6); }
+  .branch .lbl { font-size: .95rem; font-weight: 600; color: var(--dim); }
+  .branch .t { font: 600 1.25rem/1.2 "Oswald", sans-serif; margin-top: 4px; }
+  .branch.mine { border-color: #B79BFF; box-shadow: 0 0 18px -6px #8A5CFF; }
+  .branch.other { opacity: .78; }
+  .splitview.go .mine { animation: brL .9s cubic-bezier(.2,.8,.2,1) both; }
+  .splitview.go .other { animation: brR 1.4s cubic-bezier(.2,.8,.2,1) both; }
+  @keyframes brL { from { transform: translateX(52%) scale(.9); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes brR { 0% { transform: translateX(-52%) scale(.9); opacity: 0; } 60% { opacity: .9; } 100% { transform: none; opacity: .78; } }
+  @media (prefers-reduced-motion: reduce) { .splitview.go .mine, .splitview.go .other { animation: none; } }
+  .splitnote { margin-top: 8px; color: var(--dim); font-size: 1rem; text-align: center; max-width: 46ch; }
 
   .answer { min-height: 3.6em; text-align: center; max-width: 30ch; }
   .answer .a { font: 600 clamp(1.5rem, 4.6vw, 2.1rem)/1.15 "Oswald", sans-serif; letter-spacing: .01em; }
@@ -158,6 +174,11 @@
       </button>
     </div>
     <div class="answer" aria-live="polite"><div class="a" id="ansText">Ask, then shake.</div><span class="k" id="ansKind" hidden></span> <span class="k s" id="ansSrc" hidden></span></div>
+    <div class="splitview" id="splitView" hidden>
+      <div class="branch mine"><div class="lbl">In this universe</div><div class="t" id="brMine"></div></div>
+      <div class="branch other"><div class="lbl">Somewhere, another you heard</div><div class="t" id="brOther"></div></div>
+    </div>
+    <p class="splitnote" id="splitNote" hidden></p>
   </div>
   <div class="ask">
     <label for="q">Your question (optional, it never leaves this page)</label>
@@ -221,6 +242,14 @@
       <div class="worlds" id="worlds"></div>
     </section>
 
+    <section class="panel" data-for="split" hidden>
+      <h2>Split universe</h2>
+      <p>Some physicists think every quantum event splits reality into branches, one for each possible result. It's called the <b>many-worlds</b> idea. It's one way to read quantum physics, not settled fact, but it's a fun one.</p>
+      <p>This ball plays with it. Your answer comes from a real quantum random number from the lab's stick. The ball then shows you what another you got in one of the other branches, where the quantum stick came out differently.</p>
+      <div class="mono" id="sBytes">Shake to fetch a quantum byte.</div>
+      <p style="margin-top:14px" id="sCount"></p>
+    </section>
+
     <section class="panel" data-for="super" hidden>
       <h2>Superposition ball</h2>
       <p>Until you look, this ball holds all 20 answers at once, flickering in the window. Press <b>Observe</b> and it collapses to one.</p>
@@ -281,7 +310,7 @@
   <h3>The drugstore ball</h3>
   <p>The toy goes back to around 1950. Inside the black plastic ball is a cylinder of dark blue liquid with a 20-sided die (an icosahedron) floating in it. Each face has a raised triangle with an answer. Turn the ball over and one face drifts up against the window. 10 faces say yes, 5 hedge, 5 say no. The Classic tab uses those same 20 answers.</p>
   <h3>Quantum ball</h3>
-  <p>The Quantum, Superposition, Decide and Personalities balls ask the lab's quantum stick (a Crypta Labs QCicada on a Raspberry Pi) for random bytes. Each byte is a number 0 to 255. To pick 1 of 20 answers fairly, the page keeps bytes under 240 (12 full rounds of 20) and uses the remainder after dividing by 20. Bytes of 240 or more are thrown away, because keeping them would favor the first 16 answers. If the stick is offline, the page says so and uses your browser's secure generator.</p>
+  <p>The Quantum, Split universe, Superposition, Decide and Personalities balls ask the lab's quantum stick (a Crypta Labs QCicada on a Raspberry Pi) for random bytes. Each byte is a number 0 to 255. To pick 1 of 20 answers fairly, the page keeps bytes under 240 (12 full rounds of 20) and uses the remainder after dividing by 20. Bytes of 240 or more are thrown away, because keeping them would favor the first 16 answers. If the stick is offline, the page says so and uses your browser's secure generator.</p>
   <h3>Superposition and many worlds</h3>
   <p>These are two ways of picturing the same quantum idea: before a measurement, physics gives only chances. The flicker and the branching list are pictures, not physics happening in your screen. The real quantum event is the measurement inside the stick, which happens shortly before you shake (the page keeps a small supply of bytes ready).</p>
   <h3>Fairness lab</h3>
@@ -330,7 +359,7 @@
   const KIND = { y: 'Yes', m: 'Maybe', n: 'No', p: 'The pick' };
   const MODE_LOOK = {   // lamp glow, triangle colours
     classic: ['#2747D6', '#3559F0', '#1B2E9E'], quantum: ['#13A7C0', '#0B7389', '#064A5E'], super: ['#4C6BFF', '#3B4FD0', '#28339A'],
-    decide: ['#C98A1E', '#8F5D07', '#5E3C04'], fair: ['#5B5F78', '#3559F0', '#1B2E9E'] };
+    decide: ['#C98A1E', '#8F5D07', '#5E3C04'], fair: ['#5B5F78', '#3559F0', '#1B2E9E'], split: ['#8A5CFF', '#6B47D6', '#3E2A8F'] };
 
   // ================= Randomness source (same pattern as /dice/) =================
   const SOURCE = { ENDPOINT: '/api/qrng', NAME: 'Crypta Labs QCicada quantum stick' };
@@ -366,7 +395,7 @@
   $('soundBtn').onclick = () => { sound = !sound; $('soundBtn').setAttribute('aria-pressed', sound); store.set('sound', sound); };
   $('speakBtn').onclick = () => { speak = !speak; $('speakBtn').setAttribute('aria-pressed', speak); store.set('speak', speak); };
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const MODE_NAME = { classic: 'Classic', quantum: 'Quantum', super: 'Superposition', decide: 'Decide', persona: 'Personality', fair: 'Fairness' };
+  const MODE_NAME = { classic: 'Classic', quantum: 'Quantum', split: 'Split universe', super: 'Superposition', decide: 'Decide', persona: 'Personality', fair: 'Fairness' };
   function paintLog() {
     $('log').innerHTML = history.length ? history.map(h => `<li><time>${esc(h.time)}</time><span class="qq">${esc(MODE_NAME[h.mode] || '')}${h.q ? ': ' + esc(h.q) : ''}</span><span class="aa">${esc(h.a)}</span></li>`).join('')
       : '<li><span></span><span class="qq">Nothing yet. Answers you get show up here, on this device only.</span><span></span></li>';
@@ -441,7 +470,7 @@
     mode = m; document.body.dataset.mode = m;
     document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.mode === m));
     document.querySelectorAll('.panel').forEach(p => p.hidden = p.dataset.for !== m);
-    setLook(); stopFlicker();
+    setLook(); stopFlicker(); $('splitView').hidden = $('splitNote').hidden = true;
     $('shakeBtn').textContent = m === 'super' ? 'Observe' : m === 'decide' ? 'Choose for me' : m === 'fair' ? 'Shake once' : 'Shake';
     if (m === 'super') startSuper();
     else if (tri.classList.contains('ghost')) { tri.classList.remove('ghost'); tri.classList.add('hide'); ball.classList.remove('open'); }
@@ -467,7 +496,7 @@
   function stopFlicker() { clearInterval(flick); flick = null; }
 
   // Quantum: the 20 branches
-  let splits = 0;
+  let splits = 0, splitsS = 0;
   const worlds = $('worlds');
   worlds.innerHTML = CLASSIC.map(a => `<div>${esc(a.t)}</div>`).join('');
   function paintWorlds(idx) {
@@ -476,11 +505,11 @@
     $('splitCount').textContent = (lastWasQ ? '' : 'This shake used the browser generator, so it didn\'t count. ') +
       `Quantum shakes have split the universe ${splits} time${splits === 1 ? '' : 's'} so far (in that reading). Highlighted: the branch you're in.`;
   }
-  function paintBytes(idx, n) {
+  function paintBytes(idx, n, el = 'qBytes') {
     const lim = 256 - (256 % n);
     const parts = lastUsed.map(b => b >= lim ? `0x${b.toString(16).toUpperCase().padStart(2, '0')} (${b}) thrown away, ${b} ≥ ${lim}`
       : `0x${b.toString(16).toUpperCase().padStart(2, '0')} = ${b}. ${b} mod ${n} = ${idx}, answer #${idx + 1}`);
-    $('qBytes').textContent = (lastWasQ ? 'Quantum byte: ' : 'Stick offline, browser byte: ') + parts.join(' · ');
+    $(el).textContent = (lastWasQ ? 'Quantum byte: ' : 'Stick offline, browser byte: ') + parts.join(' · ');
   }
 
   // ================= Shake =================
@@ -503,9 +532,26 @@
       $('shakeBtn').textContent = 'New superposition';
     } else await reveal(item);
     if (mode === 'quantum') { paintBytes(idx, d.length); paintWorlds(idx); }
+    let other = null;
+    if (mode === 'split') {
+      const wasQ = lastWasQ, bytes = lastUsed.slice();
+      paintBytes(idx, d.length, 'sBytes');
+      // the other branch: an answer of a different kind, so the split shows (yes here, maybe or no there)
+      const pool2 = d.filter(x => x.c !== item.c);
+      other = pool2[below(pool2.length, false)];
+      lastWasQ = wasQ; lastUsed = bytes;
+      if (wasQ) splitsS++;
+      $('splitView').hidden = true; $('splitNote').hidden = true;
+      $('brMine').textContent = item.t; $('brOther').textContent = other.t;
+      void $('splitView').offsetWidth; $('splitView').hidden = false; $('splitView').classList.remove('go'); void $('splitView').offsetWidth; $('splitView').classList.add('go');
+      $('splitNote').textContent = wasQ ? 'The quantum stick flipped. The universe split. You\'re in the one that got the first answer. No take-backs.'
+        : 'The quantum stick is offline, so this shake used your browser\'s generator: no real quantum split this time. You still only get the first answer.';
+      $('splitNote').hidden = false;
+      $('sCount').textContent = `Quantum shakes on this page have split the universe ${splitsS} time${splitsS === 1 ? '' : 's'} (in the many-worlds reading).`;
+    }
     showAnswer(item); say(item.t);
     const now = new Date();
-    history.unshift({ time: now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }), mode, q: $('q').value.trim(), a: item.t });
+    history.unshift({ time: now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }), mode, q: $('q').value.trim(), a: item.t + (other ? ` (other you: ${other.t})` : '') });
     history = history.slice(0, 12); store.set('history', history); paintLog();
     if (window.labTrack) labTrack(mode === 'super' ? 'observe' : 'shake');
     done();
