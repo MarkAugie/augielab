@@ -122,6 +122,8 @@
   .big { font: 700 1.6rem "IBM Plex Mono", monospace; color: var(--amber); }
   pre.code { background: var(--con); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font: 500 .92rem/1.45 "IBM Plex Mono", monospace; color: #CFE3F5; overflow-x: auto; margin-top: 10px; }
   .steps { margin: 10px 0 0 1.3em; }
+  .story { margin: 12px 0 0 1.3em; font-size: 1.08rem; }
+  .story li { margin: 8px 0; }
   .steps li { margin: 4px 0; color: var(--faint); }
   .steps li.on { color: #fff; font-weight: 600; }
   .steps li.done { color: var(--green); }
@@ -348,6 +350,19 @@
     <h3>The real queue: my Bugzilla, Tuesday, June 19, 2012</h3>
     <p class="muted">Eight open bugs assigned to me the day before a trip, from a screenshot I emailed to my backups. Researchers filed bugs about anything: hardware, the tools, the Linux build, their own code.</p>
     <div style="overflow-x:auto"><table class="bugs" id="bugs"></table></div>
+  </div>
+  <div class="card" id="zurich" style="margin-top:18px">
+    <h3 style="font-size:1.5rem">A true story from the lab: the chip in Zurich</h3>
+    <p class="muted">Early 2014, near the end of the program. From my emails at the time.</p>
+    <ol class="story">
+      <li><b>The problem.</b> A researcher at ETH Zurich couldn't get his SCC to start. Its link training (called SIF training) failed every time.</li>
+      <li><b>The long haul.</b> We worked it together for months, nine hours apart. He'd find my emails at 3 AM his time. We remounted the USB stick on the board's management controller, reinstalled the FPGA bitstream, cleaned up the config files, and tried both network ports. Training still failed.</li>
+      <li><b>The call.</b> I decided it was a hardware fault, not something more tweaking would fix. The program approved a replacement. I burned one in myself, confirmed it trained cleanly, and shipped it to Switzerland.</li>
+      <li><b>Not leaving him stranded.</b> While the new unit was in transit, I kept his remote access to our lab open so his research didn't stop.</li>
+      <li><b>The thank-you.</b> Once it was running, he wrote to the program to thank me by name, and told us his paper at DAC 2014, the Design Automation Conference, would acknowledge my help.</li>
+    </ol>
+    <p style="margin-top:10px"><b>The paper:</b> <a href="https://doi.org/10.1145/2593069.2593085" rel="noopener">"An Efficient Real Time Fault Detection and Tolerance Framework Validated on the Intel SCC Processor"</a> (DAC 2014, ETH Zurich).</p>
+    <p class="muted" style="margin-top:8px">The short version: <b>problem, persistence, the right call, and taking care of the customer while it got fixed.</b> That's still how I work.</p>
   </div>
   <div class="nextrow"><button data-goto="3">← The memory gamble</button><button class="go" data-goto="5">Next: why GPUs won →</button></div>
 </section>
