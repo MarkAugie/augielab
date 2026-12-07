@@ -194,6 +194,22 @@
   .coach .left { color: var(--dim); font-size: max(15px, .85rem); margin-top: 6px; }
   .coach .m code { font: 500 .95em "IBM Plex Mono", monospace; background: rgba(255,255,255,.07); padding: 1px 5px; border-radius: 5px; }
   @media (max-width: 720px) { .coach { margin-bottom: 64px; } }
+  /* Reply Coach */
+  .rc { border: 1px solid #2B4A3A; background: #0E1915; border-radius: 16px; padding: 16px; margin-top: 14px; }
+  .rc h3 { font: 700 1.25rem "IBM Plex Sans Condensed", sans-serif; color: #BFF2D8; }
+  .rc p.lead { color: #C9D5E2; margin-top: 4px; }
+  .rc textarea { width: 100%; min-height: 170px; margin-top: 10px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel2); color: #fff; font: 500 1.05rem/1.5 "IBM Plex Sans", sans-serif; resize: vertical; }
+  .rc .row { margin-top: 10px; }
+  .rc .btn.go { background: var(--ok); color: #071018; border-color: transparent; }
+  .rc .score { font: 700 2rem "IBM Plex Mono", monospace; margin-top: 12px; }
+  .rc ul.chk { list-style: none; display: grid; gap: 8px; margin-top: 10px; }
+  .rc ul.chk li { padding: 10px 12px; border-radius: 10px; background: var(--panel2); border-left: 5px solid var(--bad); }
+  .rc ul.chk li.ok { border-left-color: var(--ok); }
+  .rc ul.chk b { display: block; }
+  .rc .better { margin-top: 12px; padding: 14px; border-radius: 12px; background: #13261D; border: 1px solid #2B4A3A; white-space: pre-wrap; line-height: 1.6; }
+  .rc .lbl2 { font: 700 .95rem "IBM Plex Mono", monospace; color: var(--ok); text-transform: uppercase; letter-spacing: .05em; margin-top: 14px; }
+  .rc .err { color: var(--warn); margin-top: 10px; }
+  .rc .lbl { font-weight: 700; color: #FFD36E; }
   @media (prefers-reduced-motion: reduce) { .clock div { transition: none; } }
   @media (max-width: 720px) { body { padding: 12px 12px 110px; } .card { padding: 15px; } }
 </style>
@@ -435,6 +451,7 @@
   <p>A pretend terminal on a broken 8-GPU H100 server. The commands are real ones (nvidia-smi, dmesg, ipmitool, ibstat, lspci, df, journalctl) and the output is modeled on what they really print. Find the cause, make the call, and a senior tech walks you through it.</p>
   <h3>Hints and Train me</h3>
   <p>Stuck? 💡 Hint gives a nudge, one step at a time. With the clock off, hints are free; with it on, they cost a few points. After the hints, 🎓 Train me opens an AI coach (Claude) that knows the case. Before you answer, it guides you with pointers and questions instead of giving the answer away. After you answer, it explains anything you ask. Up to 5 questions per item.</p>
+  <p>✍️ Reply Coach: after a Broken Node case (or any Ticket Rush ticket), write the reply you'd send the customer. A support lead (Claude) grades it on five checks (acknowledge, what we found, what happens now, expectations, tone) and shows a stronger version.</p>
   <h3>Is any of this real data?</h3>
   <p>No. Everything is built from public sources (NVIDIA's Xid documentation and standard Linux tools). The servers, customers and tickets are invented. Your scores stay on your device.</p>
 </template>
@@ -589,6 +606,37 @@
     box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }
   const hintNote = (cost, extra) => clockOn ? `Each hint costs ${cost} points${extra || ''} with the clock on.` : 'Hints are free with the clock off.';
+  // REPLY COACH: the trainee writes the customer reply; Claude (via /api/reply) grades it on five checks.
+  const RC_ERR = { short: 'Write a little more first (a few sentences).', cap: 'The Reply Coach has graded all it can for today. The sample reply still works.',
+    visitor: 'You\'ve used all your Reply Coach grades for today. The sample reply still works.', origin: 'The Reply Coach only works on augielab.dev.',
+    network: 'Couldn\'t reach the Reply Coach. Try again in a moment.' };
+  function replyCoach(box, kind, getCtx, sample, starter) {
+    box.innerHTML = `<div class="rc">
+      <h3>✍️ Reply Coach: write the customer reply</h3>
+      <p class="lead">You're the support engineer. Write what you'd send the customer. A support lead (Claude) grades it on five checks: acknowledge, what we found, what happens now, expectations, tone.</p>
+      <textarea aria-label="Your reply to the customer" placeholder="Hi, thanks for reporting this. We found…"></textarea>
+      <div class="row"><button class="btn go" type="button" data-go>Grade my reply</button>${sample ? '<button class="btn ghost" type="button" data-show>Just show the sample reply</button>' : ''}</div>
+      <div data-out></div></div>`;
+    const ta = box.querySelector('textarea'), out = box.querySelector('[data-out]'), go = box.querySelector('[data-go]');
+    const showSample = () => { if (sample && !out.querySelector('[data-sample]')) out.insertAdjacentHTML('beforeend', `<div data-sample><div class="lbl2">Senior tech's sample reply</div><div class="better">${esc(sample)}</div></div>`); };
+    const sh = box.querySelector('[data-show]'); if (sh) sh.onclick = () => { sh.hidden = true; showSample(); };
+    go.onclick = async () => {
+      const reply = ta.value.trim();
+      if (reply.length < 20) { out.innerHTML = `<p class="err">${RC_ERR.short}</p>`; return; }
+      go.disabled = true; go.textContent = 'Grading…'; out.innerHTML = '<p class="muted" style="margin-top:10px">The support lead is reading your reply…</p>';
+      let d = null;
+      try { const r = await fetch('/api/reply', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind, context: getCtx(), reply }) }); d = await r.json(); } catch (e) { d = { ok: false, error: 'network' }; }
+      go.disabled = false; go.textContent = 'Grade it again';
+      if (!d || !d.ok) { out.innerHTML = `<p class="err">${RC_ERR[d && d.error] || 'The Reply Coach had a problem. Try again in a moment.'}</p>`; return; }
+      const g = d.grade; track('reply');
+      out.innerHTML = `<div class="score">${g.score}<small style="font-size:1rem"> / 10</small></div>
+        <ul class="chk">${g.checks.map(c => `<li class="${c.ok ? 'ok' : ''}"><b>${c.ok ? '✓' : '✗'} ${esc(c.name)}</b>${esc(c.note)}</li>`).join('')}</ul>
+        ${g.good ? `<p style="margin-top:12px"><span class="lbl">Best part:</span> ${esc(g.good)}</p>` : ''}
+        ${g.fix ? `<p style="margin-top:6px"><span class="lbl">Fix first:</span> ${esc(g.fix)}</p>` : ''}
+        <div class="lbl2">A stronger version</div><div class="better">${esc(g.better)}</div>`;
+      if (sample) { const b = box.querySelector('[data-show]'); if (b) b.hidden = true; showSample(); }
+    };
+  }
   function setTrain(btn, state) {   // 'locked' | 'ready' | 'after'
     btn.disabled = state === 'locked';
     btn.textContent = state === 'locked' ? '🎓 Train me (after the hints)' : state === 'after' ? '🎓 Ask the coach about this' : '🎓 Train me';
@@ -899,8 +947,11 @@
       <p><span class="lbl">The clue:</span> "${esc(t.clue)}"</p>
       <p><span class="lbl">Why:</span> ${esc(t.why)}</p>
       ${t.caseId ? `<p class="muted small">This one is a Broken Node case too. You can work it hands-on after the shift.</p>` : ''}
+      <div class="row"><button class="btn" type="button" id="rush-rcbtn">✍️ Practice the customer reply</button></div>
+      <div id="rush-rc"></div>
       <div class="row" style="margin-top:14px"><button class="btn big" type="button" id="rush-next">${last ? 'End of shift: results' : 'Next ticket →'}</button></div>`;
     $('rush-fb').hidden = false;
+    $('rush-rcbtn').onclick = () => { $('rush-rcbtn').hidden = true; replyCoach($('rush-rc'), 'rush', () => rushCtx().context, null, `Re: ${t.subj}`); };
     rushDrawQueue();
     $('rush-next').onclick = () => {
       closeCoach($('rush-coach'));
@@ -1396,7 +1447,8 @@
       </tbody></table></div>
       <div class="helprow"><button class="trainbtn" type="button" id="node-train2">🎓 Ask the coach about this case</button></div>
       <div class="senior"><div class="steplbl">Senior tech says</div><ol>${c.senior.map(s => `<li>${esc(s)}</li>`).join('')}</ol>
-        <div class="say"><b>Customer reply:</b> ${esc(c.say)}</div></div>
+</div>
+      <div id="node-rc"></div>
       <p class="muted small">The highlighted lines in the terminal are the evidence. ${evid ? '' : 'Run ' + esc(keyLabels[0]) + ' to see them.'}</p>
       <div class="row">
         <a class="btn big" href="#node/${nextC.id}" style="--acc: var(--c3); flex: 1 1 260px">Next case →</a>
@@ -1406,6 +1458,7 @@
       </div>`;
     $('node-result').hidden = false;
     $('node-retry').onclick = () => nodeStart(c.id);
+    replyCoach($('node-rc'), 'node', () => nodeCtx().context, c.say, 'Hi, this is about your ticket: ' + c.ticket.text.slice(0, 60) + '…');
     $('node-train2').onclick = () => openCoach($('node-coach'), nodeCtx, null, N.coach);
     // the terminal stays usable for looking at the evidence
     N.done = false;

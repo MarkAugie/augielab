@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Interview Drill · AugieLab</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<meta name="theme-color" content="#0A0E13">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+  :root { --bg: #0A0E13; --panel: #111821; --panel2: #16202B; --line: #24313F; --ink: #E8EEF5; --dim: #9AABBE;
+    --ok: #34D58A; --warn: #FFB224; --bad: #FF5263; --acc: #B68CFF; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { background: var(--bg); font-size: 19px; -webkit-text-size-adjust: 100%; }
+  body { color: var(--ink); font-family: "IBM Plex Sans", system-ui, sans-serif; line-height: 1.55; min-height: 100vh; padding: 14px 14px 110px; }
+  .wrap { max-width: 860px; margin: 0 auto; }
+  [hidden] { display: none !important; }
+  a.home { color: var(--dim); text-decoration: none; font-weight: 600; display: inline-block; padding: 6px 0; min-height: 44px; }
+  h1 { font: 700 clamp(2rem, 6vw, 2.7rem)/1.1 "IBM Plex Sans Condensed", sans-serif; margin-top: 4px; }
+  h1 span { color: var(--acc); }
+  h2 { font: 700 1.45rem/1.25 "IBM Plex Sans Condensed", sans-serif; }
+  .sub { color: var(--dim); margin-top: 6px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 18px; }
+  .stack > * + * { margin-top: 16px; }
+  .btn { min-height: 56px; padding: 12px 20px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel2); color: var(--ink);
+    font: 600 1.05rem "IBM Plex Sans", sans-serif; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-align: center; }
+  .btn:hover { border-color: var(--acc); }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .btn.big { min-height: 68px; font-size: 1.25rem; width: 100%; background: var(--acc); color: #120F1C; border-color: transparent; }
+  .btn.go { background: var(--ok); color: #071018; border-color: transparent; }
+  .btn.ghost { background: transparent; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .row > .btn { flex: 1 1 200px; }
+  .muted { color: var(--dim); }
+  .small { font-size: max(16px, .85rem); }
+  :focus-visible { outline: 3px solid #FFD36E; outline-offset: 2px; }
+  input[type=password], textarea, input[type=text] { width: 100%; padding: 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel2); color: #fff; font: 500 1.05rem/1.5 "IBM Plex Sans", sans-serif; }
+  textarea { min-height: 180px; resize: vertical; }
+  .cats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  @media (max-width: 620px) { .cats { grid-template-columns: minmax(0, 1fr); } }
+  .cats .btn { justify-content: space-between; text-align: left; }
+  .cats small { color: var(--dim); font-weight: 500; }
+  .nets li { margin: 6px 0 0 22px; }
+  .nets b { color: #DCCDFC; }
+  .tag { font: 700 .9rem "IBM Plex Mono", monospace; color: var(--acc); text-transform: uppercase; letter-spacing: .05em; }
+  .q { font: 700 clamp(1.45rem, 4.5vw, 1.9rem)/1.3 "IBM Plex Sans Condensed", sans-serif; margin-top: 6px; }
+  .mic { background: #2A1F45; border-color: #4B3A7A; }
+  .mic.on { background: var(--bad); color: #fff; border-color: transparent; }
+  details.notes summary { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; }
+  details.notes textarea { min-height: 120px; margin-top: 8px; }
+  .dots { font-size: 2rem; letter-spacing: 4px; }
+  .dots .on { color: var(--warn); } .dots .off { color: #2C3A49; }
+  ul.list { list-style: none; display: grid; gap: 8px; margin-top: 8px; }
+  ul.list li { padding: 10px 12px; border-radius: 10px; background: var(--panel2); border-left: 5px solid var(--ok); }
+  ul.list.miss li { border-left-color: var(--bad); }
+  .say { padding: 16px; border-radius: 12px; background: #1A1430; border: 1px solid #3D2C66; white-space: pre-wrap; font-size: 1.12rem; line-height: 1.65; }
+  .lbl { font: 700 .95rem "IBM Plex Mono", monospace; text-transform: uppercase; letter-spacing: .05em; color: #DCCDFC; }
+  .follow { border-left: 5px solid var(--warn); }
+  .chat .m { padding: 12px 14px; border-radius: 12px; margin-top: 10px; white-space: pre-wrap; }
+  .chat .m.a { background: rgba(182,140,255,.09); border: 1px solid #33275A; }
+  .chat .m.u { background: var(--panel2); border: 1px solid var(--line); margin-left: 12%; }
+  .err { color: var(--warn); }
+  table.sum { width: 100%; border-collapse: collapse; }
+  table.sum td { padding: 10px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  table.sum td:last-child { white-space: nowrap; text-align: right; font-family: "IBM Plex Mono", monospace; }
+</style>
+</head>
+<body>
+<div class="wrap stack">
+  <header>
+    <a class="home" href="/">← AugieLab</a>
+    <h1>Interview <span>Drill</span></h1>
+    <p class="sub">Answer out loud. Get graded. The ones you miss come back first.</p>
+  </header>
+
+  <!-- Lock -->
+  <section id="s-lock" class="card stack" hidden>
+    <h2>Private practice</h2>
+    <p class="muted">This page uses the stats password.</p>
+    <form id="lockf" class="stack"><input type="password" id="pw" placeholder="Stats password" autocomplete="current-password" aria-label="Password">
+      <button class="btn big" type="submit">Open</button></form>
+    <p class="err" id="lockerr"></p>
+  </section>
+
+  <!-- Home -->
+  <section id="s-home" class="stack" hidden>
+    <div class="card stack">
+      <p id="progress" style="font-size:1.1rem"></p>
+      <button class="btn big" type="button" id="go-practice">▶ Practice 10: missed and due first</button>
+      <button class="btn big" type="button" id="go-mock" style="background:#FFB224">🎤 Mock interview: 8 questions, with follow-ups</button>
+      <p class="muted small">Each session is about 15 to 20 minutes. Take a 10-minute break between sessions.</p>
+    </div>
+    <div class="card">
+      <h2>Pick a topic</h2>
+      <div class="cats" id="cats" style="margin-top:12px"></div>
+    </div>
+    <div class="card nets">
+      <h2>Your safety nets (same words every time)</h2>
+      <ul>
+        <li><b>Layer walk:</b> user, OS, driver, GPU, PCIe/NVLink, network, BMC/power.</li>
+        <li><b>Story order:</b> symptom, checks, evidence, fix, verify, write-up.</li>
+        <li><b>Don't know:</b> "I haven't done that exact thing. Here's how I'd find out…"</li>
+        <li><b>Buy time:</b> "Let me think out loud for a second."</li>
+        <li><b>Before the call:</b> a few slow breaths, then "I'm excited."</li>
+      </ul>
+    </div>
+    <p class="muted small">Progress and your notes stay in this browser only. <button class="btn ghost small" type="button" id="lockout" style="min-height:44px">Lock this device</button></p>
+  </section>
+
+  <!-- Question -->
+  <section id="s-q" class="stack" hidden>
+    <div class="card stack">
+      <div class="row" style="justify-content:space-between"><span class="tag" id="q-cat"></span><span class="muted" id="q-n"></span></div>
+      <div id="q-follow" class="muted" hidden></div>
+      <p class="q" id="q-text"></p>
+      <p class="muted small">Answer out loud first. Tap 🎤 and talk, or type. You can fix the words before grading.</p>
+      <div class="row"><button class="btn mic" type="button" id="mic">🎤 Start talking</button></div>
+      <textarea id="ans" aria-label="Your answer" placeholder="Your answer…"></textarea>
+      <div class="row">
+        <button class="btn go" type="button" id="grade">Grade my answer</button>
+        <button class="btn" type="button" id="idk">I don't know: practice the line</button>
+      </div>
+      <p class="err" id="q-err"></p>
+      <details class="notes" id="notesbox"><summary>📝 My notes for this question (only on this device)</summary>
+        <p class="muted small">Your real facts and stories: names, dates, commands you used. The coach uses them for your model answer.</p>
+        <textarea id="notes" aria-label="My notes"></textarea></details>
+    </div>
+    <div id="result" class="stack" hidden></div>
+    <div class="row"><button class="btn ghost" type="button" id="skip">Skip</button><button class="btn ghost" type="button" id="quit">End session</button></div>
+  </section>
+
+  <!-- Summary -->
+  <section id="s-sum" class="card stack" hidden></section>
+</div>
+
+<script src="bank.js"></script>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const B = window.DRILL_BANK, CATS = window.DRILL_CATS;
+  const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+               set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
+  const track = k => { if (window.labTrack) labTrack(k, 1); };
+  let key = ''; try { key = localStorage.getItem('lab-stats-key') || ''; } catch (e) {}
+  const DAY = 864e5;
+
+  // ---- progress: {id: {s: last score, t: time, n: tries, miss: times scored 3 or less}} ----
+  const prog = () => LS.get('drill-prog', {});
+  function due(id, p) {
+    const r = p[id]; if (!r) return 'new';
+    const age = Date.now() - r.t;
+    if (r.s <= 3) return 'miss';
+    if (r.s === 4 && age > DAY) return 'due';
+    if (r.s === 5 && age > 3 * DAY) return 'due';
+    return 'ok';
+  }
+  function pickSet(pool, n) {
+    const p = prog(), rank = { miss: 0, new: 1, due: 2, ok: 3 };
+    return pool.slice().map(q => ({ q, r: rank[due(q.id, p)], t: (p[q.id] || {}).t || 0, x: Math.random() }))
+      .sort((a, b) => a.r - b.r || a.t - b.t || a.x - b.x).slice(0, n).map(o => o.q);
+  }
+
+  function show(id) { for (const s of ['s-lock', 's-home', 's-q', 's-sum']) $(s).hidden = s !== id; scrollTo(0, 0); }
+  function api(body) {
+    return fetch('/api/drill', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key, ...body }) })
+      .then(r => r.json()).catch(() => ({ ok: false, error: 'network' }));
+  }
+  const ERR = { key: 'Wrong password.', cap: 'The daily limit is used up. Try again tomorrow.', setup: 'The coach isn\'t set up yet.', short: 'Say a bit more first (or tap "I don\'t know").',
+    network: 'Couldn\'t reach the coach. Check the connection and try again.', credit: 'The API credit is used up.', read: 'The coach\'s answer came back garbled. Try again.' };
+  const errText = e => ERR[e] || 'The coach had a problem. Try again in a moment.';
+
+  // ---- lock ----
+  async function unlock() {
+    if (!key) return show('s-lock');
+    const d = await api({ action: 'check' });
+    if (d.ok) return home();
+    if (d.error === 'key') { key = ''; try { localStorage.removeItem('lab-stats-key'); } catch (e) {} }
+    $('lockerr').textContent = d.error === 'key' ? '' : errText(d.error);
+    show('s-lock');
+  }
+  $('lockf').onsubmit = e => { e.preventDefault(); key = $('pw').value.trim(); try { localStorage.setItem('lab-stats-key', key); } catch (er) {}
+    api({ action: 'check' }).then(d => { if (d.ok) home(); else { $('lockerr').textContent = errText(d.error); } }); };
+  $('lockout').onclick = () => { try { localStorage.removeItem('lab-stats-key'); } catch (e) {} key = ''; show('s-lock'); };
+
+  // ---- home ----
+  function home() {
+    const p = prog();
+    const done = B.filter(q => p[q.id]).length, miss = B.filter(q => due(q.id, p) === 'miss').length, dueN = B.filter(q => due(q.id, p) === 'due').length;
+    $('progress').innerHTML = `Answered <b>${done}</b> of ${B.length} questions. <b>${miss}</b> to work on, <b>${dueN}</b> due for review.`;
+    $('cats').innerHTML = Object.entries(CATS).map(([c, name]) => {
+      const qs = B.filter(q => q.cat === c), sc = qs.filter(q => p[q.id]).map(q => p[q.id].s);
+      const avg = sc.length ? (sc.reduce((a, b) => a + b, 0) / sc.length).toFixed(1) : '–';
+      return `<button class="btn" type="button" data-cat="${c}"><span>${esc(name)}</span><small>${qs.length} q · avg ${avg}</small></button>`;
+    }).join('');
+    for (const b of $('cats').children) b.onclick = () => start(pickSet(B.filter(q => q.cat === b.dataset.cat), 10), false);
+    show('s-home');
+  }
+  $('go-practice').onclick = () => start(pickSet(B, 10), false);
+  $('go-mock').onclick = () => {
+    const story = pickSet(B.filter(q => q.cat === 'story' && q.id !== 's1' && q.id !== 's10'), 2);
+    const tech = pickSet(B.filter(q => q.cat !== 'story'), 4);
+    const first = B.find(q => q.id === 's1'), last = B.find(q => q.id === 's10');
+    start([first, story[0], tech[0], tech[1], story[1], tech[2], tech[3], last], true);
+  };
+
+  // ---- session ----
+  let S = null;
+  function start(list, mock) { S = { list, i: 0, mock, log: [] }; ask(); }
+  function cur() { return S.list[S.i]; }
+  function ask(follow) {
+    stopMic();
+    const q = cur();
+    S.follow = follow || '';
+    $('q-cat').textContent = CATS[q.cat];
+    $('q-n').textContent = `${S.i + 1} of ${S.list.length}${S.mock ? ' · mock' : ''}`;
+    $('q-follow').hidden = !follow;
+    $('q-follow').textContent = follow ? `Follow-up to: "${q.q}"` : '';
+    $('q-text').textContent = follow || q.q;
+    $('ans').value = ''; $('q-err').textContent = ''; $('result').hidden = true; $('result').innerHTML = '';
+    $('grade').disabled = false; $('idk').disabled = false; $('grade').textContent = 'Grade my answer';
+    $('notes').value = (LS.get('drill-notes', {})[q.id]) || '';
+    $('notesbox').open = false;
+    show('s-q');
+  }
+  $('notes').oninput = () => { const n = LS.get('drill-notes', {}); n[cur().id] = $('notes').value; LS.set('drill-notes', n); };
+
+  async function grade(idk) {
+    stopMic();
+    const q = cur(), answer = $('ans').value.trim();
+    if (!idk && answer.length < 10) { $('q-err').textContent = ERR.short; return; }
+    $('grade').disabled = true; $('idk').disabled = true; $('grade').textContent = 'Grading…'; $('q-err').textContent = '';
+    $('result').hidden = false; $('result').innerHTML = '<div class="card muted">The coach is reading your answer…</div>';
+    const d = await api({ action: 'grade', q: { q: q.q, pts: q.pts }, notes: $('notes').value, answer, idk, followup: S.follow });
+    $('grade').disabled = false; $('idk').disabled = false; $('grade').textContent = 'Grade it again';
+    if (!d.ok) { $('result').innerHTML = `<div class="card err">${esc(errText(d.error))}</div>`; return; }
+    track('drill');
+    const g = d.grade;
+    // Record the first grade of the main question (follow-ups don't move the schedule).
+    if (!S.follow && !S.log.some(x => x.q === q && !x.follow)) {
+      const p = prog(), r = p[q.id] || { n: 0, miss: 0 };
+      p[q.id] = { s: g.score, t: Date.now(), n: r.n + 1, miss: r.miss + (g.score <= 3 ? 1 : 0) }; LS.set('drill-prog', p);
+    }
+    S.log.push({ q, follow: S.follow, score: g.score });
+    showResult(g);
+  }
+  $('grade').onclick = () => grade(false);
+  $('idk').onclick = () => grade(true);
+
+  function showResult(g) {
+    const last = S.i >= S.list.length - 1;
+    $('result').innerHTML = `
+      <div class="card stack">
+        <div class="dots" aria-label="Score ${g.score} of 5">${[1, 2, 3, 4, 5].map(n => `<span class="${n <= g.score ? 'on' : 'off'}">●</span>`).join('')} <span style="font-size:1.2rem">${g.score} / 5</span></div>
+        <p style="font-size:1.1rem">${esc(g.verdict)}</p>
+        ${g.hit.length ? `<div><div class="lbl">✓ You covered</div><ul class="list">${g.hit.map(h => `<li>${esc(h)}</li>`).join('')}</ul></div>` : ''}
+        ${g.missed.length ? `<div><div class="lbl">✗ Missing or wrong</div><ul class="list miss">${g.missed.map(h => `<li>${esc(h)}</li>`).join('')}</ul></div>` : ''}
+      </div>
+      <div class="card stack">
+        <div class="row" style="justify-content:space-between"><div class="lbl">Say it like this</div><button class="btn ghost" type="button" id="speak" style="flex:0 0 auto">🔊 Read it to me</button></div>
+        <div class="say">${esc(g.model)}</div>
+        ${g.tip ? `<p><b>Tip:</b> ${esc(g.tip)}</p>` : ''}
+        <p class="muted small">Now say the model answer out loud once, in your own words.</p>
+      </div>
+      ${g.followup ? `<div class="card follow stack"><div class="lbl">The interviewer follows up</div><p style="font-size:1.15rem">"${esc(g.followup)}"</p>
+        <button class="btn" type="button" id="dofollow">Answer the follow-up</button></div>` : ''}
+      <div class="card chat"><div class="lbl">Ask the tutor about this</div><div id="chat"></div>
+        <form id="chatf" class="row" style="margin-top:10px" autocomplete="off"><input type="text" id="chatin" maxlength="600" placeholder="e.g. What does Xid 79 look like in dmesg?" aria-label="Ask the tutor"><button class="btn" type="submit" style="flex:0 0 auto">Ask</button></form></div>
+      <div class="row"><button class="btn" type="button" id="again">Try this one again</button><button class="btn big" type="button" id="next" style="flex:1 1 260px">${last ? 'See how I did' : 'Next question →'}</button></div>`;
+    $('speak').onclick = () => speak(g.model);
+    if ($('dofollow')) $('dofollow').onclick = () => ask(g.followup);
+    $('again').onclick = () => ask(S.follow);
+    $('next').onclick = () => { stopSpeak(); if (last) return summary(); S.i++; ask(); };
+    const chat = []; let busy = false;
+    $('chatf').onsubmit = async e => {
+      e.preventDefault(); const t = $('chatin').value.trim(); if (!t || busy || chat.length >= 12) return;
+      busy = true; $('chatin').value = ''; chat.push({ role: 'user', content: t });
+      $('chat').insertAdjacentHTML('beforeend', `<div class="m u">${esc(t)}</div><div class="m a muted" id="wait">Thinking…</div>`);
+      const d = await api({ action: 'ask', q: { q: cur().q, pts: cur().pts }, notes: $('notes').value, messages: chat });
+      $('wait').remove(); busy = false;
+      if (!d.ok) { chat.pop(); $('chat').insertAdjacentHTML('beforeend', `<div class="m a err">${esc(errText(d.error))}</div>`); return; }
+      chat.push({ role: 'assistant', content: d.reply });
+      $('chat').insertAdjacentHTML('beforeend', `<div class="m a">${esc(d.reply)}</div>`);
+    };
+    $('result').scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }
+  $('skip').onclick = () => { stopMic(); stopSpeak(); if (S.i >= S.list.length - 1) return summary(); S.i++; ask(); };
+  $('quit').onclick = () => { stopMic(); stopSpeak(); S.log.length ? summary() : home(); };
+
+  function summary() {
+    const rows = S.log.map(x => `<tr><td>${esc(x.follow || x.q.q)}${x.follow ? ' <span class="muted small">(follow-up)</span>' : ''}</td><td>${'●'.repeat(x.score)}${'○'.repeat(5 - x.score)}</td></tr>`).join('');
+    const main = S.log.filter(x => !x.follow), avg = main.length ? (main.reduce((a, x) => a + x.score, 0) / main.length).toFixed(1) : '–';
+    const low = main.filter(x => x.score <= 3).length;
+    $('s-sum').innerHTML = `<h2>Session done</h2>
+      <p style="font-size:1.15rem">Average <b>${avg}</b> / 5 on ${main.length} question${main.length === 1 ? '' : 's'}.${low ? ` <b>${low}</b> will come back first next time.` : ' Nothing to redo. Nice.'}</p>
+      <table class="sum"><tbody>${rows}</tbody></table>
+      <p class="muted">Write down three lines: what you missed. Then take a 10-minute break away from screens.</p>
+      <button class="btn big" type="button" id="sumhome">Back to the start</button>`;
+    $('sumhome').onclick = home;
+    show('s-sum');
+  }
+
+  // ---- microphone (speech to text) ----
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let rec = null, base = '';
+  function stopMic() { if (rec) { try { rec.stop(); } catch (e) {} } }
+  $('mic').onclick = () => {
+    if (!SR) { $('q-err').textContent = 'This browser can\'t listen. Tap the microphone on your phone\'s keyboard instead.'; $('ans').focus(); return; }
+    if (rec) return stopMic();
+    rec = new SR(); rec.lang = 'en-US'; rec.continuous = true; rec.interimResults = true;
+    base = $('ans').value ? $('ans').value.replace(/\s*$/, ' ') : '';
+    rec.onresult = e => {
+      let fin = '', mid = '';
+      for (let i = 0; i < e.results.length; i++) (e.results[i].isFinal ? (fin += e.results[i][0].transcript) : (mid += e.results[i][0].transcript));
+      $('ans').value = base + fin + mid;
+    };
+    rec.onend = () => { rec = null; $('mic').classList.remove('on'); $('mic').textContent = '🎤 Start talking'; };
+    rec.onerror = e => { if (e.error === 'not-allowed') $('q-err').textContent = 'The microphone is blocked. Allow it in the browser, or type.'; };
+    try { rec.start(); $('mic').classList.add('on'); $('mic').textContent = '⏹ Stop'; } catch (e) { rec = null; }
+  };
+
+  // ---- read aloud ----
+  function stopSpeak() { try { speechSynthesis.cancel(); } catch (e) {} }
+  function speak(t) {
+    if (!('speechSynthesis' in window)) return;
+    stopSpeak(); const u = new SpeechSynthesisUtterance(t); u.rate = 0.95; u.lang = 'en-US'; speechSynthesis.speak(u);
+  }
+
+  window.__drill = { due, pickSet, prog };
+  unlock();
+})();
+</script>
+<script src="/lab/track.js" defer></script>
+</body>
+</html>
