@@ -87,8 +87,20 @@
       <div class="card"><div class="label">Things done all time</div><div class="big" id="aAll">0</div><div class="label">splits, rolls, darts, passwords…</div></div>
     </div>
 
+    <section class="card" id="maxCard">
+      <h2>Max plan API credit ($100 a month)</h2>
+      <div class="grid">
+        <div><div class="label">Estimated credit left</div><div class="big" id="mLeft">–</div></div>
+        <div><div class="label">Used this cycle</div><div class="big" id="mUsed">–</div></div>
+        <div><div class="label">Credit ends</div><div class="big" id="mEnds" style="font-size:1.6rem">–</div></div>
+      </div>
+      <div style="margin-top:12px;height:18px;border-radius:9px;background:#1b2430;overflow:hidden"><div id="mBar" style="height:100%;width:0;background:#D97757"></div></div>
+      <p class="label" style="margin-top:12px" id="mNote"></p>
+      <a href="https://platform.claude.com/settings/billing" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;min-height:52px;padding:10px 20px;border-radius:10px;background:#24313F;color:#fff;font-weight:700;text-decoration:none;margin-top:8px">Official balance: Console billing ↗</a>
+    </section>
+
     <section class="card">
-      <h2>Claude API use (Mexican Train photos, Ticket-to-BKM, Broken Node coach, Threatcon briefing, Newscon editions)</h2>
+      <h2>Claude API use (Mexican Train photos, Ticket-to-BKM, Broken Node coach and Reply Coach, Interview Drill, Threatcon briefing, Newscon editions)</h2>
       <div class="grid">
         <div><div class="label">AI calls today</div><div class="big" id="pToday">0</div></div>
         <div><div class="label">Cost today</div><div class="big" id="cToday">$0.00</div></div>
@@ -252,6 +264,29 @@
     loadLambda();
   }
 
+  // ---------- Max plan API credit ----------
+  // $100 a month from the Claude Max plan, linked 2026-12-07; each batch ends on the 29th at 11:24 PM Pacific
+  // (first batch: Dec 7 to Dec 29). Spending from every tool on the Console org counts, the family site too.
+  // An estimate from token counts; the Console billing page is the official number.
+  const MAX_CREDIT = 100, MAX_LINKED = '2026-12-07', MAX_END_DAY = 29;
+  function paintMax(d, tot, money) {
+    const now = new Date(), y = now.getFullYear(), m = now.getMonth();
+    const endOf = (yy, mm) => new Date(yy, mm, Math.min(MAX_END_DAY, new Date(yy, mm + 1, 0).getDate()), 23, 24);
+    let end = endOf(y, m); if (now > end) end = endOf(y, m + 1);
+    const prevEnd = endOf(end.getFullYear(), end.getMonth() - 1);
+    const startDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles' }).format(new Date(prevEnd.getTime() + 3600e3));
+    const from = startDay > MAX_LINKED ? startDay : MAX_LINKED;
+    const used = tot((d.api || []).filter(r => r.day >= from));
+    const left = Math.max(0, MAX_CREDIT - used.c);
+    $('mUsed').textContent = money(used.c, used.unk);
+    $('mLeft').textContent = '$' + left.toFixed(2);
+    $('mEnds').textContent = end.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + ', 11:24 PM';
+    const pct = Math.min(100, used.c / MAX_CREDIT * 100);
+    $('mBar').style.width = pct.toFixed(1) + '%'; $('mBar').style.background = left < 10 ? '#FF5263' : left < 30 ? '#FFB224' : '#D97757';
+    const daysLeft = Math.max(0, Math.ceil((end - now) / 864e5));
+    $('mNote').textContent = `Counts every tool's Claude calls since ${from} (AugieLab and the family site share the same Console account). ${daysLeft} day${daysLeft === 1 ? '' : 's'} left in this batch; unused credit doesn't carry over, and a new $100 arrives with the next billing cycle. When it runs out, your own prepaid Console balance is used next. Worked out from token counts, so it can be a little off.`;
+  }
+
   // ---------- Lambda credits ----------
   const usd = v => '$' + v.toFixed(2);
   const ago = ms => { const m = Math.round((Date.now() - ms) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : Math.floor(m / 60) + ' h ' + (m % 60) + ' min ago'; };
@@ -343,6 +378,7 @@
         return `<tr>${cell(m.replace(/[<>&]/g, ''))}${cell(u.replace(/[<>&]/g, ''))}${cell(fmt(t.n), 1)}${cell(money(t.c, t.unk), 1)}${cell(fmt(a.n), 1)}${cell(money(a.c, a.unk), 1)}</tr>`; }).join('') : '';
 
     paintFam(d, tot, money);
+    paintMax(d, tot, money);
 
     // popularity bars, by visits
     const rows = Object.entries(PROJECTS).map(([path, p]) => {
