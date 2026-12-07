@@ -306,7 +306,7 @@ $('tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) { se
 setTab(tab);
 
 // ---------- settings ----------
-let calm = store.get('nc-calm', false), scale = store.get('nc-scale', 1), filter = 'all', worldView = 'list', mapSel = '';
+let calm = store.get('nc-calm', false), scale = store.get('nc-scale', 1), filter = 'all', worldView = 'list', mapSel = '', mapJump = false;
 function applyScale() { document.documentElement.style.setProperty('--scale', scale); }
 applyScale();
 $('bSmall').onclick = () => { scale = Math.max(0.8, +(scale - 0.1).toFixed(2)); store.set('nc-scale', scale); applyScale(); };
@@ -314,8 +314,8 @@ $('bBig').onclick = () => { scale = Math.min(1.7, +(scale + 0.1).toFixed(2)); st
 $('bCalm').setAttribute('aria-pressed', String(calm));
 $('bCalm').onclick = () => { calm = !calm; store.set('nc-calm', calm); $('bCalm').setAttribute('aria-pressed', String(calm)); render(); };
 document.querySelector('#p-top .seg').onclick = e => { const b = e.target.closest('[data-f]'); if (!b) return; filter = b.dataset.f;
-  document.querySelectorAll('#p-top [data-f]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); render(); };
-document.querySelector('#p-world .seg').onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; worldView = b.dataset.v; mapSel = '';
+  document.querySelectorAll('#p-top [data-f]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); render(); if (worldView === 'list') $('b-world').scrollTop = 0; };
+document.querySelector('#p-world .seg').onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; worldView = b.dataset.v; mapSel = ''; mapJump = true;
   document.querySelectorAll('#p-world [data-v]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); render(); };
 $('bFull').onclick = () => { if (!document.fullscreenElement) document.documentElement.requestFullscreen?.(); else document.exitFullscreen?.(); };
 $('tickBtn').onclick = () => { const p = $('ticker').classList.toggle('paused'); $('tickBtn').setAttribute('aria-pressed', String(p)); };
@@ -451,9 +451,10 @@ async function drawMapPane(all) {
   const name = mapSel ? (world.features.find(f => N2A[+f.id] === mapSel) || { properties: { name: mapSel } }).properties.name : '';
   box.innerHTML = `<div class="mapcap">${mapSel ? `Stories about <b>${esc(name)}</b> · <button class="seg" style="background:none;border:0;color:var(--bar);cursor:pointer;text-decoration:underline" id="mapAll">show all</button>` : 'Countries shaded by how many stories are about them. Tap one. (U.S. stories are in the U.S. panel.)'}</div>
     <svg id="map" viewBox="0 0 960 480" role="img" aria-label="World map of where today's stories are">${svg}</svg>` + (list.length ? list.map(row).join('') : '<div class="empty">No stories with a place yet.</div>');
-  $('map').onclick = e => { const p = e.target.closest('[data-cc]'); if (p) { mapSel = p.dataset.cc === mapSel ? '' : p.dataset.cc; render(); } };
-  $('map').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { const p = e.target.closest('[data-cc]'); if (p) { e.preventDefault(); mapSel = p.dataset.cc; render(); } } };
-  const ma = $('mapAll'); if (ma) ma.onclick = () => { mapSel = ''; render(); };
+  if (mapJump) { box.scrollTop = 0; mapJump = false; }   // switching views or tapping a country starts at the map, not halfway down the list
+  $('map').onclick = e => { const p = e.target.closest('[data-cc]'); if (p) { mapSel = p.dataset.cc === mapSel ? '' : p.dataset.cc; mapJump = true; render(); } };
+  $('map').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { const p = e.target.closest('[data-cc]'); if (p) { e.preventDefault(); mapSel = p.dataset.cc; mapJump = true; render(); } } };
+  const ma = $('mapAll'); if (ma) ma.onclick = () => { mapSel = ''; mapJump = true; render(); };
   markSpeaking();
 }
 
