@@ -52,7 +52,7 @@
 
   /* tree */
   .tree { padding: 8px; max-height: 78vh; overflow: auto; }
-  .tree .row { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; background: none; border: 1px solid transparent; border-radius: 8px; min-height: 38px; padding: 4px 8px; font-weight: 500; }
+  .tree .row { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; background: none; border: 1px solid transparent; border-radius: 8px; min-height: 44px; padding: 4px 8px; font-weight: 500; }
   .tree .row:hover { background: #18222E; }
   .tree .row.sel { background: #22303F; border-color: #3C5168; }
   .tree .row.dc { font-weight: 700; }
@@ -63,10 +63,10 @@
   .tree .tw { width: 22px; text-align: center; color: var(--faint); font-family: "IBM Plex Mono", monospace; }
   .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; background: var(--faint); }
   .dot.on { background: var(--ok); } .dot.off { background: #4A5868; } .dot.bad { background: var(--bad); } .dot.warn { background: var(--warn); }
-  .os { font: 700 .72rem "IBM Plex Mono", monospace; border-radius: 4px; padding: 0 4px; flex: none; }
+  .os { font: 700 .95rem "IBM Plex Mono", monospace; border-radius: 4px; padding: 0 4px; flex: none; }
   .os.l { background: #12301F; color: #8FE6B5; } .os.w { background: #102742; color: #9DCBFF; }
-  .tree .id { font-family: "IBM Plex Mono", monospace; color: var(--dim); font-size: .85rem; }
-  .tree .ha { margin-left: auto; font: 700 .7rem "IBM Plex Mono", monospace; color: var(--info); }
+  .tree .id { font-family: "IBM Plex Mono", monospace; color: var(--dim); font-size: .95rem; }
+  .tree .ha { margin-left: auto; font: 700 .95rem "IBM Plex Mono", monospace; color: var(--info); }
 
   /* center */
   .tabs { display: flex; gap: 6px; flex-wrap: wrap; padding: 10px 10px 0; }
@@ -78,10 +78,13 @@
   .kv { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin-top: 12px; }
   .kv b { color: var(--dim); font-weight: 600; }
   table.t { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: .95rem; }
-  table.t th { text-align: left; color: var(--dim); font-weight: 600; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  table.t th { text-align: left; color: var(--dim); font-weight: 600; font-size: 1rem; padding: 6px 8px; border-bottom: 1px solid var(--line); }
   table.t td { padding: 7px 8px; border-bottom: 1px solid #1B2633; vertical-align: middle; }
   table.t tr.click { cursor: pointer; } table.t tr.click:hover td { background: #16202B; }
-  table.t td .mini { min-height: 36px; padding: 5px 10px; font-size: .9rem; }
+  table.t td .mini { min-height: 44px; padding: 6px 10px; font-size: .95rem; }
+  .scrollx { overflow-x: auto; max-width: 100%; }
+  pre.last { margin-top: 8px; background: #05080C; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font: 500 .9rem/1.4 "IBM Plex Mono", monospace; white-space: pre-wrap; word-break: break-word; max-height: 260px; overflow: auto; color: #D7E3EF; }
+  pre.last .e { color: #FF8A95; }
   .bar { height: 14px; background: #1B2430; border-radius: 7px; overflow: hidden; }
   .bar i { display: block; height: 100%; background: var(--info); }
   .bar i.w { background: var(--warn); } .bar i.b { background: var(--bad); }
@@ -95,7 +98,7 @@
   .form label { color: var(--dim); }
   .same { margin-top: 10px; color: var(--faint); font-size: .92rem; }
   .same code { color: #FFD2B0; }
-  .pill { display: inline-block; font: 700 .78rem "IBM Plex Mono", monospace; padding: 1px 7px; border-radius: 6px; background: #1B2735; color: var(--dim); }
+  .pill { display: inline-block; font: 700 .95rem "IBM Plex Mono", monospace; padding: 1px 7px; border-radius: 6px; background: #1B2735; color: var(--dim); }
   .pill.on { background: #12301F; color: #8FE6B5; } .pill.bad { background: #3A1419; color: #FFB3BC; } .pill.warn { background: #3A2A0A; color: #FFD58A; }
 
   /* shell */
@@ -114,7 +117,7 @@
 
   /* tasks */
   .tasks { margin-top: 12px; }
-  .tasks table td, .tasks table th { font-size: .88rem; }
+  .tasks table td, .tasks table th { font-size: 1rem; }
   .ok { color: var(--ok); } .err { color: var(--bad); }
 
   /* missions */
@@ -142,9 +145,9 @@
   #mList { display: grid; gap: 4px; padding: 0 14px; }
   #mList button { display: flex; gap: 10px; align-items: center; text-align: left; font-weight: 500; min-height: 40px; }
   #mList button.cur { border-color: var(--acc); }
-  #mList .n { font-family: "IBM Plex Mono", monospace; color: var(--faint); width: 22px; }
+  #mList .n { font-family: "IBM Plex Mono", monospace; color: var(--dim); width: 26px; }
   #mList .ck { margin-left: auto; color: var(--ok); }
-  #mList .cl { font: 700 .7rem "IBM Plex Mono", monospace; padding: 0 5px; border-radius: 4px; }
+  #mList .cl { font: 700 .95rem "IBM Plex Mono", monospace; padding: 0 5px; border-radius: 4px; }
   #mList .cl.int { background: #3A2412; color: #FFC79C; } #mList .cl.ext { background: #2A1A40; color: #DDBEFF; }
   .muted { color: var(--faint); }
   .ref table.t td:first-child { color: #FFD2B0; font-weight: 600; }
@@ -254,7 +257,7 @@ const vmOf = (S, id) => S.vms.find(v => v.id === +id);
 const nodeOf = (S, n) => S.nodes.find(x => x.name === n);
 const stOf = (S, id) => S.storage.find(s => s.id === id);
 const isWin = v => v.os !== 'l26';
-const vol = (v, d) => { const st = d.st; return st.startsWith('nas-') ? `${st}:${v.id}/vm-${v.id}-disk-${d.n ?? 0}.qcow2` : `${st}:vm-${v.id}-disk-${d.n ?? 0}`; };
+const vol = (v, d) => { const st = d.st; return st.startsWith('nas-') ? `${st}:${v.id}/vm-${v.id}-disk-${d.n ?? 0}.${d.fmt || 'qcow2'}` : `${st}:vm-${v.id}-disk-${d.n ?? 0}`; };
 function used(S, st) {
   let u = st.extra || 0;
   S.vms.forEach(v => Object.values(v.disks).concat(Object.values(v.unused)).forEach(d => { if (d.st === st.id) u += d.size; }));
@@ -289,10 +292,11 @@ function cfgText(v) {
   if (v.cdrom) L.push(`ide2: ${v.cdrom},media=cdrom`);
   Object.entries(v.disks).filter(([k]) => k.startsWith('ide')).forEach(([k, d]) => L.push(`${k}: ${vol(v, d)},size=${d.size}G`));
   L.push(`memory: ${v.mem * 1024}`, `name: ${v.name}`);
-  Object.entries(v.net).forEach(([k, n]) => L.push(`${k}: ${n.model}=${n.mac},bridge=${n.bridge}${n.tag ? ',tag=' + n.tag : ''}`));
+  Object.entries(v.net).forEach(([k, n]) => L.push(`${k}: ${n.model}=${n.mac},bridge=${n.bridge}${n.down ? ',link_down=1' : ''}${n.tag ? ',tag=' + n.tag : ''}`));
   L.push(`ostype: ${v.os}`);
   Object.entries(v.disks).filter(([k]) => !k.startsWith('ide')).forEach(([k, d]) => L.push(`${k}: ${vol(v, d)},size=${d.size}G`));
-  L.push('scsihw: virtio-scsi-single');
+  L.push('scsihw: ' + (v.scsihw || 'virtio-scsi-single'));
+  if (v.bios) L.push('bios: ' + v.bios);
   Object.entries(v.unused).forEach(([k, d]) => L.push(`${k}: ${vol(v, d)}`));
   return L.sort().join('\n');
 }
@@ -304,7 +308,7 @@ function vmBoots(v) {          // does this VM's OS find its boot disk and netwo
 }
 function vmNetOk(S, v) {
   const n = v.net.net0; if (!n) return false;
-  if (n.tag !== S.c.vlan) return false;
+  if (n.tag !== S.c.vlan || n.down) return false;
   if (!isWin(v) && v.guestNic !== v.nicName) return false;
   if (isWin(v) && n.model === 'virtio' && !v.drv) return false;
   return true;
@@ -313,47 +317,54 @@ function vmNetOk(S, v) {
 // ---------- commands (run on a node) ----------
 const H = {};
 H.help = () => `Commands in this lab (run as root on a node):
+  (qm only works on VMs on the node you're on: ssh <node> first. The web console works from any node.)
   qm list                         VMs on THIS node
   pvesh get /cluster/resources --type vm    every VM in the cluster
   qm status|start|shutdown|stop|reboot|resume <vmid>
   qm config <vmid>                the VM's hardware
   qm set <vmid> --cores 4 --memory 8192 --agent 1 --boot order=sata0
-  qm set <vmid> --net0 virtio,bridge=vmbr0,tag=20
+  qm set <vmid> --net0 virtio=<MAC>,bridge=vmbr0,tag=20   (give the MAC to keep it)
   qm set <vmid> --delete scsi0    detach a disk (it becomes unused0)
   qm set <vmid> --sata0 <volume>  attach a disk on another bus
   qm set <vmid> --ide2 nas-int:iso/virtio-win.iso,media=cdrom
   qm migrate <vmid> <node> --online [--with-local-disks]
-  qm disk move <vmid> scsi0 <storage> --delete 1
-  qm importovf <vmid> <file.ovf> <storage>      qm disk import <vmid> <file.vmdk> <storage>
+  qm disk move <vmid> scsi0 <storage> --format qcow2 --delete 1
+  qm importovf <vmid> <file.ovf> <storage> --format qcow2
   qm snapshot|rollback|delsnapshot <vmid> <name>   qm listsnapshot <vmid>
   qm guest cmd <vmid> ping        is the guest agent answering?
   qm destroy <vmid>
-  vzdump <vmid> --storage <st> --mode snapshot     qmrestore <backup> <newid> --storage <st>
+  vzdump <vmid> --storage <st> --mode snapshot     qmrestore <backup> <newid> --storage <st> --unique 1
   pvesm status | pvesm list <storage> | pvesm prune-backups <storage> --keep-last 3
   pvecm status | pvecm nodes        ha-manager status | ha-manager add vm:<vmid>
   ha-manager crm-command node-maintenance enable|disable <node>
+  corosync-cfgtool -s   pveversion
   ls, cat, df -h, du -sh, ping, ssh <node>, cat /etc/network/interfaces, sha256sum -c
-  Pipes: | grep, | head, | tail, | wc -l`;
+  ls /etc/pve/nodes/<node>/qemu-server    cat /etc/pve/qemu-server/<vmid>.conf
+  Pipes: | grep, | head, | tail, | wc -l     Run several: cmd1 && cmd2   or   cmd1; cmd2`;
 
 function needQuorum(S) { return quorum(S).ok ? null : { err: 'cluster not ready - no quorum?\n(/etc/pve is read-only until the cluster has quorum again)' }; }
 function guard(S, v, id) { if (!v) return { err: `Configuration file 'nodes/*/qemu-server/${id}.conf' does not exist` }; return null; }
 function local(S, v) { return Object.values(v.disks).some(d => d.st === 'local-lvm'); }
 
-H.qm = (S, a, me) => {
+H.qm = (S, a, me, gui) => {
   const sub = a[0], id = a[1], v = vmOf(S, id);
+  const LOCAL = ['status', 'start', 'stop', 'shutdown', 'reboot', 'resume', 'suspend', 'config', 'set', 'migrate', 'snapshot', 'listsnapshot', 'rollback', 'delsnapshot', 'destroy'];
+  const tid = sub === 'guest' || (sub === 'disk' && a[1] === 'move') ? a[2] : sub === 'move-disk' || sub === 'move_disk' ? a[1] : LOCAL.includes(sub) ? id : null;
+  const tv = tid != null ? vmOf(S, tid) : null;
+  if (!gui && tv && tv.node !== me.name) return { err: `Configuration file 'nodes/${me.name}/qemu-server/${tid}.conf' does not exist\n(VM ${tid} is on ${tv.node}: run ssh ${tv.node} first, or use the web console, which works from any node)` };
   if (!sub) return { err: 'ERROR: no command specified\n(try: qm list, qm config <vmid>)' };
   if (sub === 'list') {
     const rows = [['VMID', 'NAME', 'STATUS', 'MEM(MB)', 'BOOTDISK(GB)', 'PID']];
     S.vms.filter(x => x.node === me.name).forEach(x => rows.push([x.id, x.name, x.status, x.mem * 1024, (x.disks[x.boot] ? x.disks[x.boot].size : 0).toFixed(2), x.status === 'running' ? 2000 + x.id * 7 : 0]));
     return cols(rows).split('\n').map(l => '      ' + l).join('\n');
   }
-  if (sub === 'status') return guard(S, v, id) || (v.node !== me.name ? { err: `VM ${id} is on node '${v.node}' (run it there, or use the web console)` } : 'status: ' + v.status);
+  if (sub === 'status') return guard(S, v, id) || 'status: ' + v.status;
   if (['start', 'stop', 'shutdown', 'reboot', 'resume', 'suspend'].includes(sub)) {
     const g = guard(S, v, id); if (g) return g;
     const q = needQuorum(S); if (q) return q;
     if (!nodeOf(S, v.node).up) return { err: `node '${v.node}' seems to be offline` };
     if (sub === 'start') {
-      if (v.status === 'running') return { err: `VM ${id} already running` };
+      if (v.status === 'running' || v.status === 'paused') return { err: `VM ${id} already running${v.status === 'paused' ? ' (it is paused: use qm resume)' : ''}` };
       if (S.flags.storageFull && v.disks[v.boot] && v.disks[v.boot].st === S.c.nas && pct(S, stOf(S, S.c.nas)) >= 97) { task(S, v.node, `VM ${id} - Start`, false); return { err: `start failed: storage '${S.c.nas}' is full (no space left on device)` }; }
       v.status = 'running'; task(S, v.node, `VM ${id} - Start`); return '';
     }
@@ -369,13 +380,13 @@ H.qm = (S, a, me) => {
   if (sub === 'migrate') return qmMigrate(S, v, id, a[2], a.slice(3));
   if (sub === 'disk' && a[1] === 'move' || sub === 'move-disk' || sub === 'move_disk') { const b = sub === 'disk' ? a.slice(2) : a.slice(1); return diskMove(S, vmOf(S, b[0]), b[0], b[1], b[2], b.slice(3)); }
   if (sub === 'disk' && a[1] === 'import' || sub === 'importdisk') { const b = sub === 'disk' ? a.slice(2) : a.slice(1); return diskImport(S, me, b[0], b[1], b[2]); }
-  if (sub === 'importovf') return importOvf(S, me, a[1], a[2], a[3]);
-  if (sub === 'snapshot') { const g = guard(S, v, id); if (g) return g; const nm = a[2]; if (!nm) return { err: 'missing snapshot name' }; if (v.snaps.some(s => s.name === nm)) return { err: `snapshot name '${nm}' already used` }; v.snaps.push({ name: nm, state: JSON.stringify({ disks: v.disks, net: v.net, cores: v.cores, mem: v.mem, broken: !!v.broken, drv: v.drv }), time: now(S) }); task(S, v.node, `VM ${id} - Snapshot`); return `snapshotting 'drive-scsi0' (${vol(v, v.disks[v.boot] || { st: '?' })})`; }
+  if (sub === 'importovf') return importOvf(S, me, a[1], a[2], a[3], opt(a, '--format'));
+  if (sub === 'snapshot') { const g = guard(S, v, id); if (g) return g; const nm = a[2]; if (!nm) return { err: 'missing snapshot name' }; if (v.snaps.some(s => s.name === nm)) return { err: `snapshot name '${nm}' already used` }; if (Object.values(v.disks).some(d => d.fmt === 'raw')) return { err: `snapshot feature is not available (a disk is raw on NFS; use qcow2)` }; v.snaps.push({ name: nm, state: JSON.stringify({ disks: v.disks, net: v.net, cores: v.cores, mem: v.mem, broken: !!v.broken, drv: v.drv }), time: now(S) }); task(S, v.node, `VM ${id} - Snapshot`); return `snapshotting 'drive-scsi0' (${vol(v, v.disks[v.boot] || { st: '?' })})`; }
   if (sub === 'listsnapshot') { const g = guard(S, v, id); if (g) return g; return v.snaps.map((s, i) => `${'  '.repeat(i)}\`-> ${s.name.padEnd(20)} ${s.time}`).concat([`${'  '.repeat(v.snaps.length)}\`-> current                  You are here!`]).join('\n'); }
   if (sub === 'rollback') { const g = guard(S, v, id); if (g) return g; const s = v.snaps.find(x => x.name === a[2]); if (!s) return { err: `snapshot '${a[2]}' does not exist` }; const st = JSON.parse(s.state); Object.assign(v, { disks: st.disks, net: st.net, cores: st.cores, mem: st.mem, broken: st.broken, drv: st.drv }); v.status = 'stopped'; task(S, v.node, `VM ${id} - Rollback`); return `rolling back to snapshot '${s.name}' (VM is stopped; start it again)`; }
   if (sub === 'delsnapshot') { const g = guard(S, v, id); if (g) return g; const i = v.snaps.findIndex(x => x.name === a[2]); if (i < 0) return { err: `snapshot '${a[2]}' does not exist` }; v.snaps.splice(i, 1); task(S, v.node, `VM ${id} - Delete Snapshot`); return ''; }
   if (sub === 'destroy') { const g = guard(S, v, id); if (g) return g; if (v.status !== 'stopped') return { err: `VM ${id} is running - destroy failed` }; S.vms.splice(S.vms.indexOf(v), 1); task(S, v.node, `VM ${id} - Destroy`); return `destroying VM ${id}... done`; }
-  if (sub === 'guest') { const g = guard(S, v, id); if (g) return g; if (v.status !== 'running') return { err: `VM ${id} is not running` }; if (!v.agent || (isWin(v) && !v.agentInstalled && v.slowFix)) return { err: 'QEMU guest agent is not running' }; return ''; }
+  if (sub === 'guest') { const v = vmOf(S, a[2]), id = a[2]; const g = guard(S, v, id); if (g) return g; if (v.status !== 'running') return { err: `VM ${id} is not running` }; if (!v.agent || (isWin(v) && !v.agentInstalled && v.slowFix)) return { err: 'QEMU guest agent is not running' }; return ''; }
   if (sub === 'create') return { err: 'This lab makes new VMs by importing (qm importovf) or restoring (qmrestore).' };
   return { err: `ERROR: unknown command 'qm ${sub}'` };
 };
@@ -398,7 +409,9 @@ function qmSet(S, v, id, a) {
       if (!p.bridge) return { err: `400 Parameter verification failed. ${k}: missing bridge (e.g. ${model},bridge=vmbr0,tag=${S.c.vlan})` };
       if (!['vmbr0', 'vmbr1'].includes(p.bridge)) return { err: `bridge '${p.bridge}' does not exist on this node` };
       const old = v.net[k] || {};
-      v.net[k] = { model, bridge: p.bridge, tag: p.tag ? +p.tag : null, mac: p[model] || old.mac || 'BC:24:11:5E:00:' + pad(v.id % 99) };
+      const newMac = 'BC:24:11:' + [0, 0, 0].map(() => pad(Math.floor(Math.random() * 256).toString(16).toUpperCase())).join(':');
+      v.net[k] = { model, bridge: p.bridge, tag: p.tag ? +p.tag : null, mac: p[model] || newMac, down: p.link_down === '1' };
+      if (old.mac && !p[model]) out.push(`(new MAC ${v.net[k].mac}: the old one was ${old.mac}. DHCP reservations and some licences follow the MAC; give it as ${model}=${old.mac} to keep it)`);
       if (old.model && old.model !== model && !isWin(v)) v.nicName = model === 'virtio' ? 'ens18' : model === 'e1000' ? 'ens18' : 'ens192';
     }
     else if (k === 'ide2') { v.cdrom = val.split(',')[0]; }
@@ -410,11 +423,12 @@ function qmSet(S, v, id, a) {
       if (!v.disks[v.boot]) v.boot = k;
     }
     else if (k === 'ostype') v.os = val;
-    else if (k === 'scsihw') { /* fine */ }
+    else if (k === 'scsihw') v.scsihw = val;
+    else if (k === 'bios') v.bios = val;
     else return { err: `400 Parameter verification failed. ${k}: property is not defined in schema (this lab knows cores, memory, agent, boot, net0, ide2, scsiN/sataN/ideN, delete)` };
     out.push(`update VM ${id}: -${k} ${val}`);
   }
-  if (v.status === 'running' && a.some(x => /^--(net|scsi|sata|ide|delete|cores)/.test(x))) out.push('(some changes apply after the VM restarts)');
+  if (v.status === 'running' && a.some(x => /^--(scsi|sata|ide\d|delete|cores|bios)/.test(x))) out.push('(some changes apply after the VM restarts)');
   task(S, v.node, `VM ${id} - Configure`);
   return out.join('\n');
 }
@@ -441,23 +455,23 @@ function diskMove(S, v, id, disk, target, a) {
   const t = stOf(S, target); if (!t) return { err: `storage '${target}' does not exist` };
   if (d.st === target) return { err: `unable to move disk to same storage` };
   if (used(S, t) + d.size > t.size) return { err: `not enough free space on '${target}'` };
-  const old = vol(v, d); d.st = target; if (a.includes('--delete') && opt(a, '--delete') !== '0') { /* old copy removed */ } else { const n = Object.keys(v.unused).length; v.unused['unused' + n] = { st: old.split(':')[0], size: d.size, n: 9 }; }
+  const old = vol(v, d); d.st = target; if (target.startsWith('nas-')) d.fmt = opt(a, '--format') || 'raw'; else delete d.fmt; if (a.includes('--delete') && opt(a, '--delete') !== '0') { /* old copy removed */ } else { const n = Object.keys(v.unused).length; v.unused['unused' + n] = { st: old.split(':')[0], size: d.size, n: 9 }; }
   task(S, v.node, `VM ${id} - Move Disk`);
-  return `create full clone of drive ${disk} (${old})\ndrive mirror is starting for drive-${disk}\ndrive-${disk}: transferred ${d.size}.0 GiB of ${d.size}.0 GiB (100.00%) in ${Math.round(d.size / 2)}s, ready\nall 'mirror' jobs are ready\ndrive-${disk}: Completing block job...\ndrive-${disk}: mirror-job finished` + (v.status === 'running' ? '\n(the VM kept running the whole time)' : '');
+  return `create full clone of drive ${disk} (${old})\ndrive mirror is starting for drive-${disk}\ndrive-${disk}: transferred ${d.size}.0 GiB of ${d.size}.0 GiB (100.00%) in ${Math.round(d.size / 2)}s, ready\nall 'mirror' jobs are ready\ndrive-${disk}: Completing block job...\ndrive-${disk}: mirror-job finished` + (v.status === 'running' ? '\n(the VM kept running the whole time)' : '') + (d.fmt === 'raw' ? '\n(WARNING: the disk is now RAW on NFS: no snapshots. Move it again with --format qcow2)' : '');
 }
 const IMPORTS = {
   '/mnt/import/build-07/build-07.ovf': { name: 'build-07', os: 'l26', cores: 4, mem: 8, size: 64, vmdk: 'build-07-disk1.vmdk' },
   '/mnt/import/ws2022-lic-03/ws2022-lic-03.ovf': { name: 'ws2022-lic-03', os: 'win11', cores: 4, mem: 8, size: 80, vmdk: 'ws2022-lic-03-disk1.vmdk' },
 };
-function importOvf(S, me, id, file, st) {
+function importOvf(S, me, id, file, st, fmt) {
   if (!id || !file || !st) return { err: 'usage: qm importovf <vmid> <manifest.ovf> <storage>' };
   if (vmOf(S, id)) return { err: `VM ${id} already exists` };
   const f = IMPORTS[file] || IMPORTS['/mnt/import/' + file]; if (!f) return { err: `unable to read OVF file '${file}' (ls /mnt/import shows what's there)` };
   if (!stOf(S, st)) return { err: `storage '${st}' does not exist` };
-  const v = { id: +id, name: f.name, node: me.name, os: f.os, status: 'stopped', cores: f.cores, mem: f.mem, disks: { scsi0: { st, size: f.size } }, unused: {}, net: {}, boot: 'scsi0', agent: false, ha: false, snaps: [], cdrom: null,
+  const v = { id: +id, name: f.name, node: me.name, os: f.os, status: 'stopped', cores: f.cores, mem: f.mem, disks: { scsi0: { st, size: f.size, fmt: st.startsWith('nas-') ? (fmt || 'raw') : undefined } }, unused: {}, net: {}, boot: 'scsi0', scsihw: 'lsi', agent: false, ha: false, snaps: [], cdrom: null,
     drv: f.os === 'l26', nicName: 'ens18', guestNic: f.os === 'l26' ? 'ens192' : 'Ethernet0', load: 20, ip: '', imported: true };
   S.vms.push(v); task(S, me.name, `VM ${id} - Import OVF`);
-  return `transferred 0.0 B of ${f.size}.0 GiB (0.00%)\n...\ntransferred ${f.size}.0 GiB of ${f.size}.0 GiB (100.00%)\nimported ${f.vmdk} as ${vol(v, v.disks.scsi0)}\n(note: OVF import does not bring the network card over; add net0 yourself)`;
+  return `transferred 0.0 B of ${f.size}.0 GiB (0.00%)\n...\ntransferred ${f.size}.0 GiB of ${f.size}.0 GiB (100.00%)\nimported ${f.vmdk} as ${vol(v, v.disks.scsi0)}\n(note: OVF import does not bring the network card over; add net0 yourself)` + (v.disks.scsi0.fmt === 'raw' ? `\n(WARNING: imported as RAW on NFS: no snapshots possible. To fix: qm destroy ${id}, then import again with --format qcow2)` : '');
 }
 function diskImport(S, me, id, file, st) {
   const v = vmOf(S, id); if (!v) return { err: `VM ${id} does not exist (import the .ovf first, or create the VM)` };
@@ -491,8 +505,8 @@ H['ha-manager'] = (S, a) => {
   if (a[0] === 'remove') { const v = vmOf(S, (a[1] || '').replace('vm:', '')); if (!v) return { err: 'usage: ha-manager remove vm:<vmid>' }; v.ha = false; return ''; }
   if (a[0] === 'crm-command' && a[1] === 'node-maintenance') {
     const n = nodeOf(S, a[3]); if (!n) return { err: 'usage: ha-manager crm-command node-maintenance enable|disable <node>' };
-    if (a[2] === 'enable') { n.maint = true; const others = S.nodes.filter(x => x !== n && x.up && !x.maint); let i = 0; const moved = []; S.vms.filter(v => v.node === n.name && v.ha && !local(S, v)).forEach(v => { v.node = others[i++ % others.length].name; moved.push(v.id); }); task(S, n.name, 'Node maintenance on'); return `maintenance mode on for ${n.name}\nHA moved ${moved.length} VM${moved.length === 1 ? '' : 's'} away: ${moved.join(', ') || 'none'}\n(VMs that are not HA-managed stay where they are!)`; }
-    if (a[2] === 'disable') { n.maint = false; task(S, n.name, 'Node maintenance off'); return `maintenance mode off for ${n.name}`; }
+    if (a[2] === 'enable') { n.maint = true; const others = S.nodes.filter(x => x !== n && x.up && !x.maint); let i = 0; const moved = []; S.vms.filter(v => v.node === n.name && v.ha && !local(S, v)).forEach(v => { v.maintFrom = n.name; v.node = others[i++ % others.length].name; moved.push(v.id); }); task(S, n.name, 'Node maintenance on'); return `maintenance mode on for ${n.name}\nHA moved ${moved.length} VM${moved.length === 1 ? '' : 's'} away: ${moved.join(', ') || 'none'}\n(VMs that are not HA-managed stay where they are!)`; }
+    if (a[2] === 'disable') { n.maint = false; const back = S.vms.filter(v => v.ha && v.maintFrom === n.name); back.forEach(v => { v.node = n.name; delete v.maintFrom; }); task(S, n.name, 'Node maintenance off'); return `maintenance mode off for ${n.name}` + (back.length ? `\nHA moved ${back.length} VMs back: ${back.map(v => v.id).join(', ')}` : ''); }
   }
   return { err: 'usage: ha-manager status | add vm:<id> | crm-command node-maintenance enable|disable <node>' };
 };
@@ -536,11 +550,16 @@ H.qmrestore = (S, a, me) => {
   if (vmOf(S, id)) return { err: `unable to restore VM ${id} - VM ${id} already exists (pick a new, unused VMID like 9${m[1]})` };
   const src = vmOf(S, b.vmid) || { name: 'restored', os: 'l26', cores: 2, mem: 4, net: {}, disks: { scsi0: { size: 32 } } };
   const v = JSON.parse(JSON.stringify(src)); Object.assign(v, { id: +id, name: src.name + '-restore-test', node: me.name, status: 'stopped', snaps: [], ha: false, disks: { scsi0: { st, size: (src.disks[src.boot] || src.disks.scsi0 || { size: 32 }).size } }, unused: {} });
+  if (opt(a, '--unique') === '1' || a.includes('--unique')) Object.values(v.net).forEach(n => { n.mac = 'BC:24:11:' + [0, 0, 0].map(() => pad(Math.floor(Math.random() * 256).toString(16).toUpperCase())).join(':'); });
+  else v.sameMac = true;
   S.vms.push(v); task(S, me.name, `VM ${id} - Restore`);
-  return `restore vma archive: zstd -q -d -c ${file} | vma extract -v -r /var/tmp/vzdumptmp.fifo - /var/tmp/vzdumptmp\nnew volume ID is '${vol(v, v.disks.scsi0)}'\nprogress 100% (read ${b.size} GiB)\nrescan volumes...\nTASK OK`;
+  return `restore vma archive: zstd -q -d -c ${file} | vma extract -v -r /var/tmp/vzdumptmp.fifo - /var/tmp/vzdumptmp\nnew volume ID is '${vol(v, v.disks.scsi0)}'\nprogress 100% (read ${b.size} GiB)\nrescan volumes...\nTASK OK` + (v.sameMac ? `\n(WARNING: VM ${id} has the SAME MAC as VM ${b.vmid}. Starting both on one network causes conflicts. Use --unique 1, or set link_down=1 before starting)` : '');
 };
 H.ls = (S, a, me) => {
   const p = (a.find(x => !x.startsWith('-')) || '/root').replace(/\/$/, '');
+  const lm = p.match(/^\/etc\/pve(?:\/nodes\/([\w-]+))?\/qemu-server$/);
+  if (lm) { const node = lm[1] || me.name; if (!nodeOf(S, node)) return { err: `ls: cannot access '${p}': No such file or directory` }; return S.vms.filter(v => v.node === node).map(v => v.id + '.conf').join('  ') || '(empty)'; }
+  if (p === '/etc/pve/nodes') return S.nodes.map(n => n.name).join('  ');
   if (p === '/mnt/import' || p === 'import') return S.kind === 'int' ? 'build-07/  ws2022-lic-03/   (exported from the old VMware hosts)' : '';
   if (p.startsWith('/mnt/import/')) { const k = Object.entries(IMPORTS).find(([f]) => f.startsWith(p + '/')); return k ? `${k[0].split('/').pop()}  ${k[1].vmdk}  ${k[0].split('/').pop().replace('.ovf', '.mf')}` : { err: `ls: cannot access '${p}': No such file or directory` }; }
   if (p === '/mnt/pve') return S.storage.filter(s => s.type === 'nfs').map(s => s.id).join('  ');
@@ -559,6 +578,8 @@ H.ls = (S, a, me) => {
 };
 H.cat = (S, a, me) => {
   const f = a[0] || '';
+  const cm = f.match(/^\/etc\/pve\/(?:nodes\/([\w-]+)\/)?qemu-server\/(\d+)\.conf$/);
+  if (cm) { const v = vmOf(S, cm[2]), node = cm[1] || me.name; return v && v.node === node ? cfgText(v) : { err: `cat: ${f}: No such file or directory` }; }
   if (f === '/etc/network/interfaces') return `auto lo\niface lo inet loopback\n\nauto eno1\niface eno1 inet manual\n\nauto vmbr0\niface vmbr0 inet manual\n        bridge-ports eno1\n        bridge-stp off\n        bridge-vlan-aware yes\n        bridge-vids ${S.c.vlan}\n#VM network (VLAN ${S.c.vlan} only: ${S.kind === 'int' ? 'internal, behind the firewall' : 'external, straight to the internet'})\n\nauto vmbr1\niface vmbr1 inet static\n        address ${me.ip}/24\n        bridge-ports eno2\n#storage + cluster network (to ${S.c.nas} at ${S.c.nasIp})`;
   if (f === 'notes.txt' || f === '/root/notes.txt') return S.kind === 'int' ? 'Internal cluster. NAS: nas-int (NFS) at 10.21.0.50. Old host storage ceph-old is being retired: move disks to nas-int.\nThe external cluster is a separate network. No route between them, on purpose.' : 'External cluster. NAS: nas-ext (NFS) at 10.61.0.50. Internet-facing: keep it patched.\nThe internal cluster is a separate network. No route between them, on purpose.';
   if (f === '/etc/pve/storage.cfg') return S.storage.map(s => `${s.type}: ${s.id}\n        content ${s.content}${s.server ? `\n        server ${s.server}\n        export ${s.export}\n        path /mnt/pve/${s.id}` : ''}${s.shared && s.type !== 'nfs' ? '\n        shared 1' : ''}`).join('\n\n');
@@ -585,10 +606,13 @@ H.ping = (S, a, me) => {
 };
 H.sha256sum = (S, a) => {
   if (!a.includes('-c')) return { err: 'usage: sha256sum -c llama-70b.sha256 (run it in the model folder)' };
-  if (S.kind === 'ext' && !S.flags.modelHere) return { err: 'sha256sum: llama-70b.sha256: No such file or directory' };
+  const path = a.find(x => /sha256$/.test(x)) || '';
+  if ((S.kind === 'ext' && !S.flags.modelHere) || (S.kind === 'int' && /nas-ext/.test(path)) || (S.kind === 'ext' && /nas-int/.test(path))) return { err: `sha256sum: ${path || 'llama-70b.sha256'}: No such file or directory` };
   return Array.from({ length: 30 }, (_, i) => `model-${String(i + 1).padStart(5, '0')}-of-00030.safetensors: OK`).slice(0, 4).join('\n') + '\n…\nmodel-00030-of-00030.safetensors: OK\n(all 30 files match: the copy is good)';
 };
 H.hostname = (S, a, me) => me.name;
+H.pveversion = () => 'pve-manager/8.2.4/faa83925c9641325 (running kernel: 6.8.8-2-pve)';
+H['corosync-cfgtool'] = (S, a, me) => { if (!a.includes('-s')) return { err: 'usage: corosync-cfgtool -s' }; return `Local node ID ${S.nodes.indexOf(me) + 1}, transport knet\nLINK ID 0 udp\n\taddr\t= ${me.ip}\n\tstatus:\n` + S.nodes.map((n, i) => `\t\tnodeid: ${String(i + 1).padStart(3)}:\t${n === me ? 'localhost' : n.up && n.link && me.link ? 'connected' : 'disconnected'}`).join('\n'); };
 H.uptime = () => ' 09:14:02 up 41 days,  3:12,  1 user,  load average: 3.12, 2.98, 2.71';
 
 // ---------- state ----------
@@ -609,6 +633,7 @@ function execute(line, gui) {
   print(gui ? `<span class="n"># from the web console:</span> <span class="g">${esc(line)}</span>` : `<span class="p">root@${esc(me.name)}:~#</span> ${esc(line)}`);
   const segs = line.split('|').map(x => x.trim()); let main = segs[0].replace(/^sudo\s+/, '');
   const a = tokenize(main), name = a[0];
+  if (['qm', 'vzdump', 'qmrestore', 'pvesm'].includes(name)) for (let i = 1; i < a.length; i++) if (/^-[a-z][a-z_-]{2,}$/.test(a[i])) a[i] = '-' + a[i];
   let res;
   S.t += 7;
   if (!me.up) res = { err: `(${me.name} is powered off. ssh to another node: ssh ${S.nodes.find(n => n.up).name})` };
@@ -616,7 +641,7 @@ function execute(line, gui) {
   else if (name === 'ssh') { const n = nodeOf(S, a[1]); if (!n) res = { err: `ssh: Could not resolve hostname ${a[1] || ''}` }; else if (!n.up || !n.link || !me.link) res = { err: `ssh: connect to host ${n.name} port 22: No route to host` }; else { c.me = n.name; res = { note: `(now on ${n.name})` }; } }
   else if (name === 'exit') res = { note: '(stay logged in: use ssh <node> to move between nodes)' };
   else if (name === 'cd') res = { note: '(this lab keeps you in /root; use full paths, e.g. ls /mnt/pve/' + S.c.nas + '/dump)' };
-  else if (H[name]) { try { res = H[name](S, a.slice(1), me); } catch (e) { console.error(e); res = { err: 'lab error: ' + e.message }; } }
+  else if (H[name]) { try { res = H[name](S, a.slice(1), me, !!gui); } catch (e) { console.error(e); res = { err: 'lab error: ' + e.message }; } }
   else if (/^(esxcli|vim-cmd|govc|virsh)$/.test(name)) res = { err: `bash: ${name}: command not found\n(that's ${name === 'virsh' ? 'libvirt' : 'VMware'}; on Proxmox the VM tool is qm)` };
   else res = { err: `bash: ${name}: command not found\n(type help for the commands this lab knows)` };
   let out = typeof res === 'string' ? res : '';
@@ -624,6 +649,7 @@ function execute(line, gui) {
   if (typeof res === 'string') { if (out) print(esc(out)); }
   else if (res && res.err) print(`<span class="e">${esc(res.err)}</span>`);
   else if (res && res.note) print(`<span class="n">${esc(res.note)}</span>`);
+  c.lastOut = { line, text: typeof res === 'string' ? (out || '(done: no output means it worked)') : (res && (res.err || res.note)) || '(done)', err: !!(res && res.err) };
   check({ line: main.trim(), out: typeof res === 'string' ? out : (res && res.err) || '', err: !!(res && res.err), gui: !!gui });
   render();
   return res;
@@ -655,26 +681,26 @@ const M = [
   { id: 'v2', cl: 'int', title: 'Migration day: bring a VM over from VMware', ticket: ['j.park', 'build-07 was exported from the old VMware host to /mnt/import. Can you bring it up on Proxmox as VM 301, on the NAS?'],
     steps: [
       { t: 'See what was exported', hint: 'ls /mnt/import', ok: x => isC(x, /^ls \/mnt\/import/), why: 'An OVF export is a small .ovf description file plus the disk as a .vmdk. Newer Proxmox versions also have an import wizard that connects straight to an ESXi host; underneath it does the same thing.' },
-      { t: 'Import it as VM 301 onto nas-int', hint: 'qm importovf 301 /mnt/import/build-07/build-07.ovf nas-int', ok: (x, S) => !!vmOf(S, 301), why: 'importovf reads the CPU, memory and disk from the OVF and converts the .vmdk to the NAS (as qcow2). It does not bring the network card over.' },
+      { t: 'Import it as VM 301 onto nas-int, as qcow2', hint: 'qm importovf 301 /mnt/import/build-07/build-07.ovf nas-int --format qcow2', ok: (x, S) => { const v = vmOf(S, 301); return !!v && v.disks.scsi0.fmt === 'qcow2'; }, why: 'importovf reads the CPU, memory and disk from the OVF and converts the .vmdk onto the NAS. On NFS, --format qcow2 matters: without it you get a raw file and lose snapshots. It does not bring the network card over. (If you imported it as raw, run qm destroy 301 and import again.)' },
       { t: 'Give it a network card on the internal VLAN', hint: 'qm set 301 --net0 virtio,bridge=vmbr0,tag=20', ok: (x, S) => { const v = vmOf(S, 301); return v && v.net.net0 && v.net.net0.tag === 20 && v.net.net0.bridge === 'vmbr0'; }, why: 'virtio is the fast paravirtual network card (like VMware\'s vmxnet3). bridge=vmbr0 is the VM network and tag=20 puts it on the internal VLAN.' },
       { t: 'Turn on the guest agent setting', hint: 'qm set 301 --agent 1', ok: (x, S) => { const v = vmOf(S, 301); return v && v.agent; }, why: 'The QEMU guest agent is the Proxmox version of VMware Tools: clean shutdowns, IP addresses in the web console, and consistent backups.' },
       { t: 'Start it', hint: 'qm start 301', ok: (x, S) => { const v = vmOf(S, 301); return v && v.status === 'running'; }, why: 'It boots. Linux already has the virtio drivers built in. Whether the network works is the next mission.' },
-    ], say: 'For each VM we exported from VMware, imported it to the NAS with qm importovf (or the import wizard), added the network card and guest agent, started it, and checked it with the owner before turning off the VMware copy.' },
+    ], say: 'To move a VM from VMware: export it (or use the ESXi import wizard), import it to the NAS as qcow2 with qm importovf, add the network card and guest agent, start it, and check it with the owner before turning off the VMware copy.' },
 
   { id: 'v3', cl: 'int', title: 'Imported Windows server won\'t boot', ticket: ['license team', 'ws2022-lic-03 came over from VMware as VM 302 but it blue-screens on boot. We need the license server back today.'],
-    setup(S) { importOvf(S, nodeOf(S, 'pve-int-01'), '302', '/mnt/import/ws2022-lic-03/ws2022-lic-03.ovf', 'nas-int'); const v = vmOf(S, 302); v.net.net0 = { model: 'e1000', bridge: 'vmbr0', tag: 20, mac: 'BC:24:11:30:20:02' }; },
+    setup(S) { importOvf(S, nodeOf(S, 'pve-int-01'), '302', '/mnt/import/ws2022-lic-03/ws2022-lic-03.ovf', 'nas-int', 'qcow2'); const v = vmOf(S, 302); v.net.net0 = { model: 'e1000', bridge: 'vmbr0', tag: 20, mac: 'BC:24:11:30:20:02' }; },
     steps: [
       { t: 'Try to start VM 302', hint: 'qm start 302', ok: (x, S) => vmOf(S, 302).status === 'running', why: 'It powers on, but Windows can\'t find its boot disk.' },
-      { t: 'Open its console and read the error', btn: 'console', bid: 302, why: 'INACCESSIBLE_BOOT_DEVICE: Windows has no driver for the VirtIO SCSI controller yet. On VMware it booted from a VMware controller.' },
+      { t: 'Open its console and read the error', btn: 'console', bid: 302, why: 'INACCESSIBLE_BOOT_DEVICE: Windows has no driver for the SCSI controller its disk is now on (an LSI controller after an OVF import; VirtIO SCSI is the same story). On VMware it booted from a VMware controller. One more trap: if the VMware VM used UEFI, also set --bios ovmf and add an EFI disk, or it won\'t find a boot loader at all.' },
       { t: 'Stop it and detach the disk', hint: 'qm stop 302 && qm set 302 --delete scsi0', ok: (x, S) => { const v = vmOf(S, 302); return !v.disks.scsi0 && Object.keys(v.unused).length > 0; }, why: 'Detaching doesn\'t delete anything: the disk becomes unused0 and waits to be attached again.' },
       { t: 'Attach it on the SATA bus and boot from it', hint: 'qm set 302 --sata0 nas-int:302/vm-302-disk-0.qcow2 --boot order=sata0', ok: (x, S) => { const v = vmOf(S, 302); return v.disks.sata0 && v.boot === 'sata0'; }, why: 'Windows has a built-in SATA (AHCI) driver, so it can boot from SATA without anything extra. Slower, but it gets the server up.' },
       { t: 'Start it again', hint: 'qm start 302', ok: (x, S) => vmOf(S, 302).status === 'running' && vmOf(S, 302).boot === 'sata0', why: 'It boots to the login screen.' },
       { t: 'Put the VirtIO driver disc in its CD drive', hint: 'qm set 302 --ide2 nas-int:iso/virtio-win.iso,media=cdrom', ok: (x, S) => /virtio-win/.test(vmOf(S, 302).cdrom || ''), why: 'virtio-win.iso is the free driver disc from the Fedora project. It holds the VirtIO disk, network and balloon drivers plus the guest agent.' },
-      { t: 'In the console, run the driver installer', btn: 'drivers', bid: 302, why: 'Now Windows has the VirtIO drivers. Later, in a quiet window, the disk can move back to fast VirtIO SCSI the same way (detach, attach as scsi0).' },
-    ], say: 'Windows VMs from VMware often blue-screen with INACCESSIBLE_BOOT_DEVICE because they have no VirtIO driver. The fix: attach the disk as SATA so it boots, install the virtio-win drivers and guest agent, then switch to VirtIO SCSI later for speed.' },
+      { t: 'In the console, run the driver installer', btn: 'drivers', bid: 302, why: 'Now Windows has the VirtIO drivers. To switch the boot disk to fast VirtIO SCSI later: first add a small temporary VirtIO SCSI disk and boot once so Windows loads the driver, then move the boot disk to scsi0 and remove the temporary disk. Moving it straight over often blue-screens again.' },
+    ], say: 'Windows VMs from VMware often blue-screen with INACCESSIBLE_BOOT_DEVICE because they have no driver for the new disk controller. The fix: attach the disk as SATA so it boots, install the virtio-win drivers and guest agent, then switch to VirtIO SCSI later, after booting once with a small temporary VirtIO disk.' },
 
   { id: 'v4', cl: 'int', title: 'Imported Linux VM has no network', ticket: ['j.park', 'build-07 (VM 301) is up but nobody can reach it. It had an IP on VMware.'],
-    setup(S) { importOvf(S, nodeOf(S, 'pve-int-01'), '301', '/mnt/import/build-07/build-07.ovf', 'nas-int'); const v = vmOf(S, 301); v.net.net0 = { model: 'virtio', bridge: 'vmbr0', tag: 20, mac: 'BC:24:11:30:10:01' }; v.agent = true; v.status = 'running'; },
+    setup(S) { importOvf(S, nodeOf(S, 'pve-int-01'), '301', '/mnt/import/build-07/build-07.ovf', 'nas-int', 'qcow2'); const v = vmOf(S, 301); v.net.net0 = { model: 'virtio', bridge: 'vmbr0', tag: 20, mac: 'BC:24:11:30:10:01' }; v.agent = true; v.status = 'running'; },
     steps: [
       { t: 'Check the network card in the VM\'s config', hint: 'qm config 301', ok: x => isC(x, /^qm config 301/), why: 'The VM side looks right: virtio, vmbr0, VLAN 20.' },
       { t: 'Open the VM\'s console', btn: 'console', bid: 301, why: 'Now look inside the guest.' },
@@ -688,20 +714,20 @@ const M = [
     steps: [
       { t: 'Look at VM 245\'s network card', hint: 'qm config 245', ok: x => isC(x, /^qm config 245/), why: 'tag=20. That\'s the internal VLAN number, copied from an internal template. The external cluster only carries VLAN 60.' },
       { t: 'See which VLAN the external bridge carries', hint: 'cat /etc/network/interfaces', ok: x => isC(x, /^cat \/etc\/network\/interfaces/), why: 'bridge-vids 60: only VLAN 60 goes out of these hosts. A VM tagged 20 talks to nobody.' },
-      { t: 'Put it on VLAN 60', hint: 'qm set 245 --net0 virtio,bridge=vmbr0,tag=60', ok: (x, S) => vmOf(S, 245).net.net0.tag === 60, why: 'Same MAC, right VLAN. It comes up right away.' },
+      { t: 'Put it on VLAN 60, keeping its MAC', hint: S => `qm set 245 --net0 virtio=${vmOf(S, 245).net.net0.mac},bridge=vmbr0,tag=60`, ok: (x, S) => vmOf(S, 245).net.net0.tag === 60, why: 'Giving virtio=<MAC> keeps the same MAC address; leave it out and Proxmox makes a new one, which breaks DHCP reservations and MAC-locked licences. Network changes apply right away, no reboot.' },
       { t: 'What would you say if the researcher asks for a second card on the internal network too?', choice: [
         { t: 'Sure, add net1 on the internal VLAN so they can reach both.', ok: false, why: 'No. A VM on both would be a bridge around the firewall: the internet side could reach the internal network through it. The separation is on purpose.' },
         { t: 'No: one VM can\'t sit on both networks. I explain why and point them to the approved way to move data.', ok: true, why: 'Right. The two clusters are separate on purpose. Data moves through an approved path, never by joining the networks.' },
       ] },
-    ], say: 'We kept two separate clusters: internal behind the firewall, and external for researchers who needed a direct internet connection. Each had its own VLAN, IP range and NAS, with no path between them. A VM never joined both.' },
+    ], say: 'We kept the internal network, behind the firewall, completely separate from the external one for researchers who needed a direct internet connection: their own VLANs and IP ranges, no path between them. A VM never joined both.' },
 
   { id: 'v6', cl: 'int', title: 'Empty a host for hardware work', ticket: ['datacenter', 'pve-int-03 needs a memory DIMM replaced at 10:00. Please empty it.'],
     setup(S) { const v = vmOf(S, 115); v.node = 'pve-int-03'; v.ha = false; },
     steps: [
       { t: 'Turn on maintenance mode for pve-int-03', hint: 'ha-manager crm-command node-maintenance enable pve-int-03', ok: (x, S) => nodeOf(S, 'pve-int-03').maint, why: 'Maintenance mode moves the HA-managed VMs away by itself and keeps new ones off. The VMs that aren\'t HA stay put.' },
-      { t: 'See what is still on it', hint: 'ssh pve-int-03', ok: (x, S, c) => c.me === 'pve-int-03' || isC(x, /^qm list|pvesh get/), tip: 'Then run qm list there, or click pve-int-03 in the tree.', why: 'The leftovers are VMs without HA. One of them (VM 115) has its disk on the host\'s own local-lvm.' },
-      { t: 'Live-migrate the shared-storage VMs to pve-int-01', hint: S => { const v = S.vms.find(v => v.node === 'pve-int-03' && !local(S, v)); return v ? `qm migrate ${v.id} pve-int-01 --online` : 'qm list'; }, ok: (x, S) => !S.vms.some(v => v.node === 'pve-int-03' && !local(S, v)), why: 'Shared storage means only the memory has to copy: a few seconds, and users notice nothing. In the web console you can also drag a VM onto another node in the tree. Repeat until only local-disk VMs are left.' },
-      { t: 'Move the VM with a local disk too', hint: 'qm migrate 115 pve-int-01 --online --with-local-disks', ok: (x, S) => !S.vms.some(v => v.node === 'pve-int-03'), why: 'With a local disk, the whole disk copies across the network first. It works, it\'s just slow. That\'s why VMs belong on shared storage.' },
+      { t: 'See what is still on it', hint: 'ssh pve-int-03', ok: (x, S, c) => c.me === 'pve-int-03' || isC(x, /^pvesh get/) || x.line === '#sel node:pve-int-03', tip: 'Then run qm list there, or click pve-int-03 in the tree.', why: 'The leftovers are VMs without HA. One of them (VM 115) has its disk on the host\'s own local-lvm.' },
+      { t: 'Live-migrate the shared-storage VMs to pve-int-01', hint: S => { const v = S.vms.find(v => v.node === 'pve-int-03' && !local(S, v)); return v ? `qm migrate ${v.id} pve-int-01 --online` : 'qm list'; }, ok: (x, S) => !S.vms.some(v => v.node === 'pve-int-03' && !local(S, v)), why: 'Shared storage means only the memory has to copy: a few seconds, and users notice nothing. In the web console: the VM\'s Migrate tab (in real Proxmox, right-click → Migrate; this lab also lets you drag). Repeat until only local-disk VMs are left.' },
+      { t: 'Move the VM with a local disk too', hint: 'qm migrate 115 pve-int-01 --online --with-local-disks', ok: (x, S) => !S.vms.some(v => v.node === 'pve-int-03'), why: 'With a local disk, the whole disk copies across the network first. It works, it\'s just slow. That\'s why VMs belong on shared storage. When the repair is done, end maintenance mode and HA moves its VMs back.' },
     ], say: 'Before hardware work on a host I put it in maintenance mode so HA moves its VMs, then live-migrate the rest. VMs on shared storage move in seconds; ones on local disks need with-local-disks and take longer.' },
 
   { id: 'v7', cl: 'int', title: 'Snapshot, then undo a bad update', ticket: ['m.okafor', 'Please patch db-pg-02 (VM 130). Last time an update broke it, so be careful.'],
@@ -717,10 +743,11 @@ const M = [
     steps: [
       { t: 'Back up VM 106 to the NAS', hint: 'vzdump 106 --storage nas-int --mode snapshot', ok: (x, S) => S.backups.some(b => b.vmid === 106 && b.date.startsWith('2026_12_08')), why: 'Snapshot mode backs up while the VM keeps running. The guest agent makes sure the filesystems are consistent.' },
       { t: 'Find the backup file', hint: 'ls /mnt/pve/nas-int/dump', ok: x => isC(x, /^(ls \/mnt\/pve\/nas-int\/dump|pvesm list nas-int)/), why: 'Backups are single .vma.zst files on the NAS.' },
-      { t: 'Restore it as a new test VM (9106)', hint: S => { const b = S.backups.filter(b => b.vmid === 106).pop(); return b ? `qmrestore /mnt/pve/nas-int/dump/vzdump-qemu-106-${b.date}.vma.zst 9106 --storage nas-int` : 'vzdump 106 --storage nas-int'; }, ok: (x, S) => !!vmOf(S, 9106), why: 'Always restore to a new VMID so the real VM is untouched.' },
-      { t: 'Check the restored copy starts', hint: 'qm start 9106', ok: (x, S) => vmOf(S, 9106) && vmOf(S, 9106).status === 'running', why: 'A backup you haven\'t restored is only a hope. Now it\'s proven.' },
+      { t: 'Restore it as a new test VM (9106) with a new MAC', hint: S => { const b = S.backups.filter(b => b.vmid === 106).pop(); return b ? `qmrestore /mnt/pve/nas-int/dump/vzdump-qemu-106-${b.date}.vma.zst 9106 --storage nas-int --unique 1` : 'vzdump 106 --storage nas-int'; }, ok: (x, S) => !!vmOf(S, 9106), why: 'Always restore to a new VMID so the real VM is untouched. --unique 1 gives the copy a new MAC address, so it isn\'t a twin of the live VM.' },
+      { t: 'Unplug its network before starting it', hint: S => `qm set 9106 --net0 virtio=${(vmOf(S, 9106) || { net: { net0: {} } }).net.net0.mac},bridge=vmbr0,tag=20,link_down=1`, ok: (x, S) => { const v = vmOf(S, 9106); return v && v.net.net0 && v.net.net0.down; }, why: 'The copy still has the same IP address inside, and the same hostname. link_down=1 is a virtual unplugged cable: it can boot without fighting the real VM on the network.' },
+      { t: 'Check the restored copy starts', hint: 'qm start 9106', ok: (x, S) => vmOf(S, 9106) && vmOf(S, 9106).status === 'running', why: 'It boots from the backup, with its cable unplugged. A backup you haven\'t restored is only a hope; now it\'s proven.' },
       { t: 'Clean up the test VM', hint: 'qm stop 9106 && qm destroy 9106', ok: (x, S) => !vmOf(S, 9106), why: 'Done: backup taken, restore proven, nothing left behind.' },
-    ], say: 'Backups ran with vzdump to the NAS. I test restores to a new VMID, start it, check it, then delete the test copy, because an untested backup isn\'t a backup.' },
+    ], say: 'I back up with vzdump to the NAS and test restores: restore to a new VMID with --unique for a new MAC, unplug its network (link_down) so it can\'t clash with the live VM, start it, check it, then delete the test copy. An untested backup isn\'t a backup.' },
 
   { id: 'v9', cl: 'int', title: 'A host dies', ticket: ['monitoring', 'ALERT: pve-int-05 is not responding. Power supply failure.'],
     setup(S) { const n = nodeOf(S, 'pve-int-05'); n.up = false; S.vms.filter(v => v.node === 'pve-int-05').forEach(v => { v.status = v.ha ? 'running' : 'stopped'; if (v.ha) v.node = 'pve-int-0' + (1 + v.id % 4); }); S.flags.deadVm = S.vms.find(v => v.node === 'pve-int-05' && !v.ha && !local(S, v)).id; },
@@ -733,17 +760,17 @@ const M = [
     ], say: 'When a host dies, HA fences it and restarts the HA-managed VMs elsewhere. For a non-HA VM on shared storage, once the host is confirmed off, I move its config to a live node and start it, then add it to HA.' },
 
   { id: 'v10', cl: 'ext', title: 'Two of three hosts gone: no quorum', ticket: ['p.ruiz', 'I can\'t start or change anything on the external cluster. The web page shows errors everywhere.'],
-    setup(S) { ['pve-ext-02', 'pve-ext-03'].forEach(n => { nodeOf(S, n).link = false; }); },
+    setup(S) { ['pve-ext-02', 'pve-ext-03'].forEach(n => { nodeOf(S, n).link = false; }); S.vms.filter(v => v.ha && v.status === 'running').forEach(v => { v.status = 'stopped'; v.fenced = true; }); S.flags.fenced = S.vms.filter(v => v.fenced).length; },
     steps: [
-      { t: 'Check quorum', hint: 'pvecm status', ok: x => isC(x, /^pvecm status/), why: 'Quorate: No. Only 1 of 3 votes. Without a majority the cluster refuses changes, so two halves can\'t both run the same VM.' },
-      { t: 'Can this node reach the others?', hint: 'ping -c 3 pve-ext-02', ok: x => /^ping/.test(x.line), why: 'No answer. The nodes are probably fine; the network between them isn\'t.' },
+      { t: 'Check quorum', hint: 'pvecm status', ok: x => isC(x, /^pvecm status/), why: 'Quorate: No. Only 1 of 3 votes. Without a majority the cluster refuses changes, so two halves can\'t both run the same VM. And every node running HA VMs that loses quorum resets itself by watchdog after about a minute (self-fencing), so its HA VMs are down too. Non-HA VMs keep running but can\'t be changed.' },
+      { t: 'Can this node reach the others?', hint: 'ping -c 3 pve-ext-02', ok: x => /^ping/.test(x.line), why: 'No answer. Every node is cut off from the others, so all three lost quorum, and the ones with HA VMs reset themselves. The hosts are probably fine; the network between them isn\'t. Tip: corosync-cfgtool -s shows the cluster link status.' },
       { t: 'What do you do?', choice: [
         { t: 'Run pvecm expected 1 so this node works alone.', ok: false, why: 'Only as a last resort when you are SURE the other nodes are off. If they\'re still running, both sides could start the same VMs and corrupt disks.' },
         { t: 'Find the network problem: check the cluster switch and cables first.', ok: true, why: 'Right. Fix the cause. The datacenter tech finds the storage/cluster switch rebooted after a power blip.' },
       ] },
-      { t: 'Have the switch fixed', btn: 'switch', why: 'The links come back and corosync rejoins the nodes in seconds.' },
+      { t: 'Have the switch fixed', btn: 'switch', why: 'The links come back, corosync rejoins the nodes in seconds, and HA starts the HA VMs again. The lesson: give corosync its own redundant link (a second network) instead of sharing one switch with storage.' },
       { t: 'Confirm quorum is back', hint: 'pvecm status', ok: (x, S) => isC(x, /^pvecm status/) && quorum(S).ok, why: 'Quorate: Yes. Changes work again.' },
-    ], say: 'A cluster with 3 nodes needs 2 to have quorum. If it loses quorum I find the network cause first, usually the cluster switch or links, and only use pvecm expected 1 when I know the other nodes are really off.' },
+    ], say: 'A 3-node cluster needs 2 votes for quorum. Nodes with HA VMs that lose quorum reset themselves, so a bad cluster switch can take HA VMs down everywhere. I find the network cause first, only use pvecm expected 1 when I know the other nodes are really off, and want corosync on its own redundant link.' },
 
   { id: 'v11', cl: 'int', title: 'The NAS is full', ticket: ['monitoring', 'Several VMs on the internal cluster are PAUSED with io-error. Backups failed last night.'],
     setup(S) { S.flags.storageFull = true; const s = stOf(S, 'nas-int'); const ids = S.vms.filter(v => v.ha).slice(0, 25).map(v => v.id); ids.forEach(id => { for (let d = 1; d <= 9; d++) S.backups.push({ vmid: id, st: 'nas-int', size: 60, date: `2026_11_${pad(d + 10)}-01_00_00` }); }); s.extra = 31000; while (pct(S, s) < 98) s.extra += 500; S.vms.filter(v => v.status === 'running' && v.disks[v.boot] && v.disks[v.boot].st === 'nas-int').slice(0, 4).forEach(v => { v.status = 'paused'; v.ioerr = true; }); S.flags.paused = S.vms.filter(v => v.ioerr).map(v => v.id); },
@@ -761,17 +788,17 @@ const M = [
       { t: 'Look at its hardware', hint: S => `qm config ${S.flags.slow}`, ok: (x, S) => isC(x, new RegExp('^qm config ' + S.flags.slow)), why: 'Three problems: the disk is on IDE (the slowest, emulated), the network is e1000 (emulated), and it has 24 virtual CPUs, which a desktop VM can\'t use and which makes it wait for free cores. No guest agent either.' },
       { t: 'Put the VirtIO driver disc in', hint: S => `qm set ${S.flags.slow} --ide2 nas-int:iso/virtio-win.iso,media=cdrom`, ok: (x, S) => /virtio-win/.test(vmOf(S, S.flags.slow).cdrom || ''), why: 'Drivers first, or Windows won\'t see the new devices.' },
       { t: 'In the console, install the drivers and guest agent', btn: 'drivers', bidf: S => S.flags.slow, why: 'Now it can use VirtIO disk and network.' },
-      { t: 'Switch the network card to virtio', hint: S => `qm set ${S.flags.slow} --net0 virtio,bridge=vmbr0,tag=20`, ok: (x, S) => vmOf(S, S.flags.slow).net.net0.model === 'virtio', why: 'Paravirtual network: much less CPU per packet.' },
-      { t: 'Right-size the CPUs and turn on the agent', hint: S => `qm set ${S.flags.slow} --cores 4 --agent 1`, ok: (x, S) => vmOf(S, S.flags.slow).cores <= 8 && vmOf(S, S.flags.slow).agent, why: 'More vCPUs isn\'t faster; too many makes the VM wait for that many free cores at once.' },
-      { t: 'Restart it to apply', hint: S => `qm reboot ${S.flags.slow}`, ok: (x, S) => (vmOf(S, S.flags.slow).rebooted || 0) > 0 || vmOf(S, S.flags.slow).status === 'stopped', why: 'Next quiet window: move the disk from IDE to VirtIO SCSI too (detach, attach as scsi0), like the boot-fix mission.' },
+      { t: 'Switch the network card to virtio, keeping its MAC', hint: S => `qm set ${S.flags.slow} --net0 virtio=${vmOf(S, S.flags.slow).net.net0.mac},bridge=vmbr0,tag=20`, ok: (x, S) => vmOf(S, S.flags.slow).net.net0.model === 'virtio', why: 'Paravirtual network: much less CPU per packet. Keeping the MAC keeps the Windows activation and DHCP reservation happy.' },
+      { t: 'Right-size the CPUs and turn on the agent', hint: S => `qm set ${S.flags.slow} --cores 4 --agent 1`, ok: (x, S) => vmOf(S, S.flags.slow).cores <= 8 && vmOf(S, S.flags.slow).agent, why: 'More vCPUs isn\'t faster: a desktop VM can\'t use 24, and the extra ones add scheduling overhead on a busy host.' },
+      { t: 'Restart it to apply', hint: S => `qm reboot ${S.flags.slow}`, ok: (x, S) => (vmOf(S, S.flags.slow).rebooted || 0) > 0 || vmOf(S, S.flags.slow).status === 'stopped', why: 'Next quiet window: move the disk from IDE to VirtIO SCSI too. Add a small temporary VirtIO SCSI disk and boot once so Windows loads the driver, then move the boot disk to scsi0.' },
     ], say: 'Slow Windows VMs after a VMware move usually still have emulated IDE disks and e1000 cards and too many vCPUs. Install the virtio-win drivers and guest agent, switch to VirtIO, and right-size the CPUs.' },
 
   { id: 'v13', cl: 'int', title: 'Move off the old host storage', ticket: ['storage team', 'We\'re retiring ceph-old (the storage built from the hosts themselves). Move the VMs still on it to the NAS, without downtime. Start with one.'],
     steps: [
       { t: 'Find the VMs still on ceph-old', hint: 'pvesm list ceph-old', ok: x => isC(x, /^pvesm list ceph-old/), why: 'Each line is one VM disk still living on the hosts\' own drives.' },
-      { t: 'Move one VM\'s disk to nas-int while it runs', hint: S => { const v = S.vms.find(v => v.disks.scsi0 && v.disks.scsi0.st === 'ceph-old'); return v ? `qm disk move ${v.id} scsi0 nas-int --delete 1` : 'pvesm list ceph-old'; }, ok: (x, S) => isC(x, /^qm (disk move|move-disk|move_disk)/) && /nas-int/.test(x.line), why: 'This is Storage vMotion: the disk mirrors to the NAS in the background and switches over at the end. --delete 1 removes the old copy afterwards. The VM keeps running.' },
+      { t: 'Move one VM\'s disk to nas-int while it runs', hint: S => { const v = S.vms.find(v => v.disks.scsi0 && v.disks.scsi0.st === 'ceph-old'); return v ? `qm disk move ${v.id} scsi0 nas-int --format qcow2 --delete 1` : 'pvesm list ceph-old'; }, ok: (x, S) => isC(x, /^qm (disk move|move-disk|move_disk)/) && /nas-int/.test(x.line) && /qcow2/.test(x.line), why: 'This is Storage vMotion: the disk mirrors to the NAS in the background and switches over at the end. --format qcow2 keeps snapshots possible on NFS (without it you get raw). --delete 1 removes the old copy afterwards. The VM keeps running.' },
       { t: 'Check the VM\'s config points at the NAS now', hint: S => { const id = (S.vms.find(v => v.disks.scsi0 && v.disks.scsi0.st === 'nas-int' && v.movedFromCeph) || {}).id; return `qm config ${id || 104}`; }, ok: x => isC(x, /^qm config \d+/) && /nas-int/.test(x.out), why: 'scsi0 now says nas-int. Repeat for the rest, a few at a time, at quiet hours (it\'s heavy on the network).' },
-    ], say: 'We moved from storage on the hosts themselves to dedicated NAS boxes. With qm disk move (Proxmox\'s version of Storage vMotion) each VM\'s disk copied to the NAS while it kept running.' },
+    ], say: 'Our storage moved from the hosts themselves to dedicated NAS boxes. In Proxmox, qm disk move (its version of Storage vMotion) copies a VM\'s disk to the NAS while it keeps running; on NFS I use qcow2 so snapshots still work.' },
 
   { id: 'v14', cl: 'int', title: 'A huge AI model across the gap', ticket: ['a.ng', 'I need the llama-70b weights from the internal NAS on my external VM. Can you copy them over?'],
     steps: [
@@ -833,13 +860,14 @@ function renderUI() {
       ${bks.length ? `<table class="t"><tr><th>Backup</th><th>Size</th><th></th></tr>${bks.slice(-25).reverse().map(b => `<tr><td class="mono">vzdump-qemu-${b.vmid}-${b.date}.vma.zst</td><td>${b.size} GB</td><td><button class="mini" data-act="restore:${b.vmid}:${b.date}:${s.id}">Restore as 9${b.vmid}</button></td></tr>`).join('')}</table>` : ''}
       <p class="same">Same thing in the shell: <code>pvesm list ${s.id}</code></p>`;
   } else if (sel.t === 'vm') renderVm(box, S, vmOf(S, sel.id));
+  box.innerHTML = box.innerHTML.replace(/<table class="t">/g, '<div class="scrollx"><table class="t">').replace(/<\/table>/g, '</table></div>');
 }
 function renderVm(box, S, v) {
   if (!v) { cl().sel = { t: 'dc' }; return renderUI(); }
   const others = S.nodes.filter(n => n.name !== v.node);
   const run = v.status === 'running';
   let h = `<div class="vh"><h3>VM ${v.id} · ${esc(v.name)}</h3><div class="acts">
-    <button class="go" data-act="cmd:qm start ${v.id}" ${run ? 'disabled' : ''}>▶ Start</button>
+    <button class="go" data-act="cmd:qm start ${v.id}" ${v.status !== 'stopped' ? 'disabled' : ''}>▶ Start</button>
     ${v.status === 'paused' ? `<button data-act="cmd:qm resume ${v.id}">⏯ Resume</button>` : ''}
     <button data-act="cmd:qm shutdown ${v.id}" ${!run ? 'disabled' : ''}>⏻ Shutdown</button>
     <button data-act="cmd:qm reboot ${v.id}" ${!run ? 'disabled' : ''}>↻ Reboot</button>
@@ -854,7 +882,7 @@ function renderVm(box, S, v) {
       <tr><td>Guest agent</td><td>${v.agent ? 'enabled' : 'off'}</td><td>${v.agent ? '' : `<button class="mini" data-act="cmd:qm set ${v.id} --agent 1">Enable</button>`}</td></tr>
       <tr><td>Boot order</td><td class="mono">${v.boot}</td><td></td></tr>
       ${Object.entries(v.disks).map(([k, d]) => `<tr><td>Hard disk (${k})</td><td class="mono">${esc(vol(v, d))}, ${d.size} GB</td><td><button class="mini" data-act="cmd:qm set ${v.id} --delete ${k}">Detach</button> <select id="mv-${k}">${S.storage.filter(s => s.id !== d.st && s.content.includes('images')).map(s => `<option>${s.id}</option>`).join('')}</select> <button class="mini" data-act="move:${v.id}:${k}">Move disk</button></td></tr>`).join('')}
-      ${Object.entries(v.unused).map(([k, d]) => `<tr><td>Unused disk (${k})</td><td class="mono">${esc(vol(v, d))}</td><td>Attach as <button class="mini" data-act="attach:${v.id}:${k}:scsi0">SCSI</button> <button class="mini" data-act="attach:${v.id}:${k}:sata0">SATA</button> <button class="mini" data-act="attach:${v.id}:${k}:ide0">IDE</button></td></tr>`).join('')}
+      ${Object.entries(v.unused).map(([k, d]) => `<tr><td>Unused disk (${k})</td><td class="mono">${esc(vol(v, d))}</td><td>Attach as <button class="mini" data-act="attach:${v.id}:${k}:scsi">SCSI</button> <button class="mini" data-act="attach:${v.id}:${k}:sata">SATA</button> <button class="mini" data-act="attach:${v.id}:${k}:ide">IDE</button></td></tr>`).join('')}
       <tr><td>CD/DVD (ide2)</td><td class="mono">${esc(v.cdrom || 'none')}</td><td>${v.cdrom ? `<button class="mini" data-act="cmd:qm set ${v.id} --delete ide2">Eject</button>` : `<button class="mini" data-act="cmd:qm set ${v.id} --ide2 ${S.c.nas}:iso/virtio-win.iso,media=cdrom">Insert virtio-win.iso</button>`}</td></tr>
       ${Object.entries(v.net).map(([k, n]) => `<tr><td>Network (${k})</td><td class="mono">${n.model}, ${n.bridge}, VLAN ${n.tag ?? 'none'}</td><td><select id="nm-${k}">${['virtio', 'e1000', 'vmxnet3'].map(m => `<option ${m === n.model ? 'selected' : ''}>${m}</option>`).join('')}</select> VLAN <input id="nt-${k}" value="${n.tag ?? ''}" style="width:70px"> <button class="mini" data-act="net:${v.id}:${k}">Apply</button></td></tr>`).join('')}
       ${Object.keys(v.net).length ? '' : `<tr><td>Network</td><td class="muted">none</td><td><button class="mini" data-act="cmd:qm set ${v.id} --net0 virtio,bridge=vmbr0,tag=${S.c.vlan}">Add virtio card on VLAN ${S.c.vlan}</button></td></tr>`}
@@ -862,7 +890,7 @@ function renderVm(box, S, v) {
   } else if (vmTab === 'mig') {
     h += `<div class="form"><label for="migT">Move to</label><select id="migT">${others.map(n => `<option ${!n.up || n.maint || !n.link ? 'disabled' : ''}>${n.name}</option>`).join('')}</select>
       <label><input type="checkbox" id="migO" ${run ? 'checked' : ''}> online (live)</label> ${local(S, v) ? '<label><input type="checkbox" id="migL"> with local disks</label>' : ''} <button class="go" data-act="mig:${v.id}">Migrate</button></div>
-      <p class="muted" style="margin-top:8px">Tip: you can also drag a VM onto a node in the tree. ${local(S, v) ? 'This VM has a disk on the host\'s own local-lvm, so its disk has to be copied too.' : 'Its disks are on shared storage, so only the memory moves: a few seconds.'}</p>
+      <p class="muted" style="margin-top:8px">Lab shortcut: you can also drag a VM onto a node in the tree. (In real Proxmox: right-click the VM → Migrate.) ${local(S, v) ? 'This VM has a disk on the host\'s own local-lvm, so its disk has to be copied too.' : 'Its disks are on shared storage, so only the memory moves: a few seconds.'}</p>
       <p class="same">Same thing in the shell: <code>qm migrate ${v.id} ${others[0].name} --online${local(S, v) ? ' --with-local-disks' : ''}</code></p>`;
   } else if (vmTab === 'snap') {
     h += `<div class="form"><label for="snapN">Name</label><input id="snapN" value="pre-update"><button class="go" data-act="snap:${v.id}">Take snapshot</button></div>
@@ -890,13 +918,13 @@ function renderCon() {
   if (!v) { box.innerHTML = '<p class="muted">Pick a VM and press 📺 Console.</p>'; return; }
   let h = `<div class="vh"><h3>Console: VM ${v.id} · ${esc(v.name)}</h3><button data-sel="vm:${v.id}">Back to the VM</button></div>`;
   if (st.kind === 'off') h += `<div class="scr">VM ${v.id} is not running.\n\nStart it first (▶ Start, or qm start ${v.id}).</div>`;
-  else if (st.kind === 'bsod') h += `<div class="scr bsod">:(\n\nYour device ran into a problem and needs to restart.\n\nStop code: INACCESSIBLE_BOOT_DEVICE\n\n<small>(Windows can't find a driver for the VirtIO SCSI controller its disk is attached to.)</small></div>`;
+  else if (st.kind === 'bsod') h += `<div class="scr bsod">:(\n\nYour device ran into a problem and needs to restart.\n\nStop code: INACCESSIBLE_BOOT_DEVICE\n\n<small>(Windows has no driver for the ${v.scsihw === 'lsi' ? 'LSI' : 'VirtIO'} SCSI controller its disk is attached to.)</small></div>`;
   else if (st.kind === 'win') {
     const cd = /virtio-win/.test(v.cdrom || '');
     h += `<div class="scr win">Windows · ${esc(v.name)}\n\n${v.broken ? 'Service "Database" failed to start after the update.\n\n' : ''}Signed in as LAB\\admin.\n${v.drv ? 'VirtIO drivers: installed. Guest agent: running.' : 'Device Manager: 1 unknown device. VirtIO drivers: not installed.'}\n${cd ? '\nD:\\ virtio-win (CD drive)' : '\n(no driver disc in the CD drive)'}</div>
       ${!v.drv ? `<div class="form"><button class="go" data-act="drivers:${v.id}" ${cd ? '' : 'disabled'}>Run D:\\virtio-win-guest-tools.exe</button><span class="muted">${cd ? 'Installs every VirtIO driver and the guest agent.' : 'Insert virtio-win.iso first (Hardware tab, or qm set ' + v.id + ' --ide2 ' + S.c.nas + ':iso/virtio-win.iso,media=cdrom).'}</span></div>` : ''}`;
   } else {
-    h += `<div class="scr" id="conOut">${esc(conLog.join('\n') || `Ubuntu 24.04 LTS ${v.name} tty1\n\n${v.name} login: admin (logged in)`)}\n<span style="color:#FFB27A">admin@${esc(v.name)}:~$</span></div>
+    h += `<div class="scr" id="conOut">${esc(conLog.join('\n') || `${/rocky/.test(v.name) ? 'Rocky Linux 9.4 (Blue Onyx)' : 'Ubuntu 24.04 LTS'} ${v.name} tty1\n\n${v.name} login: admin (logged in)`)}\n<span style="color:#FFB27A">admin@${esc(v.name)}:~$</span></div>
       <form class="cmdrow" id="conf" autocomplete="off"><span class="pr">admin@${esc(v.name)}:~$</span><input id="conIn" spellcheck="false" autocapitalize="off" aria-label="Console command"><button class="go" type="submit">Enter</button></form>
       <div class="chips"><button data-con="ip -br a">ip -br a</button><button data-con="cat /etc/netplan/00-installer-config.yaml">cat netplan</button><button data-con="ping -c 3 ${S.c.gw}">ping gateway</button></div>`;
   }
@@ -925,7 +953,7 @@ function check2(x) { const c = cl(); if (!c.m) return; const s = c.m.steps[c.ste
 
 // ---------- reference + notes ----------
 function renderRef() {
-  const rows = [['ESXi host', 'Node (pve-int-01…)'], ['vCenter', 'No separate server: every node runs the web console and shares the cluster database (/etc/pve)'], ['vSphere cluster', 'Cluster (pvecm)'], ['vMotion', 'Live migration (qm migrate --online, or drag in the tree)'], ['Storage vMotion', 'Move disk (qm disk move)'], ['Datastore', 'Storage (local-lvm, NFS, Ceph, iSCSI…)'], ['vSAN (storage on the hosts)', 'Ceph (built into Proxmox)'], ['vSwitch / port group', 'Linux bridge (vmbr0) + VLAN tag on the VM\'s card'], ['VMware Tools', 'QEMU guest agent + virtio-win drivers'], ['vmxnet3 / PVSCSI', 'virtio-net / VirtIO SCSI'], ['.vmx file', '/etc/pve/qemu-server/<vmid>.conf (qm config)'], ['.vmdk disk', 'qcow2 file or raw volume'], ['HA / DRS', 'HA groups (ha-manager); no automatic load balancing like DRS'], ['Maintenance mode', 'ha-manager crm-command node-maintenance enable'], ['Snapshots', 'Snapshots (qm snapshot)'], ['VM backups (Veeam etc.)', 'vzdump, or Proxmox Backup Server'], ['OVF export/import', 'qm importovf, or the ESXi import wizard'], ['esxcli / vim-cmd', 'qm, pvesh, pvecm, pvesm, ha-manager']];
+  const rows = [['ESXi host', 'Node (pve-int-01…)'], ['vCenter', 'No separate server: every node runs the web console and shares the cluster database (/etc/pve)'], ['vSphere cluster', 'Cluster (pvecm)'], ['vMotion', 'Live migration (qm migrate --online, or right-click → Migrate; this lab also lets you drag)'], ['Storage vMotion', 'Move disk (qm disk move)'], ['Datastore', 'Storage (local-lvm, NFS, Ceph, iSCSI…)'], ['vSAN (storage on the hosts)', 'Ceph (built into Proxmox)'], ['vSwitch / port group', 'Linux bridge (vmbr0) + VLAN tag on the VM\'s card'], ['VMware Tools', 'QEMU guest agent + virtio-win drivers'], ['vmxnet3 / PVSCSI', 'virtio-net / VirtIO SCSI'], ['.vmx file', '/etc/pve/qemu-server/<vmid>.conf (qm config)'], ['.vmdk disk', 'qcow2 file or raw volume'], ['HA / DRS', 'HA groups (ha-manager); no automatic load balancing like DRS'], ['Maintenance mode', 'ha-manager crm-command node-maintenance enable'], ['Snapshots', 'Snapshots (qm snapshot)'], ['VM backups (Veeam etc.)', 'vzdump, or Proxmox Backup Server'], ['OVF export/import', 'qm importovf, or the ESXi import wizard'], ['esxcli / vim-cmd', 'qm, pvesh, pvecm, pvesm, ha-manager']];
   $('v-ref').innerHTML = `<div class="vh"><h3>VMware → Proxmox</h3></div><p class="muted" style="margin-top:4px">The word you know, and what it's called here.</p><table class="t"><tr><th>VMware</th><th>Proxmox</th></tr>${rows.map(r => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td></tr>`).join('')}</table>`;
 }
 const BOB = ['Two separate Proxmox clusters: internal (5 hosts here) and external (3 hosts here). How many hosts does each really have?', 'About 70 VMs internal and 55 external, roughly 60% Linux and 40% Windows. Close?', 'Storage: each cluster has its own NAS over NFS on its own VLAN and IP range, with no route between them. Is it NFS, or iSCSI or SMB?', 'Before the NAS boxes, the hosts held the storage themselves. I showed that as Ceph. Was it Ceph, or something else?', 'Are VMs set up for HA (automatic restart on another host)?', 'Backups: vzdump to the NAS, or Proxmox Backup Server, or something else?', 'How were the VMware VMs moved over: export and import, the import wizard, or rebuilt fresh?', 'Big AI model copies between the internal and external sides: how was it done, and is there a better way now?'];
@@ -948,13 +976,20 @@ function renderMission() {
       if (s.cl && s.cl !== curCl) h += `<div class="hintbox"><button data-act="cl:${s.cl}">Switch to the ${s.cl === 'ext' ? 'external' : 'internal'} cluster</button></div>`;
       if (s.choice) h += `<div class="choice">${s.choice.map((o, j) => `<button data-choice="${j}">${esc(o.t)}</button>`).join('')}<div id="cfb"></div></div>`;
       else if (s.btn) h += `<div class="hintbox"><button class="go" data-btn="${s.btn}">${{ console: '📺 Open the console', drivers: '💿 Run the driver installer', update: '⬆ Run the update', switch: '🔌 Ask the datacenter tech to check the switch', download: '⬇ Download from the source to nas-ext' }[s.btn]}</button></div>`;
-      else { const hint = typeof s.hint === 'function' ? s.hint(c.S) : s.hint; h += `<div class="hintbox"><button data-hint="1">💡 Show the command</button><span class="cmd" hidden id="hintCmd">${esc(hint)}</span><button hidden data-run="1">▶ Run it</button></div>${s.tip ? `<div class="why">${esc(s.tip)}</div>` : ''}`; }
+      else { const hint = sshFirst(c, typeof s.hint === 'function' ? s.hint(c.S) : s.hint); h += `<div class="hintbox"><button data-hint="1">💡 Show the command</button><span class="cmd" hidden id="hintCmd">${esc(hint)}</span><button hidden data-run="1">▶ Run it</button></div>${s.tip ? `<div class="why">${esc(s.tip)}</div>` : ''}`; }
     }
+    if (i === c.step && c.lastOut && innerWidth < 1250) h += `<pre class="last"><b>$ ${esc(c.lastOut.line)}</b>\n${c.lastOut.err ? '<span class="e">' : ''}${esc(c.lastOut.text.split('\n').slice(-14).join('\n'))}${c.lastOut.err ? '</span>' : ''}</pre>`;
     h += '</li>';
   });
   h += '</ol>';
   if (c.step >= m.steps.length) { const nx = M[M.indexOf(m) + 1]; h += `<div class="win"><b>✓ Mission complete.</b><div class="say"><b>Say it in an interview:</b> ${esc(m.say)}</div>${nx ? `<button style="margin-top:10px" data-next="${nx.id}">Next: ${esc(nx.title)} →</button>` : ''}</div>`; }
   b.innerHTML = h;
+}
+function sshFirst(c, hint) {
+  if (!hint || /^ssh /.test(hint)) return hint;
+  const m = hint.match(/^qm (?:guest cmd|disk move|move-disk|status|start|stop|shutdown|reboot|resume|config|set|migrate|snapshot|listsnapshot|rollback|delsnapshot|destroy) (\d+)/);
+  const v = m && vmOf(c.S, m[1]);
+  return v && v.node !== c.me && nodeOf(c.S, v.node).up ? `ssh ${v.node} && ${hint}` : hint;
 }
 function renderList() {
   const c = cl();
@@ -983,7 +1018,7 @@ function setCl(k) { curCl = k; conVm = null; conLog = []; if (view === 'con') vi
 function startMission(m) {
   if (m.cl !== curCl) { curCl = m.cl; }
   const other = m.cl === 'int' ? 'ext' : 'int';
-  CL[m.cl] = { S: base(m.cl), me: m.cl === 'int' ? 'pve-int-01' : 'pve-ext-01', sel: { t: 'dc' }, log: [], hist: [], m, step: 0 };
+  CL[m.cl] = { S: base(m.cl), me: m.cl === 'int' ? 'pve-int-01' : 'pve-ext-01', sel: { t: 'dc' }, log: [], hist: [], m, step: 0, lastOut: null };
   if (m.setup) m.setup(CL[m.cl].S);
   CL[m.cl].S.tasks = []; CL[other].m = m.id === 'v14' ? null : CL[other].m;
   if (m.id === 'v14') { CL.ext = { S: base('ext'), me: 'pve-ext-01', sel: { t: 'dc' }, log: [], hist: [], m, step: 0 }; CL.int.m = m; }
@@ -1004,7 +1039,9 @@ document.addEventListener('click', e => {
   if (d.cl) return setCl(d.cl);
   if (d.tab) { view = d.tab; return render(); }
   if (d.tw) { e.stopPropagation(); collapsed[curCl + d.tw] = !(collapsed[curCl + d.tw] ?? true); store.set('virt-collapsed', collapsed); return render(); }
-  if (d.sel) { const [k, id] = d.sel.split(':'); c.sel = k === 'dc' ? { t: 'dc' } : { t: k, id: k === 'vm' ? +id : id }; if (k === 'node') { collapsed[curCl + id] = false; } if (k === 'vm') { const v = vmOf(S, id); if (v) collapsed[curCl + v.node] = false; vmTab = 'sum'; } view = 'ui'; return render(); }
+  const fk = ['act', 'sel', 'vt', 'tab', 'm', 'next'].find(k => d[k] != null);
+  if (fk) { const fv = d[fk]; setTimeout(() => { if (document.activeElement && document.activeElement !== document.body) return; const el = document.querySelector(`[data-${fk}="${CSS.escape(fv)}"]`); if (el) el.focus({ preventScroll: true }); }, 0); }
+  if (d.sel) { const [k, id] = d.sel.split(':'); c.sel = k === 'dc' ? { t: 'dc' } : { t: k, id: k === 'vm' ? +id : id }; if (k === 'node') { collapsed[curCl + id] = false; } if (k === 'vm') { const v = vmOf(S, id); if (v) collapsed[curCl + v.node] = false; vmTab = 'sum'; } view = 'ui'; render(); check({ line: '#sel ' + d.sel, out: '', err: false }); return render(); }
   if (d.vt) { vmTab = d.vt; return render(); }
   if (d.c) { execute(d.c); return; }
   if (d.con) { conRun(d.con); return; }
@@ -1017,7 +1054,7 @@ document.addEventListener('click', e => {
   if (d.act) return doAct(d.act);
 });
 function runChain(cmd) {
-  const parts = cmd.split('&&').map(x => x.trim());
+  const parts = cmd.split(/&&|;/).map(x => x.trim()).filter(Boolean);
   for (const p of parts) { if (/^mv \/etc\/pve\/nodes\//.test(p)) { mvConf(p); continue; } const r = execute(p); if (r && r.err) break; }
 }
 function mvConf(line) {
@@ -1025,7 +1062,8 @@ function mvConf(line) {
   print(`<span class="p">root@${esc(c.me)}:~#</span> ${esc(line)}`);
   if (!m) { print('<span class="e">mv: (this lab supports: mv /etc/pve/nodes/OLD/qemu-server/ID.conf /etc/pve/nodes/NEW/qemu-server/)</span>'); render(); return; }
   const v = vmOf(S, m[2]); const from = nodeOf(S, m[1]), to = nodeOf(S, m[3]);
-  if (!v || v.node !== m[1]) print(`<span class="e">mv: cannot stat '/etc/pve/nodes/${m[1]}/qemu-server/${m[2]}.conf': No such file or directory</span>`);
+  if (!to) print(`<span class="e">mv: cannot move to '/etc/pve/nodes/${esc(m[3])}/qemu-server/': No such file or directory</span>`);
+  else if (!v || v.node !== m[1]) print(`<span class="e">mv: cannot stat '/etc/pve/nodes/${m[1]}/qemu-server/${m[2]}.conf': No such file or directory</span>`);
   else if (from && from.up) print('<span class="e">(refused in this lab: that node is still up. Only move configs off a node that is really dead, or the VM could run twice.)</span>');
   else if (local(S, v)) print('<span class="e">(its disk is on the dead host\'s local-lvm: another node can\'t reach it)</span>');
   else { v.node = to.name; print(`<span class="n">(VM ${v.id} now belongs to ${to.name})</span>`); }
@@ -1034,10 +1072,10 @@ function mvConf(line) {
 function doBtn(k) {
   const c = sharedStep(), S = cl().S, s = c.m.steps[c.step];
   const id = s.bidf ? s.bidf(S) : s.bid;
-  if (k === 'console') { conVm = id; conLog = []; view = 'con'; advance(); return; }
+  if (k === 'console') { conVm = id; conLog = []; view = 'con'; advance(); if (innerWidth < 1250) setTimeout(() => $('v-con').scrollIntoView({ block: 'start', behavior: 'smooth' }), 50); return; }
   if (k === 'drivers') { const v = vmOf(S, id); if (!/virtio-win/.test(v.cdrom || '')) { toast('Insert virtio-win.iso first'); return; } if (v.status !== 'running' || !vmBoots(v).boot) { toast('The VM has to be running and booted'); return; } v.drv = true; v.agentInstalled = true; conVm = id; view = 'con'; task(S, v.node, `VM ${id} - guest tools installed`); advance(); return; }
   if (k === 'update') { const v = vmOf(S, id); if (!v.snaps.length) { toast('Take the snapshot first!'); return; } v.broken = true; task(S, v.node, `VM ${id} - apt upgrade`, false); print('<span class="e">[db-pg-02] apt upgrade … postgresql failed to start: incompatible data directory</span>'); advance(); return; }
-  if (k === 'switch') { S.nodes.forEach(n => n.link = true); task(S, 'cluster', 'Cluster switch power-cycled by datacenter tech'); print('<span class="h">[datacenter] The cluster switch had rebooted into a bad state after a power blip. Power-cycled it; links are up.</span>'); advance(); return; }
+  if (k === 'switch') { S.nodes.forEach(n => n.link = true); S.vms.filter(v => v.fenced).forEach(v => { v.status = 'running'; v.fenced = false; }); task(S, 'cluster', 'Cluster switch power-cycled by datacenter tech'); print('<span class="h">[datacenter] The cluster switch had rebooted into a bad state after a power blip. Power-cycled it; links are up.</span>'); advance(); return; }
   if (k === 'download') { CL.ext.S.flags.modelHere = true; CL.ext.S.storage.find(x => x.id === 'nas-ext').extra += 141; task(CL.ext.S, 'pve-ext-01', 'Download llama-70b to nas-ext/models (141 GB)'); advance(); return; }
 }
 function doAct(a) {
@@ -1047,12 +1085,12 @@ function doAct(a) {
   if (p[0] === 'console') { conVm = +p[1]; conLog = []; view = 'con'; const s = c.m && c.m.steps[c.step]; if (s && s.btn === 'console' && s.bid === conVm) advance(); return render(); }
   if (p[0] === 'cl') return setCl(p[1]);
   if (p[0] === 'cores') return gui(`qm set ${p[1]} --cores ${$('coreSel').value}`);
-  if (p[0] === 'move') return gui(`qm disk move ${p[1]} ${p[2]} ${$('mv-' + p[2]).value} --delete 1`);
-  if (p[0] === 'attach') { const v = vmOf(S, p[1]); const d = v.unused[p[2]]; return gui(`qm set ${p[1]} --${p[3]} ${vol(v, d)} --boot order=${p[3]}`); }
-  if (p[0] === 'net') { const tag = $('nt-' + p[2]).value.trim(); return gui(`qm set ${p[1]} --${p[2]} ${$('nm-' + p[2]).value},bridge=vmbr0${tag ? ',tag=' + tag : ''}`); }
+  if (p[0] === 'move') { const t = $('mv-' + p[2]).value; return gui(`qm disk move ${p[1]} ${p[2]} ${t}${t.startsWith('nas-') ? ' --format qcow2' : ''} --delete 1`); }
+  if (p[0] === 'attach') { const v = vmOf(S, p[1]); const d = v.unused[p[2]]; let n = 0; while (v.disks[p[3] + n] || (p[3] === 'ide' && n === 2)) n++; const slot = p[3] + n; return gui(`qm set ${p[1]} --${slot} ${vol(v, d)}${v.disks[v.boot] ? '' : ' --boot order=' + slot}`); }
+  if (p[0] === 'net') { const v = vmOf(S, p[1]), tag = $('nt-' + p[2]).value.trim(), m = $('nm-' + p[2]).value, old = v.net[p[2]]; return gui(`qm set ${p[1]} --${p[2]} ${m}=${old.mac},bridge=vmbr0${tag ? ',tag=' + tag : ''}`); }
   if (p[0] === 'mig') { const o = $('migO').checked, l = $('migL') && $('migL').checked; return gui(`qm migrate ${p[1]} ${$('migT').value}${o ? ' --online' : ''}${l ? ' --with-local-disks' : ''}`); }
   if (p[0] === 'snap') return gui(`qm snapshot ${p[1]} ${($('snapN').value || 'snap').replace(/[^\w-]/g, '')}`);
-  if (p[0] === 'restore') return gui(`qmrestore /mnt/pve/${p[3]}/dump/vzdump-qemu-${p[1]}-${p[2]}.vma.zst 9${p[1]} --storage ${p[3]}`);
+  if (p[0] === 'restore') return gui(`qmrestore /mnt/pve/${p[3]}/dump/vzdump-qemu-${p[1]}-${p[2]}.vma.zst 9${p[1]} --storage ${p[3]} --unique 1`);
   if (p[0] === 'drivers') { const v = vmOf(S, p[1]); const s = c.m && c.m.steps[c.step]; if (s && s.btn === 'drivers') return doBtn('drivers'); v.drv = true; v.agentInstalled = true; return render(); }
 }
 // drag a VM onto a node
@@ -1060,9 +1098,9 @@ document.addEventListener('dragstart', e => { const r = e.target.closest('[data-
 document.addEventListener('dragover', e => { const r = e.target.closest('[data-node]'); if (r) { e.preventDefault(); r.classList.add('drop'); } });
 document.addEventListener('dragleave', e => { const r = e.target.closest('[data-node]'); if (r) r.classList.remove('drop'); });
 document.addEventListener('drop', e => { const r = e.target.closest('[data-node]'); if (!r) return; e.preventDefault(); r.classList.remove('drop'); const id = e.dataTransfer.getData('text/plain'); const v = vmOf(cl().S, id); if (!v) return; gui(`qm migrate ${id} ${r.dataset.node}${v.status === 'running' ? ' --online' : ''}${local(cl().S, v) ? ' --with-local-disks' : ''}`); });
-$('cmdf').onsubmit = e => { e.preventDefault(); const v = $('cmd').value; $('cmd').value = ''; if (/^mv /.test(v.trim())) mvConf(v.trim()); else runChain(v); };
+$('cmdf').onsubmit = e => { e.preventDefault(); const v = $('cmd').value; $('cmd').value = ''; if (/^mv /.test(v.trim())) mvConf(v.trim()); else runChain(v); hi = cl().hist.length; };
 let hi = 0;
-$('cmd').onkeydown = e => { const h = cl().hist; if (e.key === 'ArrowUp') { hi = Math.max(0, (hi || h.length) - 1); $('cmd').value = h[hi] || ''; e.preventDefault(); } else if (e.key === 'ArrowDown') { hi = Math.min(h.length, hi + 1); $('cmd').value = h[hi] || ''; e.preventDefault(); } };
+$('cmd').onkeydown = e => { const h = cl().hist; if (e.key === 'ArrowUp') { hi = Math.max(0, Math.min(hi, h.length) - 1); $('cmd').value = h[hi] || ''; e.preventDefault(); } else if (e.key === 'ArrowDown') { hi = Math.min(h.length, hi + 1); $('cmd').value = h[hi] || ''; e.preventDefault(); } };
 $('resetBtn').onclick = () => { const m = cl().m; if (m) startMission(m); else { CL[curCl] = { S: base(curCl), me: curCl === 'int' ? 'pve-int-01' : 'pve-ext-01', sel: { t: 'dc' }, log: [], hist: [], m: null, step: 0 }; render(); } };
 // mark a disk as moved off ceph (for the hint in mission 13)
 const _dm = diskMove; diskMove = function (S, v, id, disk, target, a) { const was = v && v.disks[disk] && v.disks[disk].st; const r = _dm(S, v, id, disk, target, a); if (typeof r === 'string' && was === 'ceph-old') v.movedFromCeph = true; return r; };
