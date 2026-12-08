@@ -80,6 +80,11 @@ window.DRILL_BANK = [
   { id: 'u4', cat: 'cust', q: 'You don\'t know the answer to a customer\'s question. What do you say?',
     pts: ['Honest: "I haven\'t seen that exact one. Let me find out."', 'Give a time when you\'ll get back to them', 'Check docs, runbooks, a teammate', 'Follow up on time, even if it\'s only a progress update', 'Write it down so the next person knows'] },
 
+  { id: 'c5', cat: 'cluster', q: 'Researchers need a 140 GB AI model on a network that is kept separate from where the model is stored. How do you handle it?',
+    pts: ['Don\'t join the two networks, even briefly (no VM or host on both)', 'If the model is public: download it straight to the side that needs it (e.g. Hugging Face)', 'If the data only exists inside: use the approved transfer path (transfer server or process the security team signs off on)', 'Verify the copy with checksums (sha256sum -c)', 'Keep big models on shared NAS storage and mount them, instead of copying them into every VM'] },
+  { id: 'c6', cat: 'cluster', q: 'You moved VMs from VMware to Proxmox. What usually goes wrong, and how do you fix it?',
+    pts: ['Windows blue-screens (INACCESSIBLE_BOOT_DEVICE): boot from SATA, install virtio-win drivers, then switch to VirtIO SCSI', 'Linux loses network: the card name changes (ens192 to ens18), fix netplan or ifcfg', 'OVF import doesn\'t bring the network card: add net0 with the right bridge and VLAN', 'Install the QEMU guest agent (replaces VMware Tools)', 'Move one test VM first, keep the VMware copy until the owner confirms'] },
+
   // ---------- Benchmarking ----------
   { id: 'p1', cat: 'perf', q: 'How would you prove a customer\'s GPU is slower than it should be?',
     pts: ['Same test on the suspect node and on a known-good node', 'A standard test, not their whole app: nccl-tests, a matrix-multiply / GEMM test, dcgmi diag', 'Check clocks, power and throttle reasons during the test', 'Run it several times; look at the spread, not one number', 'Write down versions: driver, CUDA, image', 'Numbers decide: hardware ticket, or explain it\'s their workload'] },
