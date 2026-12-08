@@ -42,7 +42,7 @@
   .clusters { display: flex; gap: 8px; flex-wrap: wrap; }
   .clusters button[aria-pressed="true"].int { background: #24190F; border-color: var(--acc); color: #FFD2B0; }
   .clusters button[aria-pressed="true"].ext { background: #1F1430; border-color: var(--ext); color: #E5CCFF; }
-  .netnote { color: var(--faint); font-size: .9rem; margin-top: 4px; }
+  .netnote { color: var(--dim); font-size: 1rem; margin-top: 4px; }
 
   .grid { display: grid; grid-template-columns: 290px minmax(0, 1fr) 400px; gap: 12px; align-items: start; }
   @media (max-width: 1250px) { .grid { grid-template-columns: 260px minmax(0, 1fr); } .grid .mpanel { grid-column: 1 / -1; order: -1; } }
@@ -83,7 +83,7 @@
   table.t tr.click { cursor: pointer; } table.t tr.click:hover td { background: #16202B; }
   table.t td .mini { min-height: 44px; padding: 6px 10px; font-size: .95rem; }
   .scrollx { overflow-x: auto; max-width: 100%; }
-  pre.last { margin-top: 8px; background: #05080C; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font: 500 .9rem/1.4 "IBM Plex Mono", monospace; white-space: pre-wrap; word-break: break-word; max-height: 260px; overflow: auto; color: #D7E3EF; }
+  pre.last { margin-top: 8px; background: #05080C; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font: 500 1rem/1.4 "IBM Plex Mono", monospace; white-space: pre-wrap; word-break: break-word; max-height: 340px; overflow: auto; color: #D7E3EF; }
   pre.last .e { color: #FF8A95; }
   .bar { height: 14px; background: #1B2430; border-radius: 7px; overflow: hidden; }
   .bar i { display: block; height: 100%; background: var(--info); }
@@ -96,7 +96,7 @@
   .sub2 button[aria-selected="true"] { background: #22303F; border-color: #4C6580; }
   .form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; padding: 10px; background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; }
   .form label { color: var(--dim); }
-  .same { margin-top: 10px; color: var(--faint); font-size: .92rem; }
+  .same { margin-top: 10px; color: var(--dim); font-size: 1rem; }
   .same code { color: #FFD2B0; }
   .pill { display: inline-block; font: 700 .95rem "IBM Plex Mono", monospace; padding: 1px 7px; border-radius: 6px; background: #1B2735; color: var(--dim); }
   .pill.on { background: #12301F; color: #8FE6B5; } .pill.bad { background: #3A1419; color: #FFB3BC; } .pill.warn { background: #3A2A0A; color: #FFD58A; }
@@ -108,7 +108,7 @@
   .cmdrow .pr { font: 600 .95rem "IBM Plex Mono", monospace; color: #FFB27A; align-self: center; white-space: nowrap; }
   .cmdrow input { flex: 1; font: 500 1rem "IBM Plex Mono", monospace; min-width: 0; }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-  .chips button { font: 500 .88rem "IBM Plex Mono", monospace; min-height: 38px; padding: 5px 10px; }
+  .chips button { font: 500 1rem "IBM Plex Mono", monospace; min-height: 44px; padding: 6px 12px; }
 
   /* console */
   .scr { background: #000; border-radius: 10px; min-height: 260px; padding: 16px; font: 500 .95rem/1.5 "IBM Plex Mono", monospace; white-space: pre-wrap; margin-top: 10px; }
@@ -366,7 +366,10 @@ H.qm = (S, a, me, gui) => {
     if (sub === 'start') {
       if (v.status === 'running' || v.status === 'paused') return { err: `VM ${id} already running${v.status === 'paused' ? ' (it is paused: use qm resume)' : ''}` };
       if (S.flags.storageFull && v.disks[v.boot] && v.disks[v.boot].st === S.c.nas && pct(S, stOf(S, S.c.nas)) >= 97) { task(S, v.node, `VM ${id} - Start`, false); return { err: `start failed: storage '${S.c.nas}' is full (no space left on device)` }; }
-      v.status = 'running'; task(S, v.node, `VM ${id} - Start`); return '';
+      v.status = 'running'; task(S, v.node, `VM ${id} - Start`);
+      const src = v.restoredFrom && vmOf(S, v.restoredFrom);
+      if (src && src.status === 'running' && v.net.net0 && !v.net.net0.down) return `(WARNING: VM ${id} is a restored copy of VM ${src.id} and is plugged in. Inside it has the same IP address and hostname as the live VM, so they will fight on the network. Set link_down=1 on its card.)`;
+      return '';
     }
     if (sub === 'resume') { if (v.status !== 'paused') return { err: `VM ${id} is not paused` }; if (S.flags.storageFull && pct(S, stOf(S, S.c.nas)) >= 97) return { err: `VM ${id} paused again: io-error (storage still full)` }; v.status = 'running'; v.ioerr = false; task(S, v.node, `VM ${id} - Resume`); return ''; }
     if (sub === 'suspend') { v.status = 'paused'; return ''; }
@@ -453,8 +456,9 @@ function diskMove(S, v, id, disk, target, a) {
   const q = needQuorum(S); if (q) return q;
   const d = v.disks[disk]; if (!d) return { err: `disk '${disk}' does not exist (qm config ${id} shows the disks)` };
   const t = stOf(S, target); if (!t) return { err: `storage '${target}' does not exist` };
-  if (d.st === target) return { err: `unable to move disk to same storage` };
-  if (used(S, t) + d.size > t.size) return { err: `not enough free space on '${target}'` };
+  const wantFmt = opt(a, '--format');
+  if (d.st === target && !(target.startsWith('nas-') && wantFmt && wantFmt !== (d.fmt || 'qcow2'))) return { err: `unable to move disk to same storage` };
+  if (d.st !== target && used(S, t) + d.size > t.size) return { err: `not enough free space on '${target}'` };
   const old = vol(v, d); d.st = target; if (target.startsWith('nas-')) d.fmt = opt(a, '--format') || 'raw'; else delete d.fmt; if (a.includes('--delete') && opt(a, '--delete') !== '0') { /* old copy removed */ } else { const n = Object.keys(v.unused).length; v.unused['unused' + n] = { st: old.split(':')[0], size: d.size, n: 9 }; }
   task(S, v.node, `VM ${id} - Move Disk`);
   return `create full clone of drive ${disk} (${old})\ndrive mirror is starting for drive-${disk}\ndrive-${disk}: transferred ${d.size}.0 GiB of ${d.size}.0 GiB (100.00%) in ${Math.round(d.size / 2)}s, ready\nall 'mirror' jobs are ready\ndrive-${disk}: Completing block job...\ndrive-${disk}: mirror-job finished` + (v.status === 'running' ? '\n(the VM kept running the whole time)' : '') + (d.fmt === 'raw' ? '\n(WARNING: the disk is now RAW on NFS: no snapshots. Move it again with --format qcow2)' : '');
@@ -550,6 +554,7 @@ H.qmrestore = (S, a, me) => {
   if (vmOf(S, id)) return { err: `unable to restore VM ${id} - VM ${id} already exists (pick a new, unused VMID like 9${m[1]})` };
   const src = vmOf(S, b.vmid) || { name: 'restored', os: 'l26', cores: 2, mem: 4, net: {}, disks: { scsi0: { size: 32 } } };
   const v = JSON.parse(JSON.stringify(src)); Object.assign(v, { id: +id, name: src.name + '-restore-test', node: me.name, status: 'stopped', snaps: [], ha: false, disks: { scsi0: { st, size: (src.disks[src.boot] || src.disks.scsi0 || { size: 32 }).size } }, unused: {} });
+  v.restoredFrom = b.vmid;
   if (opt(a, '--unique') === '1' || a.includes('--unique')) Object.values(v.net).forEach(n => { n.mac = 'BC:24:11:' + [0, 0, 0].map(() => pad(Math.floor(Math.random() * 256).toString(16).toUpperCase())).join(':'); });
   else v.sameMac = true;
   S.vms.push(v); task(S, me.name, `VM ${id} - Restore`);
@@ -978,7 +983,7 @@ function renderMission() {
       else if (s.btn) h += `<div class="hintbox"><button class="go" data-btn="${s.btn}">${{ console: '📺 Open the console', drivers: '💿 Run the driver installer', update: '⬆ Run the update', switch: '🔌 Ask the datacenter tech to check the switch', download: '⬇ Download from the source to nas-ext' }[s.btn]}</button></div>`;
       else { const hint = sshFirst(c, typeof s.hint === 'function' ? s.hint(c.S) : s.hint); h += `<div class="hintbox"><button data-hint="1">💡 Show the command</button><span class="cmd" hidden id="hintCmd">${esc(hint)}</span><button hidden data-run="1">▶ Run it</button></div>${s.tip ? `<div class="why">${esc(s.tip)}</div>` : ''}`; }
     }
-    if (i === c.step && c.lastOut && innerWidth < 1250) h += `<pre class="last"><b>$ ${esc(c.lastOut.line)}</b>\n${c.lastOut.err ? '<span class="e">' : ''}${esc(c.lastOut.text.split('\n').slice(-14).join('\n'))}${c.lastOut.err ? '</span>' : ''}</pre>`;
+    if (i === c.step && c.lastOut && innerWidth < 1250) h += `<pre class="last"><b>$ ${esc(c.lastOut.line)}</b>\n${c.lastOut.err ? '<span class="e">' : ''}${esc(c.lastOut.text)}${c.lastOut.err ? '</span>' : ''}</pre>`;
     h += '</li>';
   });
   h += '</ol>';
