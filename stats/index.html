@@ -118,6 +118,13 @@
       <a href="https://claude.ai/settings/usage" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:10px;min-height:56px;padding:12px 24px;border-radius:10px;background:#D97757;color:#fff;font-size:1.3rem;font-weight:700;text-decoration:none">Open Claude plan usage ↗</a>
     </section>
 
+    <section class="card" id="netCard">
+      <h2>Who's visiting: networks (last 30 days)</h2>
+      <div id="watchHits" style="margin-top:8px"></div>
+      <table class="mtab" id="netTab" style="width:100%;margin-top:12px;border-collapse:collapse"></table>
+      <p class="label" style="margin-top:12px">The network each page view came from, as Cloudflare names the owner of the IP address (an internet provider like Comcast, or a company that runs its own network). Only that name is kept: no IP addresses, nothing about the person. Someone at a company who works from home or on a phone shows up as their home internet provider, so most company visits look like Comcast or Verizon. LinkedIn knows who looked because the person is signed in to LinkedIn; a website can't see that. Counting started Dec 8, 2026.</p>
+    </section>
+
     <section class="card" id="lambdaCard">
       <h2>Lambda Cloud credits</h2>
       <div id="lSetup" class="msg" hidden></div>
@@ -265,6 +272,20 @@
     loadLambda();
   }
 
+  // ---------- networks ----------
+  const WATCH = [[/lambda/i, 'Lambda'], [/cornelis/i, 'Cornelis Networks'], [/nvidia/i, 'NVIDIA'], [/crypta/i, 'Crypta Labs'], [/coreweave|crusoe|vultr|together|nebius|voltage park/i, 'GPU cloud']];
+  function paintNets(d) {
+    const rows = d.nets || [], by = {};
+    rows.forEach(r => { (by[r.org] = by[r.org] || { n: 0, pages: {}, last: '' }); by[r.org].n += r.n; by[r.org].pages[r.page] = (by[r.org].pages[r.page] || 0) + r.n; if (r.day > by[r.org].last) by[r.org].last = r.day; });
+    const watched = Object.entries(by).map(([org, x]) => ({ org, x, w: WATCH.find(([re]) => re.test(org)) })).filter(o => o.w);
+    $('watchHits').innerHTML = watched.length
+      ? watched.map(o => `<div style="padding:12px 14px;border-radius:10px;background:#2A1F0A;border:1px solid #6B4F12;margin-top:8px;font-size:1.15rem">👀 <b>${esc2(o.w[1])}</b>: ${o.x.n} view${o.x.n === 1 ? '' : 's'} from “${esc2(o.org)}”, last on ${o.x.last}<br><span style="color:#c9d5e2;font-size:1rem">Pages: ${Object.entries(o.x.pages).sort((a, b) => b[1] - a[1]).map(([p, n]) => esc2(p) + ' (' + n + ')').join(', ')}</span></div>`).join('')
+      : '<div style="padding:12px 14px;border-radius:10px;background:#16202B;border:1px solid #2a3442;font-size:1.1rem">No visits yet from Lambda, Cornelis, NVIDIA or other GPU clouds\' own networks.</div>';
+    const top = Object.entries(by).sort((a, b) => b[1].n - a[1].n).slice(0, 15);
+    const cell = (t, r) => `<td style="padding:6px 8px;border-bottom:1px solid #2a3442;${r ? 'text-align:right' : ''}">${t}</td>`;
+    $('netTab').innerHTML = top.length ? `<tr><th style="text-align:left;padding:6px 8px;color:#9aa8b8">Network</th><th style="text-align:right;padding:6px 8px;color:#9aa8b8">Views</th><th style="text-align:left;padding:6px 8px;color:#9aa8b8">Last seen</th></tr>` + top.map(([org, x]) => `<tr>${cell(esc2(org))}${cell(x.n, 1)}${cell(x.last)}</tr>`).join('') : '<tr><td style="color:#9aa8b8">No data yet. It fills in as people visit.</td></tr>';
+  }
+
   // ---------- Max plan API credit ----------
   // $100 a month from the Claude Max plan, linked 2026-12-07; each batch ends on the 29th at 11:24 PM Pacific
   // (first batch: Dec 7 to Dec 29). Spending from every tool on the Console org counts, the family site too.
@@ -380,6 +401,7 @@
 
     paintFam(d, tot, money);
     paintMax(d, tot, money);
+    paintNets(d);
 
     // popularity bars, by visits
     const rows = Object.entries(PROJECTS).map(([path, p]) => {

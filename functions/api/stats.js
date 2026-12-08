@@ -45,6 +45,11 @@ export async function onRequestGet({ request, env }) {
       const p = priceOf(r.model); return Object.assign(r, { cost: p ? (r.tin * p[0] + r.tout * p[1]) / 1e6 : null });
     });
   } catch (e) {}
-  return json({ ok: true, today: t, since, totals, todayRows, daily, countries, refs, api,
+  let nets = [];
+  try {
+    await DB.prepare('CREATE TABLE IF NOT EXISTS nets (day TEXT, page TEXT, org TEXT, n INTEGER, PRIMARY KEY (day, page, org))').run();
+    nets = await q(`SELECT day, page, org, n FROM nets WHERE day >= ?1 ORDER BY day DESC`, since);
+  } catch (e) {}
+  return json({ ok: true, today: t, since, nets, totals, todayRows, daily, countries, refs, api,
     fam: { totals: famTotals, today: famToday, daily: famDaily, countries: famCountries, refs: famRefs } });
 }

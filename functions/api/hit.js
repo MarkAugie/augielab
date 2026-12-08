@@ -1,5 +1,6 @@
 // POST /api/hit  {page, kind, n, ref}  -> adds to a daily counter in D1 (binding: DB).
-// Stores only: day, page, kind, country, referring website, count. Nothing personal.
+// Stores only: day, page, kind, country, referring website, count, and for page views the network's
+// organization name (from Cloudflare). No IP addresses, nothing personal.
 const PAGES = ['/', '/split/', '/darts/', '/passwords/', '/dice/', '/pomodoro/', '/opscon/', '/jukebox/', '/monkeys/', '/future/', '/glitch/', '/train/', '/nopeek/', '/mexican/', '/dominoes/', '/benford/', '/fibonacci/', '/refinery/', '/muons/', '/gps/', '/chaos/', '/coast/', '/lightning/', '/mt/', '/showdown/', '/puzzle/', '/bridge/', '/ss/', '/triplets/', '/feelings/', '/norad/', '/cluster/', '/triage/', '/bkm/', '/redfish/', '/scanner/', '/traverse/', '/inside/', '/chess/', '/dots/', '/radar/', '/gpumem/', '/broken/', '/credits/', '/keyforge/', '/scaleout/', '/threatcon/', '/sched/', '/linerate/', '/scc/', '/news/', '/8ball/', '/drill/', '/virt/'];
 const KINDS = ['view', 'split', 'darts', 'password', 'roll', 'flip', 'lotto', 'round', 'minute', 'kkeys', 'phrase', 'guess', 'deal', 'hand', 'draw', 'kdigits', 'kbytes', 'muon', 'fix', 'kdots', 'flame', 'measure', 'growth', 'kparticles', 'solve', 'count', 'kbits', 'puzzle', 'solved', 'klives', 'named', 'photo', 'run', 'shift', 'analyze', 'bkm', 'bkmsave', 'quiz', 'cmd', 'demo', 'guide', 'drive', 'blunder', 'traverse', 'export', 'look', 'proof', 'share', 'dots', 'calc', 'hint', 'coach', 'launch', 'story', 'forge', 'seal', 'check', 'infer', 'ring', 'nccl', 'nccluse', 'open', 'alerts', 'listen', 'mute', 'shake', 'observe', 'fairrun', 'reply', 'drill'];
 // The family site (aughenbaugh.com) reports here too, with pages kept apart under "fam:".
@@ -42,6 +43,13 @@ export async function onRequestPost({ request, env }) {
       try { const h = new URL(b.ref).hostname.replace(/^www\./, ''); if (!OWN_HOST.test(h)) ref = h.slice(0, 60); } catch (e) {}
     }
     await ensureTable(DB);
+    // Which network the visit came from (Cloudflare's name for the IP owner, e.g. "Comcast Cable" or a company).
+    // Only the organization name is kept: no IP address, nothing about the person.
+    if (kind === 'view' && !fam) {
+      const org = String((request.cf && request.cf.asOrganization) || 'unknown').slice(0, 80);
+      await DB.prepare('CREATE TABLE IF NOT EXISTS nets (day TEXT, page TEXT, org TEXT, n INTEGER, PRIMARY KEY (day, page, org))').run();
+      await DB.prepare('INSERT INTO nets (day, page, org, n) VALUES (?1, ?2, ?3, 1) ON CONFLICT (day, page, org) DO UPDATE SET n = n + 1').bind(today(), page, org).run();
+    }
     await DB.prepare(`INSERT INTO hits (day, page, kind, country, ref, n) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
       ON CONFLICT (day, page, kind, country, ref) DO UPDATE SET n = n + excluded.n`)
       .bind(today(), page, kind, country, ref, n).run();
