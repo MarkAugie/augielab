@@ -181,7 +181,6 @@
         <button role="tab" data-tab="sh" aria-selected="false">⌨ Shell</button>
         <button role="tab" data-tab="con" aria-selected="false" id="conTab" hidden>📺 VM console</button>
         <button role="tab" data-tab="ref" aria-selected="false">VMware → Proxmox</button>
-        <button role="tab" data-tab="bob" aria-selected="false">Notes for Bob</button>
       </div>
       <section class="view" id="v-ui"></section>
       <section class="view" id="v-sh" hidden>
@@ -191,7 +190,6 @@
       </section>
       <section class="view" id="v-con" hidden></section>
       <section class="view ref" id="v-ref" hidden></section>
-      <section class="view notes" id="v-bob" hidden></section>
       <div class="view tasks"><b>Tasks</b><table class="t" id="tasks"></table></div>
     </main>
 
@@ -961,12 +959,6 @@ function renderRef() {
   const rows = [['ESXi host', 'Node (pve-int-01…)'], ['vCenter', 'No separate server: every node runs the web console and shares the cluster database (/etc/pve)'], ['vSphere cluster', 'Cluster (pvecm)'], ['vMotion', 'Live migration (qm migrate --online, or right-click → Migrate; this lab also lets you drag)'], ['Storage vMotion', 'Move disk (qm disk move)'], ['Datastore', 'Storage (local-lvm, NFS, Ceph, iSCSI…)'], ['vSAN (storage on the hosts)', 'Ceph (built into Proxmox)'], ['vSwitch / port group', 'Linux bridge (vmbr0) + VLAN tag on the VM\'s card'], ['VMware Tools', 'QEMU guest agent + virtio-win drivers'], ['vmxnet3 / PVSCSI', 'virtio-net / VirtIO SCSI'], ['.vmx file', '/etc/pve/qemu-server/<vmid>.conf (qm config)'], ['.vmdk disk', 'qcow2 file or raw volume'], ['HA / DRS', 'HA groups (ha-manager); no automatic load balancing like DRS'], ['Maintenance mode', 'ha-manager crm-command node-maintenance enable'], ['Snapshots', 'Snapshots (qm snapshot)'], ['VM backups (Veeam etc.)', 'vzdump, or Proxmox Backup Server'], ['OVF export/import', 'qm importovf, or the ESXi import wizard'], ['esxcli / vim-cmd', 'qm, pvesh, pvecm, pvesm, ha-manager']];
   $('v-ref').innerHTML = `<div class="vh"><h3>VMware → Proxmox</h3></div><p class="muted" style="margin-top:4px">The word you know, and what it's called here.</p><table class="t"><tr><th>VMware</th><th>Proxmox</th></tr>${rows.map(r => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td></tr>`).join('')}</table>`;
 }
-const BOB = ['Two separate Proxmox clusters: internal (5 hosts here) and external (3 hosts here). How many hosts does each really have?', 'About 70 VMs internal and 55 external, roughly 60% Linux and 40% Windows. Close?', 'Storage: each cluster has its own NAS over NFS on its own VLAN and IP range, with no route between them. Is it NFS, or iSCSI or SMB?', 'Before the NAS boxes, the hosts held the storage themselves. I showed that as Ceph. Was it Ceph, or something else?', 'Are VMs set up for HA (automatic restart on another host)?', 'Backups: vzdump to the NAS, or Proxmox Backup Server, or something else?', 'How were the VMware VMs moved over: export and import, the import wizard, or rebuilt fresh?', 'Big AI model copies between the internal and external sides: how was it done, and is there a better way now?'];
-function renderBob() {
-  $('v-bob').innerHTML = `<div class="vh"><h3>Notes for Bob</h3><button id="copyBob">📋 Copy the questions</button></div><p class="muted" style="margin-top:4px">This lab is based on what Mark remembers, plus some guesses. Each question below is a guess to check.</p><ol>${BOB.map(q => `<li>${esc(q)}</li>`).join('')}</ol>`;
-  $('copyBob').onclick = () => { const t = 'Hypervisor Lab (augielab.dev/virt/): questions to check\n\n' + BOB.map((q, i) => `${i + 1}. ${q}`).join('\n'); navigator.clipboard?.writeText(t).then(() => toast('Copied')).catch(() => toast('Copy did not work; select the text instead')); };
-}
-
 // ---------- missions panel ----------
 function renderMission() {
   const c = cl(), m = c.m, b = $('mBody');
@@ -1012,10 +1004,10 @@ function render() {
   document.querySelectorAll('.clusters button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.cl === curCl)));
   $('netnote').textContent = cl().S.c.note;
   document.querySelectorAll('.tabs [data-tab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === view)));
-  ['ui', 'sh', 'con', 'ref', 'bob'].forEach(k => $('v-' + k).hidden = k !== view);
+  ['ui', 'sh', 'con', 'ref'].forEach(k => $('v-' + k).hidden = k !== view);
   $('conTab').hidden = conVm == null;
   renderTree(); renderTasks(); renderMission(); renderList();
-  if (view === 'ui') renderUI(); else if (view === 'sh') renderShell(); else if (view === 'con') renderCon(); else if (view === 'ref') renderRef(); else renderBob();
+  if (view === 'ui') renderUI(); else if (view === 'sh') renderShell(); else if (view === 'con') renderCon(); else renderRef();
 }
 
 // ---------- events ----------
