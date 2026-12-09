@@ -102,6 +102,7 @@
       <div class="card" style="margin-top:12px">
         <div class="bar"><h2>2. What's wrong?</h2><button id="clear">Clear</button></div>
         <div class="syms" id="syms"></div>
+        <button id="jump" class="jump" hidden style="width:100%;margin-top:10px;background:var(--acc);color:#062018;border-color:transparent">Show the commands ↓</button>
       </div>
     </aside>
 
@@ -146,12 +147,16 @@ const SYMS = [
 
 // where: node = on the GPU node; bmc = from a jump host to the node's BMC; jump = from another machine; ctr = inside the customer's container/venv
 const C = [
+  { id: 'who', p: 0, w: 'node', s: ['miss', 'xid', 'ecc', 'slow', 'hot', 'nvl', 'ib', 'hang', 'cuda', 'disk', 'oom'], t: 'Who is on this node right now?', c: 'nvidia-smi --query-compute-apps=pid,used_memory,name --format=csv; uptime; who',
+    what: 'Before touching anything: which processes are using the GPUs, how long the node has been up (and its load), and who is logged in.', read: 'Running processes mean a customer job is live: anything that resets, drains or reboots will hit it.',
+    good: 'pid, used_gpu_memory [MiB], process_name\n48211, 61234 MiB, python\n 19:02:11 up 41 days,  3:12,  1 user,  load average: 31.20, 30.98, 30.71', bad: ' 19:02:11 up 4 min,  0 users   (it rebooted recently: look at the previous boot\'s logs)',
+    then: 'A live job: plan any drain or reset with the customer. A very short uptime: someone or something rebooted it, so check the errors from before the last reboot.' },
   { id: 'ping', p: 1, w: 'jump', s: ['boot'], t: 'Can you reach it at all?', c: 'ping -c 3 <node-ip>',
     what: 'Sends 3 small packets to the node and waits for answers.', read: 'Look at the last line: how many were received.',
     good: '3 packets transmitted, 3 received, 0% packet loss', bad: '3 packets transmitted, 0 received, 100% packet loss',
     then: 'The node is off, hung, or off the network. Go out-of-band to its BMC next (the BMC has its own network port and works even when the node is dead).' },
-  { id: 'bmcpow', p: 2, w: 'bmc', s: ['boot'], t: 'Is it powered on? (BMC)', c: 'export IPMI_PASSWORD=\'<bmc-password>\'\nipmitool -I lanplus -H <bmc-ip> -U <bmc-user> -E chassis power status',
-    what: 'Asks the node\'s BMC (the little management computer on the motherboard) whether the main power is on. -E reads the password from IPMI_PASSWORD so it doesn\'t show in the process list.', read: 'One line: on or off.',
+  { id: 'bmcpow', p: 2, w: 'bmc', s: ['boot'], t: 'Is it powered on? (BMC)', c: 'read -s -p "BMC password: " IPMI_PASSWORD; export IPMI_PASSWORD\nipmitool -I lanplus -H <bmc-ip> -U <bmc-user> -E chassis power status',
+    what: 'Asks the node\'s BMC (the little management computer on the motherboard) whether the main power is on. -E reads the password from IPMI_PASSWORD; read -s asks for it without showing it or saving it in your shell history.', read: 'One line: on or off.',
     good: 'Chassis Power is on', bad: 'Chassis Power is off',
     then: 'If it\'s off, read the BMC event log (next) to find out why BEFORE powering it on: a power supply or overheating shutdown means a hardware ticket. Power on with: ipmitool -I lanplus -H <bmc-ip> -U <bmc-user> -E chassis power on' },
   { id: 'bmcsel', nf: 'hardware events in the BMC log', p: 3, w: 'bmc', s: ['boot'], t: 'BMC event log (remote)', c: 'ipmitool -I lanplus -H <bmc-ip> -U <bmc-user> -E sel elist | tail -30',
@@ -163,13 +168,13 @@ const C = [
     good: 'gpu-node-17 login:', bad: 'Kernel panic - not syncing: Fatal exception\n   (or)   Give root password for maintenance (fsck)',
     then: 'Kernel panic after an update: boot the previous kernel from the GRUB menu. Filesystem prompt: run fsck from this console. Stuck in BIOS or no output at all: power-cycle from the BMC, then escalate as hardware if it repeats.' },
 
-  { id: 'xid', nf: 'Xid errors in the kernel log (number and GPU address in the output)', p: 10, w: 'node', s: ['miss', 'xid', 'ecc', 'nvl', 'slow', 'hang', 'cuda'], t: 'Xid errors in the kernel log', c: 'sudo dmesg -T | grep -iE "xid|nvrm"',
-    what: 'dmesg is the kernel\'s log. NVIDIA\'s driver writes "NVRM: Xid" lines there when a GPU has an error. -T shows real clock times.', read: 'Note three things: the Xid NUMBER, the PCI address (which GPU), and the time. Then use the Xid table below.',
-    good: '(no output: no GPU errors since the last boot)', bad: '[Mon Dec  8 14:02:09 2026] NVRM: Xid (PCI:0000:9a:00): 79, pid=\'<unknown>\', name=<unknown>, GPU has fallen off the bus.',
-    xid: true, then: 'Look the number up in the table. Hardware ones (79, 48, 64, 95, 74, 92) mean drain the node and open a hardware ticket. Application ones (13, 31, 43) usually come from the customer\'s code: check with them before blaming the GPU.' },
-  { id: 'pcie', nf: "PCIe errors on a GPU's slot", p: 11, w: 'node', s: ['miss', 'slow'], t: 'PCIe errors in the kernel log', c: 'sudo dmesg -T | grep -iE "aer|pcie bus error|fallen off"',
+  { id: 'xid', nf: 'Xid errors in the kernel log (see the Xid number and GPU address in the output: hardware or application?)', p: 10, w: 'node', s: ['miss', 'xid', 'ecc', 'nvl', 'slow', 'hang', 'cuda'], t: 'Xid errors in the kernel log', c: 'sudo dmesg -T | grep -iE "xid|nvrm"',
+    what: 'dmesg is the kernel\'s log. NVIDIA\'s driver writes "NVRM: Xid" lines there when a GPU has an error. -T shows real clock times.', read: 'Note three things: the Xid NUMBER, the PCI address (which GPU), and the time. Then use the Xid table below. On a node that has been up for weeks, dmesg can roll over: use sudo journalctl -k | grep -iE "xid|nvrm" to see further back.',
+    good: 'Only the driver\'s boot line, e.g.\nNVRM: loading NVIDIA UNIX x86_64 Kernel Module  550.127.05', bad: '[Mon Dec  8 14:02:09 2026] NVRM: Xid (PCI:0000:9a:00): 79, pid=\'<unknown>\', name=<unknown>, GPU has fallen off the bus.',
+    xid: true, then: 'Look the number up in the table. 79 or 74: drain the node and open a hardware ticket. 48, 94, 95 (memory): drain and reset the GPU; a hardware ticket only if row remapping failed or DCGM fails. 13, 31, 43: usually the customer\'s code: check with them before blaming the GPU.' },
+  { id: 'pcie', nf: "PCIe errors on a GPU's slot", p: 11, w: 'node', s: ['miss', 'slow'], t: 'PCIe errors in the kernel log', c: 'sudo dmesg -T | grep -iE "AER: .*(error|uncorrect)|PCIe Bus Error|fallen off"',
     what: 'AER (Advanced Error Reporting) messages are the PCIe bus complaining about a device: the GPU, a NIC, a riser.', read: 'Corrected errors once in a while are OK. Fatal or Uncorrected, or the same device over and over, is not.',
-    good: '(no output)', bad: 'pcieport 0000:97:01.0: AER: Uncorrected (Fatal) error received: 0000:9a:00.0\nnvidia 0000:9a:00.0: AER: PCIe Bus Error: severity=Uncorrected (Fatal)',
+    good: '(no output: only boot-time lines like "AER: enabled with IRQ" are normal)', bad: 'pcieport 0000:97:01.0: AER: Uncorrected (Fatal) error received: 0000:9a:00.0\nnvidia 0000:9a:00.0: AER: PCIe Bus Error: severity=Uncorrected (Fatal)',
     then: 'Write down the PCI address (0000:9a:00.0). Match it to the GPU with nvidia-smi -q | grep -i "bus id". Repeated errors on one slot: reseat the GPU or riser, then RMA if it follows the GPU.' },
   { id: 'prev', nf: 'errors logged before the last reboot', p: 12, w: 'node', s: ['miss', 'xid', 'boot', 'hang'], t: 'Errors from BEFORE the last reboot', c: 'sudo journalctl -k -b -1 --no-pager | grep -iE "xid|nvrm|mce|panic" | tail -50',
     what: 'If someone already rebooted the node, dmesg is empty again. journalctl -b -1 shows the kernel log from the boot before this one (when the system keeps logs on disk).', read: 'Same as dmesg: look for Xid numbers, Machine Check, panic.',
@@ -177,14 +182,14 @@ const C = [
     then: 'Treat it like a fresh error: a reboot hides the symptom, not the cause. Put it in the ticket even if the node looks fine now.' },
   { id: 'mce', nf: 'CPU/system memory (DIMM) errors', p: 13, w: 'node', s: ['boot', 'ecc'], t: 'CPU / system memory errors', c: 'sudo dmesg -T | grep -iE "mce|machine check|hardware error|edac"',
     what: 'Machine Check Exceptions (MCE) and EDAC messages report CPU and system RAM (DIMM) errors, not GPU memory.', read: 'Look for "Hardware Error" and a DIMM name like DIMM_B1.',
-    good: '(no output)', bad: 'mce: [Hardware Error]: Machine check events logged\nEDAC MC1: 1 CE memory read error on CPU_SrcID#1_MC#0_Chan#1_DIMM#0',
+    good: 'Only boot-time lines, e.g.\nMCE: In-kernel MCE decoding enabled.\nEDAC MC0: Giving out device to module skx_edac', bad: 'mce: [Hardware Error]: Machine check events logged\nEDAC MC1: 1 CE memory read error on CPU_SrcID#1_MC#0_Chan#1_DIMM#0',
     then: 'Corrected errors (CE) on one DIMM that keep growing, or any uncorrected error: hardware ticket for that DIMM. Include the DIMM name.' },
   { id: 'drv', nf: 'NVIDIA driver not loaded', p: 15, w: 'node', s: ['cuda'], t: 'Is the NVIDIA driver loaded?', c: 'nvidia-smi | head -4',
-    what: 'The top of nvidia-smi shows the driver version and the highest CUDA version that driver supports.', read: 'If you get the version line, the driver works. Note the CUDA version: the customer\'s PyTorch must not need a newer one.',
+    what: 'The top of nvidia-smi shows the driver version and the highest CUDA version that driver supports.', read: 'If you get the version line, the driver works. The CUDA version shown is the newest CUDA this driver supports; any CUDA 12.x PyTorch build works on driver 525 or newer.',
     good: '| NVIDIA-SMI 550.127.05   Driver Version: 550.127.05   CUDA Version: 12.4 |', bad: 'NVIDIA-SMI has failed because it couldn\'t communicate with the NVIDIA driver. Make sure that the latest NVIDIA driver is installed and running.',
     then: 'The driver isn\'t loaded: usually a kernel update without a rebuilt driver. Check the next command (module and DKMS).' },
   { id: 'dkms', nf: 'driver not built for the running kernel', p: 16, w: 'node', s: ['cuda'], t: 'Driver built for this kernel?', c: 'uname -r; lsmod | grep -c "^nvidia"; dkms status | grep -i nvidia',
-    what: 'Shows the running kernel, how many NVIDIA kernel modules are loaded, and which kernels DKMS built the driver for.', read: 'The kernel from uname -r must appear in the dkms line as "installed".',
+    what: 'Shows the running kernel, how many NVIDIA kernel modules are loaded, and which kernels DKMS built the driver for.', read: 'The kernel from uname -r must appear in the dkms line as "installed". Many cloud images use prebuilt driver packages instead of DKMS, so an empty dkms line can be normal: then the lsmod count (not 0) is what matters.',
     good: '6.8.0-49-generic\n4\nnvidia/550.127.05, 6.8.0-49-generic, x86_64: installed', bad: '6.8.0-51-generic\n0\nnvidia/550.127.05, 6.8.0-49-generic, x86_64: installed',
     then: 'The node booted a new kernel the driver wasn\'t built for. Fix: rebuild (dkms autoinstall, or reinstall the driver), or boot the previous kernel. Then pin kernel and driver versions in the image.' },
 
@@ -194,11 +199,11 @@ const C = [
     then: 'One missing or "Unable to determine the device handle": check whether the PCIe bus still sees it (lspci, next) and the Xid log. Drain the node.' },
   { id: 'torch', nf: "PyTorch can't use the GPUs (CPU build or CUDA mismatch)", p: 20, w: 'ctr', s: ['cuda'], t: 'What PyTorch sees', c: 'python3 -c "import torch; print(torch.__version__, torch.version.cuda, torch.cuda.is_available(), torch.cuda.device_count())"',
     what: 'Run it where the customer runs their code (their container or virtual environment). Prints PyTorch\'s version, the CUDA version it was built for, whether it can use a GPU, and how many.', read: 'You want True and 8.',
-    good: '2.5.1+cu124 12.4 True 8', bad: '2.5.1+cpu None False 0     (CPU-only PyTorch)\n2.5.1+cu126 12.6 False 0  (needs a newer driver than the node has)',
-    then: '"+cpu": they installed the CPU-only PyTorch; reinstall the CUDA build. CUDA newer than the driver\'s CUDA version: pick a PyTorch build for an older CUDA, or the node needs a newer driver. Works on the host but not in a container: check the next two.' },
-  { id: 'cvd', p: 21, w: 'ctr', s: ['cuda'], t: 'Is the GPU list hidden?', c: 'echo "CUDA_VISIBLE_DEVICES=[$CUDA_VISIBLE_DEVICES]"',
-    what: 'CUDA_VISIBLE_DEVICES limits which GPUs a program can see. Set to an empty value or -1, it hides all of them.', read: 'Empty brackets [] mean it is not set (good). Anything else limits the GPUs.',
-    good: 'CUDA_VISIBLE_DEVICES=[]', bad: 'CUDA_VISIBLE_DEVICES=[-1]',
+    good: '2.5.1+cu124 12.4 True 8', bad: '2.5.1+cpu None False 0     (CPU-only PyTorch)\n2.5.1+cu124 12.4 False 0  with a warning: "CUDA initialization: … Error 802: system not yet initialized"',
+    then: '"+cpu": they installed the CPU-only PyTorch; reinstall the CUDA build. "Error 802: system not yet initialized" on an 8-GPU HGX node: the fabric manager isn\'t running (see that check). Works on the host but not in a container: check the next two.' },
+  { id: 'cvd', p: 21, w: 'ctr', s: ['cuda'], t: 'Is the GPU list hidden?', c: 'echo "CUDA_VISIBLE_DEVICES=${CUDA_VISIBLE_DEVICES-<not set>}"',
+    what: 'CUDA_VISIBLE_DEVICES limits which GPUs a program can see. Set to an empty value or -1, it hides all of them.', read: '<not set> is good. Empty (nothing after the =) or -1 hides every GPU; a list like 0,1 limits them.',
+    good: 'CUDA_VISIBLE_DEVICES=<not set>', bad: 'CUDA_VISIBLE_DEVICES=\n   (or)   CUDA_VISIBLE_DEVICES=-1',
     then: 'Unset it (unset CUDA_VISIBLE_DEVICES) or fix it in their job script. A common copy-paste mistake.' },
   { id: 'smi', p: 21, w: 'node', s: ['miss', 'slow', 'hot', 'hang', 'ecc', 'cuda'], t: 'The full nvidia-smi screen', c: 'nvidia-smi',
     what: 'One table per GPU: temperature, power use vs cap, memory used, utilization, ECC errors, and the processes using each GPU.', read: 'Go row by row. Compare each GPU to the others: the odd one out is your suspect.',
@@ -208,10 +213,10 @@ const C = [
     what: 'Lists NVIDIA devices (vendor ID 10de) on the PCIe bus, whether or not the driver is working. GPUs show as "3D controller"; NVSwitches show as "Bridge".', read: 'Count the lines (8). Look for "(rev ff)".',
     good: '18:00.0 3D controller: NVIDIA Corporation GH100 [H100 SXM5 80GB] (rev a1)\n… 8 lines …', bad: '9a:00.0 3D controller: NVIDIA Corporation GH100 [H100 SXM5 80GB] (rev ff)\n   (or only 7 lines)',
     then: '(rev ff) means the card is on the bus but not answering. Missing means the bus doesn\'t see it at all. Either way: drain the node, do a full power cycle from the BMC (not just a reboot). Still missing: hardware ticket to reseat or replace (RMA).' },
-  { id: 'ibstat', nf: 'an InfiniBand port down or at low speed', p: 20, w: 'node', s: ['ib', 'hang'], t: 'InfiniBand link state', c: 'ibstat | grep -E "CA \'|State|Rate"',
+  { id: 'ibstat', nf: 'an InfiniBand port down or at low speed', p: 20, w: 'node', s: ['ib', 'hang'], t: 'InfiniBand link state', c: 'ibstat | grep -E "CA \'|[Ss]tate|Rate"',
     what: 'Shows each InfiniBand port: whether it\'s up, and its speed.', read: 'Every port you use should say State: Active, Physical state: LinkUp, and the full rate (400 for NDR).',
     good: "CA 'mlx5_0'\n        State: Active\n        Physical state: LinkUp\n        Rate: 400", bad: "CA 'mlx5_3'\n        State: Down\n        Physical state: Polling\n        Rate: 10",
-    then: 'Down / Polling: no link with the switch: cable, transceiver or switch port. Active but a low Rate (200 instead of 400): bad cable or a port that trained down. Drain the node from multi-node jobs and open a network ticket with the port name.' },
+    then: 'Down / Polling: no link with the switch: cable, transceiver or switch port. State: Initializing with Physical state: LinkUp: the cable is fine but no subnet manager has set the port up; check with sminfo and tell the network team. Active but a low Rate (200 instead of 400): bad cable or a port that trained down. Drain the node from multi-node jobs and open a network ticket with the port name.' },
   { id: 'ibdev', p: 21, w: 'node', s: ['ib'], t: 'Which IB card is which network name', c: 'ibdev2netdev',
     what: 'Maps InfiniBand card names (mlx5_0) to network names (ib0) and shows if each is Up.', read: 'Every line should end in (Up).',
     good: 'mlx5_0 port 1 ==> ib0 (Up)\nmlx5_1 port 1 ==> ib1 (Up)', bad: 'mlx5_3 port 1 ==> ib3 (Down)',
@@ -224,6 +229,10 @@ const C = [
     what: 'Lists the customer\'s Python processes with how long they\'ve run and how much CPU they use.', read: 'STAT "D" means stuck waiting on the kernel (often storage). R or S with high CPU for hours and no progress: probably waiting in a collective.',
     good: ' 48211 Sl   02:14:11  99.8 python train.py …', bad: ' 48211 Dl   05:40:02   0.0 python train.py …   (stuck on I/O)',
     then: 'D state: check storage (NFS or the data disk). Otherwise see where Python is stuck (py-spy below) and which node is slow (one bad node stalls all of them).' },
+  { id: 'blocked', p: 21, w: 'node', s: ['hang'], t: 'Storage stalls (processes stuck in D state)', c: 'sudo dmesg -T | grep -iE "blocked for more than|nfs: server|I/O error"',
+    what: 'The kernel logs a warning when a process waits on storage for too long, and when an NFS server stops answering.', read: 'Look for "blocked for more than 120 seconds" and "nfs: server … not responding".',
+    good: '(no output)', bad: 'INFO: task python:48211 blocked for more than 120 seconds.\nnfs: server 10.0.5.20 not responding, still trying',
+    then: 'The job is waiting on storage, not on the GPUs. Check the shared filesystem or the local data disk; tell the storage team.' },
   { id: 'oom', nf: 'the OOM killer killed the job (host RAM)', p: 10, w: 'node', s: ['oom', 'hang'], t: 'Did the OOM killer strike?', c: 'sudo dmesg -T | grep -iE "out of memory|oom-kill|killed process"; free -h',
     what: 'When the node runs out of RAM, Linux kills the biggest process and logs it. free -h shows memory right now.', read: 'Look for "Killed process <pid> (python)".',
     good: '(no output)\n              total   used   free  …\nMem:          2.0Ti   310Gi  1.6Ti', bad: 'Out of memory: Killed process 48211 (python) total-vm:1.9TB, anon-rss:1.8TB',
@@ -236,14 +245,14 @@ const C = [
     what: 'Space used on each filesystem (df -h), and inodes (df -i: the number of files; millions of tiny files can fill it even with space left).', read: 'Look for 100% in Use% or IUse%.',
     good: '/dev/nvme0n1p1  3.5T  1.2T  2.3T  35% /', bad: '/dev/nvme0n1p1  3.5T  3.5T     0 100% /\n/dev/nvme0n1p1  …  IUse% 100% /',
     then: 'Find what\'s big (next). It\'s the customer\'s data: tell them what you found, don\'t delete it.' },
-  { id: 'du', p: 11, w: 'node', s: ['disk'], t: 'What is taking the space?', c: 'sudo du -xh --max-depth=2 / 2>/dev/null | sort -h | tail -15',
+  { id: 'du', ns: true, p: 11, w: 'node', s: ['disk'], t: 'What is taking the space?', c: 'sudo du -xh --max-depth=2 / 2>/dev/null | sort -h | tail -15',
     what: 'Sizes of the biggest folders, two levels deep, on the root disk only (-x).', read: 'The bottom lines are the biggest.',
     good: '(sizes look normal)', bad: '1.9T  /home/ubuntu/checkpoints\n640G  /home/ubuntu/.cache/huggingface',
     then: 'Usually old checkpoints or model caches. Suggest deleting old checkpoints, moving data to attached storage, or setting HF_HOME to a bigger disk.' },
   { id: 'dockerdf', p: 12, w: 'node', s: ['disk'], t: 'Container images and leftovers', c: 'docker system df',
     what: 'How much space container images, stopped containers and build cache use.', read: 'Look at RECLAIMABLE.',
     good: 'Images  4  2  31.2GB  12GB (38%)', bad: 'Images  58  3  1.1TB  1.04TB (94%)',
-    then: 'Lots reclaimable: with the customer\'s OK, docker system prune -a removes unused images (they\'ll re-download if needed).' },
+    then: 'Lots reclaimable: with the customer\'s OK, docker system prune -a removes unused images AND stopped containers, including anything saved inside them. Make sure they don\'t need those first.' },
 
   { id: 'sel', nf: 'hardware events in the BMC log', p: 25, w: 'node', s: ['miss', 'hot', 'ecc'], t: 'BMC event log (from the node)', c: 'sudo ipmitool sel elist | tail -30',
     what: 'The same hardware diary as the remote version, read from the node itself.', read: 'Look near the time of the problem for Failure, Critical, SERR, Uncorrectable, Upper Critical.',
@@ -255,26 +264,26 @@ const C = [
     then: 'Dead fan: hardware ticket. High inlet temp on many nodes: the datacenter (cooling, blocked airflow), not this node.' },
   { id: 'perf', nf: 'the GPU is throttling (see reasons)', p: 30, w: 'node', s: ['slow', 'hot'], t: 'Why is the GPU slowing itself down?', c: 'nvidia-smi -q -d PERFORMANCE',
     what: 'Lists the "clocks event reasons" (throttle reasons) for each GPU: what is holding its speed down right now.', read: 'All should say Not Active under load, except SW Power Cap now and then.',
-    good: '    Clocks Event Reasons\n        HW Slowdown                 : Not Active\n        HW Thermal Slowdown         : Not Active\n        SW Thermal Slowdown         : Not Active', bad: '        HW Slowdown                 : Active\n        HW Thermal Slowdown         : Active',
-    then: 'HW Thermal Slowdown: too hot, check fans and airflow. HW Slowdown without heat: a power brake signal, often a power supply problem. SW Power Cap now and then under full load is normal.' },
+    good: '    Clocks Event Reasons\n        HW Slowdown                 : Not Active\n        HW Thermal Slowdown         : Not Active\n        HW Power Brake Slowdown     : Not Active\n        SW Thermal Slowdown         : Not Active', bad: '        HW Slowdown                 : Active\n        HW Thermal Slowdown         : Active',
+    then: 'HW Thermal Slowdown: too hot, check fans and airflow. HW Slowdown with HW Power Brake Slowdown: Active: the system asked the GPUs to cut power, often a power supply problem. SW Power Cap now and then under full load is normal.' },
   { id: 'clocks', p: 31, w: 'node', s: ['slow', 'hot', 'miss'], t: 'Speeds and links side by side', c: 'nvidia-smi --query-gpu=index,temperature.gpu,power.draw,clocks.sm,clocks.max.sm,pcie.link.gen.current,pcie.link.width.current --format=csv',
     what: 'One line per GPU: temperature, power, current and max clock, and its PCIe link generation and width.', read: 'Compare the 8 lines. The one that\'s different is your suspect. (PCIe gen can drop at idle to save power: check under load.)',
     good: '0, 52, 650.31 W, 1980 MHz, 1980 MHz, 5, 16', bad: '3, 87, 410.07 W, 1095 MHz, 1980 MHz, 5, 8',
     then: 'Hot and low clocks: cooling. Link width 8 instead of 16 under load: a PCIe problem (reseat). Low power and clocks while busy: check the throttle reasons above.' },
-  { id: 'ecc', nf: 'uncorrectable GPU memory (ECC) errors', p: 33, w: 'node', s: ['ecc', 'xid'], t: 'GPU memory errors (ECC)', c: 'nvidia-smi -q -d ECC',
+  { id: 'ecc', nf: 'uncorrectable GPU memory (ECC) errors', p: 11, w: 'node', s: ['ecc', 'xid'], t: 'GPU memory errors (ECC)', c: 'nvidia-smi -q -d ECC',
     what: 'Counts memory errors on each GPU: Volatile (since the last reset) and Aggregate (lifetime). Correctable ones were fixed automatically; Uncorrectable ones were not.', read: 'Look at the Uncorrectable lines (DRAM and SRAM).',
     good: '        Volatile\n            DRAM Uncorrectable      : 0\n            SRAM Uncorrectable      : 0', bad: '        Volatile\n            DRAM Uncorrectable      : 2',
     then: 'Uncorrectable errors: the job on that GPU was hurt. Check row remapping (next): it decides whether a reset fixes it or the GPU must be replaced.' },
-  { id: 'remap', nf: 'row remapping pending or failed on a GPU', p: 34, w: 'node', s: ['ecc', 'xid'], t: 'Row remapping (memory self-repair)', c: 'nvidia-smi -q -d ROW_REMAPPER',
+  { id: 'remap', nf: 'row remapping pending or failed on a GPU', p: 12, w: 'node', s: ['ecc', 'xid'], t: 'Row remapping (memory self-repair)', c: 'nvidia-smi -q -d ROW_REMAPPER',
     what: 'H100 and A100 GPUs repair bad memory rows by swapping in spare rows. This shows if a repair is waiting or has failed.', read: 'Look at Pending and Remapping Failure Occurred.',
     good: '        Pending                          : No\n        Remapping Failure Occurred       : No', bad: '        Pending                          : Yes\n        Remapping Failure Occurred       : No',
-    then: 'Pending: Yes: drain the node; the repair finishes after a GPU reset (nvidia-smi -r -i <n> with nothing running on it) or a reboot. Remapping Failure Occurred: Yes: out of spare rows, the GPU needs replacing (RMA).', danger: 'A GPU reset or reboot kills anything running on that GPU. Drain first.' },
-  { id: 'fm', nf: 'nvidia-fabricmanager not running', p: 35, w: 'node', s: ['nvl', 'cuda'], t: 'Is the fabric manager running?', c: 'systemctl status nvidia-fabricmanager --no-pager | head -5',
+    then: 'Pending: Yes: drain the node; the repair finishes after a GPU reset (nvidia-smi -r -i <n> with nothing running on it) or a reboot (on NVSwitch boards a single-GPU reset may be refused: then reboot the node). Remapping Failure Occurred: Yes: out of spare rows, the GPU needs replacing (RMA).', danger: 'A GPU reset or reboot kills anything running on that GPU. Drain first.' },
+  { id: 'fm', nf: 'nvidia-fabricmanager not running', p: 17, w: 'node', s: ['nvl', 'cuda'], t: 'Is the fabric manager running?', c: 'systemctl status nvidia-fabricmanager --no-pager | head -5',
     what: 'On 8-GPU HGX boards, the fabric manager sets up the NVSwitches that connect the GPUs. If it\'s not running, CUDA programs fail or can\'t use NVLink.', read: 'Look at the Active line.',
     good: '● nvidia-fabricmanager.service - NVIDIA fabric manager service\n     Active: active (running) since Mon 2026-12-08 09:00:11 PST', bad: '     Active: failed (Result: exit-code)',
     then: 'Read why: journalctl -u nvidia-fabricmanager --no-pager | tail -30. Most common cause: its version doesn\'t exactly match the driver version (after a driver update). Install the matching version, then restart it.' },
-  { id: 'nvlink', nf: 'inactive NVLink links', p: 36, w: 'node', s: ['nvl', 'slow'], t: 'NVLink links up?', c: 'nvidia-smi nvlink -s -i 0',
-    what: 'Shows the state and speed of each NVLink on GPU 0 (change -i for other GPUs). H100 SXM has 18 links per GPU.', read: 'Every link should show a speed; "inactive" is bad.',
+  { id: 'nvlink', nf: 'inactive NVLink links', p: 36, w: 'node', s: ['nvl', 'slow'], t: 'NVLink links up?', c: 'nvidia-smi nvlink -s -i 0\nnvidia-smi nvlink -e -i 0',
+    what: 'Shows the state and speed of each NVLink on GPU 0 (change -i for other GPUs), then its error counters (-e). H100 SXM has 18 links per GPU.', read: 'Every link should show a speed; "inactive" is bad.',
     good: 'GPU 0: NVIDIA H100 80GB HBM3\n\t Link 0: 26.562 GB/s\n\t …\n\t Link 17: 26.562 GB/s', bad: '\t Link 5: <inactive>',
     then: 'Inactive links: check the fabric manager and the Xid log (Xid 74). Repeated NVLink errors on one GPU or baseboard: hardware ticket.' },
   { id: 'topo', p: 37, w: 'node', s: ['nvl', 'slow'], t: 'How the GPUs connect', c: 'nvidia-smi topo -m',
@@ -285,36 +294,45 @@ const C = [
     what: 'For each NVIDIA device, the PCIe link it actually trained to (LnkSta). H100 SXM: 32GT/s (Gen5) x16.', read: 'Look for "downgraded" or x8 / x4 on a GPU. Check while the GPU is busy (it can slow the link at idle).',
     good: '18:00.0 3D controller: NVIDIA Corporation GH100 …\n\t\tLnkSta:\tSpeed 32GT/s, Width x16', bad: '9a:00.0 3D controller: NVIDIA Corporation GH100 …\n\t\tLnkSta:\tSpeed 32GT/s, Width x8 (downgraded)',
     then: 'A downgraded link halves that GPU\'s PCIe bandwidth. Reseat the GPU or riser at the next maintenance; RMA if it follows the card.' },
-  { id: 'ncclenv', p: 50, w: 'ctr', s: ['ib', 'hang', 'slow'], t: 'Is NCCL using InfiniBand?', c: 'NCCL_DEBUG=INFO <the job command> 2>&1 | grep -E "NET/|Using network"',
-    what: 'NCCL is the library that moves data between GPUs. With NCCL_DEBUG=INFO it prints which network it chose.', read: 'You want NET/IB. NET/Socket means it fell back to plain TCP: many times slower.',
+  { id: 'ncclenv', p: 50, w: 'ctr', ns: true, s: ['ib', 'hang', 'slow'], t: 'Is NCCL using InfiniBand?', c: '# Ask the customer to add this to their NEXT run, then send you the first 50 lines of output:\nexport NCCL_DEBUG=INFO\n# then look in their log for:  grep -E "NET/|Using network"',
+    what: 'NCCL is the library that moves data between GPUs. With NCCL_DEBUG=INFO it prints which network it chose. Don\'t start their job yourself: ask them to turn it on for their next run.', read: 'You want NET/IB. NET/Socket means it fell back to plain TCP: many times slower.',
     good: 'NCCL INFO NET/IB : Using [0]mlx5_0:1/IB [1]mlx5_1:1/IB …', bad: 'NCCL INFO NET/Socket : Using [0]eth0:10.0.0.17<0>',
     then: 'Fell back to sockets: IB ports down (check ibstat), the container can\'t see the IB devices (needs the /dev/infiniband devices), or NCCL_IB_DISABLE=1 is set. A NCCL timeout with "WARN" naming one node: that node is your suspect.' },
-  { id: 'pyspy', p: 55, w: 'node', s: ['hang'], t: 'Where is Python stuck?', c: 'sudo py-spy dump --pid <pid>',
+  { id: 'pyspy', p: 55, w: 'node', ns: true, danger: 'Needs the customer\'s OK: it installs py-spy on their node and attaches to their process, which pauses it briefly. Add --nonblocking to avoid the pause.', s: ['hang'], t: 'Where is Python stuck?', c: 'sudo py-spy dump --pid <pid>',
     what: 'Prints the Python call stack of a running process without stopping it (install with pip install py-spy).', read: 'Read from the bottom of each thread up: what function is it sitting in?',
     good: 'Thread 48211 (active): "MainThread"\n    forward (model.py:212)\n    train_step (train.py:88)', bad: 'Thread 48211 (idle): "MainThread"\n    all_reduce (torch/distributed/distributed_c10d.py:…)\n    train_step (train.py:91)',
     then: 'Stuck in all_reduce / barrier: it\'s waiting for another GPU or node. Find which rank is missing (often the one with an Xid or a down IB port) rather than restarting everything.' },
-  { id: 'utilwatch', p: 56, w: 'node', s: ['hang', 'slow'], t: 'Watch the GPUs for a minute', c: 'nvidia-smi --query-gpu=index,utilization.gpu,power.draw,memory.used --format=csv -l 5',
+  { id: 'utilwatch', ns: true, p: 56, w: 'node', s: ['hang', 'slow'], t: 'Watch the GPUs for a minute', c: 'nvidia-smi --query-gpu=index,utilization.gpu,power.draw,memory.used --format=csv -l 5',
     what: 'Prints utilization, power and memory for every GPU every 5 seconds. Ctrl+C to stop.', read: 'Real work: high utilization AND high power. Waiting: 100% utilization but low power (spinning in a collective).',
     good: '0, 97 %, 652.11 W, 61234 MiB', bad: '0, 100 %, 118.40 W, 61234 MiB   (on every GPU, for minutes)',
     then: 'All GPUs at 100% with low power: a hang, they\'re waiting on each other. One GPU at 0% while the rest wait: that GPU (or its process) is the problem.' },
-  { id: 'docker', p: 30, w: 'node', s: ['cuda'], t: 'Can containers see the GPUs?', c: 'docker run --rm --gpus all nvidia/cuda:12.4.1-base-ubuntu22.04 nvidia-smi -L',
+  { id: 'docker', p: 30, w: 'node', ns: true, danger: 'Pulls a test image of about 250 MB onto the node: ask first, and not on a full disk.', s: ['cuda'], t: 'Can containers see the GPUs?', c: 'docker run --rm --gpus all nvidia/cuda:12.4.1-base-ubuntu22.04 nvidia-smi -L',
     what: 'Starts a tiny NVIDIA test container and lists the GPUs from inside it.', read: 'You want the same 8 lines as on the host.',
     good: 'GPU 0: NVIDIA H100 80GB HBM3 (UUID: GPU-5c1e…)\n…', bad: 'docker: Error response from daemon: could not select device driver "" with capabilities: [[gpu]].',
     then: 'That error means the NVIDIA Container Toolkit isn\'t installed or Docker wasn\'t configured for it (nvidia-ctk runtime configure --runtime=docker, then restart Docker). Works here but not in their container: they forgot --gpus all.' },
-  { id: 'nccltest', p: 70, w: 'node', s: ['slow', 'nvl', 'ib'], t: 'Measure GPU-to-GPU bandwidth', c: './build/all_reduce_perf -b 8 -e 8G -f 2 -g 8',
+  { id: 'nccltest', ns: true, p: 70, w: 'node', s: ['slow', 'nvl', 'ib'], t: 'Measure GPU-to-GPU bandwidth', c: './build/all_reduce_perf -b 8 -e 8G -f 2 -g 8',
     what: 'From NVIDIA\'s open-source nccl-tests: times an all-reduce across the 8 GPUs at growing message sizes.', read: 'Look at "busbw" (bus bandwidth) for the largest sizes and compare with a healthy node of the same type.',
     good: '  8589934592  …  busbw ≈ the same as a healthy node', bad: '  8589934592  …  busbw far lower than a healthy node',
     then: 'Low inside one node: NVLink or fabric manager. Fine inside a node but slow across nodes (run it with MPI over 2 nodes): InfiniBand.', danger: 'Uses all 8 GPUs: only on a drained node or with the customer\'s OK.' },
-  { id: 'dcgm', nf: 'DCGM diagnostic failed', p: 80, w: 'node', s: ['miss', 'ecc', 'slow', 'hot', 'nvl'], t: 'NVIDIA\'s health test (DCGM)', c: 'sudo dcgmi diag -r 2',
+  { id: 'dcgm', ns: true, nf: 'DCGM diagnostic failed', p: 80, w: 'node', s: ['miss', 'ecc', 'slow', 'hot', 'nvl'], t: 'NVIDIA\'s health test (DCGM)', c: 'sudo dcgmi diag -r 2',
     what: 'NVIDIA\'s Data Center GPU Manager runs a set of GPU tests. -r 1 is quick, -r 2 medium (a few minutes), -r 3 long.', read: 'Every line should say Pass. A Fail names the GPU.',
     good: '| Deployment          | Pass |\n| Memory              | Pass |\n| PCIe                | Pass |', bad: '| Memory              | Fail - GPU: 3 |',
     then: 'A Fail is strong evidence for an RMA: copy the output into the hardware ticket. Pass on all: the hardware looks healthy, look at software or the workload.', danger: 'Takes the GPUs away from any job. Run it only on a drained node.' },
+  { id: 'serial', p: 90, w: 'node', s: ['miss', 'xid', 'ecc', 'nvl', 'hot'], t: 'Serial numbers for the hardware ticket', c: 'nvidia-smi --query-gpu=index,pci.bus_id,serial,uuid --format=csv',
+    what: 'Lists each GPU\'s index, PCI address, serial number and UUID. The hardware ticket needs the serial of the bad GPU.', read: 'Match the PCI address from the Xid or lspci line to its serial.',
+    good: '3, 00000000:9A:00.0, 1654123456789, GPU-e3b2…', bad: '3, 00000000:9A:00.0, [Unknown Error], [Unknown Error]   (read the serial from the BMC inventory or the board label)',
+    then: 'Put the index, PCI address and serial in the ticket.' },
+  { id: 'bugrep', p: 95, w: 'node', ns: true, s: ['miss', 'xid', 'ecc', 'nvl', 'hot'], t: 'NVIDIA bug report (for an RMA)', c: 'sudo nvidia-bug-report.sh',
+    what: 'NVIDIA\'s own script collects logs, driver state and hardware details into nvidia-bug-report.log.gz in the current folder. NVIDIA asks for it on RMAs.', read: 'It takes a few minutes and prints where it saved the file.',
+    good: 'nvidia-bug-report.sh will now collect information about your system …\n… complete. Please send nvidia-bug-report.log.gz', bad: '(it can hang on a GPU that fell off the bus: let it time out, it still saves what it got)',
+    then: 'Attach nvidia-bug-report.log.gz to the hardware ticket.' },
 ];
 
 // paste-an-error → symptoms
 const RULES = [
   [/xid\D{0,12}(\d+)/i, m => { const n = +m[1]; const s = ['xid']; if ([79].includes(n)) s.push('miss'); if ([48, 63, 64, 92, 94, 95].includes(n)) s.push('ecc'); if ([74].includes(n)) s.push('nvl'); return s; }],
   [/fallen off the bus|unable to determine the device handle|rev ff/i, ['miss']],
+  [/error 802|system not yet initialized/i, ['cuda', 'nvl']],
   [/\becc\b|row remap|uncorrectable/i, ['ecc']],
   [/nvlink|fabric ?manager|nvswitch/i, ['nvl']],
   [/thermal|temperature|overheat|throttl|too hot|\bhot\b/i, ['hot']],
@@ -323,14 +341,14 @@ const RULES = [
   [/timeout|timed out|hang|hung|stuck|watchdog|no progress/i, ['hang']],
   [/cuda\.is_available|no cuda|cuda driver version is insufficient|couldn't communicate with the nvidia driver|can't see.*gpu|no gpu/i, ['cuda']],
   [/no space left|disk full|quota/i, ['disk']],
-  [/oom-kill|out of memory: killed|killed process|\bkilled\b/i, ['oom']],
-  [/ssh|unreachable|no route|not responding|won't boot|can't reach|connection refused|kernel panic/i, ['boot']],
+  [/oom-kill|out of memory: killed|killed process/i, ['oom']],
+  [/can't ssh|cannot ssh|ssh: connect|unreachable|no route to host|not responding|won't boot|can't reach|connection refused|kernel panic/i, ['boot']],
 ];
-const XIDS = [['13', 'Graphics engine exception', 'usually the application'], ['31', 'GPU memory page fault', 'usually the application (bad pointer)'], ['43', 'GPU stopped processing', 'usually the application'], ['45', 'Preemptive cleanup', 'follows another error: look at what came before'], ['48', 'Double-bit ECC error', 'hardware memory: check ECC and remapping'], ['63 / 64', 'Row remapping event / failure', '63 = repair recorded (reset to apply); 64 = repair failed (RMA)'], ['74', 'NVLink error', 'hardware link: check nvlink and fabric manager'], ['79', 'GPU has fallen off the bus', 'hardware: drain, power cycle, RMA if it repeats'], ['92', 'High single-bit ECC rate', 'memory wearing out: watch it, RMA if it grows'], ['94 / 95', 'Contained / uncontained ECC error', '94: the app was stopped, reset the GPU; 95: reset or reboot needed'], ['119 / 120', 'GSP (GPU firmware) error or timeout', 'driver/firmware: reset; update driver if it repeats']];
+const XIDS = [['13', 'Graphics engine exception', 'usually the application'], ['31', 'GPU memory page fault', 'usually the application (bad pointer)'], ['43', 'GPU stopped processing', 'usually the application'], ['45', 'Preemptive cleanup', 'follows another error: look at what came before'], ['48', 'Double-bit ECC error', 'on H100 usually repaired by row remapping after a GPU reset; check ECC and remapping'], ['62', 'Internal micro-controller halt', 'reset the GPU; hardware ticket if it repeats'], ['63 / 64', 'Row remapping event / failure', '63 = repair recorded (reset to apply); 64 = repair failed (RMA)'], ['74', 'NVLink error', 'hardware link: check nvlink and fabric manager'], ['79', 'GPU has fallen off the bus', 'hardware: drain, power cycle, RMA if it repeats'], ['92', 'High single-bit ECC rate', 'memory wearing out: watch it, RMA if it grows'], ['94', 'Contained ECC error', 'only the one application was stopped; reset the GPU at a quiet moment'], ['95', 'Uncontained ECC error', 'everything on that GPU is affected: drain and reset now'], ['109', 'Context switch timeout', 'often the application; hardware if it repeats with no app cause'], ['119 / 120', 'GSP (GPU firmware) error or timeout', 'driver/firmware: reset; update driver if it repeats'], ['140', 'Unrecovered ECC error', 'drain, reset, check remapping; RMA if it repeats']];
 
 let picked = new Set(store.get('rb-picked', [])), marks = store.get('rb-marks', {});
 function save() { store.set('rb-picked', [...picked]); store.set('rb-marks', marks); }
-function host() { return ($('host').value.trim() || '<node>').replace(/[^\w.-]/g, ''); }
+function host() { return $('host').value.trim().replace(/[^\w.-]/g, '') || '(node name not set)'; }
 function list() { return C.filter(c => c.s.some(s => picked.has(s))).sort((a, b) => a.p - b.p || C.indexOf(a) - C.indexOf(b)); }
 const WHERE = { node: ['on the node', ''], bmc: ['from a jump host → BMC', 'bmc'], jump: ['from another machine', 'jump'], ctr: ['where the customer runs (container/venv)', 'ctr'] };
 
@@ -339,6 +357,7 @@ function renderSyms() {
 }
 function renderCmds() {
   const L = list();
+  $('jump').hidden = !L.length || innerWidth > 950; $('jump').textContent = `Show the ${L.length} commands ↓`;
   $('listTitle').textContent = L.length ? `3. Run these ${L.length}, in this order` : '3. Run these, in this order';
   if (!L.length) { $('cmds').innerHTML = '<li class="empty">Tick one or more symptoms (or paste an error) and the commands appear here, most important first.</li>'; return; }
   $('cmds').innerHTML = L.map((c, i) => {
@@ -363,7 +382,15 @@ function noteText() {
   ran.length ? ran.forEach(c => lines.push(`- ${c.t}: ${marks[c.id] === 'bad' ? 'PROBLEM' : 'ok'}  (${c.c.split('\n').pop()})`)) : lines.push('- (mark commands as fine or bad to fill this in)');
   lines.push('', 'Findings:');
   bad.length ? bad.forEach(c => lines.push(`- ${c.nf ? c.nf[0].toUpperCase() + c.nf.slice(1) : c.t + ': problem found'}.`)) : lines.push(fine.length ? '- No problems found in the checks above.' : '- (none yet)');
-  lines.push('', 'Next step: ' + (bad.some(c => ['lspci', 'remap', 'ecc', 'xid', 'pcie', 'sel', 'bmcsel', 'dcgm', 'nvlink', 'sensors', 'mce'].includes(c.id)) ? 'drain the node and open a hardware ticket with the output above attached.' : bad.length ? 'see findings; customer updated.' : 'continue checks / update customer.'));
+  const hw = bad.some(c => ['lspci', 'remap', 'pcie', 'sel', 'bmcsel', 'dcgm', 'nvlink', 'sensors', 'mce', 'smiL', 'fm'].includes(c.id));
+  const net = bad.some(c => ['ibstat', 'ibdev', 'iberr'].includes(c.id));
+  const xidOnly = !hw && bad.some(c => c.id === 'xid');
+  const next = [];
+  if (hw) next.push('drain the node and open a hardware ticket with the output above, the GPU serial and nvidia-bug-report attached');
+  if (net) next.push('open a network ticket with the port name');
+  if (xidOnly) next.push('check the Xid number: hardware (79, 74; 48/94/95 if remapping failed) means drain + hardware ticket, application (13, 31, 43) means talk to the customer');
+  if (bad.length && !hw && !net && !xidOnly) next.push('share the findings with the customer');
+  lines.push('', 'Next step: ' + (next.length ? next.join('; ') + '; update the customer.' : 'continue the checks, then update the customer.'));
   return lines.join('\n');
 }
 function renderNote() {
@@ -375,9 +402,10 @@ function render() { renderSyms(); renderCmds(); renderNote(); }
 function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2200); }
 function copy(t, what) { (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast(what + ' copied'), () => toast('Copy didn\'t work: select the text instead')); }
 function script() {
-  const L = list().filter(c => (c.w === 'node') && !c.danger && !/<pid>|<the job|-l 5|py-spy/.test(c.c));
+  const L = list().filter(c => c.w === 'node' && !c.ns && !/<pid>|<node-ip>|<bmc/.test(c.c));
+  const tmo = cmd => cmd.split('\n').map(l => l.replace(/(^|;\s*|&&\s*)nvidia-smi\b/g, '$1timeout 60 nvidia-smi')).join('\n');
   const h = host();
-  return ['#!/bin/bash', `# Triage for ${h}, from augielab.dev/runbook. Saves everything to one file to attach to the ticket.`, `out="triage-$(hostname)-$(date +%Y%m%d-%H%M).txt"`, '{', ...L.map(c => `  echo; echo "===== ${c.t.replace(/"/g, '')} ====="; echo '$ ${c.c.replace(/'/g, "'\\''")}'\n  ${c.c}`), `} 2>&1 | tee "$out"`, 'echo; echo "Saved to $out"'].join('\n');
+  return ['#!/bin/bash', `# Triage for ${h}, from augielab.dev/runbook. Saves everything to one file to attach to the ticket.`, `out="triage-$(hostname)-$(date +%Y%m%d-%H%M).txt"`, '{', ...L.map(c => `  echo; echo "===== ${c.t.replace(/"/g, '')} ====="; echo '$ ${c.c.replace(/'/g, "'\\''")}'\n  ${tmo(c.c).replace(/\n/g, '\n  ')}`), `} 2>&1 | tee "$out"`, 'echo; echo "Saved to $out"'].join('\n');
 }
 
 document.addEventListener('click', e => {
@@ -385,6 +413,7 @@ document.addEventListener('click', e => {
   if (d.sym) { picked.has(d.sym) ? picked.delete(d.sym) : picked.add(d.sym); save(); track('pick'); return render(); }
   if (d.copy) { const c = C.find(x => x.id === d.copy); track('copy'); return copy(c.c, 'Command'); }
   if (d.mark) { const [id, v] = d.mark.split(':'); marks[id] = marks[id] === v ? undefined : v; if (!marks[id]) delete marks[id]; save(); track('mark'); renderCmds(); renderNote(); const el = document.querySelector(`[data-mark="${d.mark}"]`); if (el) el.focus({ preventScroll: true }); return; }
+  if (b.id === 'jump') { $('cmds').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
   if (b.id === 'clear') { picked.clear(); marks = {}; $('paste').value = ''; $('pasteHint').textContent = 'It ticks the matching symptoms for you.'; save(); return render(); }
   if (b.id === 'copyAll') { if (!list().length) return toast('Tick a symptom first'); track('script'); return copy(script(), 'Script'); }
   if (b.id === 'copyNote') { track('note'); return copy(noteText(), 'Ticket note'); }
@@ -394,7 +423,8 @@ $('paste').addEventListener('input', () => { clearTimeout(pt); pt = setTimeout((
   const t = $('paste').value; if (!t.trim()) return;
   const found = new Set(); RULES.forEach(([re, out]) => { const m = t.match(re); if (m) (typeof out === 'function' ? out(m) : out).forEach(s => found.add(s)); });
   found.forEach(s => picked.add(s)); save();
-  $('pasteHint').textContent = found.size ? `Ticked: ${SYMS.filter(s => found.has(s[0])).map(s => s[2]).join(', ')}.` : 'No match yet. Tick the symptoms by hand.';
+  const gpuOom = /cuda (error: )?out of memory|torch\.(cuda\.)?outofmemoryerror/i.test(t);
+  $('pasteHint').textContent = (found.size ? `Ticked: ${SYMS.filter(s => found.has(s[0])).map(s => s[2]).join(', ')}.` : gpuOom ? '' : 'No match yet. Tick the symptoms by hand.') + (gpuOom ? ' "CUDA out of memory" is GPU memory and the customer\'s side: a smaller batch size, mixed precision or gradient checkpointing. Not a node problem.' : '');
   if (found.size) track('paste'); render();
 }, 400); });
 $('host').value = store.get('rb-host', ''); $('host').addEventListener('input', () => { store.set('rb-host', $('host').value); renderNote(); });
