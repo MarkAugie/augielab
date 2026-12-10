@@ -12,7 +12,6 @@
 <meta property="og:description" content="A Crypta Labs QCicada on a Raspberry Pi, running 24/7 and feeding 27 web pages with real quantum randomness.">
 <meta property="og:url" content="https://augielab.dev/casestudy/">
 <meta name="theme-color" content="#0A0E13">
-<meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Serif:ital,wght@0,500;1,500&family=IBM+Plex+Sans+Condensed:wght@600;700&display=swap" rel="stylesheet">
@@ -23,7 +22,7 @@
   body { color: var(--ink); font-family: "IBM Plex Sans", system-ui, sans-serif; line-height: 1.65; padding: 14px 16px 90px; }
   .wrap { max-width: 860px; margin: 0 auto; }
   a { color: var(--acc); }
-  li a, p a { display: inline-block; min-height: 44px; line-height: 44px; }
+  li a, p a, b > a { display: inline-block; min-height: 44px; line-height: 44px; }
   a.home { color: var(--dim); text-decoration: none; font-weight: 600; display: inline-block; padding: 8px 0; min-height: 44px; }
   .kicker { font: 700 1rem "IBM Plex Mono", monospace; color: var(--q); letter-spacing: .06em; text-transform: uppercase; margin-top: 8px; }
   h1 { font: 700 clamp(2rem, 5.5vw, 3rem)/1.12 "IBM Plex Sans Condensed", sans-serif; margin-top: 6px; }
@@ -90,7 +89,7 @@
   <ul>
     <li><b>Reliable.</b> Since its last restart on November 30, the service has run continuously. The uptime chart on the Inside page shows every minute.</li>
     <li><b>Fast enough to share.</b> About 100,000 bits (12.5 KB) a second, far more than the site needs; most clicks need only a few bytes.</li>
-    <li><b>Verifiable.</b> Signed reads start once the owner adds their own certificate. I wrote mine into the chip's secure element on November 30, a one-time step that stays there for the life of the stick. Now every signed reading can be checked against my public key, which proves the numbers really came from this stick. (Crypta Labs' own key on the chip has a different job: it keeps the firmware encrypted and lets only their genuine code run.)</li>
+    <li><b>Verifiable.</b> A signed reading only proves something once the owner adds their own certificate. I wrote mine into the chip's secure element on November 30, a one-time step that stays there for the life of the stick. Now every signed reading can be checked against the stick's key, and my certificate vouches for that key, which proves the numbers really came from this stick. (Crypta Labs' own key on the chip has a different job: it keeps the firmware encrypted and lets only their genuine code run.)</li>
     <li><b>Low cost.</b> A USB stick, a Raspberry Pi and Cloudflare's free tier. No API fees, no lab, no cooling.</li>
   </ul>
 
