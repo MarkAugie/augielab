@@ -80,6 +80,15 @@ export const BANK = [
     pts: ['Hardware that needs a part, RMA or a datacenter hand', 'Outages or problems on many nodes at once', 'Anything security-related, or billing and account changes', 'When you\'ve hit the end of your runbook or a time limit', 'Escalate with notes: what you saw, what you tried, logs', 'Keep the customer updated while it\'s escalated'] },
   { id: 'u4', cat: 'cust', q: 'You don\'t know the answer to a customer\'s question. What do you say?',
     pts: ['Honest: "I haven\'t seen that exact one. Let me find out."', 'Give a time when you\'ll get back to them', 'Check docs, runbooks, a teammate', 'Follow up on time, even if it\'s only a progress update', 'Write it down so the next person knows'] },
+  // Billing & accounts: support usually doesn't own these. The skill is to recognize, route and set expectations.
+  { id: 'a1', cat: 'acct', q: 'A customer opens a ticket asking why they were charged twice this month. Your team doesn\'t handle billing. What do you do?',
+    pts: ['Acknowledge it and take it seriously; don\'t brush them off with "not my team"', 'Don\'t guess at the cause and don\'t promise a refund', 'Route it to the billing team the official way, with the details they need: account, invoice numbers or dates, amounts, screenshots', 'Tell the customer who has it now and roughly when to expect an answer', 'Confirm the hand-off was picked up, and follow up if it stalls'] },
+  { id: 'a2', cat: 'acct', q: 'A customer\'s instances were stopped and they got a suspension notice. They\'re upset and ask whether their data is safe. What do you do?',
+    pts: ['Stay calm and acknowledge how serious it is for them', 'Look at what you can see (the notice, the account status) without guessing the reason', 'Don\'t reinstate the account or promise anything yourself; escalate quickly to the team that owns suspensions', 'Answer the data question only from written policy, or say you\'ll find out; never guess whether data is kept or deleted', 'Give clear next steps if there are any (for example, update the payment method) and a time to expect an update; note everything in the ticket'] },
+  { id: 'a3', cat: 'acct', q: 'While you\'re fixing a GPU fault, the customer asks for a credit for the downtime. What do you say?',
+    pts: ['Acknowledge the impact on their work', 'Be clear that you can\'t approve credits, but you\'ll pass the request to the team that can', 'Write down exactly what they need: start and end times, the node or instance, the cause', 'Keep working the technical problem; the credit request doesn\'t pause the fix', 'Tell them who will follow up about the credit'] },
+  { id: 'a4', cat: 'acct', q: 'Someone emails asking you to add a new user to an account and change its payment method. How do you handle it?',
+    pts: ['Don\'t act on an email or chat claim of who someone is', 'Changes like this go through the account\'s own verified channel (the logged-in console, or a request from the account owner or admin)', 'Don\'t share account or billing details with anyone you haven\'t verified', 'Route it to the accounts or billing team if it\'s theirs to do', 'Know that this is a common social-engineering trick, and flag it if it looks like one'] },
 
   { id: 'c5', cat: 'cluster', q: 'Researchers need a 140 GB AI model on a network that is kept separate from where the model is stored. How do you handle it?',
     pts: ['Don\'t join the two networks, even briefly (no VM or host on both)', 'If the model is public: download it straight to the side that needs it (e.g. Hugging Face)', 'If the data only exists inside: use the approved transfer path (transfer server or process the security team signs off on)', 'Verify the copy with checksums (sha256sum -c)', 'Keep big models on shared NAS storage and mount them, instead of copying them into every VM'] },
@@ -95,7 +104,7 @@ export const BANK = [
 
 export const CATS = {
   story: 'Your story', gpu: 'GPU triage', bmc: 'BMC & firmware', net: 'Network & InfiniBand',
-  cluster: 'Slurm, Kubernetes, Linux', cust: 'Customers', perf: 'Benchmarking',
+  cluster: 'Slurm, Kubernetes, Linux', cust: 'Customers', acct: 'Billing & accounts', perf: 'Benchmarking',
 };
 
 // The "safety nets" shown on the home screen.
