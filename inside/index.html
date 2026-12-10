@@ -50,7 +50,7 @@
   .meter { background: #080D14; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
   .meter .v { font: 600 1.35rem/1.2 "IBM Plex Mono", ui-monospace, monospace; margin-top: 4px; color: var(--text); word-break: break-all; }
   .meter .v.big { color: var(--q); }
-  .meter small { display: block; color: var(--soft); font-size: .8rem; margin-top: 2px; }
+  .meter small { display: block; color: var(--soft); font-size: max(17px, .9rem); margin-top: 2px; }
 
   /* stream */
   .stream { margin-top: 14px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
@@ -122,7 +122,7 @@
   .up-tiles .meter .v { font-size: 1.6rem; }
   .tl-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
   .tl-head b { font-size: 1.05rem; }
-  .legend { display: flex; gap: 14px; flex-wrap: wrap; color: var(--dim); font-size: .9rem; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; color: var(--dim); font-size: max(17px, .95rem); }
   .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
   .timeline { display: grid; grid-template-columns: repeat(96, 1fr); gap: 2px; height: 46px; }
   .timeline span { border-radius: 2px; background: #1A2330; }

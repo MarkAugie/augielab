@@ -108,7 +108,7 @@
   .qstat[data-state="online"] .qdot { background: #3BE37A; box-shadow: 0 0 0 0 rgba(59,227,122,.6); animation: qpulse 1.8s infinite; }
   .qstat[data-state="offline"] .qdot { background: #F6A623; }
   @keyframes qpulse { 0% { box-shadow: 0 0 0 0 rgba(59,227,122,.55); } 70% { box-shadow: 0 0 0 12px rgba(59,227,122,0); } 100% { box-shadow: 0 0 0 0 rgba(59,227,122,0); } }
-  .qmain { display: flex; flex-direction: column; line-height: 1.25; flex: 1 1 0; min-width: 0; }   /* shares a row with the dot, even at 360 px */
+  .qmain { display: flex; flex-direction: column; line-height: 1.25; }
   .qmain b { font: 700 1.02rem "IBM Plex Sans Condensed", sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #fff; }
   .qstat[data-state="online"] .qmain b { color: #3BE37A; }
   .qstat[data-state="offline"] .qmain b { color: #F6C35A; }
@@ -122,7 +122,8 @@
   .qin::after { content: ""; position: absolute; inset: 0; border-radius: 12px; }   /* the whole box still opens Inside the lab */
   .qcase { position: relative; z-index: 1; color: #F6C35A !important; }             /* sits above that, so it opens the case study */
   .qgo a:focus-visible { outline: 3px solid #8FD3FF; outline-offset: 3px; }
-  @media (max-width: 720px) { .qstat { padding: 12px 14px; } .qgo { margin-left: 0; } .qnums { gap: 10px 14px; } }
+  @media (max-width: 720px) { .qstat { padding: 12px 14px; } .qgo { margin-left: 0; } .qnums { gap: 10px 14px; }
+    .qmain { flex: 1 1 0; min-width: 0; } }   /* phones only: the title shares the dot's row; on desktop it keeps its full width */
   @media (prefers-reduced-motion: reduce) { .qstat[data-state="online"] .qdot { animation: none; } }
 
   /* ---------- news strip ---------- */
