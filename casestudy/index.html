@@ -12,6 +12,7 @@
 <meta property="og:description" content="A Crypta Labs QCicada on a Raspberry Pi, running 24/7 and feeding 27 web pages with real quantum randomness.">
 <meta property="og:url" content="https://augielab.dev/casestudy/">
 <meta name="theme-color" content="#0A0E13">
+<meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Serif:ital,wght@0,500;1,500&family=IBM+Plex+Sans+Condensed:wght@600;700&display=swap" rel="stylesheet">
@@ -22,6 +23,7 @@
   body { color: var(--ink); font-family: "IBM Plex Sans", system-ui, sans-serif; line-height: 1.65; padding: 14px 16px 90px; }
   .wrap { max-width: 860px; margin: 0 auto; }
   a { color: var(--acc); }
+  li a, p a { display: inline-block; min-height: 44px; line-height: 44px; }
   a.home { color: var(--dim); text-decoration: none; font-weight: 600; display: inline-block; padding: 8px 0; min-height: 44px; }
   .kicker { font: 700 1rem "IBM Plex Mono", monospace; color: var(--q); letter-spacing: .06em; text-transform: uppercase; margin-top: 8px; }
   h1 { font: 700 clamp(2rem, 5.5vw, 3rem)/1.12 "IBM Plex Sans Condensed", sans-serif; margin-top: 6px; }
@@ -53,10 +55,10 @@
   <p class="by">By Mark "Augie" Aughenbaugh · December 2026</p>
 
   <div class="stats">
-    <div class="stat"><b id="sUp">9+ days</b><span>running without a restart</span></div>
+    <div class="stat"><b id="sUp">–</b><span>running without a restart</span></div>
     <div class="stat"><b id="sSpeed">~101,000</b><span>quantum random bits a second</span></div>
     <div class="stat"><b>27</b><span>web pages powered by it</span></div>
-    <div class="stat"><b>100%</b><span id="sDay">uptime, latest 24 hours</span></div>
+    <div class="stat"><b id="sDayN">–</b><span id="sDay">uptime, latest 24 hours</span></div>
   </div>
   <p class="live" id="live">Live numbers load from the generator itself.</p>
 
@@ -117,6 +119,16 @@
     const sp = h && (h.stick_speed || h.speed);
     if (sp) document.getElementById('sSpeed').textContent = '~' + (Math.round(sp / 1000) * 1000).toLocaleString('en-US');
   } catch (e) {}
+  try {
+    const h = await fetch('/api/qrng?history=1', { cache: 'no-store' }).then(r => r.json());
+    if (h && h.ok && Array.isArray(h.minutes) && h.minutes.length) {
+      const nowMin = Math.floor(h.now / 60), start = nowMin - 1440, ok = new Map(h.minutes.map(m => [m[0], m[1]]));
+      const first = Math.max(start + 1, Math.min(...h.minutes.map(m => m[0])));
+      let up = 0, tot = 0; for (let t = first; t < nowMin; t++) { tot++; if (ok.get(t)) up++; }
+      if (tot) document.getElementById('sDayN').textContent = (Math.floor(up / tot * 1000) / 10) + '%';
+    }
+  } catch (e) {}
+  if (document.getElementById('sDayN').textContent === '–') document.getElementById('sDayN').textContent = 'live';
 })();
 </script>
 <script src="/lab/track.js" defer></script>
