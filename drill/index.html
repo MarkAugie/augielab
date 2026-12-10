@@ -36,14 +36,14 @@
   .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
   .row > .btn { flex: 1 1 200px; }
   .muted { color: var(--dim); }
-  .small { font-size: max(16px, .85rem); }
+  .small { font-size: max(17px, .9rem); }
   :focus-visible { outline: 3px solid #FFD36E; outline-offset: 2px; }
   input[type=password], textarea, input[type=text] { width: 100%; padding: 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel2); color: #fff; font: 500 1.05rem/1.5 "IBM Plex Sans", sans-serif; }
   textarea { min-height: 180px; resize: vertical; }
   .cats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   @media (max-width: 620px) { .cats { grid-template-columns: minmax(0, 1fr); } }
   .cats .btn { justify-content: space-between; text-align: left; }
-  .cats small { color: var(--dim); font-weight: 500; }
+  .cats small { color: var(--dim); font-weight: 500; font-size: max(17px, .9rem); }
   .nets li { margin: 6px 0 0 22px; }
   .nets b { color: #DCCDFC; }
   .tag { font: 700 .9rem "IBM Plex Mono", monospace; color: var(--acc); text-transform: uppercase; letter-spacing: .05em; }
@@ -100,13 +100,7 @@
     </div>
     <div class="card nets">
       <h2>Your safety nets (same words every time)</h2>
-      <ul>
-        <li><b>Layer walk:</b> user, OS, driver, GPU, PCIe/NVLink, network, BMC/power.</li>
-        <li><b>Story order:</b> symptom, checks, evidence, fix, verify, write-up.</li>
-        <li><b>Don't know:</b> "I haven't done that exact thing. Here's how I'd find out…"</li>
-        <li><b>Buy time:</b> "Let me think out loud for a second."</li>
-        <li><b>Before the call:</b> a few slow breaths, then "I'm excited."</li>
-      </ul>
+      <ul id="nets"></ul>
     </div>
     <p class="muted small">Progress and your notes stay in this browser only. <button class="btn ghost small" type="button" id="lockout" style="min-height:44px">Lock this device</button></p>
   </section>
@@ -127,7 +121,8 @@
       <p class="err" id="q-err"></p>
       <details class="notes" id="notesbox"><summary>📝 My notes for this question (only on this device)</summary>
         <p class="muted small">Your real facts and stories: names, dates, commands you used. The coach uses them for your model answer.</p>
-        <textarea id="notes" aria-label="My notes"></textarea></details>
+        <textarea id="notes" aria-label="My notes" maxlength="3000"></textarea>
+        <p class="muted small" id="notescount"></p></details>
     </div>
     <div id="result" class="stack" hidden></div>
     <div class="row"><button class="btn ghost" type="button" id="skip">Skip</button><button class="btn ghost" type="button" id="quit">End session</button></div>
@@ -137,12 +132,12 @@
   <section id="s-sum" class="card stack" hidden></section>
 </div>
 
-<script src="bank.js"></script>
 <script>
 (() => {
   const $ = id => document.getElementById(id);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const B = window.DRILL_BANK, CATS = window.DRILL_CATS;
+  // The question bank comes from /api/drill after the password check (it isn't a public file).
+  let B = [], CATS = {};
   const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
                set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
   const track = k => { if (window.labTrack) labTrack(k, 1); };
@@ -170,21 +165,27 @@
     return fetch('/api/drill', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key, ...body }) })
       .then(r => r.json()).catch(() => ({ ok: false, error: 'network' }));
   }
-  const ERR = { key: 'Wrong password.', cap: 'The daily limit is used up. Try again tomorrow.', setup: 'The coach isn\'t set up yet.', short: 'Say a bit more first (or tap "I don\'t know").',
+  const ERR = { key: 'Wrong password.', locked: 'Too many wrong passwords today. Try again tomorrow.',
+    apikey: 'The coach\'s API key isn\'t working (this is not your password). Check the ANTHROPIC_API_KEY secret.', api: 'The coach had a problem. Try again in a moment.', cap: 'The daily limit is used up. Try again tomorrow.', setup: 'The coach isn\'t set up yet.', short: 'Say a bit more first (or tap "I don\'t know").',
     network: 'Couldn\'t reach the coach. Check the connection and try again.', credit: 'The API credit is used up.', read: 'The coach\'s answer came back garbled. Try again.' };
   const errText = e => ERR[e] || 'The coach had a problem. Try again in a moment.';
 
   // ---- lock ----
+  function loaded(d) {
+    B = Array.isArray(d.bank) ? d.bank : []; CATS = d.cats || {};
+    $('nets').innerHTML = (d.nets || []).map(([k, v]) => `<li><b>${esc(k)}:</b> ${esc(v)}</li>`).join('');
+    home();
+  }
   async function unlock() {
     if (!key) return show('s-lock');
     const d = await api({ action: 'check' });
-    if (d.ok) return home();
+    if (d.ok) return loaded(d);
     if (d.error === 'key') { key = ''; try { localStorage.removeItem('lab-stats-key'); } catch (e) {} }
     $('lockerr').textContent = d.error === 'key' ? '' : errText(d.error);
     show('s-lock');
   }
   $('lockf').onsubmit = e => { e.preventDefault(); key = $('pw').value.trim(); try { localStorage.setItem('lab-stats-key', key); } catch (er) {}
-    api({ action: 'check' }).then(d => { if (d.ok) home(); else { $('lockerr').textContent = errText(d.error); } }); };
+    api({ action: 'check' }).then(d => { if (d.ok) loaded(d); else { $('lockerr').textContent = errText(d.error); } }); };
   $('lockout').onclick = () => { try { localStorage.removeItem('lab-stats-key'); } catch (e) {} key = ''; show('s-lock'); };
 
   // ---- home ----
@@ -210,10 +211,11 @@
 
   // ---- session ----
   let S = null;
-  function start(list, mock) { S = { list, i: 0, mock, log: [] }; ask(); }
+  function start(list, mock) { S = { list, i: 0, mock, log: [], gen: 0 }; ask(); }
   function cur() { return S.list[S.i]; }
   function ask(follow) {
-    stopMic();
+    stopMic(); stopSpeak();
+    S.gen++;   // a grade that comes back after this point belongs to an old question and is dropped
     const q = cur();
     S.follow = follow || '';
     $('q-cat').textContent = CATS[q.cat];
@@ -224,19 +226,25 @@
     $('ans').value = ''; $('q-err').textContent = ''; $('result').hidden = true; $('result').innerHTML = '';
     $('grade').disabled = false; $('idk').disabled = false; $('grade').textContent = 'Grade my answer';
     $('notes').value = (LS.get('drill-notes', {})[q.id]) || '';
-    $('notesbox').open = false;
+    $('notesbox').open = false; notesCount();
+    setBusy(false);
     show('s-q');
   }
-  $('notes').oninput = () => { const n = LS.get('drill-notes', {}); n[cur().id] = $('notes').value; LS.set('drill-notes', n); };
+  function notesCount() { const n = $('notes').value.length; $('notescount').textContent = n > 2500 ? `${n} of 3,000 characters (the coach reads up to 3,000).` : ''; }
+  $('notes').oninput = () => { const n = LS.get('drill-notes', {}); n[cur().id] = $('notes').value; LS.set('drill-notes', n); notesCount(); };
+  // While grading, Skip and End session wait, so a late grade can't land on the wrong question.
+  function setBusy(b) { for (const id of ['grade', 'idk', 'skip', 'quit']) $(id).disabled = b; }
 
   async function grade(idk) {
     stopMic();
     const q = cur(), answer = $('ans').value.trim();
     if (!idk && answer.length < 10) { $('q-err').textContent = ERR.short; return; }
-    $('grade').disabled = true; $('idk').disabled = true; $('grade').textContent = 'Grading…'; $('q-err').textContent = '';
+    setBusy(true); $('grade').textContent = 'Grading…'; $('q-err').textContent = '';
+    const gen = S.gen;
     $('result').hidden = false; $('result').innerHTML = '<div class="card muted">The coach is reading your answer…</div>';
     const d = await api({ action: 'grade', q: { q: q.q, pts: q.pts }, notes: $('notes').value, answer, idk, followup: S.follow });
-    $('grade').disabled = false; $('idk').disabled = false; $('grade').textContent = 'Grade it again';
+    if (gen !== S.gen) return;
+    setBusy(false); $('grade').textContent = 'Grade it again';
     if (!d.ok) { $('result').innerHTML = `<div class="card err">${esc(errText(d.error))}</div>`; return; }
     track('drill');
     const g = d.grade;
@@ -245,7 +253,9 @@
       const p = prog(), r = p[q.id] || { n: 0, miss: 0 };
       p[q.id] = { s: g.score, t: Date.now(), n: r.n + 1, miss: r.miss + (g.score <= 3 ? 1 : 0) }; LS.set('drill-prog', p);
     }
-    S.log.push({ q, follow: S.follow, score: g.score });
+    // One row per question (and per follow-up): a re-grade replaces the earlier score.
+    const row = S.log.find(x => x.q === q && x.follow === S.follow);
+    if (row) row.score = g.score; else S.log.push({ q, follow: S.follow, score: g.score });
     showResult(g);
   }
   $('grade').onclick = () => grade(false);
@@ -277,7 +287,8 @@
     $('next').onclick = () => { stopSpeak(); if (last) return summary(); S.i++; ask(); };
     const chat = []; let busy = false;
     $('chatf').onsubmit = async e => {
-      e.preventDefault(); const t = $('chatin').value.trim(); if (!t || busy || chat.length >= 12) return;
+      e.preventDefault(); const t = $('chatin').value.trim(); if (!t || busy) return;
+      if (chat.length >= 12) { if (!$('chatfull')) $('chat').insertAdjacentHTML('beforeend', '<div class="m a muted" id="chatfull">That\'s the limit for this question\'s chat (6 questions). Try the next question, or tap "Try this one again".</div>'); return; }
       busy = true; $('chatin').value = ''; chat.push({ role: 'user', content: t });
       $('chat').insertAdjacentHTML('beforeend', `<div class="m u">${esc(t)}</div><div class="m a muted" id="wait">Thinking…</div>`);
       const d = await api({ action: 'ask', q: { q: cur().q, pts: cur().pts }, notes: $('notes').value, messages: chat });

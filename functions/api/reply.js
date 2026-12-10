@@ -27,7 +27,7 @@ export async function underCap(env, request, name, dayCap, visitorCap) {
       if (!t || t.n > dayCap) return 'cap';
     }
     return null;
-  } catch (e) { return 'cap'; }
+  } catch (e) { return 'setup'; }   // a database problem, not a used-up limit
 }
 
 // Call Claude and pull the first {...} JSON object out of the answer.
@@ -78,7 +78,7 @@ export async function onRequestPost({ request, env }) {
   const body = await request.json().catch(() => null);
   if (!body) return json({ ok: false, error: 'bad' });
   const kind = body.kind === 'rush' ? 'rush' : body.kind === 'node' ? 'node' : null;
-  const context = typeof body.context === 'string' ? body.context.slice(0, 6000) : '';
+  const context = typeof body.context === 'string' ? body.context.slice(0, 24000) : '';
   const reply = typeof body.reply === 'string' ? body.reply.trim().slice(0, 2500) : '';
   if (!kind || context.length < 40) return json({ ok: false, error: 'bad' });
   if (reply.length < 20) return json({ ok: false, error: 'short' });
@@ -90,7 +90,9 @@ export async function onRequestPost({ request, env }) {
   const r = await askJson(env, model, SYSTEM, [{ role: 'user', content: msg }], 'Reply Coach');
   if (r.error) return json({ ok: false, error: r.error });
   const g = r.obj || {};
-  const checks = Array.isArray(g.checks) ? g.checks.slice(0, 5).map(c => ({ name: String(c.name || ''), ok: !!c.ok, note: String(c.note || '') })) : [];
+  // The five names are fixed by position, so the page always shows the same checks whatever the model wrote.
+  const NAMES = ['Acknowledge', 'What we found', 'What happens now', 'Expectations', 'Tone and length'];
+  const checks = Array.isArray(g.checks) ? g.checks.slice(0, 5).map((c, i) => ({ name: NAMES[i], ok: !!(c && c.ok), note: String((c && c.note) || '') })) : [];
   if (checks.length < 5 || typeof g.better !== 'string') return json({ ok: false, error: 'read' });
   const score = checks.filter(c => c.ok).length * 2;
   return json({ ok: true, grade: { score, checks, good: String(g.good || ''), fix: String(g.fix || ''), better: g.better } });

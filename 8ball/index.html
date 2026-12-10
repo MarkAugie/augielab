@@ -471,6 +471,11 @@
     document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.mode === m));
     document.querySelectorAll('.panel').forEach(p => p.hidden = p.dataset.for !== m);
     setLook(); stopFlicker(); $('splitView').hidden = $('splitNote').hidden = true;
+    // Split universe: show the two cards before the first shake too, so the Shake button doesn't jump down on phones.
+    if (m === 'split') {
+      $('brMine').textContent = $('brOther').textContent = '…'; $('splitView').classList.remove('go');
+      $('splitNote').textContent = 'Shake to split the universe.'; $('splitView').hidden = $('splitNote').hidden = false;
+    }
     $('shakeBtn').textContent = m === 'super' ? 'Observe' : m === 'decide' ? 'Choose for me' : m === 'fair' ? 'Shake once' : 'Shake';
     if (m === 'super') startSuper();
     else if (tri.classList.contains('ghost')) { tri.classList.remove('ghost'); tri.classList.add('hide'); ball.classList.remove('open'); }
@@ -544,8 +549,8 @@
       $('splitView').hidden = true; $('splitNote').hidden = true;
       $('brMine').textContent = item.t; $('brOther').textContent = other.t;
       void $('splitView').offsetWidth; $('splitView').hidden = false; $('splitView').classList.remove('go'); void $('splitView').offsetWidth; $('splitView').classList.add('go');
-      $('splitNote').textContent = wasQ ? 'The quantum stick flipped. The universe split. You\'re in the one that got the first answer. No take-backs.'
-        : 'The quantum stick is offline, so this shake used your browser\'s generator: no real quantum split this time. You still only get the first answer.';
+      $('splitNote').textContent = wasQ ? 'The quantum stick flipped. In the many-worlds reading, the universe split, and you\'re in the one that got the first answer. The other branch\'s answer is picked by your browser, for show.'
+        : 'The quantum stick is offline, so this shake used your browser\'s generator: no real quantum split this time.';
       $('splitNote').hidden = false;
       $('sCount').textContent = `Quantum shakes on this page have split the universe ${splitsS} time${splitsS === 1 ? '' : 's'} (in the many-worlds reading).`;
     }

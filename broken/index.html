@@ -609,12 +609,12 @@
   // REPLY COACH: the trainee writes the customer reply; Claude (via /api/reply) grades it on five checks.
   const RC_ERR = { short: 'Write a little more first (a few sentences).', cap: 'The Reply Coach has graded all it can for today. The sample reply still works.',
     visitor: 'You\'ve used all your Reply Coach grades for today. The sample reply still works.', origin: 'The Reply Coach only works on augielab.dev.',
-    network: 'Couldn\'t reach the Reply Coach. Try again in a moment.' };
+    network: 'Couldn\'t reach the Reply Coach. Try again in a moment.', setup: 'The Reply Coach has a setup or database problem right now. The sample reply still works.' };
   function replyCoach(box, kind, getCtx, sample, starter) {
     box.innerHTML = `<div class="rc">
       <h3>✍️ Reply Coach: write the customer reply</h3>
       <p class="lead">You're the support engineer. Write what you'd send the customer. A support lead (Claude) grades it on five checks: acknowledge, what we found, what happens now, expectations, tone.</p>
-      <textarea aria-label="Your reply to the customer" placeholder="Hi, thanks for reporting this. We found…"></textarea>
+      <textarea aria-label="Your reply to the customer" placeholder="Hi, thanks for reporting this. We found…">${starter ? esc(starter) + '\n\n' : ''}</textarea>
       <div class="row"><button class="btn go" type="button" data-go>Grade my reply</button>${sample ? '<button class="btn ghost" type="button" data-show>Just show the sample reply</button>' : ''}</div>
       <div data-out></div></div>`;
     const ta = box.querySelector('textarea'), out = box.querySelector('[data-out]'), go = box.querySelector('[data-go]');

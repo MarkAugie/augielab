@@ -1,12 +1,13 @@
-// Interview Drill question bank. Generic GPU-cloud support questions and the key points a strong answer covers.
-// Public knowledge only (NVIDIA docs, standard Linux tools). Personal stories live in each user's own
-// "My notes" box, saved only in that browser.
-window.DRILL_BANK = [
+// Interview Drill question bank (served only by /api/drill after the password check).
+// Generic GPU-cloud support questions and the key points a strong answer covers. Public knowledge only.
+// Keep it generic: this file is in a public repo. Personal facts go in the DRILL_PROFILE secret or in
+// each user's own "My notes" box, saved only in that browser.
+export const BANK = [
   // ---------- Your story ----------
   { id: 's1', cat: 'story', q: 'Walk me through your background.',
     pts: ['60 to 90 seconds, in time order, ending at why this job', 'Years of hands-on Linux and GPU server work (build, deploy, fix)', 'Working with the people who use the hardware (researchers, customers)', 'Recent GPU / AI cluster hardware support', 'Ends with a clear link to this support role'] },
-  { id: 's2', cat: 'story', q: 'Why do you want this job? You were a performance engineer: why a support role now?',
-    pts: ['Likes hands-on troubleshooting: find it, fix it or escalate it', 'GPU systems are where he wants to work', 'A support role uses what he has done for years (lab support, customer-facing work)', 'Positive reason, not "my contract is ending"', 'Shows interest in the company and its customers'] },
+  { id: 's2', cat: 'story', q: 'Why do you want this job, and why a support role now?',
+    pts: ['Likes hands-on troubleshooting: find it, fix it or escalate it', 'GPU systems are where he wants to work', 'A support role uses what he has done for years (lab support, customer-facing work)', 'A positive reason for the move, not a complaint about the current job', 'Shows interest in the company and its customers'] },
   { id: 's3', cat: 'story', q: 'Tell me about your home lab and the website on your résumé.',
     pts: ['What runs at home (GPU workstation, local models, Docker)', 'The site: browser apps on Cloudflare Pages, auto-deployed from GitHub', 'Honest about AI help: he directs an AI coding assistant, decides, tests and ships', 'Names one or two support-related tools (triage practice, log helper)', 'Ties it back to learning and to the job'] },
   { id: 's4', cat: 'story', q: 'Tell me about a hardware failure you fixed, start to finish.',
@@ -17,7 +18,7 @@ window.DRILL_BANK = [
     pts: ['Situation in one or two sentences', 'Listened first, found out what they actually needed', 'Stayed calm, explained in plain words, no blame', 'What he did to fix or work around it', 'Result, and the relationship afterwards'] },
   { id: 's7', cat: 'story', q: 'Tell me about a document you wrote: a BKM, how-to or root-cause write-up.',
     pts: ['What problem it covered and who it was for', 'What was in it: steps, commands, checks, when to escalate', 'Kept it short and tested the steps', 'How it helped (fewer repeat tickets, faster fixes, new people trained)', 'Keeps docs updated when things change'] },
-  { id: 's8', cat: 'story', q: 'This job starts on a noon to 10 PM shift with a remote team. How do you feel about that?',
+  { id: 's8', cat: 'story', q: 'This job may be on an afternoon or evening shift with a remote team. How do you feel about that?',
     pts: ['Clear yes, with a short reason', 'Has worked off-hours or on-call before', 'Good at written handoffs: notes so the next shift can pick up', 'Comfortable with remote tools: chat, tickets, video', 'Asks a smart question back (handoff process, team size)'] },
   { id: 's9', cat: 'story', q: 'How do you use AI tools in your work?',
     pts: ['Honest and specific: what he uses them for', 'Checks the output, never trusts it blindly', 'Example: draft a script, summarize logs, build a practice tool', 'Never pastes customer or private data into public tools', 'Sees it as a skill that makes support faster'] },
@@ -92,7 +93,15 @@ window.DRILL_BANK = [
     pts: ['Same settings every run, written down', 'Warm-up runs before measuring', 'Several runs; report the middle and the spread', 'Compare against a baseline or published numbers', 'One change at a time', 'Can someone else repeat it from your notes?'] },
 ];
 
-window.DRILL_CATS = {
-  story: 'Your story (Nate)', gpu: 'GPU triage', bmc: 'BMC & firmware', net: 'Network & InfiniBand',
+export const CATS = {
+  story: 'Your story', gpu: 'GPU triage', bmc: 'BMC & firmware', net: 'Network & InfiniBand',
   cluster: 'Slurm, Kubernetes, Linux', cust: 'Customers', perf: 'Benchmarking',
 };
+
+// The "safety nets" shown on the home screen.
+export const NETS = [
+  ['Layer walk', 'user, OS, driver, GPU, PCIe/NVLink, network, BMC/power.'],
+  ['Story order', 'symptom, checks, evidence, fix, verify, write-up.'],
+  ["Don't know", '"I haven\'t done that exact thing. Here\'s how I\'d find out…"'],
+  ['Buy time', '"Let me think out loud for a second."'],
+];

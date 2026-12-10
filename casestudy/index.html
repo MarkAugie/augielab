@@ -51,7 +51,7 @@
   <a class="home" href="/">← AugieLab</a>
   <p class="kicker">Case study · Crypta Labs QCicada</p>
   <h1>A real quantum random number generator, running 24/7 in a home lab</h1>
-  <p class="lede">How a USB stick from Crypta Labs, plugged into a Raspberry Pi near Portland, Oregon, became the quantum heart of AugieLab.dev: 27 web pages, every number measured from light, open for anyone to use.</p>
+  <p class="lede">How a USB stick from Crypta Labs, plugged into a Raspberry Pi near Portland, Oregon, became the quantum heart of AugieLab.dev: 27 web pages, with numbers measured from light, open for anyone to use.</p>
   <p class="by">By Mark "Augie" Aughenbaugh · December 2026</p>
 
   <div class="stats">
@@ -89,7 +89,7 @@
   <h2>Results</h2>
   <ul>
     <li><b>Reliable.</b> Since its last restart on November 30, the service has run continuously. The uptime chart on the Inside page shows every minute.</li>
-    <li><b>Fast enough to share.</b> About 100,000 bits (12.5 KB) a second, far more than the site needs; each page takes only a few bytes per click.</li>
+    <li><b>Fast enough to share.</b> About 100,000 bits (12.5 KB) a second, far more than the site needs; most clicks need only a few bytes.</li>
     <li><b>Verifiable.</b> Signed reads let a visitor check that a reading was signed by the stick's own private key, which never leaves the hardware. Next step: my own certificate, so the whole chain can be checked.</li>
     <li><b>Low cost.</b> A USB stick, a Raspberry Pi and Cloudflare's free tier. No API fees, no lab, no cooling.</li>
   </ul>
@@ -128,7 +128,12 @@
       if (tot) document.getElementById('sDayN').textContent = (Math.floor(up / tot * 1000) / 10) + '%';
     }
   } catch (e) {}
-  if (document.getElementById('sDayN').textContent === '–') document.getElementById('sDayN').textContent = 'live';
+  // If the stick can't be reached, say so plainly instead of leaving bare dashes.
+  if (document.getElementById('sUp').textContent === '–') {
+    document.getElementById('sUp').textContent = 'n/a';
+    document.getElementById('live').textContent = 'The generator is offline right now, so the live numbers can\'t load. (Pages fall back to the browser\'s own generator while it\'s down.)';
+  }
+  if (document.getElementById('sDayN').textContent === '–') document.getElementById('sDayN').textContent = 'n/a';
 })();
 </script>
 <script src="/lab/track.js" defer></script>
