@@ -126,7 +126,7 @@
   .splitview[hidden] { display: none; }
   .branch { border-radius: 14px; padding: 12px 14px; text-align: center; border: 1px solid var(--line); background: rgba(10,10,16,.6); }
   .branch .lbl { font-size: .95rem; font-weight: 600; color: var(--dim); }
-  .branch .t { font: 600 1.25rem/1.2 "Oswald", sans-serif; margin-top: 4px; }
+  .branch .t { font: 600 1.25rem/1.2 "Oswald", sans-serif; margin-top: 4px; min-height: 2.4em; }
   .branch.mine { border-color: #B79BFF; box-shadow: 0 0 18px -6px #8A5CFF; }
   .branch.other { opacity: .78; }
   .splitview.go .mine { animation: brL .9s cubic-bezier(.2,.8,.2,1) both; }
@@ -134,7 +134,7 @@
   @keyframes brL { from { transform: translateX(52%) scale(.9); opacity: 0; } to { transform: none; opacity: 1; } }
   @keyframes brR { 0% { transform: translateX(-52%) scale(.9); opacity: 0; } 60% { opacity: .9; } 100% { transform: none; opacity: .78; } }
   @media (prefers-reduced-motion: reduce) { .splitview.go .mine, .splitview.go .other { animation: none; } }
-  .splitnote { margin-top: 8px; color: var(--dim); font-size: 1rem; text-align: center; max-width: 46ch; }
+  .splitnote { margin-top: 8px; color: var(--dim); font-size: 1rem; line-height: 1.5; text-align: center; max-width: 46ch; min-height: 7.5em; }   /* room for the longest note (5 lines at 390 px) */
 
   .answer { min-height: 3.6em; text-align: center; max-width: 30ch; }
   .answer .a { font: 600 clamp(1.5rem, 4.6vw, 2.1rem)/1.15 "Oswald", sans-serif; letter-spacing: .01em; }

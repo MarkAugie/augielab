@@ -165,7 +165,7 @@
     return fetch('/api/drill', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key, ...body }) })
       .then(r => r.json()).catch(() => ({ ok: false, error: 'network' }));
   }
-  const ERR = { key: 'Wrong password.', locked: 'Too many wrong passwords today. Try again tomorrow.',
+  const ERR = { key: 'Wrong password.', locked: 'Too many wrong passwords from this network today. Try again after midnight (Pacific), or from another network (a phone on cellular).',
     apikey: 'The coach\'s API key isn\'t working (this is not your password). Check the ANTHROPIC_API_KEY secret.', api: 'The coach had a problem. Try again in a moment.', cap: 'The daily limit is used up. Try again tomorrow.', setup: 'The coach isn\'t set up yet.', short: 'Say a bit more first (or tap "I don\'t know").',
     network: 'Couldn\'t reach the coach. Check the connection and try again.', credit: 'The API credit is used up.', read: 'The coach\'s answer came back garbled. Try again.' };
   const errText = e => ERR[e] || 'The coach had a problem. Try again in a moment.';
@@ -184,8 +184,9 @@
     $('lockerr').textContent = d.error === 'key' ? '' : errText(d.error);
     show('s-lock');
   }
-  $('lockf').onsubmit = e => { e.preventDefault(); key = $('pw').value.trim(); try { localStorage.setItem('lab-stats-key', key); } catch (er) {}
-    api({ action: 'check' }).then(d => { if (d.ok) loaded(d); else { $('lockerr').textContent = errText(d.error); } }); };
+  // The password is saved only after the server accepts it, so a typo isn't sent again on the next visit.
+  $('lockf').onsubmit = e => { e.preventDefault(); key = $('pw').value.trim();
+    api({ action: 'check' }).then(d => { if (d.ok) { try { localStorage.setItem('lab-stats-key', key); } catch (er) {} loaded(d); } else { $('lockerr').textContent = errText(d.error); } }); };
   $('lockout').onclick = () => { try { localStorage.removeItem('lab-stats-key'); } catch (e) {} key = ''; show('s-lock'); };
 
   // ---- home ----

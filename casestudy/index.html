@@ -131,6 +131,7 @@
   // If the stick can't be reached, say so plainly instead of leaving bare dashes.
   if (document.getElementById('sUp').textContent === '–') {
     document.getElementById('sUp').textContent = 'n/a';
+    document.getElementById('sSpeed').textContent = 'n/a';
     document.getElementById('live').textContent = 'The generator is offline right now, so the live numbers can\'t load. (Pages fall back to the browser\'s own generator while it\'s down.)';
   }
   if (document.getElementById('sDayN').textContent === '–') document.getElementById('sDayN').textContent = 'n/a';

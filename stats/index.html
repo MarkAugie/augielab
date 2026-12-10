@@ -265,10 +265,11 @@
     try { res = await fetch('/api/stats?key=' + encodeURIComponent(key), { cache: 'no-store' }); data = await res.json(); } catch (e) { data = { ok: false, error: 'net' }; }
     if (!data.ok) {
       $('login').hidden = false; $('dash').hidden = true;
-      $('loginMsg').textContent = data.error === 'key' ? "That password didn't match." : data.error === 'setup' ? 'Stats storage isn’t connected yet in Cloudflare.' : 'Couldn’t reach the stats service. Try again in a moment.';
+      $('loginMsg').textContent = data.error === 'key' ? "That password didn't match." : data.error === 'locked' ? 'Too many wrong passwords from this network today. Try again after midnight (Pacific), or from another network (a phone on cellular).' : data.error === 'setup' ? 'Stats storage isn’t connected yet in Cloudflare.' : 'Couldn’t reach the stats service. Try again in a moment.';
       if (data.error === 'key') { key = ''; try { localStorage.removeItem('lab-stats-key'); } catch (e) {} }
       return;
     }
+    try { localStorage.setItem('lab-stats-key', key); } catch (e) {}   // saved only once the server accepted it
     $('login').hidden = true; $('dash').hidden = false;
     paint(data);
     loadLambda();
@@ -461,7 +462,7 @@
   function paintIgnore() { let off = false; try { off = localStorage.getItem('lab-notrack') === '1'; } catch (e) {}
     $('ignore').textContent = off ? 'Start counting my own visits again' : 'Don’t count my own visits on this device'; }
   $('ignore').onclick = () => { try { const off = localStorage.getItem('lab-notrack') === '1'; off ? localStorage.removeItem('lab-notrack') : localStorage.setItem('lab-notrack', '1'); } catch (e) {} paintIgnore(); };
-  $('loginForm').onsubmit = e => { e.preventDefault(); key = $('key').value.trim(); try { localStorage.setItem('lab-stats-key', key); } catch (er) {} load(); };
+  $('loginForm').onsubmit = e => { e.preventDefault(); key = $('key').value.trim(); load(); };
   $('logout').onclick = () => { key = ''; try { localStorage.removeItem('lab-stats-key'); } catch (e) {} load(); };
   $('refresh').onclick = load;
   setInterval(() => { if (!$('dash').hidden) load(); }, 60000);

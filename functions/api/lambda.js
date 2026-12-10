@@ -12,6 +12,7 @@
 // Phone alerts (optional): NTFY_TOPIC secret = a private ntfy.sh channel name. Alerts go out once each, from any check
 // (page open, or the 5-minute tick): an instance running ALERT_HOURS (default 4), anything still running after NIGHT_HOUR
 // (default 22 = 10 PM, in TZ, default America/Los_Angeles) for at least an hour, and credits under $60 and under $20.
+import { tooManyFails, countFail } from './drill.js';
 import { dbOf } from './hit.js';
 
 const API = 'https://cloud.lambda.com/api/v1';
@@ -192,7 +193,11 @@ const authed = (request, env) => !!env.STATS_KEY && sameKey(passwordOf(request),
 export async function onRequestGet({ request, env }) {
   const DB = dbOf(env), url = new URL(request.url);
   const tick = url.searchParams.get('tick'), ok = authed(request, env);
-  if (!tick && !ok) return json({ ok: false, error: 'key' }, 401);          // check the password before touching anything
+  if (!tick && !ok) {                                                       // check the password before touching anything
+    if (await tooManyFails(env, request)) return json({ ok: false, error: 'locked' }, 429);
+    if (passwordOf(request)) await countFail(env, request);
+    return json({ ok: false, error: 'key' }, 401);
+  }
   if (!DB) return json({ ok: false, error: 'setup', missing: ['DB'] });
   await tables(DB);
   if (!(await meta(DB, 'since'))) await setMeta(DB, 'since', Date.now());
@@ -205,7 +210,8 @@ export async function onRequestGet({ request, env }) {
 
 export async function onRequestPost({ request, env }) {
   const DB = dbOf(env);
-  if (!authed(request, env)) return json({ ok: false, error: 'key' }, 401);
+  if (await tooManyFails(env, request)) return json({ ok: false, error: 'locked' }, 429);
+  if (!authed(request, env)) { await countFail(env, request); return json({ ok: false, error: 'key' }, 401); }
   if (!DB) return json({ ok: false, error: 'setup' });
   await tables(DB);
   const body = await request.json().catch(() => null);
