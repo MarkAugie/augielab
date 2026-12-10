@@ -108,14 +108,14 @@
   .qstat[data-state="online"] .qdot { background: #3BE37A; box-shadow: 0 0 0 0 rgba(59,227,122,.6); animation: qpulse 1.8s infinite; }
   .qstat[data-state="offline"] .qdot { background: #F6A623; }
   @keyframes qpulse { 0% { box-shadow: 0 0 0 0 rgba(59,227,122,.55); } 70% { box-shadow: 0 0 0 12px rgba(59,227,122,0); } 100% { box-shadow: 0 0 0 0 rgba(59,227,122,0); } }
-  .qmain { display: flex; flex-direction: column; line-height: 1.25; }
+  .qmain { display: flex; flex-direction: column; line-height: 1.25; flex: 1 1 0; min-width: 0; }   /* shares a row with the dot, even at 360 px */
   .qmain b { font: 700 1.02rem "IBM Plex Sans Condensed", sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #fff; }
   .qstat[data-state="online"] .qmain b { color: #3BE37A; }
   .qstat[data-state="offline"] .qmain b { color: #F6C35A; }
   .qmain span { font-size: .85rem; color: #93A2B2; }
   .qnums { display: flex; gap: 16px; flex-wrap: wrap; font: 600 .92rem "IBM Plex Mono", ui-monospace, monospace; color: #C8D3DD; }
   .qnums i { font-style: normal; color: #93A2B2; font-family: "IBM Plex Sans", sans-serif; font-weight: 500; font-size: .82rem; margin-left: 4px; }
-  .qgo { margin-left: auto; display: flex; gap: 6px 22px; flex-wrap: wrap; font: 700 .9rem "IBM Plex Sans Condensed", sans-serif; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
+  .qgo { margin-left: auto; display: flex; gap: 6px 22px; flex-wrap: wrap; font: 700 max(17px, .95rem) "IBM Plex Sans Condensed", sans-serif; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
   .qgo a { color: #8FD3FF; text-decoration: none; display: inline-flex; align-items: center; min-height: 44px; }
   .qgo a:hover { text-decoration: underline; }
   .qstat { position: relative; }

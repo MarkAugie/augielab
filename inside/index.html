@@ -34,7 +34,7 @@
   .sub { margin-top: 14px; font-size: 1.15rem; color: var(--dim); max-width: 64ch; }
   h2 { font: 700 1.6rem/1.15 "Fraunces", Georgia, serif; margin: 46px 0 8px; }
   .lead { color: var(--dim); max-width: 68ch; }
-  .lbl { font: 700 .8rem "IBM Plex Sans Condensed", sans-serif; letter-spacing: .12em; text-transform: uppercase; color: var(--soft); }
+  .lbl { font: 700 max(17px, .9rem) "IBM Plex Sans Condensed", sans-serif; letter-spacing: .12em; text-transform: uppercase; color: var(--soft); }
 
   /* status */
   .status { margin-top: 26px; display: grid; grid-template-columns: auto 1fr; gap: 18px 22px; align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 20px 22px; }
@@ -92,7 +92,8 @@
   .verdict.ok { background: rgba(59,227,122,.1); border: 1px solid rgba(59,227,122,.45); color: #BFFFD6; }
   .verdict.no { background: rgba(255,107,122,.1); border: 1px solid rgba(255,107,122,.5); color: #FFC9CF; }
   .verdict.wait { background: rgba(125,249,255,.06); border: 1px solid rgba(125,249,255,.3); color: var(--dim); font-weight: 500; }
-  .small { color: var(--soft); font-size: .9rem; margin-top: 10px; }
+  .small { color: var(--soft); font-size: max(17px, .95rem); margin-top: 10px; }
+  .small a { display: inline-block; min-height: 44px; line-height: 44px; }
 
   /* myths */
   .myths { margin-top: 14px; display: grid; gap: 10px; }
