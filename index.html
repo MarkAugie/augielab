@@ -103,7 +103,7 @@
   /* ---------- live quantum status strip ---------- */
   .qstat { max-width: 980px; margin: 0 auto 14px; display: flex; align-items: center; gap: 14px 18px; flex-wrap: wrap; text-decoration: none;
     background: #10161D; color: #DDE6EE; border-radius: 12px; padding: 12px 18px; border: 1px solid #263240; box-shadow: 0 10px 26px -16px rgba(0,0,0,.6); }
-  .qstat:hover { border-color: #3BE37A; } .qstat:focus-visible { outline: 3px solid #8FD3FF; outline-offset: 3px; }
+  .qstat:hover { border-color: #3BE37A; }
   .qdot { width: 16px; height: 16px; border-radius: 50%; flex: none; background: #6B7785; }
   .qstat[data-state="online"] .qdot { background: #3BE37A; box-shadow: 0 0 0 0 rgba(59,227,122,.6); animation: qpulse 1.8s infinite; }
   .qstat[data-state="offline"] .qdot { background: #F6A623; }
@@ -115,7 +115,13 @@
   .qmain span { font-size: .85rem; color: #93A2B2; }
   .qnums { display: flex; gap: 16px; flex-wrap: wrap; font: 600 .92rem "IBM Plex Mono", ui-monospace, monospace; color: #C8D3DD; }
   .qnums i { font-style: normal; color: #93A2B2; font-family: "IBM Plex Sans", sans-serif; font-weight: 500; font-size: .82rem; margin-left: 4px; }
-  .qgo { margin-left: auto; font: 700 .9rem "IBM Plex Sans Condensed", sans-serif; letter-spacing: .06em; text-transform: uppercase; color: #8FD3FF; white-space: nowrap; }
+  .qgo { margin-left: auto; display: flex; gap: 6px 22px; flex-wrap: wrap; font: 700 .9rem "IBM Plex Sans Condensed", sans-serif; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
+  .qgo a { color: #8FD3FF; text-decoration: none; display: inline-flex; align-items: center; min-height: 44px; }
+  .qgo a:hover { text-decoration: underline; }
+  .qstat { position: relative; }
+  .qin::after { content: ""; position: absolute; inset: 0; border-radius: 12px; }   /* the whole box still opens Inside the lab */
+  .qcase { position: relative; z-index: 1; color: #F6C35A !important; }             /* sits above that, so it opens the case study */
+  .qgo a:focus-visible { outline: 3px solid #8FD3FF; outline-offset: 3px; }
   @media (max-width: 720px) { .qstat { padding: 12px 14px; } .qgo { margin-left: 0; } .qnums { gap: 10px 14px; } }
   @media (prefers-reduced-motion: reduce) { .qstat[data-state="online"] .qdot { animation: none; } }
 
@@ -338,12 +344,12 @@
   <p class="intro"><b>Mark “Augie” Aughenbaugh</b><br>HPC and AI-cluster support · 20 years in Intel labs.<br>GPU-cluster tools up top; quantum, surveying and game-night fun below.</p>
 </header>
 
-<a class="qstat" id="qstat" href="/inside/" data-state="checking" aria-live="polite">
+<div class="qstat" id="qstat" data-state="checking" aria-live="polite">
   <span class="qdot" aria-hidden="true"></span>
   <span class="qmain"><b id="qTitle">Checking the quantum generator…</b><span id="qWhere">Portland, Oregon</span></span>
   <span class="qnums" id="qNums"></span>
-  <span class="qgo">Inside the lab →</span>
-</a>
+  <span class="qgo"><a class="qcase" href="/casestudy/">Case study →</a><a class="qin" href="/inside/">Inside the lab →</a></span>
+</div>
 
 <a class="news" href="/keyforge/">
   <span class="news-tag">In the news · Dec 2026</span>
