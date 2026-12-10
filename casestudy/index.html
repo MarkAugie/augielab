@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Case study: a quantum random number generator in a home lab · AugieLab</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="description" content="How a Crypta Labs QCicada USB stick on a Raspberry Pi became the quantum heart of AugieLab.dev: the setup, what it powers, uptime and speed, and what I learned.">
+<meta property="og:title" content="Case study: a quantum random number generator in a home lab">
+<meta property="og:description" content="A Crypta Labs QCicada on a Raspberry Pi, running 24/7 and feeding 27 web pages with real quantum randomness.">
+<meta property="og:url" content="https://augielab.dev/casestudy/">
+<meta name="theme-color" content="#0A0E13">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Serif:ital,wght@0,500;1,500&family=IBM+Plex+Sans+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+  :root { --bg: #0A0E13; --panel: #111821; --line: #24313F; --ink: #E8EEF5; --dim: #A9B7C7; --acc: #9DE0FF; --q: #C9A2FF; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { background: var(--bg); font-size: 19px; -webkit-text-size-adjust: 100%; }
+  body { color: var(--ink); font-family: "IBM Plex Sans", system-ui, sans-serif; line-height: 1.65; padding: 14px 16px 90px; }
+  .wrap { max-width: 860px; margin: 0 auto; }
+  a { color: var(--acc); }
+  a.home { color: var(--dim); text-decoration: none; font-weight: 600; display: inline-block; padding: 8px 0; min-height: 44px; }
+  .kicker { font: 700 1rem "IBM Plex Mono", monospace; color: var(--q); letter-spacing: .06em; text-transform: uppercase; margin-top: 8px; }
+  h1 { font: 700 clamp(2rem, 5.5vw, 3rem)/1.12 "IBM Plex Sans Condensed", sans-serif; margin-top: 6px; }
+  .lede { font-size: 1.2rem; color: #D5DEE9; margin-top: 12px; }
+  .by { color: var(--dim); margin-top: 10px; }
+  h2 { font: 700 1.6rem/1.2 "IBM Plex Sans Condensed", sans-serif; margin-top: 38px; }
+  p { margin-top: 12px; }
+  ul, ol { margin: 12px 0 0 26px; } li { margin-top: 6px; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-top: 22px; }
+  .stat { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
+  .stat b { display: block; font: 700 1.7rem "IBM Plex Mono", monospace; color: var(--acc); }
+  .stat span { color: var(--dim); }
+  .chain { display: grid; gap: 10px; margin-top: 16px; counter-reset: s; }
+  .chain div { background: var(--panel); border: 1px solid var(--line); border-left: 6px solid var(--q); border-radius: 12px; padding: 12px 16px; }
+  .chain b { color: #E6D6FF; }
+  blockquote { margin-top: 18px; padding: 18px 20px; border-left: 6px solid var(--acc); background: #0F1A24; border-radius: 12px; font: italic 500 1.25rem/1.55 "IBM Plex Serif", serif; }
+  blockquote cite { display: block; margin-top: 10px; font: 600 1rem "IBM Plex Sans", sans-serif; color: var(--dim); font-style: normal; }
+  .live { margin-top: 10px; color: var(--dim); font-size: 1rem; }
+  .note { margin-top: 34px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; color: var(--dim); font-size: 1rem; }
+  code { font-family: "IBM Plex Mono", monospace; background: #0C131B; border: 1px solid var(--line); border-radius: 5px; padding: 0 5px; font-size: .92em; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="home" href="/">← AugieLab</a>
+  <p class="kicker">Case study · Crypta Labs QCicada</p>
+  <h1>A real quantum random number generator, running 24/7 in a home lab</h1>
+  <p class="lede">How a USB stick from Crypta Labs, plugged into a Raspberry Pi near Portland, Oregon, became the quantum heart of AugieLab.dev: 27 web pages, every number measured from light, open for anyone to use.</p>
+  <p class="by">By Mark "Augie" Aughenbaugh · December 2026</p>
+
+  <div class="stats">
+    <div class="stat"><b id="sUp">9+ days</b><span>running without a restart</span></div>
+    <div class="stat"><b id="sSpeed">~101,000</b><span>quantum random bits a second</span></div>
+    <div class="stat"><b>27</b><span>web pages powered by it</span></div>
+    <div class="stat"><b>100%</b><span id="sDay">uptime, latest 24 hours</span></div>
+  </div>
+  <p class="live" id="live">Live numbers load from the generator itself.</p>
+
+  <h2>Who I am</h2>
+  <p>I've spent about 20 years supporting Linux, HPC and GPU systems in Intel's research labs, including running the lab for Intel's 48-core Single-chip Cloud Computer research program. I'm an old geek who always wanted to play with a real quantum random number generator. Until I found the QCicada, every one I'd seen was either a lab instrument or priced like one.</p>
+
+  <h2>The idea</h2>
+  <p>Most "random" numbers on computers are pseudo-random: a formula that only looks random. A quantum random number generator measures a physical event that is undecided until it's measured, so nothing can predict it, not even in principle.</p>
+  <p>I wanted a site where anyone could use those numbers for real: flip a quantum coin, roll quantum dice, split a decision between two universes, and even check for themselves that the numbers came from real hardware. I also wanted it to run the way a production service should: monitored, logged, and recovering on its own.</p>
+
+  <h2>The setup</h2>
+  <div class="chain">
+    <div><b>1. The QCicada.</b> A Crypta Labs USB stick measures light, particles of light arriving at random, and turns it into bits at about 100,000 bits a second, at room temperature. It runs NIST health tests on itself; if a reading fails one, it throws that data away and recalibrates automatically.</div>
+    <div><b>2. A Raspberry Pi 5.</b> A small Python service reads the stick and keeps 256 KB of fresh bytes ready. Each byte is handed out once and never reused. It checks the generator every minute and logs every outage and recovery.</div>
+    <div><b>3. A Cloudflare Tunnel.</b> The Pi connects out to Cloudflare, so no ports are open on my home network. Requests need a secret key that only the site knows.</div>
+    <div><b>4. AugieLab.dev.</b> The site runs on Cloudflare Pages. Its server code fetches quantum bytes through the tunnel and hands them to the 27 pages that use them.</div>
+  </div>
+
+  <h2>What it powers</h2>
+  <ul>
+    <li><a href="/split/">Universe Splitter</a>: type two choices, and a quantum measurement picks one.</li>
+    <li><a href="/inside/">Inside the Lab</a>: the stick's live status, a 24-hour uptime chart, the raw stream, and a <b>Prove it</b> button where the stick signs a reading and your browser checks the signature.</li>
+    <li><a href="/keyforge/">Quantum Key Forge</a>: a post-quantum (ML-KEM) key made from a quantum seed.</li>
+    <li><a href="/refinery/">Randomness Refinery</a>: what the "refining" step does to random numbers, and why it matters.</li>
+    <li>Games and experiments: <a href="/dice/">dice</a>, <a href="/darts/">quantum darts</a>, <a href="/bridge/">bridge deals</a>, <a href="/8ball/">a quantum 8-ball</a>, <a href="/benford/">Benford's law</a>, <a href="/fibonacci/">coincidence hunting</a>, <a href="/showdown/">a randomness showdown</a> and more.</li>
+  </ul>
+
+  <h2>Results</h2>
+  <ul>
+    <li><b>Reliable.</b> Since its last restart on November 30, the service has run continuously. The uptime chart on the Inside page shows every minute.</li>
+    <li><b>Fast enough to share.</b> About 100,000 bits (12.5 KB) a second, far more than the site needs; each page takes only a few bytes per click.</li>
+    <li><b>Verifiable.</b> Signed reads let a visitor check that a reading was signed by the stick's own private key, which never leaves the hardware. Next step: my own certificate, so the whole chain can be checked.</li>
+    <li><b>Low cost.</b> A USB stick, a Raspberry Pi and Cloudflare's free tier. No API fees, no lab, no cooling.</li>
+  </ul>
+
+  <h2>What I learned</h2>
+  <ul>
+    <li><b>You don't need a cryogenic lab.</b> Friends assumed quantum random numbers needed equipment cooled to near absolute zero. A stick at room temperature does it, which is why I built the Inside page.</li>
+    <li><b>The stick keeps a small reserve.</b> Asking it for more bytes than it has ready makes the read fail, so the service asks how many are ready first.</li>
+    <li><b>Modes are safe to switch.</b> Switching to raw-sample mode and back can be done as often as you like, with no wear on the electronics.</li>
+    <li><b>The support was excellent.</b> My questions about raw mode and signed reads were answered quickly and clearly by Crypta Labs, with corrections that made my pages more accurate.</li>
+  </ul>
+
+  <h2>In my own words</h2>
+  <blockquote id="quote">I'd wanted to work with a real quantum random number generator for years. The QCicada was the first one I could actually afford, and within a day of it arriving it was powering my whole site. It's been running ever since, and it's the part of AugieLab people ask about first.<cite>Mark "Augie" Aughenbaugh, AugieLab.dev</cite></blockquote>
+
+  <p class="note">This is my own project and my own write-up. I bought the QCicada myself; Crypta Labs didn't pay for this. The code for the site is on GitHub at <a href="https://github.com/MarkAugie/augielab">MarkAugie/augielab</a>. Want to know more? See <a href="/inside/">Inside the Lab</a>.</p>
+</div>
+<script>
+(async () => {
+  try {
+    const h = await fetch('/api/qrng?health=1', { cache: 'no-store' }).then(r => r.json());
+    if (h && h.uptime_s) {
+      const d = Math.floor(h.uptime_s / 86400);
+      document.getElementById('sUp').textContent = d >= 1 ? `${d} day${d === 1 ? '' : 's'}` : `${Math.floor(h.uptime_s / 3600)} hours`;
+      document.getElementById('live').textContent = 'Live from the generator right now: online.';
+    }
+    const sp = h && (h.stick_speed || h.speed);
+    if (sp) document.getElementById('sSpeed').textContent = '~' + (Math.round(sp / 1000) * 1000).toLocaleString('en-US');
+  } catch (e) {}
+})();
+</script>
+<script src="/lab/track.js" defer></script>
+</body>
+</html>
