@@ -258,6 +258,7 @@
   function flag(cc) { if (!/^[A-Z]{2}$/.test(cc)) return '🌐'; return String.fromCodePoint(...[...cc].map(c => 0x1F1E6 + c.charCodeAt(0) - 65)); }
   let regionName = cc => cc; try { const dn = new Intl.DisplayNames(['en'], { type: 'region' }); regionName = cc => { try { return dn.of(cc); } catch (e) { return cc; } }; } catch (e) {}
 
+  const LOCKED_MSG = 'Too many wrong passwords from this network today. Try again after midnight (Pacific), or from another network (a phone on cellular).';
   async function load() {
     $('loginMsg').textContent = '';
     if (!key) { $('login').hidden = false; $('dash').hidden = true; return; }
@@ -265,7 +266,7 @@
     try { res = await fetch('/api/stats?key=' + encodeURIComponent(key), { cache: 'no-store' }); data = await res.json(); } catch (e) { data = { ok: false, error: 'net' }; }
     if (!data.ok) {
       $('login').hidden = false; $('dash').hidden = true;
-      $('loginMsg').textContent = data.error === 'key' ? "That password didn't match." : data.error === 'locked' ? 'Too many wrong passwords from this network today. Try again after midnight (Pacific), or from another network (a phone on cellular).' : data.error === 'setup' ? 'Stats storage isn’t connected yet in Cloudflare.' : 'Couldn’t reach the stats service. Try again in a moment.';
+      $('loginMsg').textContent = data.error === 'key' ? "That password didn't match." : data.error === 'locked' ? LOCKED_MSG : data.error === 'setup' ? 'Stats storage isn’t connected yet in Cloudflare.' : 'Couldn’t reach the stats service. Try again in a moment.';
       if (data.error === 'key') { key = ''; try { localStorage.removeItem('lab-stats-key'); } catch (e) {} }
       return;
     }
@@ -333,7 +334,7 @@
       setup.innerHTML = 'Not connected yet. Make an API key at cloud.lambda.com → API keys, then in Cloudflare: Workers &amp; Pages → augielab → Settings → Variables and Secrets → add a <b>Secret</b> named <b>LAMBDA_API_KEY</b>, and redeploy.';
       $('lLive').innerHTML = ''; $('lRecent').innerHTML = ''; return;
     }
-    if (!d.ok) { setup.hidden = false; setup.textContent = 'Couldn’t check Lambda just now. It will try again in a minute.'; return; }
+    if (!d.ok) { setup.hidden = false; setup.textContent = d.error === 'locked' ? LOCKED_MSG : 'Couldn’t check Lambda just now. It will try again in a minute.'; return; }
     setup.hidden = !d.error; $('lGrid').hidden = false; $('lForm').hidden = false;
     if (!d.error && d.tz_bad) { setup.hidden = false; setup.textContent = 'The TZ setting isn’t a valid time zone; using America/Los_Angeles.'; }
     if (d.error) setup.textContent = d.error === 'key' ? 'Lambda refused the API key. Check the LAMBDA_API_KEY secret in Cloudflare.' : 'Lambda didn’t answer this time; showing the last numbers.';

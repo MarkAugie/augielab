@@ -134,7 +134,7 @@
   @keyframes brL { from { transform: translateX(52%) scale(.9); opacity: 0; } to { transform: none; opacity: 1; } }
   @keyframes brR { 0% { transform: translateX(-52%) scale(.9); opacity: 0; } 60% { opacity: .9; } 100% { transform: none; opacity: .78; } }
   @media (prefers-reduced-motion: reduce) { .splitview.go .mine, .splitview.go .other { animation: none; } }
-  .splitnote { margin-top: 8px; color: var(--dim); font-size: 1rem; line-height: 1.5; text-align: center; max-width: 46ch; min-height: 7.5em; }   /* room for the longest note (5 lines at 390 px) */
+  .splitnote { margin-top: 8px; color: var(--dim); font-size: 1rem; line-height: 1.5; text-align: center; max-width: 46ch; min-height: 9em; }   /* room for the longest note (6 lines at 360 px) */
 
   .answer { min-height: 3.6em; text-align: center; max-width: 30ch; }
   .answer .a { font: 600 clamp(1.5rem, 4.6vw, 2.1rem)/1.15 "Oswald", sans-serif; letter-spacing: .01em; }
