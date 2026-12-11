@@ -15,8 +15,6 @@
 
 import { dbOf, today } from './hit.js';
 import { recordUse } from './read-tiles.js';
-import { onRequestGet as newsGet } from './news.js';
-import { onRequestGet as threatGet } from './threatcon.js';
 
 const H = 3600e3;
 const EVERY = 2 * H;                 // how often Claude picks again
@@ -26,12 +24,14 @@ const json = (o, age = 0) => new Response(JSON.stringify(o), { headers: { 'conte
 const clean = s => String(s || '').replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim();
 const hoursAgo = t => (Date.now() - Date.parse(t || 0)) / H;
 
-async function candidates(request, env) {
-  const call = async (fn, path) => {
-    try { const r = await fn({ request: new Request(new URL(path, request.url).toString()), env }); return await r.json(); }
+// Asks Newscon and Threatcon for their finished lists (2 requests). Running their feed readers inside this call
+// would go over Cloudflare's limit on requests per call.
+async function candidates(request) {
+  const call = async path => {
+    try { const r = await fetch(new URL(path, request.url).toString(), { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(25000) }); return r.ok ? await r.json() : null; }
     catch (e) { return null; }
   };
-  const [news, threat] = await Promise.all([call(newsGet, '/api/news'), call(threatGet, '/api/threatcon')]);
+  const [news, threat] = await Promise.all([call('/api/news'), call('/api/threatcon')]);
   const out = [], seen = new Set();
   const add = (src, title, url, time, kind) => {
     title = clean(title); src = clean(src);
@@ -79,7 +79,7 @@ async function tables(DB) {
   await DB.prepare(`CREATE TABLE IF NOT EXISTS hot_pick (k TEXT PRIMARY KEY, made TEXT, body TEXT, busy TEXT, day TEXT, n INTEGER)`).run();
 }
 
-async function refresh(request, env) {
+async function refresh(request, env, pre) {
   const DB = dbOf(env), cap = capOf(env);
   if (!DB || !env.ANTHROPIC_API_KEY || cap === 0) return;
   const now = Date.now();
@@ -95,7 +95,7 @@ async function refresh(request, env) {
     const use = await DB.prepare(`INSERT INTO hot_pick (k, day, n) VALUES ('use', ?1, 1) ON CONFLICT (k) DO UPDATE SET
       n = CASE WHEN hot_pick.day = excluded.day THEN hot_pick.n + 1 ELSE 1 END, day = excluded.day RETURNING n`).bind(today()).first();
     if (!use || use.n > cap) return note('daily limit reached');
-    const c = await candidates(request, env);
+    const c = pre || await candidates(request);
     if (c.length < 2) return note('too few candidates: ' + c.length);
     const lines = c.map((x, n) => `${n + 1} | ${x.kind === 'security' ? 'security feed' : 'tech feed'} | ${Math.max(0, Math.round(hoursAgo(x.time)))}h ago | ${x.src}: ${x.title}`);
     const model = env.HOT_MODEL || 'claude-opus-5-5';
@@ -134,8 +134,10 @@ export async function onRequestGet(ctx) {
     let row = null;
     if (DB) { try { await tables(DB); row = await DB.prepare(`SELECT made, body FROM hot_pick WHERE k = 'latest'`).first(); } catch (e) {} }
     const fresh = row && Date.now() - Date.parse(row.made) < EVERY;
+    let c = null;
     if (!fresh && DB && env.ANTHROPIC_API_KEY && capOf(env) !== 0) {
-      const job = refresh(request, env).catch(() => {});
+      c = await candidates(request);
+      const job = refresh(request, env, c).catch(() => {});
       if (ctx.waitUntil) ctx.waitUntil(job);
     }
     if (row) {
@@ -146,7 +148,7 @@ export async function onRequestGet(ctx) {
     }
     let why = !DB ? 'no database' : !env.ANTHROPIC_API_KEY ? 'no API key' : capOf(env) === 0 ? 'off' : 'waiting for first pick';
     if (DB) { try { const e = await DB.prepare(`SELECT made, body FROM hot_pick WHERE k = 'error'`).first(); if (e) why = e.body + ' (' + e.made + ')'; } catch (e) {} }
-    const picks = fallback(await candidates(request, env));
+    const picks = fallback(c || await candidates(request));
     return json(picks.length >= 2 ? { ok: true, made: new Date().toISOString(), model: null, why, picks } : { ok: false, why }, 60);
   } catch (e) {
     return json({ ok: false });
