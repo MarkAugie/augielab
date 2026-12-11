@@ -95,6 +95,33 @@ export const BANK = [
   { id: 'c6', cat: 'cluster', q: 'You moved VMs from VMware to Proxmox. What usually goes wrong, and how do you fix it?',
     pts: ['Windows blue-screens (INACCESSIBLE_BOOT_DEVICE): boot from SATA, install virtio-win drivers, then switch to VirtIO SCSI', 'Linux loses network: the card name changes (ens192 to ens18), fix netplan or ifcfg', 'OVF import doesn\'t bring the network card: add net0 with the right bridge and VLAN', 'Install the QEMU guest agent (replaces VMware Tools)', 'Move one test VM first, keep the VMware copy until the owner confirms'] },
 
+  // ---------- Linux break-fix (live SSH) ----------
+  // Hands-on style: "you're SSH'd into a broken Ubuntu GPU node, say each command and what you're looking for".
+  { id: 'f1', cat: 'fix', q: 'You SSH into a broken Ubuntu GPU node for a ticket. What do you do in the first 60 seconds, before you change anything?',
+    pts: ['Says it out loud: look before touching; read the ticket again', 'Start tmux so a dropped SSH session doesn\'t lose the work', 'Quick read-only look: uptime, df -h, free -h, systemctl --failed, nvidia-smi', 'Recent errors: journalctl -p err -b --no-pager | tail, dmesg -T | tail (Xids)', 'Then the layer walk toward the symptom, one change at a time', 'Notes as he goes, for the ticket'] },
+  { id: 'f2', cat: 'fix', q: 'A job died with "No space left on device", but df -h shows the disk has free space. What\'s going on?',
+    pts: ['Out of inodes: df -i shows IUse% at 100%', 'Usually millions of small files (caches, temp files, logs)', 'Find them: sudo find / -xdev -type f | cut -d/ -f2-3 | sort | uniq -c | sort -n, or du --inodes', 'Check another mount is the one that\'s full (df -h on the job\'s path)', 'It\'s customer data: show them, don\'t delete it yourself', 'Re-run the check to prove it\'s fixed'] },
+  { id: 'f3', cat: 'fix', q: 'df -h says the root disk is 100% full, but du can\'t find where the space went. Why, and how do you fix it?',
+    pts: ['A deleted file is still held open by a running process', 'Find it: sudo lsof +L1 (or lsof | grep deleted)', 'The space comes back when that process closes the file or restarts', 'Ask before restarting a customer process; or truncate through /proc/<pid>/fd/<n>', 'Common cause: a log file deleted while the service was still writing it', 'Check df -h again afterwards'] },
+  { id: 'f4', cat: 'fix', q: 'A systemd service won\'t start. Walk through how you find and fix it.',
+    pts: ['systemctl status <service>: state and the last log lines', 'journalctl -u <service> -n 50 --no-pager: the real error', 'Read the unit: systemctl cat <service> (ExecStart path, typos, user, working dir)', 'Fix the unit or the config it points at', 'sudo systemctl daemon-reload after editing a unit file', 'sudo systemctl restart <service>, then status again; enable it if it should start at boot'] },
+  { id: 'f5', cat: 'fix', q: 'ping 8.8.8.8 works but ping google.com fails, and pip install times out. What\'s wrong and how do you check?',
+    pts: ['Network is up, name resolution (DNS) is broken', 'cat /etc/resolv.conf: what nameserver is set (127.0.0.53 = systemd-resolved stub)', 'resolvectl status: the real upstream DNS servers', 'dig google.com or resolvectl query google.com to test', 'Check systemd-resolved is running; check /etc/resolv.conf hasn\'t been replaced or broken', 'Fix, then prove it with the same test'] },
+  { id: 'f6', cat: 'fix', q: 'A customer\'s web service (for example Jupyter on port 8888) is running, but they can\'t reach it from outside. What do you check?',
+    pts: ['Is it running: systemctl status or ps', 'Is it listening and on which address: sudo ss -tlnp | grep 8888', '127.0.0.1 = local only; 0.0.0.0 or the public IP = reachable', 'Firewall: sudo ufw status (and the cloud firewall / security rules)', 'Test from the node itself: curl -I localhost:8888', 'Often the safer answer is an SSH tunnel, not opening the port to the world'] },
+  { id: 'f7', cat: 'fix', q: 'nvidia-smi shows most of a GPU\'s memory in use, but the customer says nothing is running. What do you do?',
+    pts: ['nvidia-smi: look at the Processes list for the PID', 'ps -fp <PID> (or nvidia-smi --query-compute-apps=pid,used_memory --format=csv)', 'Often a leftover process: a crashed job, a Jupyter kernel, a zombie python', 'Ask the customer before killing anything; it may be theirs', 'kill <PID> (kill -9 only if it won\'t stop); check memory is freed', 'If no PID shows and memory is stuck: GPU reset or reboot, after draining'] },
+  { id: 'f8', cat: 'fix', q: 'A user gets "permission denied while trying to connect to the Docker daemon socket". How do you fix it?',
+    pts: ['Is Docker running: sudo systemctl status docker', 'Socket owner and group: ls -l /var/run/docker.sock (root:docker)', 'Is the user in the docker group: groups or id', 'Add them: sudo usermod -aG docker <user>', 'They must log out and back in (or newgrp docker) for it to take effect', 'Mention the docker group is root-equivalent, so add only who needs it'] },
+  { id: 'f9', cat: 'fix', q: 'After an update, nvidia-smi says "couldn\'t communicate with the NVIDIA driver". What are your checks?',
+    pts: ['uname -r: which kernel is running', 'lsmod | grep nvidia: is the module loaded?', 'dkms status: was the module built for this kernel?', 'dmesg -T | grep -i nvidia: load errors (e.g. version mismatch, Secure Boot)', 'Fix: rebuild with DKMS / reinstall the matching driver, or boot the previous kernel', 'Verify with nvidia-smi and a quick CUDA test'] },
+  { id: 'f10', cat: 'fix', q: 'You find a fix online, or an AI tool suggests a command. How do you decide whether to run it on a customer\'s node?',
+    pts: ['Read it and say what it does before running it', 'Read-only commands first; check the evidence matches the suggestion', 'Be careful with anything that deletes, reboots, reinstalls, or changes firewall or network', 'Check it against official docs or the runbook', 'Back up a config file before editing it (cp file file.bak)', 'One change at a time, then re-test'] },
+  { id: 'f11', cat: 'fix', q: 'You\'ve worked a ticket as far as you can and need to hand it to the next escalation team. What goes in your hand-off?',
+    pts: ['What I checked: the commands, in order', 'What I found: the exact output or log line, with timestamps', 'What I ruled out, and how', 'What I think it is and why I\'m handing it over', 'Node / instance ID, customer impact, whether the node is drained', 'What I\'ve told the customer and when they expect an update'] },
+  { id: 'f12', cat: 'fix', q: 'You fixed the problem. How do you prove it, and what do you write in the ticket?',
+    pts: ['Re-run the exact check that failed before and show it passes now', 'Check nothing else broke: service status, GPUs, disk, network', 'Ask the customer to confirm with their own workload', 'Ticket note: symptom, cause, fix, evidence, how verified', 'Anything to prevent a repeat (monitoring, doc, runbook update)'] },
+
   // ---------- Benchmarking ----------
   { id: 'p1', cat: 'perf', q: 'How would you prove a customer\'s GPU is slower than it should be?',
     pts: ['Same test on the suspect node and on a known-good node', 'A standard test, not their whole app: nccl-tests, a matrix-multiply / GEMM test, dcgmi diag', 'Check clocks, power and throttle reasons during the test', 'Run it several times; look at the spread, not one number', 'Write down versions: driver, CUDA, image', 'Numbers decide: hardware ticket, or explain it\'s their workload'] },
@@ -103,7 +130,7 @@ export const BANK = [
 ];
 
 export const CATS = {
-  story: 'Your story', gpu: 'GPU triage', bmc: 'BMC & firmware', net: 'Network & InfiniBand',
+  story: 'Your story', gpu: 'GPU triage', fix: 'Linux break-fix (SSH)', bmc: 'BMC & firmware', net: 'Network & InfiniBand',
   cluster: 'Slurm, Kubernetes, Linux', cust: 'Customers', acct: 'Billing & accounts', perf: 'Benchmarking',
 };
 
