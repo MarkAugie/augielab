@@ -67,7 +67,7 @@ Pick exactly 3 items (fewer only if fewer than 3 are suitable) that such a reade
   - major AI model or AI industry news.
 Include at least one security item and at least one AI or GPU item when the list allows.
 Skip: opinion pieces, product deals and shopping, celebrity or culture-war stories, politics unless it directly changes AI or security rules, stories about deaths or tragedies, anything sensational or unclear, and near-duplicates (pick one).
-Do not rewrite anything; you only choose item numbers and a tag.`;
+Do not rewrite anything; you only choose item numbers and a tag. Answer only by calling the picks tool.`;
 
 const TOOL = {
   name: 'picks', description: 'The chosen items, most important first.',
@@ -102,7 +102,7 @@ async function refresh(request, env, pre) {
     const r = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
       headers: { 'x-api-key': String(env.ANTHROPIC_API_KEY).trim(), 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-      body: JSON.stringify({ model, max_tokens: 600, system: SYSTEM, tools: [TOOL], tool_choice: { type: 'tool', name: 'picks' },
+      body: JSON.stringify({ model, max_tokens: 2000, system: SYSTEM, tools: [TOOL], tool_choice: { type: 'auto' },   // Opus doesn't accept a forced tool; the prompt asks for it
         messages: [{ role: 'user', content: `<items>\n${lines.join('\n')}\n</items>` }] }),
       signal: AbortSignal.timeout(60000),
     });
