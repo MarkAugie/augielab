@@ -345,6 +345,10 @@
     .g-open { margin-left: 0; width: 100%; text-align: center; padding: 14px; }
   }
   @media (prefers-reduced-motion: reduce) { dialog.guide[open] { animation: none; } .guide-btn { transition: none; } }
+  /* phones: nothing on the first screen under 17 px */
+  @media (max-width: 720px) {
+    .qmain span, .qnums, .qnums i, .news-tag, .news-go, .views-lbl, .key, footer { font-size: 17px; }
+  }
 </style>
 </head>
 <body>

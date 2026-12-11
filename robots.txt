@@ -1,3 +1,4 @@
 User-agent: *
 Disallow: /stats/
 Disallow: /api/
+Sitemap: https://augielab.dev/sitemap.xml
