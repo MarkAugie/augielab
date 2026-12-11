@@ -1053,7 +1053,10 @@
 <script>
 (() => {
   const { SECTIONS, APPS } = window.LAB;
-  const DEFAULT_VIEW = 'rack';   // what a first-time visitor sees: 'records', 'rack' or 'shelf'
+  const DEFAULT_VIEW = 'rack';
+  // While job hunting: only the Rack shows. Shelf and Records still open from a direct link
+  // (?view=shelf or ?view=records). To bring the buttons back, set SHOW_VIEW_BUTTONS = true.
+  const SHOW_VIEW_BUTTONS = false;   // what a first-time visitor sees: 'records', 'rack' or 'shelf'
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const rack = document.querySelector('main.rack'), shelfV = $('shelfView'), recV = $('recView');
@@ -1158,7 +1161,8 @@
   }
   document.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => { show(b.dataset.view); if (window.labTrack) labTrack('look'); }));
   let start = new URLSearchParams(location.search).get('view');
-  if (!start) { try { start = localStorage.getItem('lab-view2'); } catch (e) {} }
+  if (!SHOW_VIEW_BUTTONS) document.querySelector('nav.views').hidden = true;
+  else if (!start) { try { start = localStorage.getItem('lab-view2'); } catch (e) {} }
   show(start || DEFAULT_VIEW);
 })();
 </script>
