@@ -1306,7 +1306,7 @@
   const main = document.querySelector('main.rack'); if (!main) return;
   const bay = main.querySelector('.bay'); if (!bay) return;
   const RACKS = [
-    { slug: 'ai', short: 'AI infra', acc: '#159BD0' },
+    { slug: 'ai', short: 'AI & GPUs', acc: '#159BD0' },
     { slug: 'quantum', short: 'Quantum', acc: '#7A4FD6' },
     { slug: 'gps', short: 'GPS & survey', acc: '#FF7A2E' },
     { slug: 'games', short: 'Game night', acc: '#25B85C' },
@@ -1360,7 +1360,8 @@
     if (i === cur) return; cur = i;
     tiles.forEach((t, k) => t.setAttribute('aria-current', String(k === i)));
     slides.forEach((s, k) => { s.inert = k !== i; });              // keyboard and screen readers stay on the visible rack
-    document.getElementById('hallName').textContent = matchMedia('(max-width: 720px)').matches ? racks[i].short : racks[i].name;
+    // phone: the rack's nameplate right below already shows its full name, so the middle shows where you are
+    document.getElementById('hallName').textContent = matchMedia('(max-width: 720px)').matches ? `Rack ${i + 1} of ${n}` : racks[i].name;
     document.getElementById('hallCount').textContent = `Rack ${i + 1} of ${n} · swipe or use the buttons`;
     fit();
     backB.disabled = i === 0; nextB.disabled = i === n - 1;
