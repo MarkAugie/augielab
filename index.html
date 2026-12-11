@@ -82,6 +82,45 @@
   .hot-more a { font: 700 17px/1 "IBM Plex Sans Condensed", sans-serif; letter-spacing: .05em; text-transform: uppercase; text-decoration: none;
     color: #fff; background: #262B31; padding: 14px 16px; border-radius: 6px; }
 
+  /* ---------- the data hall: one rack per topic (built from the rack by a script below) ---------- */
+  main.rack.hall { display: block; background: none; box-shadow: none; padding: 0; border-radius: 0; }
+  .floor { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .tile { position: relative; display: flex; flex-direction: column; justify-content: space-between; gap: 6px; min-height: 92px; padding: 12px 12px 10px 16px;
+    border: 0; border-radius: 6px; cursor: pointer; text-align: left; color: var(--ink-dim); background: #2F363E;
+    box-shadow: inset 5px 0 0 var(--acc), 0 6px 14px -8px rgba(20,30,40,.6); transition: transform .2s, background .2s; }
+  .tile b { font: 700 1.02rem/1.15 "IBM Plex Sans Condensed", sans-serif; letter-spacing: .05em; text-transform: uppercase; color: var(--ink); }
+  .tile span { font-size: 17px; display: flex; align-items: center; gap: 7px; }
+  .tile span::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--led-live); box-shadow: 0 0 8px rgba(59,227,122,.6); }
+  .tile:hover { transform: translateY(-2px); }
+  .tile[aria-current="true"] { background: #262B31; outline: 3px solid var(--acc); outline-offset: 0; }
+  .tile:focus-visible { outline: 3px solid #8FD3FF; outline-offset: 3px; }
+  .hallnav { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+  .hallnav .where { flex: 1; text-align: center; font: 700 1.1rem/1.2 "IBM Plex Sans Condensed", sans-serif; letter-spacing: .06em; text-transform: uppercase; color: #1E242B; }
+  .hallnav .where small { display: block; font: 500 17px/1.3 "IBM Plex Sans", sans-serif; letter-spacing: 0; text-transform: none; color: #4A5562; }
+  .hbtn { white-space: nowrap; min-width: 120px; min-height: 50px; padding: 0 18px; border: 0; border-radius: 8px; cursor: pointer; color: #fff; background: #262B31;
+    font: 700 1.05rem/1 "IBM Plex Sans Condensed", sans-serif; letter-spacing: .06em; text-transform: uppercase; }
+  .hbtn:hover { background: #3B434C; } .hbtn:focus-visible { outline: 3px solid #8FD3FF; outline-offset: 3px; }
+  .track { display: flex; gap: 28px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none;
+    align-items: flex-start; transition: height .35s ease; overscroll-behavior-x: contain; }
+  .track::-webkit-scrollbar { display: none; }
+  .track > .rack { flex: 0 0 100%; scroll-snap-align: start; scroll-snap-stop: always; margin: 0; }
+  .plate { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 64px; padding: 0 22px; border-radius: 2px;
+    background: linear-gradient(180deg, #3A424B, #2F363E); border-top: 4px solid var(--acc);
+    font: 700 1.2rem/1.1 "IBM Plex Sans Condensed", sans-serif; letter-spacing: .1em; text-transform: uppercase; color: var(--ink); }
+  .plate span { white-space: nowrap; font: 600 17px "IBM Plex Sans", sans-serif; letter-spacing: 0; text-transform: none; color: var(--ink-dim); }
+  .nextrack { min-height: 64px; border: 0; border-radius: 2px; cursor: pointer; background: #2F363E; color: var(--ink);
+    font: 700 1.05rem/1.2 "IBM Plex Sans Condensed", sans-serif; letter-spacing: .06em; text-transform: uppercase; }
+  .nextrack:hover { background: #3A424B; } .nextrack:focus-visible { outline: 3px solid #8FD3FF; outline-offset: -3px; }
+  @media (max-width: 720px) {
+    .floor { display: flex; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; margin: 0 -10px 12px; padding: 4px 10px 6px; }
+    .floor::-webkit-scrollbar { display: none; }
+    .tile { flex: 0 0 138px; scroll-snap-align: start; }
+    .hbtn { min-width: 0; padding: 0 14px; }
+    .hallnav .where small { display: none; }
+    .plate { padding: 0 14px; font-size: 1.05rem; }
+  }
+  @media (prefers-reduced-motion: reduce) { .track { transition: none; scroll-behavior: auto; } .tile { transition: none; } }
+
   /* ---------- the rack ---------- */
   .rack { max-width: 980px; margin: 0 auto; background: var(--rack); border-radius: 6px; padding: 14px 0;
     display: grid; grid-template-columns: 38px minmax(0,1fr) 38px;
@@ -1254,6 +1293,99 @@
   function stop() { clearInterval(timer); timer = null; }
   document.addEventListener('visibilitychange', () => (document.hidden ? stop() : start()));
   start();
+})();
+</script>
+<script>
+// The data hall: split the rack into one rack per topic. Phone: swipe. Desktop: Back / Next, arrow keys, or tap a tile.
+// Each rack has its own link: augielab.dev/#ai, #quantum, #gps, #games, #tools.
+(() => {
+  const main = document.querySelector('main.rack'); if (!main) return;
+  const bay = main.querySelector('.bay'); if (!bay) return;
+  const RACKS = [
+    { slug: 'ai', short: 'AI infra', acc: '#159BD0' },
+    { slug: 'quantum', short: 'Quantum', acc: '#7A4FD6' },
+    { slug: 'gps', short: 'GPS & survey', acc: '#FF7A2E' },
+    { slug: 'games', short: 'Game night', acc: '#25B85C' },
+    { slug: 'tools', short: 'Tools & fun', acc: '#D98A0B' },
+  ];
+  // group the units under each section heading
+  const groups = [];
+  [...bay.children].forEach((el) => {
+    if (el.classList.contains('blank')) groups.push({ name: el.textContent.trim(), units: [] });
+    else if (groups.length) groups[groups.length - 1].units.push(el);
+  });
+  if (groups.length < 2) return;
+  const racks = groups.map((g, i) => ({ ...g, ...(RACKS[i] || { slug: 'rack' + (i + 1), short: g.name, acc: '#9AA5B1' }) }));
+  const n = racks.length;
+  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const live = (g) => g.units.filter((u) => u.classList.contains('live')).length;
+
+  main.classList.add('hall');
+  main.setAttribute('aria-roledescription', 'carousel');
+  main.innerHTML = `
+    <div class="floor" role="group" aria-label="Racks in the lab">${racks.map((r, i) => `
+      <button class="tile" type="button" style="--acc:${r.acc}" data-i="${i}"><b>${esc(r.short)}</b><span>${live(r)} live</span></button>`).join('')}
+    </div>
+    <div class="hallnav">
+      <button class="hbtn" type="button" data-go="-1" aria-label="Previous rack">‹ Back</button>
+      <div class="where" aria-live="polite"><span id="hallName"></span><small id="hallCount"></small></div>
+      <button class="hbtn" type="button" data-go="1" aria-label="Next rack">Next ›</button>
+    </div>
+    <div class="track" tabindex="-1"></div>`;
+  const track = main.querySelector('.track');
+  racks.forEach((r, i) => {
+    const rk = document.createElement('section');
+    rk.className = 'rack'; rk.id = 'rack-' + r.slug; rk.style.setProperty('--acc', r.acc);
+    rk.setAttribute('aria-roledescription', 'rack'); rk.setAttribute('aria-label', `${r.name}, rack ${i + 1} of ${n}`);
+    const b = document.createElement('div'); b.className = 'bay';
+    b.innerHTML = `<h2 class="plate">${esc(r.name)}<span>${r.units.length} project${r.units.length === 1 ? '' : 's'}</span></h2>`;
+    r.units.forEach((u) => b.appendChild(u));
+    const nx = racks[(i + 1) % n];
+    b.insertAdjacentHTML('beforeend', `<button class="nextrack" type="button" data-to="${(i + 1) % n}">${i + 1 < n ? 'Next rack: ' : 'Back to the first rack: '}${esc(nx.name)} ›</button>`);
+    rk.innerHTML = '<div class="rail" aria-hidden="true"></div>';
+    rk.appendChild(b);
+    rk.insertAdjacentHTML('beforeend', '<div class="rail" aria-hidden="true"></div>');
+    track.appendChild(rk);
+  });
+  const slides = [...track.children], tiles = [...main.querySelectorAll('.tile')];
+  let cur = -1;
+  const fit = () => { if (slides[cur]) track.style.height = slides[cur].offsetHeight + 'px'; };
+  function mark(i, fromUser) {
+    if (i === cur) return; cur = i;
+    tiles.forEach((t, k) => t.setAttribute('aria-current', String(k === i)));
+    slides.forEach((s, k) => { s.inert = k !== i; });              // keyboard and screen readers stay on the visible rack
+    document.getElementById('hallName').textContent = matchMedia('(max-width: 720px)').matches ? racks[i].short : racks[i].name;
+    document.getElementById('hallCount').textContent = `Rack ${i + 1} of ${n} · swipe or use the buttons`;
+    fit();
+    if (fromUser) history.replaceState(null, '', '#' + racks[i].slug);
+  }
+  function go(i, opts = {}) {
+    i = (i + n) % n;
+    track.scrollTo({ left: slides[i].offsetLeft - track.offsetLeft, behavior: opts.instant ? 'auto' : 'smooth' });
+    mark(i, !opts.quiet);
+    if (opts.toTop) main.scrollIntoView({ behavior: opts.instant ? 'auto' : 'smooth', block: 'start' });
+  }
+  let t;
+  track.addEventListener('scroll', () => { clearTimeout(t); t = setTimeout(() => {
+    const i = Math.round(track.scrollLeft / (slides[0].offsetWidth + 28)); if (i !== cur && slides[i]) mark(i, true); }, 90); }, { passive: true });
+  main.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-go],[data-i],[data-to]'); if (!b) return;
+    if (b.dataset.go) go(cur + +b.dataset.go);
+    else if (b.dataset.i) go(+b.dataset.i);
+    else go(+b.dataset.to, { toTop: true });
+  });
+  addEventListener('keydown', (e) => {
+    if (main.hidden || e.altKey || e.ctrlKey || e.metaKey || document.querySelector('dialog[open]')) return;
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement && document.activeElement.tagName)) return;
+    if (e.key === 'ArrowRight') { go(cur + 1); e.preventDefault(); } else if (e.key === 'ArrowLeft') { go(cur - 1); e.preventDefault(); }
+  });
+  addEventListener('resize', () => { if (cur >= 0) { track.scrollLeft = slides[cur].offsetLeft - track.offsetLeft; fit(); } });
+  const fromHash = () => racks.findIndex((r) => '#' + r.slug === location.hash);
+  addEventListener('hashchange', () => { const i = fromHash(); if (i >= 0 && i !== cur) go(i, { quiet: true }); });
+  const start = fromHash();
+  mark(start >= 0 ? start : 0, false);
+  requestAnimationFrame(() => { go(cur, { instant: true, quiet: true }); fit(); if (start >= 0) main.scrollIntoView({ block: 'start' }); });
+  if (document.fonts) document.fonts.ready.then(fit);
 })();
 </script>
 <script src="/lab/track.js" defer></script>
