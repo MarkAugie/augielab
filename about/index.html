@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>About Mark Aughenbaugh · AugieLab</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="canonical" href="https://augielab.dev/about/">
+<meta name="description" content="Mark &ldquo;Augie&rdquo; Aughenbaugh: about 20 years supporting HPC and AI clusters in Intel's labs. LinkedIn, GitHub and the GPU-support tools he builds.">
+<meta property="og:type" content="profile">
+<meta property="og:url" content="https://augielab.dev/about/">
+<meta property="og:title" content="About Mark Aughenbaugh">
+<meta property="og:description" content="About 20 years supporting HPC and AI clusters in Intel's labs. GPU-cloud support tools on AugieLab.dev.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { font-size: 20px; }
+  body { background: #D5DBE1; color: #1E242B; font-family: "IBM Plex Sans", system-ui, sans-serif; line-height: 1.55;
+    min-height: 100vh; padding: 40px 20px 64px; }
+  main { max-width: 760px; margin: 0 auto; }
+  .back { display: inline-block; margin-bottom: 24px; font: 700 1.05rem/1 "IBM Plex Sans Condensed", sans-serif; letter-spacing: .05em;
+    text-transform: uppercase; color: #1E242B; text-decoration: none; padding: 12px 18px; border-radius: 6px; background: #fff; }
+  .card { background: #262B31; color: #EEF1F4; border-radius: 10px; padding: 32px 34px; box-shadow: 0 24px 50px -20px rgba(20,30,40,.55); }
+  h1 { font: 700 clamp(2rem, 6vw, 2.8rem)/1.05 "IBM Plex Sans Condensed", sans-serif; }
+  .role { margin-top: 8px; font-size: 1.15rem; color: #8FE3B0; font-weight: 600; }
+  h2 { font: 700 1.25rem/1.2 "IBM Plex Sans Condensed", sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #FFD36E; margin: 28px 0 10px; }
+  p { font-size: 1.05rem; color: #D5DCE7; }
+  p + p { margin-top: 12px; }
+  ul { list-style: none; }
+  li { position: relative; padding-left: 1.3em; font-size: 1.05rem; color: #D5DCE7; margin-top: 8px; }
+  li::before { content: ""; position: absolute; left: 0; top: .62em; width: 9px; height: 9px; border-radius: 50%; background: #3BE37A; }
+  a { color: #8FD3FF; }
+  .links { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px; }
+  .btn { font: 700 1.1rem/1 "IBM Plex Sans Condensed", sans-serif; letter-spacing: .05em; text-transform: uppercase; text-decoration: none;
+    color: #fff; padding: 15px 22px; border-radius: 8px; background: #3B434C; border: 1px solid #56606B; }
+  .btn.main { background: #B3122B; border-color: #B3122B; }
+  .btn:hover { filter: brightness(1.15); }
+  .btn:focus-visible, .back:focus-visible { outline: 3px solid #8FD3FF; outline-offset: 3px; }
+  @media (max-width: 620px) { html { font-size: 18px; } .card { padding: 24px 20px; } .btn { width: 100%; text-align: center; } }
+</style>
+</head>
+<body>
+<main>
+  <a class="back" href="/">← AugieLab home</a>
+  <article class="card">
+    <h1>Mark “Augie” Aughenbaugh</h1>
+    <p class="role">HPC and AI-cluster support · about 20 years in Intel's labs · Portland, Oregon</p>
+
+    <h2>What I do</h2>
+    <p>I keep GPU clusters running. I'm the hardware support and backup for an AI cluster of H100 and H200 nodes, and I've handled the hardware side of hundreds of RTX GPU servers: failed GPUs, firmware updates, BMCs, cabling, and getting nodes back into service.</p>
+    <p>I've spent most of my career in Intel's labs through CompuCom. From 2022 to 2023 I was an Intel Cloud Performance Engineer, running HPC benchmarks on AWS, Google Cloud and Azure.</p>
+
+    <h2>Highlights</h2>
+    <ul>
+      <li>Ran the lab and cluster for Intel's 48-core SCC research chip (the MARC program, 42 systems) for about three years.</li>
+      <li>Support for an H100 / H200 AI cluster, plus hundreds of RTX GPU servers run with Slurm and Rancher.</li>
+      <li>Linux, lab and HPC infrastructure: firmware, out-of-band management, VMware and later Proxmox.</li>
+      <li>Careful with data: I learned early that one wrong command can cost a customer days of work.</li>
+    </ul>
+
+    <h2>Why this site</h2>
+    <p>I build small tools to practice and share GPU-cloud support skills. Good places to start: <a href="/broken/">Broken Node Lab</a>, <a href="/runbook/">Triage Runbook</a> and the <a href="/gpumem/">GPU Memory Calculator</a>.</p>
+
+    <h2>Get in touch</h2>
+    <p>The best way to reach me is a message on LinkedIn.</p>
+    <div class="links">
+      <a class="btn main" href="https://www.linkedin.com/in/mark-aughenbaugh-a5567b310" rel="noopener">Message me on LinkedIn</a>
+      <a class="btn" href="https://github.com/MarkAugie" rel="noopener">GitHub</a>
+    </div>
+  </article>
+</main>
+<script src="/lab/track.js" defer></script>
+</body>
+</html>

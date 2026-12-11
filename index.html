@@ -7,11 +7,11 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.ico" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<meta name="description" content="Small things Mark Aughenbaugh builds, mostly for fun: quantum experiments and everyday tools.">
+<meta name="description" content="Mark Aughenbaugh's lab: GPU-cluster support tools (triage practice, a node runbook, a GPU memory calculator), plus quantum experiments and everyday fun.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://augielab.dev/">
 <meta property="og:title" content="AugieLab">
-<meta property="og:description" content="Small things Mark builds, mostly for fun. Pick a unit off the rack.">
+<meta property="og:description" content="GPU-cluster support tools by Mark Aughenbaugh, plus quantum experiments and fun. Start with Broken Node Lab.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@600;700&family=Orbitron:wght@900&display=swap" rel="stylesheet">
@@ -38,6 +38,25 @@
   h1 .mark { height: 1.15em; width: auto; flex: none; overflow: visible; }
   h1 span { font-family: Orbitron, "IBM Plex Sans Condensed", sans-serif; font-weight: 900; font-size: .62em; letter-spacing: .12em; }
   .intro { max-width: 44ch; font-size: 1.05rem; color: #3D4651; }
+
+  /* ---------- start here ---------- */
+  .start { max-width: 980px; margin: 0 auto 30px; }
+  .start h2 { font: 700 1.3rem/1.2 "IBM Plex Sans Condensed", sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #1E242B; margin-bottom: 12px; }
+  .start-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  .pick { display: flex; flex-direction: column; gap: 8px; padding: 20px 22px 18px; border-radius: 8px; text-decoration: none;
+    background: var(--rack); color: var(--ink); border-top: 6px solid var(--led-live); box-shadow: 0 14px 30px -16px rgba(20,30,40,.6);
+    transition: transform .25s cubic-bezier(.2,.8,.2,1); }
+  .pick b { font: 700 1.35rem/1.15 "IBM Plex Sans Condensed", sans-serif; letter-spacing: .03em; text-transform: uppercase; }
+  .pick span { font-size: 1.05rem; line-height: 1.4; color: var(--ink-dim); flex: 1; }
+  .pick em { font-style: normal; font: 700 1.05rem/1 "IBM Plex Sans Condensed", sans-serif; letter-spacing: .06em; text-transform: uppercase; color: #8FE3B0; }
+  .pick:hover { transform: translateY(-4px); }
+  .pick:focus-visible { outline: 3px solid #8FD3FF; outline-offset: 3px; }
+  .me { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 10px; }
+  .me a { font: 700 1.05rem/1 "IBM Plex Sans Condensed", sans-serif; letter-spacing: .05em; text-transform: uppercase; text-decoration: none;
+    padding: 12px 18px; border-radius: 6px; color: #fff; background: #262B31; }
+  .me a.about { background: var(--tape); }
+  .me a:hover { filter: brightness(1.15); } .me a:focus-visible { outline: 3px solid #8FD3FF; outline-offset: 3px; }
+  @media (max-width: 820px) { .start-row { grid-template-columns: 1fr; } }
 
   /* ---------- the rack ---------- */
   .rack { max-width: 980px; margin: 0 auto; background: var(--rack); border-radius: 6px; padding: 14px 0;
@@ -154,7 +173,7 @@
     background: linear-gradient(180deg, #E9C97A, #B98E3A); color: #3A2608; font: 700 .95rem "IBM Plex Sans Condensed", sans-serif; letter-spacing: .1em; text-transform: uppercase;
     box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 2px 4px rgba(0,0,0,.25); }
   .case { position: relative; border-radius: 8px; overflow: hidden; background: linear-gradient(180deg, #3B2616, #2A190D); box-shadow: inset 0 10px 22px rgba(0,0,0,.55), 0 18px 30px -16px rgba(30,15,5,.7); }
-  .books { display: flex; gap: 16px; overflow-x: auto; scroll-snap-type: x proximity; padding: 26px 20px 0; scrollbar-width: thin; scrollbar-color: #8A6237 transparent; }
+  .books { display: flex; gap: 16px; overflow-x: auto; scroll-snap-type: x proximity; padding: 26px 8px 0; margin: 0 60px; scroll-padding: 0 8px; scrollbar-width: thin; scrollbar-color: #8A6237 transparent; }
   .books::after { content: ""; flex: 0 0 4px; }
   .plank { height: 24px; background: linear-gradient(180deg, #9C6B3C, #7A4F28 55%, #5B3819); box-shadow: inset 0 2px 0 rgba(255,220,170,.35), 0 6px 10px rgba(0,0,0,.45); }
   .book { flex: 0 0 172px; height: 232px; scroll-snap-align: start; position: relative; border: 0; cursor: pointer; text-align: left; color: #fff;
@@ -171,7 +190,7 @@
   .book:focus-visible { outline: 3px solid #8FD3FF; outline-offset: 3px; }
   .shelfnav { position: absolute; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; border-radius: 50%; border: 0; cursor: pointer; z-index: 2;
     background: rgba(20,12,6,.75); color: #F4E3C3; font-size: 1.4rem; box-shadow: 0 2px 8px rgba(0,0,0,.5); }
-  .shelfnav.l { left: 8px; } .shelfnav.r { right: 8px; }
+  .shelfnav.l { left: 8px; } .shelfnav.r { right: 8px; }   /* in the 60px gutters, never over a book */
   .shelfnav:focus-visible { outline: 3px solid #8FD3FF; }
   .card { margin-top: 14px; background: #FBF7EF; color: #2A2118; border-radius: 10px; padding: 18px 20px; border-left: 8px solid var(--c);
     box-shadow: 0 8px 20px -10px rgba(40,25,10,.45); animation: cardIn .3s ease; }
@@ -247,6 +266,7 @@
     .views-seg button { padding: 9px 12px; }
     .book { flex-basis: 148px; height: 210px; }
     .shelfnav { display: none; }
+    .books { margin: 0; padding: 26px 16px 0; }
     .jbox { padding: 18px 12px; border-radius: 220px 220px 20px 20px; }
     .arch { border-radius: 210px 210px 14px 14px; }
     .strips { grid-template-columns: 1fr; }
@@ -342,8 +362,18 @@
 <path d="M160 22 L262 272 M160 22 L58 272" stroke="url(#lg)" stroke-width="30" stroke-linecap="round" fill="none"/>
 <circle cx="300" cy="148" r="9" fill="#7FE3FF" filter="url(#lgl)"/><circle cx="300" cy="148" r="8" fill="#159BD0"/>
 </svg><span>AUGIELAB</span></h1>
-  <p class="intro"><b>Mark “Augie” Aughenbaugh</b><br>HPC and AI-cluster support · 20 years in Intel labs.<br>GPU-cluster tools up top; quantum, surveying and game-night fun below.</p>
+  <div class="intro"><p><b>Mark “Augie” Aughenbaugh</b><br>HPC and AI-cluster support · 20 years in Intel labs.<br>GPU-cluster tools up top; quantum, surveying and game-night fun below.</p>
+    <nav class="me" aria-label="About Mark"><a class="about" href="/about/">About me</a><a href="https://www.linkedin.com/in/mark-aughenbaugh-a5567b310" rel="noopener">LinkedIn</a><a href="https://github.com/MarkAugie" rel="noopener">GitHub</a></nav></div>
 </header>
+
+<section class="start" aria-labelledby="startTitle">
+  <h2 id="startTitle">Start here: GPU-cloud support tools</h2>
+  <div class="start-row">
+    <a class="pick" href="/broken/"><b>Broken Node Lab</b><span>Triage practice for a GPU-cloud support shift: spot the log line that matters, sort a ticket queue, fix a broken H100 node.</span><em>Open →</em></a>
+    <a class="pick" href="/runbook/"><b>Triage Runbook</b><span>Tick the symptoms on a GPU-node ticket and get the right commands in order, what good output looks like, and the ticket note.</span><em>Open →</em></a>
+    <a class="pick" href="/gpumem/"><b>GPU Memory Calculator</b><span>Will this model fit? Weights, KV cache and training memory, and how many H100, H200, B200 or B300 GPUs it takes.</span><em>Open →</em></a>
+  </div>
+</section>
 
 <div class="qstat" id="qstat" data-state="checking" aria-live="polite">
   <span class="qdot" aria-hidden="true"></span>
@@ -375,6 +405,20 @@
   <div class="bay">
     <div class="blank" role="heading" aria-level="2">AI infrastructure</div>
 
+    <a class="unit live" href="/broken/">
+      <span class="led" aria-hidden="true"></span>
+      <span class="tape">Broken Node Lab</span>
+      <span class="desc">Triage practice for new GPU-cloud techs: find the log line that matters, sort a ticket queue, then fix a broken H100 node in a fake terminal. Scored, with a senior tech's notes.</span>
+      <span class="state">Live</span>
+    </a>
+
+    <a class="unit live" href="/runbook/">
+      <span class="led" aria-hidden="true"></span>
+      <span class="tape">Triage Runbook</span>
+      <span class="desc">Tick the symptoms on a GPU-node ticket (missing GPU, Xid, ECC, NVLink, too hot, node down) and get the commands to run, most important first, plus the ticket note.</span>
+      <span class="state">Live</span>
+    </a>
+
     <a class="unit live" href="/cluster/">
       <span class="led" aria-hidden="true"></span>
       <span class="tape">Cluster triage sim</span>
@@ -389,10 +433,10 @@
       <span class="state">Live</span>
     </a>
 
-    <a class="unit live" href="/bkm/">
+    <a class="unit live" href="/gpumem/">
       <span class="led" aria-hidden="true"></span>
-      <span class="tape">Ticket to BKM</span>
-      <span class="desc">Paste a messy troubleshooting thread; get a clean Best Known Method and a new-hire quiz. Fixes the "it's only in Slack" problem.</span>
+      <span class="tape">GPU memory calculator</span>
+      <span class="desc">Will this model fit? Weights, KV cache and training memory for real models (Llama, Qwen, DeepSeek, gpt-oss), and how many B300, B200, H200 or H100 GPUs it takes.</span>
       <span class="state">Live</span>
     </a>
 
@@ -402,16 +446,11 @@
       <span class="desc">Type the BMC once; get copy-ready Redfish, ipmitool, Python and host commands for power, logs, sensors, inventory, boot and virtual media, plus recovery playbooks.</span>
       <span class="state">Live</span>
     </a>
-    <a class="unit live" href="/gpumem/">
+
+    <a class="unit live" href="/virt/">
       <span class="led" aria-hidden="true"></span>
-      <span class="tape">GPU memory calculator</span>
-      <span class="desc">Will this model fit? Weights, KV cache and training memory for real models (Llama, Qwen, DeepSeek, gpt-oss), and how many B300, B200, H200 or H100 GPUs it takes.</span>
-      <span class="state">Live</span>
-    </a>
-    <a class="unit live" href="/broken/">
-      <span class="led" aria-hidden="true"></span>
-      <span class="tape">Broken Node Lab</span>
-      <span class="desc">Triage practice for new GPU-cloud techs: find the log line that matters, sort a ticket queue, then fix a broken H100 node in a fake terminal. Scored, with a senior tech's notes.</span>
+      <span class="tape">Hypervisor Lab</span>
+      <span class="desc">Two Proxmox-style clusters after a move from VMware. Fourteen tickets: imports that won't boot, a dead host, lost quorum, a full NAS. Web console or real commands.</span>
       <span class="state">Live</span>
     </a>
 
@@ -422,29 +461,39 @@
       <span class="state">Live</span>
     </a>
 
-    <a class="unit live" href="/linerate/">
+    <a class="unit live" href="/bkm/">
       <span class="led" aria-hidden="true"></span>
-      <span class="tape">Line Rate Lab</span>
-      <span class="desc">How many packets hit a network port each second, the time between them, and how much CPU work fits in that gap. Sliders from 1 Gb to 800 Gb.</span>
+      <span class="tape">Ticket to BKM</span>
+      <span class="desc">Paste a messy troubleshooting thread; get a clean Best Known Method and a new-hire quiz. Fixes the "it's only in Slack" problem.</span>
       <span class="state">Live</span>
     </a>
+
     <a class="unit live" href="/scaleout/">
       <span class="led" aria-hidden="true"></span>
       <span class="tape">Scale-out lab</span>
       <span class="desc">Multi-node training and inference: split Llama, Qwen or DeepSeek with data, tensor, pipeline and expert parallelism, see where the time goes, compare fabrics, load your own nccl-tests results.</span>
       <span class="state">Live</span>
     </a>
-    <a class="unit live" href="/scc/">
+
+    <a class="unit live" href="/linerate/">
       <span class="led" aria-hidden="true"></span>
-      <span class="tape">SCC: cloud on a chip</span>
-      <span class="desc">History: Intel's 48-core 2009 research chip and the 42-system MARC lab I ran. Explore the chip, its message-passing bet, and work real 2012 lab tickets.</span>
+      <span class="tape">Line Rate Lab</span>
+      <span class="desc">How many packets hit a network port each second, the time between them, and how much CPU work fits in that gap. Sliders from 1 Gb to 800 Gb.</span>
       <span class="state">Live</span>
     </a>
+
     <a class="unit live" href="/credits/">
       <span class="led" aria-hidden="true"></span>
       <span class="tape">GPU Credit Watch</span>
       <span class="desc">A status page for GPU cloud credits: what's running, its cost per hour, credits left, and a red warning before a forgotten instance eats the budget. Demo with a pretend account.</span>
       <span class="state">Demo</span>
+    </a>
+
+    <a class="unit live" href="/scc/">
+      <span class="led" aria-hidden="true"></span>
+      <span class="tape">SCC: cloud on a chip</span>
+      <span class="desc">History: Intel's 48-core 2009 research chip and the 42-system MARC lab I ran. Explore the chip, its message-passing bet, and work real 2012 lab tickets.</span>
+      <span class="state">Live</span>
     </a>
 
     <div class="blank" role="heading" aria-level="2">Quantum experiments</div>
@@ -775,42 +824,42 @@
   const TOPICS = ['GPU clusters', 'Uses AI', 'Quantum', 'Surveying', 'Physics', 'Math & patterns', 'Dominoes', 'Cards', 'Chess', 'Aviation', 'Art & music', 'History', 'Everyday'];
   const APPS = [
     // ---------- AI infrastructure ----------
+    { s: 0, href: '/broken/', name: 'Broken Node Lab', tags: ['GPU clusters'],
+      why: 'Hands-on practice for a GPU-cloud support shift.',
+      text: 'Three short games in the order of a real shift. Find the Line: tap the one log line that explains the problem, and learn which scary-looking lines are just noise. Ticket Rush: sort vague customer tickets into customer, software or hardware, and fix or escalate. Broken Node: a pretend terminal on a broken 8-GPU H100 server; run nvidia-smi, dmesg, ipmitool and more, find the cause and make the call. A senior tech explains every case. Built from public NVIDIA documentation; the servers and customers are made up.' },
+    { s: 0, href: '/runbook/', name: 'Triage Runbook', tags: ['GPU clusters'],
+      why: 'Tick the symptoms, get the right commands in order.',
+      text: 'For a ticket on a GPU node: tick what you see (GPU missing, Xid errors, ECC, slow, too hot, NVLink, InfiniBand, hangs, CUDA can\'t see the GPU, node down, disk full, out of memory) or paste the error, and it lists the commands to run, most important first, each with the right grep. Tap any command to see what it does and what good and bad output look like. Mark each result fine or bad, copy everything as one script that saves the output for the ticket, and it writes the ticket note for you.' },
     { s: 0, href: '/cluster/', name: 'Cluster triage sim', tags: ['GPU clusters'],
       why: 'Be the on-call engineer for a 256-GPU H100 cluster.',
       text: 'A chaos monkey quietly breaks things: a GPU throws an Xid error, an InfiniBand link flaps, a fan dies, memory starts failing. You run real diagnostic commands (nvidia-smi, ibstat, dcgmi, ipmitool), read the output, pick the right fix, and keep the cluster earning money. You get scored at the end of your shift, and a Runbooks tab explains every fault. A training tool for new support techs, with the feel of a real night on call.' },
     { s: 0, href: '/triage/', name: 'Log triage buddy', tags: ['GPU clusters'],
       why: 'Paste scary logs from a GPU server; get a plain answer.',
       text: 'It knows about 70 failure signatures: GPU Xid codes, memory (ECC) errors, NVLink and NVSwitch faults, InfiniBand, NCCL, and BMC hardware events. It tells you what is probably wrong, which commands to run next, a ready-to-send customer reply and a ticket note. Everything runs right in your browser, so the logs never leave your computer, and a Redact button scrubs host names and IP addresses. Try one of the 12 built-in sample logs.' },
-    { s: 0, href: '/bkm/', name: 'Ticket to BKM', tags: ['GPU clusters', 'Uses AI'],
-      why: 'Turns a messy troubleshooting chat into a clean how-to.',
-      text: 'Every support team has fixes that live only in someone\'s Slack history. Paste the thread, and Claude AI writes a Best Known Method: symptoms, root cause, step-by-step fix, and how to check it worked. It even makes a short quiz so new hires can learn it. Names and addresses are scrubbed first. Keep a library on your own device and export to Markdown. Three finished examples are ready to look at without typing anything.' },
-    { s: 0, href: '/redfish/', name: 'Out-of-band commands', tags: ['GPU clusters'],
-      why: 'Talk to a dead server through its back door.',
-      text: 'Every big server has a tiny side computer (the BMC) that works even when the server is frozen or off. This tool writes the exact commands to power-cycle it, read its hardware logs and sensors, check inventory, change the boot order, or mount a rescue disk, in Redfish, ipmitool, Python and more. It knows each vendor\'s quirks and has recovery playbooks. Press a ▶ Demo button to try it on a pretend broken server with six hidden problems.' },
     { s: 0, href: '/gpumem/', name: 'GPU memory calculator', tags: ['GPU clusters'],
       why: 'Will this AI model fit on that GPU?',
       text: 'Pick a model like Llama 70B or DeepSeek, how precisely to store it, how long the conversations are and how many people use it at once. It adds up the model itself, the KV cache (the model\'s short-term memory, which most calculators forget) and the headroom, then shows which GPUs can hold it and how many you\'d need. It also covers fine-tuning and full training, and uses each model\'s real design.' },
-    { s: 0, href: '/scaleout/', name: 'Scale-out lab', tags: ['GPU clusters'],
-      why: 'What happens when one AI job runs on many GPU servers.',
-      text: 'Pick a model (Llama, Qwen, DeepSeek), a number of 8-GPU servers and how to split the work: data, tensor, pipeline or expert parallel. It shows how much of each training step is useful math and how much is waiting on the network, how fast a split model answers users, and how InfiniBand, Omni-Path and Ethernet compare as you add servers. Step through a ring all-reduce, and paste real nccl-tests results to use your own measured network.' },
-    { s: 0, href: '/credits/', name: 'GPU Credit Watch', tags: ['GPU clusters'],
-      why: 'Know what your GPU cloud is costing, at a glance.',
-      text: 'A status page for GPU cloud credits. It shows which servers are running, what each costs per hour, roughly how much credit is left, and turns red when something has run for hours. The real version reads my own cloud account every minute (read only); this demo uses a pretend account, so you can launch and stop servers yourself, speed up time, and watch the credits drain.' },
-    { s: 0, href: '/broken/', name: 'Broken Node Lab', tags: ['GPU clusters'],
-      why: 'Hands-on practice for a GPU-cloud support shift.',
-      text: 'Three short games in the order of a real shift. Find the Line: tap the one log line that explains the problem, and learn which scary-looking lines are just noise. Ticket Rush: sort vague customer tickets into customer, software or hardware, and fix or escalate. Broken Node: a pretend terminal on a broken 8-GPU H100 server; run nvidia-smi, dmesg, ipmitool and more, find the cause and make the call. A senior tech explains every case. Built from public NVIDIA documentation; the servers and customers are made up.' },
-    { s: 0, href: '/linerate/', name: 'Line Rate Lab', tags: ['GPU clusters'],
-      why: 'Can the CPU keep up with the wire? Move the sliders.',
-      text: 'Pick a link speed (1 Gb to 800 Gb), a packet size, a CPU clock and how much work your software does per packet. It shows packets per second, the time between packets, the instruction budget per packet for one core and how many cores you need, with the math written out step by step. Small packets at 100 Gb leave a core about 30 instructions per packet, which is why fast networks use DPDK, smart NICs, jumbo frames and RDMA.' },
-    { s: 0, href: '/sched/', name: 'Slurm & Kubernetes lab', tags: ['GPU clusters'],
-      why: 'Practice the admin side of two research GPU clusters.',
-      text: 'Many research labs run their GPU clusters with Slurm (a batch scheduler that runs a script on a node that fits) or Kubernetes (which runs a container image; often managed with Rancher). This lab has one of each, with the same mix of old and new GPU nodes. Each mission is a ticket from a researcher: find out why a job is stuck pending, drain a node with a bad GPU, cancel a runaway job, retire old nodes, fix a pod stuck in Pending, ImagePullBackOff or CrashLoopBackOff. You type the real commands (sinfo, squeue, sbatch, scontrol, kubectl) and a side-by-side page shows the same task in both.' },
-    { s: 0, href: '/runbook/', name: 'Triage Runbook', tags: ['GPU clusters'],
-      why: 'Tick the symptoms, get the right commands in order.',
-      text: 'For a ticket on a GPU node: tick what you see (GPU missing, Xid errors, ECC, slow, too hot, NVLink, InfiniBand, hangs, CUDA can\'t see the GPU, node down, disk full, out of memory) or paste the error, and it lists the commands to run, most important first, each with the right grep. Tap any command to see what it does and what good and bad output look like. Mark each result fine or bad, copy everything as one script that saves the output for the ticket, and it writes the ticket note for you.' },
+    { s: 0, href: '/redfish/', name: 'Out-of-band commands', tags: ['GPU clusters'],
+      why: 'Talk to a dead server through its back door.',
+      text: 'Every big server has a tiny side computer (the BMC) that works even when the server is frozen or off. This tool writes the exact commands to power-cycle it, read its hardware logs and sensors, check inventory, change the boot order, or mount a rescue disk, in Redfish, ipmitool, Python and more. It knows each vendor\'s quirks and has recovery playbooks. Press a ▶ Demo button to try it on a pretend broken server with six hidden problems.' },
     { s: 0, href: '/virt/', name: 'Hypervisor Lab', tags: ['GPU clusters'],
       why: 'Run two Proxmox-style clusters after a move from VMware.',
       text: 'Many research labs left VMware for Proxmox. This lab has two separate clusters, an internal one behind the firewall and an external one for researchers who need the internet, each with its own NAS. Click around a web console or type the real commands (qm, pvecm, pvesm, vzdump, ha-manager). Fourteen tickets: bring VMs over from VMware, fix a Windows import that blue-screens and a Linux import with no network, empty a host for repairs, snapshots, backups and restore tests, a dead host, lost quorum, a full NAS, and moving a huge AI model between networks that are kept apart on purpose. A side panel translates each VMware word into its Proxmox name.' },
+    { s: 0, href: '/sched/', name: 'Slurm & Kubernetes lab', tags: ['GPU clusters'],
+      why: 'Practice the admin side of two research GPU clusters.',
+      text: 'Many research labs run their GPU clusters with Slurm (a batch scheduler that runs a script on a node that fits) or Kubernetes (which runs a container image; often managed with Rancher). This lab has one of each, with the same mix of old and new GPU nodes. Each mission is a ticket from a researcher: find out why a job is stuck pending, drain a node with a bad GPU, cancel a runaway job, retire old nodes, fix a pod stuck in Pending, ImagePullBackOff or CrashLoopBackOff. You type the real commands (sinfo, squeue, sbatch, scontrol, kubectl) and a side-by-side page shows the same task in both.' },
+    { s: 0, href: '/bkm/', name: 'Ticket to BKM', tags: ['GPU clusters', 'Uses AI'],
+      why: 'Turns a messy troubleshooting chat into a clean how-to.',
+      text: 'Every support team has fixes that live only in someone\'s Slack history. Paste the thread, and Claude AI writes a Best Known Method: symptoms, root cause, step-by-step fix, and how to check it worked. It even makes a short quiz so new hires can learn it. Names and addresses are scrubbed first. Keep a library on your own device and export to Markdown. Three finished examples are ready to look at without typing anything.' },
+    { s: 0, href: '/scaleout/', name: 'Scale-out lab', tags: ['GPU clusters'],
+      why: 'What happens when one AI job runs on many GPU servers.',
+      text: 'Pick a model (Llama, Qwen, DeepSeek), a number of 8-GPU servers and how to split the work: data, tensor, pipeline or expert parallel. It shows how much of each training step is useful math and how much is waiting on the network, how fast a split model answers users, and how InfiniBand, Omni-Path and Ethernet compare as you add servers. Step through a ring all-reduce, and paste real nccl-tests results to use your own measured network.' },
+    { s: 0, href: '/linerate/', name: 'Line Rate Lab', tags: ['GPU clusters'],
+      why: 'Can the CPU keep up with the wire? Move the sliders.',
+      text: 'Pick a link speed (1 Gb to 800 Gb), a packet size, a CPU clock and how much work your software does per packet. It shows packets per second, the time between packets, the instruction budget per packet for one core and how many cores you need, with the math written out step by step. Small packets at 100 Gb leave a core about 30 instructions per packet, which is why fast networks use DPDK, smart NICs, jumbo frames and RDMA.' },
+    { s: 0, href: '/credits/', name: 'GPU Credit Watch', tags: ['GPU clusters'],
+      why: 'Know what your GPU cloud is costing, at a glance.',
+      text: 'A status page for GPU cloud credits. It shows which servers are running, what each costs per hour, roughly how much credit is left, and turns red when something has run for hours. The real version reads my own cloud account every minute (read only); this demo uses a pretend account, so you can launch and stop servers yourself, speed up time, and watch the credits drain.' },
     { s: 0, href: '/scc/', name: 'SCC: cloud on a chip', tags: ['History'],
       why: 'The 48-core chip I supported at Intel, and the lab that hosted it.',
       text: 'In 2009 Intel built a research chip with 48 x86 cores and no hardware cache coherence: cores passed messages instead, like computers in a data center. I ran the MARC lab that hosted 42 of these systems for researchers around the world. Five short chapters: the family tree from Polaris to Xeon Phi to today\'s GPU clusters, a clickable map of the chip with software power control, a demo of why skipping coherence mattered, six real tickets from my 2012 lab to solve in a re-created console, and why GPUs won in the end.' },
@@ -1005,7 +1054,7 @@
 <script>
 (() => {
   const { SECTIONS, APPS } = window.LAB;
-  const DEFAULT_VIEW = 'records';   // what a first-time visitor sees: 'records', 'rack' or 'shelf'
+  const DEFAULT_VIEW = 'rack';   // what a first-time visitor sees: 'records', 'rack' or 'shelf'
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const rack = document.querySelector('main.rack'), shelfV = $('shelfView'), recV = $('recView');
@@ -1103,14 +1152,14 @@
     rack.hidden = v !== 'rack'; shelfV.hidden = v !== 'shelf'; recV.hidden = v !== 'records';
     requestAnimationFrame(() => dispatchEvent(new Event('resize')));
     document.querySelectorAll('[data-view]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === v)));
-    try { localStorage.setItem('lab-view', v); } catch (e) {}
+    try { localStorage.setItem('lab-view2', v); } catch (e) {}
     const u = new URL(location.href);
     if (v === DEFAULT_VIEW) u.searchParams.delete('view'); else u.searchParams.set('view', v);
     history.replaceState(null, '', u.pathname + u.search + u.hash);
   }
   document.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => { show(b.dataset.view); if (window.labTrack) labTrack('look'); }));
   let start = new URLSearchParams(location.search).get('view');
-  if (!start) { try { start = localStorage.getItem('lab-view'); } catch (e) {} }
+  if (!start) { try { start = localStorage.getItem('lab-view2'); } catch (e) {} }
   show(start || DEFAULT_VIEW);
 })();
 </script>

@@ -32,6 +32,15 @@
   const x = document.createElement('button'); x.className = 'lab-x'; x.type = 'button'; x.setAttribute('aria-label', 'Close'); x.textContent = '×';
   box.prepend(x); wrap.appendChild(box); document.body.append(btn, wrap);
 
+  // Leave room at the end of the page so the floating button never hides the last lines of text.
+  const roomForButton = () => {
+    if (getComputedStyle(btn).position !== 'fixed') return;
+    const need = btn.offsetHeight + parseFloat(bottom) + 24;
+    const has = parseFloat(getComputedStyle(document.body).paddingBottom) || 0;
+    if (has < need) document.body.style.paddingBottom = need + 'px';
+  };
+  roomForButton(); addEventListener('resize', roomForButton);
+
   const open = () => { wrap.classList.add('open'); x.focus(); };
   const close = () => { wrap.classList.remove('open'); btn.focus(); };
   btn.addEventListener('click', open); x.addEventListener('click', close);
