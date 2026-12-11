@@ -412,7 +412,7 @@
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const ago = (t) => { const m = Math.max(1, Math.round((Date.now() - Date.parse(t)) / 60000));
     return m < 60 ? m + ' min ago' : Math.round(m / 60) + (Math.round(m / 60) === 1 ? ' hour ago' : ' hours ago'); };
-  const cls = { 'AI': 't-ai', 'Security': 't-sec', 'GPUs & data centers': 't-gpu' };
+  const cls = { 'AI': 't-ai', 'Tech': 't-ai', 'Security': 't-sec', 'GPUs & data centers': 't-gpu' };
   fetch('/api/hot').then((r) => r.json()).then((d) => {
     if (!d || !d.ok || !Array.isArray(d.picks) || d.picks.length < 2) return;
     document.getElementById('hotList').innerHTML = d.picks.map((p) => `<li><a href="${esc(p.url)}" rel="noopener">${esc(p.title)}</a>

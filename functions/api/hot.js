@@ -53,7 +53,7 @@ async function candidates(request, env) {
 // newest AI/tech item + newest security items: used until Claude has picked (or if it's off)
 function fallback(c) {
   const tech = c.filter(x => x.kind === 'tech'), sec = c.filter(x => x.kind === 'security');
-  return [tech[0] && { ...tech[0], tag: 'AI' }, sec[0] && { ...sec[0], tag: 'Security' }, (tech[1] || sec[1]) && { ...(tech[1] || sec[1]), tag: tech[1] ? 'AI' : 'Security' }]
+  return [tech[0] && { ...tech[0], tag: 'Tech' }, sec[0] && { ...sec[0], tag: 'Security' }, (sec[1] || tech[1]) && { ...(sec[1] || tech[1]), tag: sec[1] ? 'Security' : 'Tech' }]
     .filter(Boolean).map(({ kind, ...x }) => x);
 }
 
@@ -89,12 +89,14 @@ async function refresh(request, env) {
     WHERE hot_pick.busy IS NULL OR hot_pick.busy < ?2 RETURNING busy`).bind(String(now), String(now - 180e3)).first();
   if (!got) return;
   const unlock = () => DB.prepare(`UPDATE hot_pick SET busy = NULL WHERE k = 'lock'`).run();
+  const note = msg => DB.prepare(`INSERT INTO hot_pick (k, made, body) VALUES ('error', ?1, ?2) ON CONFLICT (k) DO UPDATE SET made = excluded.made, body = excluded.body`)
+    .bind(new Date().toISOString(), String(msg).slice(0, 200)).run();
   try {
     const use = await DB.prepare(`INSERT INTO hot_pick (k, day, n) VALUES ('use', ?1, 1) ON CONFLICT (k) DO UPDATE SET
       n = CASE WHEN hot_pick.day = excluded.day THEN hot_pick.n + 1 ELSE 1 END, day = excluded.day RETURNING n`).bind(today()).first();
-    if (!use || use.n > cap) return;
+    if (!use || use.n > cap) return note('daily limit reached');
     const c = await candidates(request, env);
-    if (c.length < 2) return;
+    if (c.length < 2) return note('too few candidates: ' + c.length);
     const lines = c.map((x, n) => `${n + 1} | ${x.kind === 'security' ? 'security feed' : 'tech feed'} | ${Math.max(0, Math.round(hoursAgo(x.time)))}h ago | ${x.src}: ${x.title}`);
     const model = env.HOT_MODEL || 'claude-opus-5-5';
     const r = await fetch('https://api.anthropic.com/v1/messages', {
@@ -115,11 +117,14 @@ async function refresh(request, env) {
       used.add(x.url); const { kind, ...keep } = x; picks.push({ ...keep, tag: p.tag });
       if (picks.length === 3) break;
     }
-    if (picks.length >= 2) {
+    if (!r.ok) return note(`api ${r.status}: ${(data && data.error && data.error.message || '').slice(0, 150)}`);
+    if (picks.length < 2) return note('too few usable picks: ' + picks.length);
+    {
       await DB.prepare(`INSERT INTO hot_pick (k, made, body) VALUES ('latest', ?1, ?2) ON CONFLICT (k) DO UPDATE SET made = excluded.made, body = excluded.body`)
         .bind(new Date().toISOString(), JSON.stringify({ picks, model: data.model || model })).run();
     }
-  } finally { await unlock(); }
+  } catch (e) { await note('exception: ' + String(e && e.message || e)).catch(() => {}); }
+  finally { await unlock(); }
 }
 
 export async function onRequestGet(ctx) {
@@ -139,8 +144,10 @@ export async function onRequestGet(ctx) {
       const picks = (b.picks || []).filter(p => hoursAgo(p.time) < 48);
       if (picks.length >= 2) return json({ ok: true, made: row.made, model: b.model, picks }, 60);
     }
+    let why = !DB ? 'no database' : !env.ANTHROPIC_API_KEY ? 'no API key' : capOf(env) === 0 ? 'off' : 'waiting for first pick';
+    if (DB) { try { const e = await DB.prepare(`SELECT made, body FROM hot_pick WHERE k = 'error'`).first(); if (e) why = e.body + ' (' + e.made + ')'; } catch (e) {} }
     const picks = fallback(await candidates(request, env));
-    return json(picks.length >= 2 ? { ok: true, made: new Date().toISOString(), model: null, picks } : { ok: false }, 60);
+    return json(picks.length >= 2 ? { ok: true, made: new Date().toISOString(), model: null, why, picks } : { ok: false, why }, 60);
   } catch (e) {
     return json({ ok: false });
   }
