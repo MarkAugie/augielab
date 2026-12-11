@@ -64,6 +64,8 @@
   .hot-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; margin-bottom: 8px; }
   .hot-head h2 { font: 700 1.2rem/1.2 "IBM Plex Sans Condensed", sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #1E242B; }
   .hot-when { font-size: 17px; color: #4A5562; }
+  .hot-wait { color: #5A6573; font-size: 17px; min-height: 150px; }
+  .hot-when.quiet::before { display: none; }
   .hot-when::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #25B85C; margin-right: 7px; vertical-align: 1px; }
   .hot ul { list-style: none; }
   .hot li { padding: 12px 0; border-top: 1px solid #E3E7EB; }
@@ -401,9 +403,9 @@
   </div>
 </section>
 
-<section class="hot" id="hot" aria-labelledby="hotTitle" hidden>
-  <div class="hot-head"><h2 id="hotTitle">Today in AI &amp; security</h2><span class="hot-when" id="hotWhen"></span></div>
-  <ul id="hotList"></ul>
+<section class="hot" id="hot" aria-labelledby="hotTitle" aria-busy="true">
+  <div class="hot-head"><h2 id="hotTitle">Today in AI &amp; security</h2><span class="hot-when quiet" id="hotWhen"></span></div>
+  <ul id="hotList"><li class="hot-wait">Loading today's headlines…</li></ul>
   <div class="hot-more"><a href="/news/">More news: Newscon →</a><a href="/threatcon/">Security wall: Threatcon →</a></div>
 </section>
 <script>
@@ -413,15 +415,18 @@
   const ago = (t) => { const m = Math.max(1, Math.round((Date.now() - Date.parse(t)) / 60000));
     return m < 60 ? m + ' min ago' : Math.round(m / 60) + (Math.round(m / 60) === 1 ? ' hour ago' : ' hours ago'); };
   const cls = { 'AI': 't-ai', 'Tech': 't-ai', 'Security': 't-sec', 'GPUs & data centers': 't-gpu' };
+  const hide = () => { box.hidden = true; };
+  const few = matchMedia('(max-width: 620px)').matches ? 2 : 3;     // two on a phone, so the Rack isn't pushed far down
   fetch('/api/hot').then((r) => r.json()).then((d) => {
-    if (!d || !d.ok || !Array.isArray(d.picks) || d.picks.length < 2) return;
-    document.getElementById('hotList').innerHTML = d.picks.map((p) => `<li><a href="${esc(p.url)}" rel="noopener">${esc(p.title)}</a>
+    if (!d || !d.ok || !Array.isArray(d.picks) || d.picks.length < 2) return hide();
+    document.getElementById('hotList').innerHTML = d.picks.slice(0, few).map((p) => `<li><a href="${esc(p.url)}" rel="noopener">${esc(p.title)}</a>
       <div class="hot-src"><span class="hot-tag ${cls[p.tag] || 't-ai'}">${esc(p.tag)}</span>${esc(p.src)}${p.time ? ' · ' + ago(p.time) : ''}</div></li>`).join('');
-    const when = new Date(d.made);
-    document.getElementById('hotWhen').textContent = 'Updated ' + when.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) +
-      (when.toDateString() === new Date().toDateString() ? ' today' : ', ' + when.toLocaleDateString([], { month: 'short', day: 'numeric' }));
-    box.hidden = false;
-  }).catch(() => {});
+    const whenEl = document.getElementById('hotWhen'), when = new Date(d.made);
+    if (d.fallback) whenEl.textContent = 'Latest official security alerts';            // not curated: say so, no "live" dot
+    else { whenEl.classList.remove('quiet'); whenEl.textContent = 'Updated ' + when.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) +
+      (when.toDateString() === new Date().toDateString() ? ' today' : ', ' + when.toLocaleDateString([], { month: 'short', day: 'numeric' })); }
+    box.removeAttribute('aria-busy');
+  }).catch(hide);
 })();
 </script>
 
