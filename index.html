@@ -461,6 +461,7 @@
   const hide = () => { box.hidden = true; };
   const few = matchMedia('(max-width: 620px)').matches ? 2 : 3;     // two on a phone, so the Rack isn't pushed far down
   fetch('/api/hot').then((r) => r.json()).then((d) => {
+    if (d && d.due) fetch('/api/hot?refresh=1', { keepalive: true }).catch(() => {});   // picks are old: make new ones in the background
     if (!d || !d.ok || !Array.isArray(d.picks) || d.picks.length < 2) return hide();
     document.getElementById('hotList').innerHTML = d.picks.slice(0, few).map((p) => `<li><a href="${esc(p.url)}" rel="noopener">${esc(p.title)}</a>
       <div class="hot-src"><span class="hot-tag ${cls[p.tag] || 't-ai'}">${esc(p.tag)}</span>${esc(p.src)}${p.time ? ' · ' + ago(p.time) : ''}</div></li>`).join('');

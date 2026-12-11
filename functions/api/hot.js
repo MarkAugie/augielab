@@ -7,7 +7,8 @@
 //   2. Every ~2 hours Claude PICKS the 3 headlines that matter most to people who run GPU clouds and AI
 //      infrastructure. It never rewrites them: the box shows each outlet's own headline and links to it.
 //   3. The picks are stored in the stats database (D1), so the cost doesn't grow with visitors.
-//      Visitors get stored picks at once; a refresh runs after the reply is sent. After a failed try it waits 15 min.
+//      Visitors get stored picks at once. When they're 2 hours old the reply says due:true, and the home page sends
+//      /api/hot?refresh=1 in the background to make new ones. After a failed try it waits 15 min.
 //      Without picks, the box shows only official alerts (CISA, actively exploited bugs), labeled as such.
 //   Without an API key or database, it falls back to the newest items (no Claude).
 //
@@ -145,21 +146,25 @@ export async function onRequestGet(ctx) {
     const fresh = row && Date.now() - Date.parse(row.made) < EVERY;
     // after a failed try, wait 15 minutes, so an outage can't use up the day's tries
     const resting = err && (!row || err.made > row.made) && Date.now() - Date.parse(err.made) < 15 * 60e3;
-    if (!fresh && !resting && DB && env.ANTHROPIC_API_KEY && capOf(env) !== 0) {
-      const job = refresh(request, env, null).catch(() => {});      // fetches the feeds itself, after the reply
-      if (ctx.waitUntil) ctx.waitUntil(job); else await job;
+    const due = !fresh && !resting && !!DB && !!env.ANTHROPIC_API_KEY && capOf(env) !== 0;
+    // The refresh runs in its own request (?refresh=1), sent by the home page in the background when "due" is true.
+    // Running it after this reply (waitUntil) doesn't work: Cloudflare stops that work after ~30 s, and reading
+    // both feeds plus a Claude Opus answer can take longer. The lock and the daily cap still guard it.
+    if (new URL(request.url).searchParams.get('refresh') === '1') {
+      if (due) await refresh(request, env, null).catch(() => {});
+      return json({ ok: true, ran: due });
     }
     if (row) {
       const b = JSON.parse(row.body);
       // drop a pick that has since become old, rather than show a stale "today" item
       const picks = (b.picks || []).filter(p => hoursAgo(p.time) < 48);
-      if (picks.length >= 2) return json({ ok: true, made: row.made, model: b.model, picks }, 60);
+      if (picks.length >= 2) return json({ ok: true, made: row.made, model: b.model, due, picks }, due ? 0 : 60);
     }
     // short public reason (the full error stays in the database, row 'error')
     const kind = err && (!row || err.made > row.made) ? String(err.body).split(':')[0] : '';
     const why = !DB || !env.ANTHROPIC_API_KEY || capOf(env) === 0 ? 'off' : { limit: 'daily limit', feeds: 'feeds unavailable' }[kind] || (kind ? 'pick failed' : 'waiting');
     const picks = fallback(await candidates(request));
-    return json(picks.length >= 2 ? { ok: true, fallback: true, made: new Date().toISOString(), model: null, why, picks } : { ok: false, why }, 60);
+    return json(picks.length >= 2 ? { ok: true, fallback: true, made: new Date().toISOString(), model: null, why, due, picks } : { ok: false, why, due }, due ? 0 : 60);
   } catch (e) {
     return json({ ok: false });
   }
