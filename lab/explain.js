@@ -33,8 +33,12 @@
   box.prepend(x); wrap.appendChild(box); document.body.append(btn, wrap);
 
   // Leave room at the end of the page so the floating button never hides the last lines of text.
+  // Skipped on pages that fill the screen exactly (wall screens): they don't scroll, and padding
+  // would squeeze them. A page can also opt out with <body data-explain-nopad>.
   const roomForButton = () => {
-    if (getComputedStyle(btn).position !== 'fixed') return;
+    document.body.style.paddingBottom = '';   // measure the page as written
+    if ('explainNopad' in document.body.dataset || getComputedStyle(btn).position !== 'fixed') return;
+    if (document.documentElement.scrollHeight <= innerHeight + 2) return;
     const need = btn.offsetHeight + parseFloat(bottom) + 24;
     const has = parseFloat(getComputedStyle(document.body).paddingBottom) || 0;
     if (has < need) document.body.style.paddingBottom = need + 'px';

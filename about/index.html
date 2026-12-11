@@ -22,7 +22,7 @@
     min-height: 100vh; padding: 40px 20px 64px; }
   main { max-width: 760px; margin: 0 auto; }
   .back { display: inline-block; margin-bottom: 24px; font: 700 1.05rem/1 "IBM Plex Sans Condensed", sans-serif; letter-spacing: .05em;
-    text-transform: uppercase; color: #1E242B; text-decoration: none; padding: 12px 18px; border-radius: 6px; background: #fff; }
+    text-transform: uppercase; color: #1E242B; text-decoration: none; padding: 15px 18px; border-radius: 6px; background: #fff; }
   .card { background: #262B31; color: #EEF1F4; border-radius: 10px; padding: 32px 34px; box-shadow: 0 24px 50px -20px rgba(20,30,40,.55); }
   h1 { font: 700 clamp(2rem, 6vw, 2.8rem)/1.05 "IBM Plex Sans Condensed", sans-serif; }
   .role { margin-top: 8px; font-size: 1.15rem; color: #8FE3B0; font-weight: 600; }
@@ -47,22 +47,28 @@
   <a class="back" href="/">← AugieLab home</a>
   <article class="card">
     <h1>Mark “Augie” Aughenbaugh</h1>
-    <p class="role">HPC and AI-cluster support · about 20 years in Intel's labs · Portland, Oregon</p>
+    <p class="role">HPC and AI-cluster support · Portland, Oregon</p>
 
     <h2>What I do</h2>
-    <p>I keep GPU clusters running. I'm the hardware support and backup for an AI cluster of H100 and H200 nodes, and I've handled the hardware side of hundreds of RTX GPU servers: failed GPUs, firmware updates, BMCs, cabling, and getting nodes back into service.</p>
-    <p>I've spent most of my career in Intel's labs through CompuCom. From 2022 to 2023 I was an Intel Cloud Performance Engineer, running HPC benchmarks on AWS, Google Cloud and Azure.</p>
+    <p>I keep GPU clusters running. I'm the hardware support and backup for an AI cluster of current NVIDIA data-center GPUs, and I've handled the hardware side of hundreds of RTX GPU servers: failed GPUs, firmware updates, BMCs, cabling, and getting nodes back into service.</p>
+    <p>Most of my recent work is direct support for the researchers who use these systems: taking the ticket, finding what's wrong, and keeping them informed until it's fixed.</p>
+    <p>I've spent about 20 years in Intel's labs, most of it as a CompuCom contractor. From 2022 to 2023 I was an Intel Cloud Performance Engineer, running HPC benchmarks on AWS, Google Cloud and Azure.</p>
 
     <h2>Highlights</h2>
     <ul>
       <li>Ran the lab and cluster for Intel's 48-core SCC research chip (the MARC program, 42 systems) for about three years.</li>
-      <li>Support for an H100 / H200 AI cluster, plus hundreds of RTX GPU servers run with Slurm and Rancher.</li>
+      <li>Hardware support for hundreds of RTX GPU servers; a teammate ran Slurm and Rancher, and I handled the hardware.</li>
       <li>Linux, lab and HPC infrastructure: firmware, out-of-band management, VMware and later Proxmox.</li>
       <li>Careful with data: I learned early that one wrong command can cost a customer days of work.</li>
     </ul>
 
     <h2>Why this site</h2>
-    <p>I build small tools to practice and share GPU-cloud support skills. Good places to start: <a href="/broken/">Broken Node Lab</a>, <a href="/runbook/">Triage Runbook</a> and the <a href="/gpumem/">GPU Memory Calculator</a>.</p>
+    <p>I build small tools to practice and share GPU-cloud support skills. Good places to start:</p>
+    <div class="links">
+      <a class="btn" href="/broken/">Broken Node Lab</a>
+      <a class="btn" href="/runbook/">Triage Runbook</a>
+      <a class="btn" href="/gpumem/">GPU Memory Calculator</a>
+    </div>
 
     <h2>Get in touch</h2>
     <p>The best way to reach me is a message on LinkedIn.</p>
