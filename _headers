@@ -1,3 +1,7 @@
 # Make the GPS classroom edition download as a file instead of opening in the browser.
 /gps/classroom*
   Content-Disposition: attachment; filename="gps-accuracy-classroom.html"
+
+# Private for-sale page: keep it out of search engines (not linked anywhere on the site).
+/forsale/*
+  X-Robots-Tag: noindex, nofollow
