@@ -144,6 +144,7 @@ const SYMS = [
   ['disk', '💾', 'Disk full', 'No space left on device'],
   ['oom', '🧯', 'Out of host memory', 'process Killed, OOM killer'],
   ['dns', '🌐', 'Names don\'t resolve (DNS)', 'IP works but names fail; apt, pip, git time out'],
+  ['port', '🚪', 'Service works on the box, not from outside', 'Jupyter, model API or web app: curl on the box works, laptop times out'],
 ];
 
 // where: node = on the GPU node; bmc = from a jump host to the node's BMC; jump = from another machine; ctr = inside the customer's container/venv
@@ -259,6 +260,31 @@ const C = [
     what: 'Keeps a copy of the replaced file, points /etc/resolv.conf back at systemd-resolved\'s file, then tests a name again.', read: 'getent now prints an address (IPv4 or IPv6). sudo may warn "unable to resolve host" while DNS is broken: that\'s only a warning.',
     good: '2607:f8b0:400a:806::200e google.com', bad: '(still nothing: is systemd-resolved active? See the step above)',
     then: 'Fixed: put it in the ticket note. ln says "Operation not permitted"? The file may be locked: lsattr /etc/resolv.conf (an "i" means immutable; sudo chattr -i /etc/resolv.conf, with OK).', danger: 'Changes a system file. The replaced file may be the customer\'s own DNS setting: ask first. The cp line keeps a copy.' },
+  { id: 'portsvc', nf: 'the service is not running', p: 10, w: 'node', s: ['port'], t: 'Is the service running?', c: 'systemctl status <service> --no-pager | head -n 5',
+    what: 'Whether systemd has the service up, and its last log lines.', read: 'Want "active (running)".',
+    good: 'Active: active (running) since …', bad: 'Active: failed (Result: exit-code)',
+    then: 'Not running: that\'s the problem. Read why with journalctl -u <service> -n 50 --no-pager, then fix and restart.' },
+  { id: 'portss', nf: 'the service listens on 127.0.0.1 only (local only)', p: 11, w: 'node', s: ['port'], t: 'Which address is it listening on?', c: 'sudo ss -tlnp',
+    what: 'Every program listening for TCP connections, with its address and port.', read: 'Find the port. 127.0.0.1:<port> = only this box can reach it. 0.0.0.0:<port> (or the public IP, or *) = reachable from outside.',
+    good: 'LISTEN 0 5  0.0.0.0:8000  0.0.0.0:*  users:(("python3",pid=3502,fd=3))', bad: 'LISTEN 0 5  127.0.0.1:8000  0.0.0.0:*  users:(("python3",pid=3502,fd=3))',
+    then: '127.0.0.1 only: the app is set to listen locally (often a --host or bind setting). The customer changes it to 0.0.0.0, or uses an SSH tunnel and keeps it private. Not listening at all: the service isn\'t up or uses another port.' },
+  { id: 'portcurl', p: 12, w: 'node', s: ['port'], t: 'Does it answer on the box itself?', c: 'curl -sS -m 5 -o /dev/null -w "%{http_code}\\n" http://localhost:<port>/',
+    what: 'Asks the service for a page from the box itself and prints the HTTP status code.', read: 'Any number (200, 404, 401) = the service answers. An error = it isn\'t answering even locally.',
+    good: '200', bad: 'curl: (7) Failed to connect to localhost port 8000: Connection refused',
+    then: 'Answers here but not from the laptop: something between the box and the laptop is in the way. Check the firewalls next.' },
+  { id: 'portufw', nf: 'a firewall rule on the node blocks the port', p: 13, w: 'node', s: ['port'], t: 'Is the firewall on the box blocking it?', c: 'sudo ufw status verbose\nsudo iptables -L INPUT -n --line-numbers | head -n 30',
+    what: 'The ufw firewall: on or off, the default for incoming traffic, and its rules. Then the raw iptables rules underneath.', read: 'Look for a DENY or DROP on your port, and the "Default:" line. deny (incoming) with no ALLOW for the port also blocks it.',
+    good: 'Status: inactive\n(or: 8000/tcp  ALLOW IN  Anywhere)', bad: '8000/tcp  DENY IN  Anywhere\n(or: Default: deny (incoming) and no rule for 8000)',
+    then: 'Timed out from the laptop = packets dropped (a firewall). Connection refused = nothing listening on that address. Don\'t turn the whole firewall off: change only the rule the ticket needs (the fix step below).' },
+  { id: 'portcloud', ns: true, p: 14, w: 'jump', s: ['port'], t: 'The cloud firewall outside the box', c: '# In the cloud dashboard: Firewall rules for this instance\n# Lambda allows only ICMP and TCP 22 by default',
+    what: 'The provider\'s own firewall, outside the node. A port can be open on the box and still blocked here.', read: 'Is there an inbound rule for the port (ideally limited to the customer\'s IP)?',
+    good: 'TCP 8000 from 203.0.113.7/32', bad: '(only TCP 22 and ICMP)',
+    then: 'Not there: the customer adds a rule in their dashboard, limited to their own IP if they can. Or they skip opening it and use an SSH tunnel.' },
+  { id: 'portfix', ns: true, p: 60, w: 'node', s: ['port'], t: 'Fix: open just this port, or use a tunnel', c: 'sudo ufw status numbered\nsudo ufw delete deny <port>/tcp\nsudo ufw allow from <their-ip> to any port <port> proto tcp\n# or, from the customer\'s laptop, no firewall change:\nssh -L <port>:localhost:<port> ubuntu@<node-ip>',
+    note: 'removed the DENY rule for the port and allowed it from the customer\'s IP (or set up an SSH tunnel)',
+    what: 'Removes the rule that blocks the port, then opens it to the customer\'s IP only. The tunnel line is the no-change option: it reaches the service through SSH.', read: 'Run sudo ufw status verbose again; then the customer retries from the laptop.',
+    good: '8000/tcp  ALLOW IN  203.0.113.7', bad: '(still DENY, or the laptop still times out: check the cloud firewall)',
+    then: 'Put it in the ticket note. Keep 22/tcp allowed: changing rules while SSH\'d in can lock you out.', danger: 'Opens a port. Opening to Anywhere exposes the service to the whole internet: ask the customer, prefer their IP only or an SSH tunnel. Never ufw disable on a customer box.' },
   { id: 'df', nf: 'a filesystem is full', p: 10, w: 'node', s: ['disk'], t: 'Which disk is full?', c: 'df -h; df -i /',
     what: 'Space used on each filesystem (df -h), and inodes (df -i: the number of files; millions of tiny files can fill it even with space left).', read: 'Look for 100% in Use% or IUse%.',
     good: '/dev/nvme0n1p1  3.5T  1.2T  2.3T  35% /', bad: '/dev/nvme0n1p1  3.5T  3.5T     0 100% /\n/dev/nvme0n1p1  …  IUse% 100% /',
@@ -360,6 +386,7 @@ const RULES = [
   [/cuda\.is_available|no cuda|cuda driver version is insufficient|couldn't communicate with the nvidia driver|can't see.*gpu|no gpu/i, ['cuda']],
   [/no space left|disk full|quota/i, ['disk']],
   [/oom-kill|out of memory: killed|killed process/i, ['oom']],
+  [/(works|fine|answers?) (on the box|locally|from the box)|localhost works|(curl|connect|reach)[^\n]{0,40}(from|on) my (laptop|pc|computer|machine)|port \d{2,5}[^\n]{0,30}(blocked|not reachable|unreachable|times? out)|(connection timed out|connection refused|err_connection_(timed_out|refused))[^\n]{0,40}(port \d{2,5}|:\d{2,5})/i, ['port']],
   [/^(?![\s\S]*could not resolve hostname)[\s\S]*?(temporary failure in name resolution|temporary failure resolving|could not resolve (host:|proxy|')|name or service not known|unable to resolve host|no servers could be reached|servfail|getaddrinfo|names? (don't|do not|won't) resolve)/i, ['dns']],
   [/can't ssh|cannot ssh|ssh: connect|unreachable|no route to host|not responding|won't boot|can't reach|connection refused|kernel panic/i, ['boot']],
 ];
@@ -421,7 +448,7 @@ function render() { renderSyms(); renderCmds(); renderNote(); }
 function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2200); }
 function copy(t, what) { (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast(what + ' copied'), () => toast('Copy didn\'t work: select the text instead')); }
 function script() {
-  const L = list().filter(c => c.w === 'node' && !c.ns && !/<pid>|<node-ip>|<bmc/.test(c.c));
+  const L = list().filter(c => c.w === 'node' && !c.ns && !/<pid>|<node-ip>|<bmc|<service>|<port>|<their-ip>/.test(c.c));
   const tmo = cmd => cmd.split('\n').map(l => l.replace(/(^|;\s*|&&\s*)nvidia-smi\b/g, '$1timeout 60 nvidia-smi')).join('\n');
   const h = host();
   return ['#!/bin/bash', `# Triage for ${h}, from augielab.dev/runbook. Saves everything to one file to attach to the ticket.`, `out="triage-$(hostname)-$(date +%Y%m%d-%H%M).txt"`, '{', ...L.map(c => `  echo; echo "===== ${c.t.replace(/"/g, '')} ====="; echo '$ ${c.c.replace(/'/g, "'\\''")}'\n  ${tmo(c.c).replace(/\n/g, '\n  ')}`), `} 2>&1 | tee "$out"`, 'echo; echo "Saved to $out"'].join('\n');
