@@ -50,6 +50,8 @@
   .btn { font: 600 .98rem "IBM Plex Sans", sans-serif; padding: 9px 12px; border-radius: 8px; cursor: pointer; color: var(--text); background: #143252; border: 1px solid #335C86; text-decoration: none; display: inline-block; }
   .btn:hover { border-color: var(--text); }
   .btn.on { background: var(--adj); color: #00291A; border-color: var(--adj); }
+  .btn:disabled { opacity: .55; cursor: not-allowed; }
+  .btn:disabled:hover { border-color: #335C86; }
   .btn.primary { background: var(--adj); color: #00291A; border-color: var(--adj); }
   button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible { outline: 3px solid var(--warn); outline-offset: 2px; }
   .seg { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
@@ -387,13 +389,18 @@
     return { ext, raw: d0, dir: d0.map(flip), rev: rows.map((r) => { const e = !String(r.bsR || '').trim() && !String(r.fsR || '').trim(); return e ? null : flip(turnedOf(r.bsR, r.fsR)); }) };
   }
   // interior angle → booked readings (backsight 0 in direct, 180° in reverse); a clockwise loop books the exterior angle
-  const bookAngle = (bs, a) => book(parseAngle(bs) + (S.rot === 'cw' ? 360 - a : a));
-  function fillCirc(r, force) {
+  // which way are the existing circle readings turned? Use them, not the switch, when writing a reading back
+  function readingsCw(rows) {
+    const c = circInterior(rows);
+    return rows.length >= 3 && c.raw.every((a) => a > 0) ? c.ext : S.rot === 'cw';
+  }
+  const bookAngle = (bs, a, cw) => book(parseAngle(bs) + (cw ? 360 - a : a));
+  function fillCirc(r, force, cw = S.rot === 'cw') {
     const a = parseAngle(r.ang), rv = parseAngle(r.rev);
     const keepD = !force && String(r.fsD || '').trim() && r._ang === r.ang, keepR = !force && String(r.fsR || '').trim() && r._rev === (r.rev || '');
     const o = { ...r };
-    if (!keepD) { o.bsD = String(r.bsD || '').trim() || '0-00-00'; o.fsD = isFinite(a) ? bookAngle(o.bsD, a) : ''; }
-    if (!keepR) { if (isFinite(rv)) { o.bsR = String(r.bsR || '').trim() || '180-00-00'; o.fsR = bookAngle(o.bsR, rv); } else if (!String(r.rev || '').trim()) { o.bsR = ''; o.fsR = ''; } }
+    if (!keepD) { o.bsD = String(r.bsD || '').trim() || '0-00-00'; o.fsD = isFinite(a) ? bookAngle(o.bsD, a, cw) : ''; }
+    if (!keepR) { if (isFinite(rv)) { o.bsR = String(r.bsR || '').trim() || '180-00-00'; o.fsR = bookAngle(o.bsR, rv, cw); } else if (!String(r.rev || '').trim()) { o.bsR = ''; o.fsR = ''; } }
     return o;
   }
   function circToAngles(rows, withRev) {   // remember what was written, so an unedited round trip keeps the booked readings
@@ -539,14 +546,22 @@
         return { rev: rv, shift, mean: (dirA[i] + rv) / 2, diff, gross };
       }) : S.rows.map(() => null);
       // For a blunder, keep the face that makes the angles add up better; if neither clearly does, say so and use the direct.
-      DR.forEach((x, k) => {
-        if (!x || x.bad || !x.gross) return;
-        let others = 0;
-        DR.forEach((y, j) => { if (j !== k) others += y && !y.bad && !y.gross ? y.mean : dirA[j]; });
-        const theo = (n - 2) * 180, mD = Math.abs(others + dirA[k] - theo), mR = Math.abs(others + x.rev - theo);
-        x.keep = Math.abs(mD - mR) * 3600 < 30 ? '?' : mR < mD ? 'R' : 'D';
-        x.mean = x.keep === 'R' ? x.rev : dirA[k];
-      });
+      // Try every combination of faces at the blunder stations; keep the one whose angle sum closes best.
+      // If it still doesn't close, or another combination is just as good, say "can't tell" and use the direct.
+      const G = DR.map((x, k) => (x && !x.bad && x.gross ? k : -1)).filter((k) => k >= 0);
+      if (G.length) {
+        const theo = (n - 2) * 180; let base = 0;
+        DR.forEach((y, j) => { if (!G.includes(j)) base += y && !y.bad ? y.mean : dirA[j]; });
+        const combos = [];
+        for (let m = 0; m < 1 << Math.min(G.length, 10); m++) { let sm = base; G.forEach((k, b) => { sm += (m >> b) & 1 ? DR[k].rev : dirA[k]; }); combos.push({ m, err: Math.abs(sm - theo) * 3600 }); }
+        combos.sort((a, b) => a.err - b.err);
+        const best = combos[0], next = combos[1], lim = blunderSec();
+        G.forEach((k, b) => {
+          const x = DR[k], pick = (best.m >> b) & 1 ? 'R' : 'D';
+          const unsure = best.err > lim || (next && next.err - best.err < 30 && ((next.m >> b) & 1) !== ((best.m >> b) & 1));
+          x.keep = unsure ? '?' : pick; x.mean = x.keep === 'R' ? x.rev : dirA[k];
+        });
+      }
       document.querySelectorAll('#rows input[data-k="rev"],#rows input[data-k="bsR"],#rows input[data-k="fsR"]').forEach((el) => el.classList.toggle('bad', !!(DR[+el.dataset.i] && DR[+el.dataset.i].bad)));
       if (DR.some((x) => x && x.bad)) { ok = false; const k = DR.findIndex((x) => x && x.bad); hint = `Station ${S.rows[k].st || k + 1}: ${DR[k].half ? 'type both reverse readings (BS and FS), or leave both empty to use direct alone.' : 'the reverse reading isn\'t a valid angle.'}`; }
       const angs = dirA.map((a, i) => (DR[i] && !DR[i].bad ? DR[i].mean : a));
@@ -642,9 +657,11 @@
     if (A && A.DR) {
       const used = A.DR.map((x, i) => [x, i]).filter(([x]) => x), worst = used.reduce((m, c) => (Math.abs(c[0].diff) > Math.abs(m[0].diff) ? c : m));
       const over = used.filter(([x]) => Math.abs(x.diff) * 3600 > S.drTol);
-      parts.push(`Direct and reverse: <b>${used.length} of ${R.n}</b> stations have both, and the mean of the two is used. Biggest difference (D − R): <b>${dms(worst[0].diff, 0, true)}</b> at station ${esc(nm[worst[1]])}.`);
+      parts.push(`Direct and reverse: <b>${used.length} of ${R.n}</b> stations have both, and the mean of the two is used${used.some(([x]) => x.gross) ? ` (except at ${used.filter(([x]) => x.gross).length === 1 ? 'the blunder station' : 'the blunder stations'} below)` : ''}. Biggest difference (D − R): <b>${dms(worst[0].diff, 0, true)}</b> at station ${esc(nm[worst[1]])}.`);
+      const noRev = A.DR.filter((y) => !y).length;
+      const lean = noRev ? ` (That choice assumes the ${noRev === 1 ? 'station' : `${noRev} stations`} with no reverse ${noRev === 1 ? 'is' : 'are'} right: nothing checks ${noRev === 1 ? 'it' : 'them'}.)` : '';
       over.forEach(([x, i]) => parts.push(x.gross
-        ? `⚠ At <b>station ${esc(nm[i])}</b> the direct (${dms(A.dirA[i])}) and reverse (${dms(norm(x.rev))}) are <b>${dms(Math.abs(x.diff))}</b> apart. That's a blunder, not pointing error: maybe a misread, or the backsight and foresight swapped. ${x.keep === 'R' ? 'The <b>reverse</b> fits the angle sum better, so <b>only the reverse is used</b>. Check the direct.' : x.keep === 'D' ? 'The <b>direct</b> fits the angle sum better, so <b>only the direct is used</b>. Check the reverse.' : "One of them is wrong, and the angle sum can't tell which. The direct is used for now: turn the angle again."}`
+        ? `⚠ At <b>station ${esc(nm[i])}</b> the direct (${dms(A.dirA[i])}) and reverse (${dms(norm(x.rev))}) are <b>${dms(Math.abs(x.diff))}</b> apart. That's a blunder, not pointing error: maybe a misread, or the backsight and foresight swapped. ${x.keep === 'R' ? 'The <b>reverse</b> fits the angle sum better, so <b>only the reverse is used</b>. Check the direct.' + lean : x.keep === 'D' ? 'The <b>direct</b> fits the angle sum better, so <b>only the direct is used</b>. Check the reverse.' + lean : "One of them is wrong, and the angle sum can't tell which. The direct is used for now: turn the angle again."}`
         : `⚠ At <b>station ${esc(nm[i])}</b> the direct (${dms(A.dirA[i])}) and reverse (${dms(norm(x.rev))}) differ by <b>${dms(Math.abs(x.diff))}</b>, more than your ${S.drTol}" limit. That's more than instrument error explains: check the booking and the pointing, or turn the angle again. The mean is still used below.`));
     }
     if (A) {
@@ -917,14 +934,14 @@ ${u === 'ft' ? `= ${f(R.area, 2)} ÷ 43,560 = <b>${f(R.area / 43560, 4)} acres</
   seg('req', (v) => { S.req = +v; compute(); });
   seg('dr', (v) => {
     const on = v === '1'; if (on === S.dr) return;
-    if (S.drIn === 'circle') S.rows = on ? S.rows.map((r) => fillCirc(r, false)) : circToAngles(S.rows, false);   // keep booked readings unless the angle was edited
+    if (S.drIn === 'circle') { const cw = readingsCw(S.rows); S.rows = on ? S.rows.map((r) => fillCirc(r, false, cw)) : circToAngles(S.rows, false); }   // keep booked readings unless the angle was edited
     S.dr = on; syncButtons(); renderRows(); compute();
   });
   seg('drtol', (v) => { S.drTol = +v; compute(); });
   seg('drin', (v) => {
     if (v === S.drIn) return;
     // carry what's typed across, so switching never loses a reading
-    S.rows = v === 'angle' ? circToAngles(S.rows, true) : S.rows.map((r) => fillCirc(r, false));
+    if (v === 'angle') S.rows = circToAngles(S.rows, true); else { const cw = readingsCw(S.rows); S.rows = S.rows.map((r) => fillCirc(r, false, cw)); }
     S.drIn = v; syncButtons(); renderRows(); compute();
   });
   ['n0', 'e0', 'az0', 'n1', 'e1'].forEach((k) => $(k).addEventListener('input', () => { S[k] = $(k).value; compute(); }));
