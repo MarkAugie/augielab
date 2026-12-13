@@ -243,21 +243,22 @@ const C = [
     good: 'USER  PID %CPU %MEM … COMMAND\nubuntu 48211 99 12.0 … python train.py', bad: 'ubuntu 48211 99 91.4 … python train.py',
     then: 'One process near 100%: that\'s what will be killed. Share it with the customer.' },
   { id: 'dnsip', nf: 'name resolution (DNS) is broken while the network works', p: 10, w: 'node', s: ['dns'], t: 'Is it DNS, or the whole network?', c: 'ping -c 2 8.8.8.8; getent hosts google.com',
-    what: 'Pings an outside IP address, then asks for a name the same way pip and apt do.', read: 'Ping answers but getent prints nothing = DNS only. Ping fails too = the network itself.',
-    good: '64 bytes from 8.8.8.8 …\n142.250.72.14   google.com', bad: '64 bytes from 8.8.8.8 …\n(getent prints nothing)',
-    then: 'DNS only: check resolv.conf next. Network down too: go to the network and InfiniBand checks instead.' },
+    what: 'Pings an outside IP address, then asks for a name the same way pip and apt do.', read: 'Ping answers but getent prints nothing = DNS only. Ping fails too = the network itself. Any address from getent (IPv4 or IPv6) = working.',
+    good: '64 bytes from 8.8.8.8 …\n2607:f8b0:400a:806::200e google.com', bad: '64 bytes from 8.8.8.8 …\n(getent prints nothing)',
+    then: 'DNS only: check the resolver service and resolv.conf next. Network down too: go to the network and InfiniBand checks instead.' },
   { id: 'resolvlink', nf: '/etc/resolv.conf is not the normal link (replaced or broken)', p: 11, w: 'node', s: ['dns'], t: 'Is /etc/resolv.conf the normal link?', c: 'ls -l /etc/resolv.conf; cat /etc/resolv.conf',
-    what: 'Shows whether resolv.conf is the link Ubuntu expects, and which DNS server it points at.', read: 'Normal: an arrow (->) to /run/systemd/resolve/stub-resolv.conf, and nameserver 127.0.0.53 inside.',
+    what: 'Shows whether resolv.conf is the link Ubuntu expects, and which DNS server it points at.', read: 'Normal: an arrow (->) to /run/systemd/resolve/stub-resolv.conf, and nameserver 127.0.0.53 inside. A normal-looking link is not enough on its own: the service behind it must be running (next step).',
     good: '/etc/resolv.conf -> ../run/systemd/resolve/stub-resolv.conf\nnameserver 127.0.0.53', bad: '-rw-r--r-- 1 root root 22 /etc/resolv.conf\nnameserver 10.99.99.99',
-    then: 'A plain file with some other server means someone replaced it. Check what the network handed out (next), then put the link back.' },
-  { id: 'resolvectl', p: 12, w: 'node', s: ['dns'], t: 'Which DNS server did the network hand out?', c: 'resolvectl status | grep -E "^Link|DNS Servers"; grep -i "^DNS" /etc/systemd/resolved.conf',
-    what: 'The DNS servers systemd-resolved got from the network (DHCP), per network card, and any server forced in resolved.conf.', read: 'The "DNS Servers" line under your network card is the right one. A DNS= line in resolved.conf overrides it.',
-    good: 'Link 2 (eth0)\n  DNS Servers: 10.0.0.2', bad: '(no DNS Servers line, or DNS=10.99.99.99 in resolved.conf)',
-    then: 'Test a server with a real question, not ping (many DNS servers ignore ping): dig @<ip> google.com +short.' },
-  { id: 'resolvfix', p: 13, w: 'node', ns: true, s: ['dns'], t: 'Fix: put the resolv.conf link back', c: 'sudo ln -sf /run/systemd/resolve/stub-resolv.conf /etc/resolv.conf\ngetent hosts google.com',
-    what: 'Points /etc/resolv.conf back at systemd-resolved\'s file, then tests a name again.', read: 'getent now prints an address. (sudo may warn "unable to resolve host" once while DNS is broken: that\'s only a warning.)',
-    good: '142.250.72.14   google.com', bad: '(still nothing: check resolved.conf and the network\'s DNS server)',
-    then: 'Fixed: put it in the ticket note (what was wrong, the link restored, getent works). If resolved.conf had a bad DNS= line, remove it and run sudo systemctl restart systemd-resolved.', danger: 'Changes a system file. Say it out loud first; ls -l /etc/resolv.conf shows what you are replacing.' },
+    then: 'A plain file with some other server means it was replaced (by someone, or by the customer on purpose). Check the resolver service and the servers next, then decide on the fix.' },
+  { id: 'resolvectl', nf: 'systemd-resolved is not running, or the DNS servers are wrong', p: 12, w: 'node', s: ['dns'], t: 'Is the resolver running, and which DNS servers?', c: 'systemctl is-active systemd-resolved\nresolvectl status | grep -E "^Global|^Link|DNS Servers|resolv.conf mode"; grep -ri "^DNS" /etc/systemd/resolved.conf /etc/systemd/resolved.conf.d/ 2>/dev/null',
+    what: 'Whether systemd-resolved is running, the DNS servers it got from the network (per network card), how resolv.conf is set up, and any extra servers set in resolved.conf.', read: 'Want "active". The "DNS Servers" line under your network card is what the network handed out. "resolv.conf mode: foreign" = the file was replaced. A DNS= line in resolved.conf adds servers; it does not replace the network\'s.',
+    good: 'active\nGlobal\n  resolv.conf mode: stub\nLink 2 (eth0)\n  DNS Servers: 10.0.0.2', bad: 'inactive\n(or: resolv.conf mode: foreign)',
+    then: 'Not active: ⚠ sudo systemctl enable --now systemd-resolved (check systemctl status systemd-resolved for why it stopped, and unmask it if it says masked). Test any server with a real question, not ping (many DNS servers ignore ping): dig @<ip> google.com +short.' },
+  { id: 'resolvfix', p: 60, w: 'node', ns: true, s: ['dns'], t: 'Fix: put the resolv.conf link back', c: 'sudo cp -a /etc/resolv.conf /etc/resolv.conf.bak\nsudo ln -sf /run/systemd/resolve/stub-resolv.conf /etc/resolv.conf\ngetent hosts google.com',
+    note: 'saved the old file as /etc/resolv.conf.bak, restored the resolv.conf link, getent hosts google.com works',
+    what: 'Keeps a copy of the replaced file, points /etc/resolv.conf back at systemd-resolved\'s file, then tests a name again.', read: 'getent now prints an address (IPv4 or IPv6). sudo may warn "unable to resolve host" while DNS is broken: that\'s only a warning.',
+    good: '2607:f8b0:400a:806::200e google.com', bad: '(still nothing: is systemd-resolved active? See the step above)',
+    then: 'Fixed: put it in the ticket note. ln says "Operation not permitted"? The file may be locked: lsattr /etc/resolv.conf (an "i" means immutable; sudo chattr -i /etc/resolv.conf, with OK).', danger: 'Changes a system file. The replaced file may be the customer\'s own DNS setting: ask first. The cp line keeps a copy.' },
   { id: 'df', nf: 'a filesystem is full', p: 10, w: 'node', s: ['disk'], t: 'Which disk is full?', c: 'df -h; df -i /',
     what: 'Space used on each filesystem (df -h), and inodes (df -i: the number of files; millions of tiny files can fill it even with space left).', read: 'Look for 100% in Use% or IUse%.',
     good: '/dev/nvme0n1p1  3.5T  1.2T  2.3T  35% /', bad: '/dev/nvme0n1p1  3.5T  3.5T     0 100% /\n/dev/nvme0n1p1  …  IUse% 100% /',
@@ -359,7 +360,7 @@ const RULES = [
   [/cuda\.is_available|no cuda|cuda driver version is insufficient|couldn't communicate with the nvidia driver|can't see.*gpu|no gpu/i, ['cuda']],
   [/no space left|disk full|quota/i, ['disk']],
   [/oom-kill|out of memory: killed|killed process/i, ['oom']],
-  [/temporary failure in name resolution|could not resolve|name or service not known|unable to resolve host|resolv\.conf|\bdns\b/i, ['dns']],
+  [/^(?![\s\S]*could not resolve hostname)[\s\S]*?(temporary failure in name resolution|temporary failure resolving|could not resolve (host:|proxy|')|name or service not known|unable to resolve host|no servers could be reached|servfail|getaddrinfo|names? (don't|do not|won't) resolve)/i, ['dns']],
   [/can't ssh|cannot ssh|ssh: connect|unreachable|no route to host|not responding|won't boot|can't reach|connection refused|kernel panic/i, ['boot']],
 ];
 const XIDS = [['13', 'Graphics engine exception', 'usually the application'], ['31', 'GPU memory page fault', 'usually the application (bad pointer)'], ['43', 'GPU stopped processing', 'usually the application'], ['45', 'Preemptive cleanup', 'follows another error: look at what came before'], ['48', 'Double-bit ECC error', 'on H100 usually repaired by row remapping after a GPU reset; check ECC and remapping'], ['62', 'Internal micro-controller halt', 'reset the GPU; hardware ticket if it repeats'], ['63 / 64', 'Row remapping event / failure', '63 = repair recorded (reset to apply); 64 = repair failed (RMA)'], ['74', 'NVLink error', 'hardware link: check nvlink and fabric manager'], ['79', 'GPU has fallen off the bus', 'hardware: drain, power cycle, RMA if it repeats'], ['92', 'High single-bit ECC rate', 'memory wearing out: watch it, RMA if it grows'], ['94', 'Contained ECC error', 'only the one application was stopped; reset the GPU at a quiet moment'], ['95', 'Uncontained ECC error', 'everything on that GPU is affected: drain and reset now'], ['109', 'Context switch timeout', 'often the application; hardware if it repeats with no app cause'], ['119 / 120', 'GSP (GPU firmware) error or timeout', 'driver/firmware: reset; update driver if it repeats'], ['140', 'Unrecovered ECC error', 'drain, reset, check remapping; RMA if it repeats']];
@@ -397,7 +398,7 @@ function noteText() {
   const ran = L.filter(c => marks[c.id]), bad = ran.filter(c => marks[c.id] === 'bad'), fine = ran.filter(c => marks[c.id] === 'fine');
   const lines = [`Node: ${host()}`, `Reported: ${syms.join('; ') || '(nothing ticked yet)'}`, ''];
   lines.push('Checked:');
-  ran.length ? ran.forEach(c => lines.push(`- ${c.t}: ${marks[c.id] === 'bad' ? 'PROBLEM' : 'ok'}  (${c.c.split('\n').pop()})`)) : lines.push('- (mark commands as fine or bad to fill this in)');
+  ran.length ? ran.forEach(c => lines.push(`- ${c.t}: ${marks[c.id] === 'bad' ? 'PROBLEM' : 'ok'}  (${c.note || c.c.split('\n').pop()})`)) : lines.push('- (mark commands as fine or bad to fill this in)');
   lines.push('', 'Findings:');
   bad.length ? bad.forEach(c => lines.push(`- ${c.nf ? c.nf[0].toUpperCase() + c.nf.slice(1) : c.t + ': problem found'}.`)) : lines.push(fine.length ? '- No problems found in the checks above.' : '- (none yet)');
   const hw = bad.some(c => ['lspci', 'remap', 'pcie', 'sel', 'bmcsel', 'dcgm', 'nvlink', 'sensors', 'mce', 'smiL', 'fm'].includes(c.id));
