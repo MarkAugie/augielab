@@ -210,7 +210,7 @@
             <button class="btn on" data-rot="ccw" type="button">Counterclockwise</button>
             <button class="btn" data-rot="cw" type="button">Clockwise</button>
           </div>
-          <p class="note">The same angles drawn the other way make a mirror image that closes just as well, so tell it which way you walked.</p>
+          <p class="note" id="rotNote">The same angles drawn the other way make a mirror image that closes just as well, so tell it which way you walked.</p>
         </div>
         <div class="ctl" id="drBox"><span class="lbl">Angle readings</span>
           <div class="seg" role="group" aria-label="Angle readings">
@@ -229,6 +229,7 @@
               <button class="btn" data-drtol="30" type="button">30"</button>
               <button class="btn" data-drtol="60" type="button">60"</button>
             </div>
+            <p class="note">A difference over 1′ (or twice the flag, if that's bigger) counts as a blunder: the two aren't averaged, and the face that fits the angle sum is kept.</p>
           </div>
           <p class="note" id="drNote">Reverse = the same angle measured again with the telescope plunged (face right). The mean of the two is used. Leave the reverse empty to use the direct angle alone.</p>
         </div>
@@ -374,6 +375,7 @@
 
   /* ---------------- circle readings → interior angles ---------------- */
   const okA = (a) => a >= 0 && a < 360;
+  const blunderSec = () => Math.max(60, 2 * S.drTol);   // D − R over 1′ (or twice the flag, if bigger) is a blunder, not pointing error
   const turnedOf = (b, fs) => { const B = parseAngle(b), F = parseAngle(fs); return okA(B) && okA(F) ? norm(F - B) : NaN; };   // angle right, backsight to foresight
   // Angle right from the previous station to the next is the interior angle on a counterclockwise loop and the exterior angle
   // (360° − interior) on a clockwise one. Tell them apart by the sum: interior angles add to (n − 2) × 180°, exterior to (n + 2) × 180°.
@@ -507,6 +509,8 @@
 
     if (S.mode === 'angles') {
       const circ = S.dr && S.drIn === 'circle', CI = circ ? circInterior(S.rows) : null;
+      // circle readings are angles right, so their sum tells the direction: exterior sum = clockwise, interior = counterclockwise
+      if (circ && n >= 3 && CI.raw.every((a) => a > 0)) { const want = CI.ext ? 'cw' : 'ccw'; if (S.rot !== want) { S.rot = want; document.querySelectorAll('[data-rot]').forEach((x) => x.classList.toggle('on', x.dataset.rot === want)); save(); } }
       const dirA = S.rows.map((r, i) => (circ ? CI.dir[i] : parseAngle(r.ang)));
       const badD = dirA.map((a) => !(a > 0 && a < 360));
       document.querySelectorAll('#rows input[data-k="ang"]').forEach((el, i) => el.classList.toggle('bad', badD[i]));
@@ -531,14 +535,24 @@
           if (!circ) { if (d > 90) shift = -180; else if (d < -90) shift = 180; }   // a turned angle booked 180° away (circle mode already subtracts the backsight)
         }
         rv += shift;
-        const diff = dirA[i] - rv, gross = Math.abs(diff) > 1;   // over 1°: a blunder (swapped or misread), so it isn't averaged in
-        return { rev: rv, shift, mean: gross ? dirA[i] : (dirA[i] + rv) / 2, diff, gross };
+        const diff = dirA[i] - rv, gross = Math.abs(diff) * 3600 > blunderSec();   // a blunder (swapped or misread): not averaged in
+        return { rev: rv, shift, mean: (dirA[i] + rv) / 2, diff, gross };
       }) : S.rows.map(() => null);
+      // For a blunder, keep the face that makes the angles add up better; if neither clearly does, say so and use the direct.
+      DR.forEach((x, k) => {
+        if (!x || x.bad || !x.gross) return;
+        let others = 0;
+        DR.forEach((y, j) => { if (j !== k) others += y && !y.bad && !y.gross ? y.mean : dirA[j]; });
+        const theo = (n - 2) * 180, mD = Math.abs(others + dirA[k] - theo), mR = Math.abs(others + x.rev - theo);
+        x.keep = Math.abs(mD - mR) * 3600 < 30 ? '?' : mR < mD ? 'R' : 'D';
+        x.mean = x.keep === 'R' ? x.rev : dirA[k];
+      });
       document.querySelectorAll('#rows input[data-k="rev"],#rows input[data-k="bsR"],#rows input[data-k="fsR"]').forEach((el) => el.classList.toggle('bad', !!(DR[+el.dataset.i] && DR[+el.dataset.i].bad)));
       if (DR.some((x) => x && x.bad)) { ok = false; const k = DR.findIndex((x) => x && x.bad); hint = `Station ${S.rows[k].st || k + 1}: ${DR[k].half ? 'type both reverse readings (BS and FS), or leave both empty to use direct alone.' : 'the reverse reading isn\'t a valid angle.'}`; }
       const angs = dirA.map((a, i) => (DR[i] && !DR[i].bad ? DR[i].mean : a));
       const a0 = parseDir(S.az0); $('az0').classList.toggle('bad', !isFinite(a0));
       if (badD.some(Boolean) && !hint) { const k = badD.indexOf(true); hint = `Station ${S.rows[k].st || k + 1}: ${circ ? 'the direct BS and FS readings' : 'the angle'} need a look.`; }
+      if (!hint && !badD.some(Boolean) && angs.some((a) => !(a > 0 && a < 360))) { const k = angs.findIndex((a) => !(a > 0 && a < 360)); hint = `Station ${S.rows[k].st || k + 1}: the angle works out to 0° or 360°, which can't be a traverse angle. Check its readings.`; }
       if (badD.some(Boolean) || angs.some((a) => !(a > 0 && a < 360)) || !isFinite(a0)) ok = false;   // a bad direct reading stops it, even if its reverse is fine
       if (ok) {
         const sum = angs.reduce((a, b) => a + b, 0), theo = (n - 2) * 180, mis = sum - theo, corr = -mis / n;
@@ -630,7 +644,7 @@
       const over = used.filter(([x]) => Math.abs(x.diff) * 3600 > S.drTol);
       parts.push(`Direct and reverse: <b>${used.length} of ${R.n}</b> stations have both, and the mean of the two is used. Biggest difference (D − R): <b>${dms(worst[0].diff, 0, true)}</b> at station ${esc(nm[worst[1]])}.`);
       over.forEach(([x, i]) => parts.push(x.gross
-        ? `⚠ At <b>station ${esc(nm[i])}</b> the direct (${dms(A.dirA[i])}) and reverse (${dms(norm(x.rev))}) are <b>${dms(Math.abs(x.diff))}</b> apart. That's a blunder, not measurement error: maybe the backsight and foresight were swapped, or a reading was misread. <b>Only the direct is used</b> until it's fixed.`
+        ? `⚠ At <b>station ${esc(nm[i])}</b> the direct (${dms(A.dirA[i])}) and reverse (${dms(norm(x.rev))}) are <b>${dms(Math.abs(x.diff))}</b> apart. That's a blunder, not pointing error: maybe a misread, or the backsight and foresight swapped. ${x.keep === 'R' ? 'The <b>reverse</b> fits the angle sum better, so <b>only the reverse is used</b>. Check the direct.' : x.keep === 'D' ? 'The <b>direct</b> fits the angle sum better, so <b>only the direct is used</b>. Check the reverse.' : "One of them is wrong, and the angle sum can't tell which. The direct is used for now: turn the angle again."}`
         : `⚠ At <b>station ${esc(nm[i])}</b> the direct (${dms(A.dirA[i])}) and reverse (${dms(norm(x.rev))}) differ by <b>${dms(Math.abs(x.diff))}</b>, more than your ${S.drTol}" limit. That's more than instrument error explains: check the booking and the pointing, or turn the angle again. The mean is still used below.`));
     }
     if (A) {
@@ -648,7 +662,7 @@
     let h = `<table class="w"><thead><tr><th>Course</th>${A ? `<th>${A.DR ? 'Mean angle (D, R)' : 'Measured angle'}</th><th>Balanced</th>` : ''}<th>Azimuth</th><th>Bearing</th><th>Distance</th><th>Latitude (ΔN)</th><th>Departure (ΔE)</th><th>${rule} corr. N</th><th>${rule} corr. E</th><th>Adj. latitude</th><th>Adj. departure</th></tr></thead><tbody>`;
     for (let i = 0; i < R.n; i++) {
       const to = i === R.n - 1 ? endName() : nm[i + 1];
-      h += `<tr><td>${esc(nm[i])} → ${esc(to)}</td>${A ? `<td>${dms(A.angs[i], A.DR && A.DR[i] ? 1 : 0)}${A.DR && A.DR[i] ? `<small style="display:block;opacity:.8;font-size:1em">${dms(A.dirA[i])}, ${dms(norm(A.DR[i].rev))}${A.DR[i].gross ? " (not used)" : ""}</small>` : ''}</td><td>${dms(A.bal[i], 1)}</td>` : ''}<td>${dms(R.az[i], 1)}</td><td>${bearing(R.az[i], 1)}</td><td>${f(R.dist[i], 2)}</td><td>${sgn(R.lat[i])}</td><td>${sgn(R.dep[i])}</td><td class="c">${sgn(R.cLat[i])}</td><td class="c">${sgn(R.cDep[i])}</td><td class="a">${sgn(R.aLat[i])}</td><td class="a">${sgn(R.aDep[i])}</td></tr>`;
+      h += `<tr><td>${esc(nm[i])} → ${esc(to)}</td>${A ? `<td>${dms(A.angs[i], A.DR && A.DR[i] ? 1 : 0)}${A.DR && A.DR[i] ? `<small style="display:block;opacity:.8;font-size:1em">${dms(A.dirA[i])}, ${dms(norm(A.DR[i].rev))}${A.DR[i].gross ? (A.DR[i].keep === 'R' ? ' (D not used)' : ' (R not used)') : ''}</small>` : ''}</td><td>${dms(A.bal[i], 1)}</td>` : ''}<td>${dms(R.az[i], 1)}</td><td>${bearing(R.az[i], 1)}</td><td>${f(R.dist[i], 2)}</td><td>${sgn(R.lat[i])}</td><td>${sgn(R.dep[i])}</td><td class="c">${sgn(R.cLat[i])}</td><td class="c">${sgn(R.cDep[i])}</td><td class="a">${sgn(R.aLat[i])}</td><td class="a">${sgn(R.aDep[i])}</td></tr>`;
     }
     h += `<tr class="tot"><td>Totals</td>${A ? `<td>${dms(A.sum)}</td><td>${dms(A.theo)}</td>` : ''}<td></td><td></td><td>${f(R.P, 2)}</td><td>${sgn(R.sumLat)}</td><td>${sgn(R.sumDep)}</td><td>${sgn(-R.misN)}</td><td>${sgn(-R.misE)}</td><td>${sgn(R.sumLat - R.misN)}</td><td>${sgn(R.sumDep - R.misE)}</td></tr></tbody></table>`;
     if (!R.loop) h += `<p class="note" style="padding:0 12px 12px">Connecting traverse: latitudes should total ${sgn(R.nEnd - R.n0)} and departures ${sgn(R.eEnd - R.e0)} (known end minus start).</p>`;
@@ -679,7 +693,7 @@
       if (S.drIn === 'circle') out.push(`<p>The angle at each station is the foresight circle reading minus the backsight reading (add 360° if it comes out negative), worked out separately for each face.</p><div class="eq">${S.rows.map((r, i) => { const x = A.DR[i], P = (v) => dms(norm(parseAngle(v))); const X = (v) => (A.ext ? `${dms(norm(v))} → 360° − ${dms(norm(v))} = ` : ''); const rr = x ? norm(parseAngle(r.fsR) - parseAngle(r.bsR)) : 0; return `Station ${esc(nm[i])}: direct  ${P(r.fsD)} − ${P(r.bsD)} = ${X(A.raw[i])}<b>${dms(A.dirA[i])}</b>${x ? `\n            reverse ${P(r.fsR)} − ${P(r.bsR)} = ${X(rr)}<b>${dms(norm(x.rev))}</b>` : '   (no reverse)'}`; }).join('\n')}</div>${A.ext ? '<p>The readings turn the exterior angles (the loop runs clockwise), so each is taken from 360° to give the interior angle.</p>' : ''}`);
       const drLine = (x, i) => {
         if (!x) return `Station ${esc(nm[i])}: direct only = <b>${dms(A.dirA[i])}</b>`;
-        if (x.gross) return `Station ${esc(nm[i])}: direct only = <b>${dms(A.dirA[i])}</b>  ⚠ the reverse (${dms(norm(x.rev))}) is ${dms(Math.abs(x.diff))} off: a blunder, so it isn't averaged in`;
+        if (x.gross) return `Station ${esc(nm[i])}: D ${dms(A.dirA[i])}, R ${dms(norm(x.rev))}: ${dms(Math.abs(x.diff))} apart, a blunder, so not averaged. ${x.keep === 'R' ? 'Reverse fits the angle sum: ' : x.keep === 'D' ? 'Direct fits the angle sum: ' : "Can't tell which is wrong; direct used: "}<b>${dms(norm(x.mean))}</b>  ⚠`;
         return `Station ${esc(nm[i])}: (${dms(A.dirA[i])} + ${dms(norm(x.rev))}${x.shift ? ` [reverse booked ${dms(norm(x.rev - x.shift))}, ${x.shift > 0 ? '+' : '−'} 180°]` : ''}) ÷ 2 = <b>${dms(x.mean, 1)}</b>    D − R = ${dms(x.diff, 0, true)}${Math.abs(x.diff) * 3600 > S.drTol ? '  ⚠' : ''}`;
       };
       out.push(`<div class="eq">${A.DR.map(drLine).join('\n')}</div>`);
@@ -880,6 +894,9 @@ ${u === 'ft' ? `= ${f(R.area, 2)} ÷ 43,560 = <b>${f(R.area / 43560, 4)} acres</
     const on = (attr, v) => document.querySelectorAll(`[data-${attr}]`).forEach((x) => x.classList.toggle('on', x.dataset[attr] === String(v)));
     on('mode', S.mode); on('rot', S.rot); on('u', S.units); on('close', S.close); on('rule', S.rule); on('req', S.req); on('dr', S.dr ? 1 : 0); on('drtol', S.drTol); on('drin', S.drIn);
     $('az0Box').classList.toggle('hide', S.mode !== 'angles'); $('rotBox').classList.toggle('hide', S.mode !== 'angles'); $('drBox').classList.toggle('hide', S.mode !== 'angles'); $('drTolBox').classList.toggle('hide', !S.dr);
+    const auto = S.mode === 'angles' && S.dr && S.drIn === 'circle';
+    document.querySelectorAll('[data-rot]').forEach((x) => { x.disabled = auto; });
+    $('rotNote').innerHTML = auto ? 'Set from your circle readings: angles turned to the right add up to the interior total on a counterclockwise loop and the exterior total on a clockwise one.' : 'The same angles drawn the other way make a mirror image that closes just as well, so tell it which way you walked.';
     $('drNote').innerHTML = S.dr && S.drIn === 'circle' ? 'Type the horizontal circle readings as booked: backsight (BS) and foresight (FS), in direct and in reverse. Backsight = the previous station, foresight = the next one. The page subtracts them, then averages the two faces. Leave the reverse pair empty to use direct alone.' : 'Reverse = the same angle measured again with the telescope plunged (face right). The mean of the two is used. Leave the reverse empty to use the direct angle alone.'; $('closeBox').classList.toggle('hide', S.mode !== 'dirs');
     $('endBox').classList.toggle('hide', !(S.mode === 'dirs' && S.close === 'known'));
     $('n0').value = S.n0; $('e0').value = S.e0; $('az0').value = S.az0; $('n1').value = S.n1; $('e1').value = S.e1;
