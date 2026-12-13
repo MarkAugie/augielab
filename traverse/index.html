@@ -912,6 +912,8 @@ ${u === 'ft' ? `= ${f(R.area, 2)} ÷ 43,560 = <b>${f(R.area / 43560, 4)} acres</
   function lockRot() {
     const auto = S.mode === 'angles' && S.dr && S.drIn === 'circle' && S.rows.length >= 3 && circInterior(S.rows).raw.every((a) => a > 0);
     document.querySelectorAll('[data-rot]').forEach((x) => { x.disabled = auto; });
+    const circ = S.mode === 'angles' && S.dr && S.drIn === 'circle';
+    if (circ && $('rotNote')) $('rotNote').innerHTML = auto ? 'Set from your circle readings: angles turned to the right add up to the interior total on a counterclockwise loop and the exterior total on a clockwise one.' : 'This will be set from your circle readings once they\'re all in.';
   }
   function syncButtons() {
     const on = (attr, v) => document.querySelectorAll(`[data-${attr}]`).forEach((x) => x.classList.toggle('on', x.dataset[attr] === String(v)));
@@ -919,7 +921,7 @@ ${u === 'ft' ? `= ${f(R.area, 2)} ÷ 43,560 = <b>${f(R.area / 43560, 4)} acres</
     $('az0Box').classList.toggle('hide', S.mode !== 'angles'); $('rotBox').classList.toggle('hide', S.mode !== 'angles'); $('drBox').classList.toggle('hide', S.mode !== 'angles'); $('drTolBox').classList.toggle('hide', !S.dr);
     lockRot();
     const auto = S.mode === 'angles' && S.dr && S.drIn === 'circle';
-    $('rotNote').innerHTML = auto ? 'Set from your circle readings: angles turned to the right add up to the interior total on a counterclockwise loop and the exterior total on a clockwise one.' : 'The same angles drawn the other way make a mirror image that closes just as well, so tell it which way you walked.';
+    if (!auto) $('rotNote').innerHTML = 'The same angles drawn the other way make a mirror image that closes just as well, so tell it which way you walked.';
     $('drNote').innerHTML = S.dr && S.drIn === 'circle' ? 'Type the horizontal circle readings as booked: backsight (BS) and foresight (FS), in direct and in reverse. Backsight = the previous station, foresight = the next one. The page subtracts them, then averages the two faces. Leave the reverse pair empty to use direct alone.' : 'Reverse = the same angle measured again with the telescope plunged (face right). The mean of the two is used. Leave the reverse empty to use the direct angle alone.'; $('closeBox').classList.toggle('hide', S.mode !== 'dirs');
     $('endBox').classList.toggle('hide', !(S.mode === 'dirs' && S.close === 'known'));
     $('n0').value = S.n0; $('e0').value = S.e0; $('az0').value = S.az0; $('n1').value = S.n1; $('e1').value = S.e1;
