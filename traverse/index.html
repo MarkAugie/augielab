@@ -505,7 +505,7 @@
   /* ---------------- the computation ---------------- */
   let R = null, hint = '';
   function compute() {
-    save(); hint = '';
+    save(); hint = ''; lockRot();
     const n0 = num(S.n0), e0 = num(S.e0);
     $('n0').classList.toggle('bad', !isFinite(n0)); $('e0').classList.toggle('bad', !isFinite(e0));
     const n = S.rows.length;
@@ -908,12 +908,17 @@ ${u === 'ft' ? `= ${f(R.area, 2)} ÷ 43,560 = <b>${f(R.area / 43560, 4)} acres</
 
   /* ---------------- UI wiring ---------------- */
   function seg(attr, fn) { document.querySelectorAll(`[data-${attr}]`).forEach((b) => b.addEventListener('click', () => { document.querySelectorAll(`[data-${attr}]`).forEach((x) => x.classList.toggle('on', x === b)); fn(b.dataset[attr]); })); }
+  // In Circle readings the switch is set by the readings, so it locks only once they're all in (after Clear it stays free)
+  function lockRot() {
+    const auto = S.mode === 'angles' && S.dr && S.drIn === 'circle' && S.rows.length >= 3 && circInterior(S.rows).raw.every((a) => a > 0);
+    document.querySelectorAll('[data-rot]').forEach((x) => { x.disabled = auto; });
+  }
   function syncButtons() {
     const on = (attr, v) => document.querySelectorAll(`[data-${attr}]`).forEach((x) => x.classList.toggle('on', x.dataset[attr] === String(v)));
     on('mode', S.mode); on('rot', S.rot); on('u', S.units); on('close', S.close); on('rule', S.rule); on('req', S.req); on('dr', S.dr ? 1 : 0); on('drtol', S.drTol); on('drin', S.drIn);
     $('az0Box').classList.toggle('hide', S.mode !== 'angles'); $('rotBox').classList.toggle('hide', S.mode !== 'angles'); $('drBox').classList.toggle('hide', S.mode !== 'angles'); $('drTolBox').classList.toggle('hide', !S.dr);
+    lockRot();
     const auto = S.mode === 'angles' && S.dr && S.drIn === 'circle';
-    document.querySelectorAll('[data-rot]').forEach((x) => { x.disabled = auto; });
     $('rotNote').innerHTML = auto ? 'Set from your circle readings: angles turned to the right add up to the interior total on a counterclockwise loop and the exterior total on a clockwise one.' : 'The same angles drawn the other way make a mirror image that closes just as well, so tell it which way you walked.';
     $('drNote').innerHTML = S.dr && S.drIn === 'circle' ? 'Type the horizontal circle readings as booked: backsight (BS) and foresight (FS), in direct and in reverse. Backsight = the previous station, foresight = the next one. The page subtracts them, then averages the two faces. Leave the reverse pair empty to use direct alone.' : 'Reverse = the same angle measured again with the telescope plunged (face right). The mean of the two is used. Leave the reverse empty to use the direct angle alone.'; $('closeBox').classList.toggle('hide', S.mode !== 'dirs');
     $('endBox').classList.toggle('hide', !(S.mode === 'dirs' && S.close === 'known'));
