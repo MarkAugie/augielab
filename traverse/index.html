@@ -67,36 +67,22 @@
   table.in th { text-align: left; font: 700 .72rem "IBM Plex Sans Condensed", sans-serif; letter-spacing: .07em; text-transform: uppercase; color: var(--soft); padding: 4px 4px; }
   table.in td { padding: 3px 3px; vertical-align: middle; }
   table.in td.sn input { width: 4.2em; }
-  table.in.dr td.sn input { width: 3.2em; }
-  /* circle readings: direct pair, reverse pair, then distance, one station per block */
-  table.in.circ, table.in.circ thead, table.in.circ tbody { display: block; }
-  table.in.circ tr { display: grid; grid-template-columns: 3.2em minmax(0,1fr) minmax(0,1fr) 28px; grid-template-areas: "s bd fd x" "s br fr x" "s l l x"; column-gap: 6px; row-gap: 5px; align-items: center; }
-  table.in.circ tbody tr { padding: 7px 0; border-top: 1px solid var(--line); }
-  table.in.circ thead tr { row-gap: 2px; grid-template-areas: "s bd fd x" ". br fr x" ". l l x"; }
-  table.in.circ td, table.in.circ th { padding: 0; }
-  table.in.circ .sn { grid-area: s; } table.in.circ .bd { grid-area: bd; } table.in.circ .fd { grid-area: fd; } table.in.circ .br { grid-area: br; } table.in.circ .fr { grid-area: fr; } table.in.circ .cl { grid-area: l; } table.in.circ .cx { grid-area: x; }
-  table.in.circ td.sn input { width: 100%; padding: 8px 4px; text-align: center; }
-  table.in.circ td input { padding: 8px 6px; }
-  table.in.circ .x { padding: 0; }
-  /* labels on every box, station on its own line (all widths) */
-  table.in.circ thead { display: none; }
-  table.in.circ tr { grid-template-columns: minmax(0,1fr) minmax(0,1fr) 26px; grid-template-areas: "s . x" "bd fd ." "br fr ." "l l ."; row-gap: 8px; }
-  table.in.circ td[data-l]::before { content: attr(data-l); display: block; font: 700 .8rem "IBM Plex Sans Condensed", sans-serif; letter-spacing: .05em; text-transform: uppercase; color: var(--soft); margin-bottom: 3px; }
-  table.in.circ td.sn { display: flex; align-items: center; gap: 8px; }
-  table.in.circ td.sn::before { margin: 0; }
-  table.in.circ td.sn input { width: 5em; }
-  /* phones, direct + reverse: two angles side by side, distance on its own line underneath */
-  @media (max-width: 600px) {
-    table.in.dr, table.in.dr thead, table.in.dr tbody { display: block; }
-    table.in.dr tr { display: grid; grid-template-columns: 2.3em 1fr 1fr 24px; grid-template-areas: "s d r x" "s l l x"; column-gap: 5px; row-gap: 5px; align-items: center; }
-    table.in.dr tbody tr { padding: 6px 0; border-top: 1px solid var(--line); }
-    table.in.dr thead tr { grid-template-areas: "s d r x" ". l l x"; row-gap: 0; }
-    table.in.dr td, table.in.dr th { padding: 0; }
-    table.in.dr .sn { grid-area: s; } table.in.dr .cd { grid-area: d; } table.in.dr .cr { grid-area: r; } table.in.dr .cl { grid-area: l; } table.in.dr .cx { grid-area: x; }
-    table.in.dr td.sn input { width: 100%; padding: 8px 4px; text-align: center; }
-    table.in.dr td.cd input, table.in.dr td.cr input { padding: 8px 5px; }
-    table.in.dr .x { padding: 0; }
-  }
+  /* direct + reverse: one block per station, a label on every box, station on its own line (all widths) */
+  table.in.lab, table.in.lab thead, table.in.lab tbody { display: block; }
+  table.in.lab thead { display: none; }
+  table.in.lab tr { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr) 44px; column-gap: 8px; row-gap: 8px; align-items: end; }
+  table.in.lab.circ tr { grid-template-areas: "s s x" "bd fd ." "br fr ." "l l ."; }
+  table.in.lab.turn tr { grid-template-areas: "s s x" "cd cr ." "l l ."; }
+  table.in.lab tbody tr { padding: 8px 0; border-top: 1px solid var(--line); }
+  table.in.lab td { padding: 0; }
+  table.in.lab .sn { grid-area: s; } table.in.lab .bd { grid-area: bd; } table.in.lab .fd { grid-area: fd; } table.in.lab .br { grid-area: br; } table.in.lab .fr { grid-area: fr; }
+  table.in.lab .cd { grid-area: cd; } table.in.lab .cr { grid-area: cr; } table.in.lab .cl { grid-area: l; } table.in.lab .cx { grid-area: x; align-self: center; }
+  table.in.lab td[data-l]::before { content: attr(data-l); display: block; font: 700 17px/1.2 "IBM Plex Sans Condensed", sans-serif; letter-spacing: .04em; text-transform: uppercase; color: var(--soft); margin-bottom: 4px; }
+  table.in.lab td.sn { display: flex; align-items: center; gap: 10px; }
+  table.in.lab td.sn::before { margin: 0; }
+  table.in.lab td.sn input { width: 5em; text-align: center; }
+  table.in.lab td input { padding: 8px 7px; min-height: 44px; }
+  table.in.lab .x { width: 44px; height: 44px; padding: 0; }
   .x { background: none; border: 0; color: var(--soft); cursor: pointer; font-size: 1.2rem; padding: 0 4px; }
   .x:hover { color: var(--err); }
 
@@ -386,6 +372,33 @@
   const f = (v, dp = 2) => isFinite(v) ? v.toLocaleString('en-US', { minimumFractionDigits: dp, maximumFractionDigits: dp }) : '–';
   const sgn = (v, dp = 3) => { if (Math.abs(v) < 0.5 * 10 ** -dp) v = 0; return (v >= 0 ? '+' : '−') + f(Math.abs(v), dp); };
 
+  /* ---------------- circle readings → interior angles ---------------- */
+  const okA = (a) => a >= 0 && a < 360;
+  const turnedOf = (b, fs) => { const B = parseAngle(b), F = parseAngle(fs); return okA(B) && okA(F) ? norm(F - B) : NaN; };   // angle right, backsight to foresight
+  // Angle right from the previous station to the next is the interior angle on a counterclockwise loop and the exterior angle
+  // (360° − interior) on a clockwise one. Tell them apart by the sum: interior angles add to (n − 2) × 180°, exterior to (n + 2) × 180°.
+  function circInterior(rows) {
+    const n = rows.length, d0 = rows.map((r) => turnedOf(r.bsD, r.fsD));
+    let ext = false;
+    if (n >= 3 && d0.every((a) => a > 0)) { const sm = d0.reduce((a, b) => a + b, 0); ext = Math.abs(sm - (n + 2) * 180) < Math.abs(sm - (n - 2) * 180); }
+    const flip = (a) => (isFinite(a) ? (ext ? 360 - a : a) : a);
+    return { ext, raw: d0, dir: d0.map(flip), rev: rows.map((r) => { const e = !String(r.bsR || '').trim() && !String(r.fsR || '').trim(); return e ? null : flip(turnedOf(r.bsR, r.fsR)); }) };
+  }
+  // interior angle → booked readings (backsight 0 in direct, 180° in reverse); a clockwise loop books the exterior angle
+  const bookAngle = (bs, a) => book(parseAngle(bs) + (S.rot === 'cw' ? 360 - a : a));
+  function fillCirc(r, force) {
+    const a = parseAngle(r.ang), rv = parseAngle(r.rev);
+    const keepD = !force && String(r.fsD || '').trim() && r._ang === r.ang, keepR = !force && String(r.fsR || '').trim() && r._rev === (r.rev || '');
+    const o = { ...r };
+    if (!keepD) { o.bsD = String(r.bsD || '').trim() || '0-00-00'; o.fsD = isFinite(a) ? bookAngle(o.bsD, a) : ''; }
+    if (!keepR) { if (isFinite(rv)) { o.bsR = String(r.bsR || '').trim() || '180-00-00'; o.fsR = bookAngle(o.bsR, rv); } else if (!String(r.rev || '').trim()) { o.bsR = ''; o.fsR = ''; } }
+    return o;
+  }
+  function circToAngles(rows, withRev) {   // remember what was written, so an unedited round trip keeps the booked readings
+    const c = circInterior(rows);
+    return rows.map((r, i) => { const ang = isFinite(c.dir[i]) ? book(c.dir[i]) : (r.ang || ''); const rev = withRev && c.rev[i] != null && isFinite(c.rev[i]) ? book(c.rev[i]) : (withRev ? '' : r.rev || ''); return { ...r, ang, rev, _ang: ang, _rev: rev }; });
+  }
+
   /* ---------------- state ---------------- */
   const S = { mode: 'angles', rot: 'ccw', units: 'ft', close: 'loop', rule: 'compass', req: 10000, labels: true, raw: true, hideAns: false, dr: false, drTol: 20, drIn: 'circle',
     rows: [], n0: '5000.000', e0: '5000.000', az0: '', n1: '', e1: '' };
@@ -440,7 +453,8 @@
     rows.forEach((x) => {
       // circle readings like a field book: backsight set to 0 in direct; in reverse the backsight reads about 180° (a few seconds off)
       const bR = 180 + Math.round((r() * 2 - 1) * 8) / 3600;
-      x.bsD = '0-00-00'; x.fsD = book(x.ang); x.bsR = book(bR); x.fsR = book(bR + x.rev);
+      const t = (a) => (ccw ? a : 360 - a);   // angle right: interior on a counterclockwise loop, exterior on a clockwise one
+      x.bsD = '0-00-00'; x.fsD = book(t(x.ang)); x.bsR = book(bR); x.fsR = book(bR + t(x.rev));
       x.ang = book(x.ang); x.rev = S.dr ? book(x.rev) : ''; x.dist = x.dist.toFixed(2);
       if (!S.dr) { x.bsR = ''; x.fsR = ''; }
     });
@@ -453,7 +467,7 @@
     const t = $('rows');
     const ang = S.mode === 'angles', dr = ang && S.dr, circ = dr && S.drIn === 'circle';
     $('rowsLbl').textContent = ang ? 'Stations, in order around the loop' : 'Courses';
-    t.classList.toggle('dr', dr && !circ); t.classList.toggle('circ', circ);
+    t.classList.toggle('lab', dr); t.classList.toggle('circ', circ); t.classList.toggle('turn', dr && !circ); t.classList.remove('dr');
     const inp = (k, i, v, ph, lab) => `<input type="text" data-k="${k}" data-i="${i}" value="${esc(v)}" placeholder="${ph}" aria-label="${lab}, row ${i + 1}">`;
     if (circ) {
       t.innerHTML = `<thead><tr><th class="sn">Stn</th><th class="bd">BS direct</th><th class="fd">FS direct</th><th class="br">BS reverse</th><th class="fr">FS reverse</th><th class="cl">Distance to next</th><th class="cx"></th></tr></thead><tbody>` +
@@ -468,10 +482,10 @@
     } else
     t.innerHTML = `<thead><tr><th class="sn">${dr ? 'Stn' : ang ? 'Station' : 'From'}</th><th class="cd">${dr ? 'Direct' : ang ? 'Interior angle' : 'Bearing or azimuth'}</th>${dr ? '<th class="cr">Reverse</th>' : ''}<th class="cl">${dr ? 'Distance to next' : ang ? 'Distance to next' : 'Distance'}</th><th class="cx"></th></tr></thead><tbody>` +
       S.rows.map((r, i) => `<tr>
-        <td class="sn"><input type="text" data-k="st" data-i="${i}" value="${esc(r.st)}" aria-label="Station name, row ${i + 1}"></td>
-        <td class="cd"><input type="text" data-k="${ang ? 'ang' : 'dir'}" data-i="${i}" value="${esc(ang ? r.ang : r.dir)}" placeholder="${ang ? '90-00-00' : 'N 45-00-00 E'}" aria-label="${dr ? 'Direct angle' : ang ? 'Interior angle' : 'Direction'}, row ${i + 1}"></td>
-        ${dr ? `<td class="cr"><input type="text" data-k="rev" data-i="${i}" value="${esc(r.rev)}" placeholder="reverse" aria-label="Reverse angle (face right), row ${i + 1}"></td>` : ''}
-        <td class="cl"><input type="text" data-k="dist" data-i="${i}" inputmode="decimal" value="${esc(r.dist)}" placeholder="0.00" aria-label="Distance, row ${i + 1}"></td>
+        <td class="sn"${dr ? ' data-l="Station"' : ''}><input type="text" data-k="st" data-i="${i}" value="${esc(r.st)}" aria-label="Station name, row ${i + 1}"></td>
+        <td class="cd"${dr ? ' data-l="Direct"' : ''}><input type="text" data-k="${ang ? 'ang' : 'dir'}" data-i="${i}" value="${esc(ang ? r.ang : r.dir)}" placeholder="${ang ? '90-00-00' : 'N 45-00-00 E'}" aria-label="${dr ? 'Direct angle' : ang ? 'Interior angle' : 'Direction'}, row ${i + 1}"></td>
+        ${dr ? `<td class="cr" data-l="Reverse"><input type="text" data-k="rev" data-i="${i}" value="${esc(r.rev)}" placeholder="reverse" aria-label="Reverse angle (face right), row ${i + 1}"></td>` : ''}
+        <td class="cl"${dr ? ' data-l="Distance to next"' : ''}><input type="text" data-k="dist" data-i="${i}" inputmode="decimal" value="${esc(r.dist)}" placeholder="0.00" aria-label="Distance, row ${i + 1}"></td>
         <td class="cx"><button class="x" type="button" data-del="${i}" aria-label="Remove row ${i + 1}">×</button></td></tr>`).join('') + '</tbody>';
     t.querySelectorAll('input').forEach((el) => el.addEventListener('input', () => { S.rows[+el.dataset.i][el.dataset.k] = el.value; compute(); }));
     t.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', () => { S.rows.splice(+b.dataset.del, 1); renderRows(); compute(); }));
@@ -479,9 +493,9 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
   /* ---------------- the computation ---------------- */
-  let R = null;
+  let R = null, hint = '';
   function compute() {
-    save();
+    save(); hint = '';
     const n0 = num(S.n0), e0 = num(S.e0);
     $('n0').classList.toggle('bad', !isFinite(n0)); $('e0').classList.toggle('bad', !isFinite(e0));
     const n = S.rows.length;
@@ -492,10 +506,8 @@
     if (dist.some((d) => !(d > 0))) ok = false;
 
     if (S.mode === 'angles') {
-      const circ = S.dr && S.drIn === 'circle';
-      const okA = (a) => a >= 0 && a < 360;
-      const turned = (b, fs) => { const B = parseAngle(b), F = parseAngle(fs); return okA(B) && okA(F) ? norm(F - B) : NaN; };   // angle right, backsight to foresight
-      const dirA = S.rows.map((r) => (circ ? turned(r.bsD, r.fsD) : parseAngle(r.ang)));
+      const circ = S.dr && S.drIn === 'circle', CI = circ ? circInterior(S.rows) : null;
+      const dirA = S.rows.map((r, i) => (circ ? CI.dir[i] : parseAngle(r.ang)));
       const badD = dirA.map((a) => !(a > 0 && a < 360));
       document.querySelectorAll('#rows input[data-k="ang"]').forEach((el, i) => el.classList.toggle('bad', badD[i]));
       document.querySelectorAll('#rows input[data-k="bsD"],#rows input[data-k="fsD"]').forEach((el) => { const i = +el.dataset.i; el.classList.toggle('bad', !okA(parseAngle(el.value)) || (el.dataset.k === 'fsD' && badD[i])); });
@@ -503,10 +515,9 @@
       const DR = S.dr ? S.rows.map((r, i) => {
         let rv;
         if (circ) {
-          const hasB = String(r.bsR || '').trim(), hasF = String(r.fsR || '').trim();
-          if (!hasB && !hasF) return null;
-          rv = turned(r.bsR, r.fsR);
-          if (!(rv > 0)) return { bad: true };
+          if (CI.rev[i] == null) return null;
+          rv = CI.rev[i];
+          if (!(rv > 0 && rv < 360)) return { bad: true, half: !String(r.bsR || '').trim() || !String(r.fsR || '').trim() };
         } else {
           const raw = String(r.rev || '').trim();
           if (!raw) return null;
@@ -514,14 +525,20 @@
         }
         if (!(rv >= 0 && rv < 360)) return { bad: true };
         let shift = 0;
-        if (isFinite(dirA[i])) { const d = rv - dirA[i]; if (d > 90) shift = -180; else if (d < -90) shift = 180; }
+        if (isFinite(dirA[i])) {
+          let d = rv - dirA[i];
+          if (d > 270) { rv -= 360; d -= 360; } else if (d < -270) { rv += 360; d += 360; }   // readings either side of 0°/360°
+          if (!circ) { if (d > 90) shift = -180; else if (d < -90) shift = 180; }   // a turned angle booked 180° away (circle mode already subtracts the backsight)
+        }
         rv += shift;
-        return { rev: rv, shift, mean: (dirA[i] + rv) / 2, diff: dirA[i] - rv };
+        const diff = dirA[i] - rv, gross = Math.abs(diff) > 1;   // over 1°: a blunder (swapped or misread), so it isn't averaged in
+        return { rev: rv, shift, mean: gross ? dirA[i] : (dirA[i] + rv) / 2, diff, gross };
       }) : S.rows.map(() => null);
       document.querySelectorAll('#rows input[data-k="rev"],#rows input[data-k="bsR"],#rows input[data-k="fsR"]').forEach((el) => el.classList.toggle('bad', !!(DR[+el.dataset.i] && DR[+el.dataset.i].bad)));
-      if (DR.some((x) => x && x.bad)) ok = false;
+      if (DR.some((x) => x && x.bad)) { ok = false; const k = DR.findIndex((x) => x && x.bad); hint = `Station ${S.rows[k].st || k + 1}: ${DR[k].half ? 'type both reverse readings (BS and FS), or leave both empty to use direct alone.' : 'the reverse reading isn\'t a valid angle.'}`; }
       const angs = dirA.map((a, i) => (DR[i] && !DR[i].bad ? DR[i].mean : a));
       const a0 = parseDir(S.az0); $('az0').classList.toggle('bad', !isFinite(a0));
+      if (badD.some(Boolean) && !hint) { const k = badD.indexOf(true); hint = `Station ${S.rows[k].st || k + 1}: ${circ ? 'the direct BS and FS readings' : 'the angle'} need a look.`; }
       if (badD.some(Boolean) || angs.some((a) => !(a > 0 && a < 360)) || !isFinite(a0)) ok = false;   // a bad direct reading stops it, even if its reverse is fine
       if (ok) {
         const sum = angs.reduce((a, b) => a + b, 0), theo = (n - 2) * 180, mis = sum - theo, corr = -mis / n;
@@ -543,7 +560,7 @@
             if (c < best) { best = c; suspect = { k, after: c }; }
           }
         }
-        angInfo = { angs, sum, theo, mis, corr, bal, ccw, suspect, dirA, DR: S.dr && DR.some((x) => x) ? DR : null };
+        angInfo = { angs, sum, theo, mis, corr, bal, ccw, suspect, dirA, DR: S.dr && DR.some((x) => x) ? DR : null, ext: !!(CI && CI.ext), raw: CI ? CI.raw : null };
       }
     } else {
       az = S.rows.map((r) => parseDir(r.dir));
@@ -594,7 +611,7 @@
     document.body.classList.toggle('hidden-ans', S.hideAns);
     if (!R) {
       $('kAng').textContent = $('kLin').textContent = $('kPrec').textContent = $('kArea').textContent = '–';
-      $('verdict').className = 'verdict ans'; $('verdict').innerHTML = S.rows.length ? 'Fill in every box (red boxes need a look) and the closure appears here.' : 'Add your stations, or press <b>Example</b> or <b>Make me a problem</b>.';
+      $('verdict').className = 'verdict ans'; $('verdict').innerHTML = S.rows.length ? (hint ? `${esc(hint)} (Red boxes need a look.)` : 'Fill in every box (red boxes need a look) and the closure appears here.') : 'Add your stations, or press <b>Example</b> or <b>Make me a problem</b>.';
       $('work').innerHTML = ''; $('coords').innerHTML = ''; $('math').innerHTML = ''; buildNotes(); drawPlot(); return;
     }
     const A = R.angInfo, nm = names();
@@ -607,11 +624,14 @@
 
     // verdict
     const v = $('verdict'); const parts = [];
+    if (A && A.ext) parts.push(`These circle readings turn the <b>exterior</b> angles (angle right on a clockwise loop), so each one is taken from 360° to get the interior angle.`);
     if (A && A.DR) {
       const used = A.DR.map((x, i) => [x, i]).filter(([x]) => x), worst = used.reduce((m, c) => (Math.abs(c[0].diff) > Math.abs(m[0].diff) ? c : m));
       const over = used.filter(([x]) => Math.abs(x.diff) * 3600 > S.drTol);
       parts.push(`Direct and reverse: <b>${used.length} of ${R.n}</b> stations have both, and the mean of the two is used. Biggest difference (D − R): <b>${dms(worst[0].diff, 0, true)}</b> at station ${esc(nm[worst[1]])}.`);
-      over.forEach(([x, i]) => parts.push(`⚠ At <b>station ${esc(nm[i])}</b> the direct (${dms(A.dirA[i])}) and reverse (${dms(x.rev)}) differ by <b>${dms(Math.abs(x.diff))}</b>, more than your ${S.drTol}" limit. That's too much for instrument error: check the booking or turn the angle again.`));
+      over.forEach(([x, i]) => parts.push(x.gross
+        ? `⚠ At <b>station ${esc(nm[i])}</b> the direct (${dms(A.dirA[i])}) and reverse (${dms(norm(x.rev))}) are <b>${dms(Math.abs(x.diff))}</b> apart. That's a blunder, not measurement error: maybe the backsight and foresight were swapped, or a reading was misread. <b>Only the direct is used</b> until it's fixed.`
+        : `⚠ At <b>station ${esc(nm[i])}</b> the direct (${dms(A.dirA[i])}) and reverse (${dms(norm(x.rev))}) differ by <b>${dms(Math.abs(x.diff))}</b>, more than your ${S.drTol}" limit. That's more than instrument error explains: check the booking and the pointing, or turn the angle again. The mean is still used below.`));
     }
     if (A) {
       const allow = 30 * Math.sqrt(R.n);   // a generous classroom tolerance in seconds
@@ -628,7 +648,7 @@
     let h = `<table class="w"><thead><tr><th>Course</th>${A ? `<th>${A.DR ? 'Mean angle (D, R)' : 'Measured angle'}</th><th>Balanced</th>` : ''}<th>Azimuth</th><th>Bearing</th><th>Distance</th><th>Latitude (ΔN)</th><th>Departure (ΔE)</th><th>${rule} corr. N</th><th>${rule} corr. E</th><th>Adj. latitude</th><th>Adj. departure</th></tr></thead><tbody>`;
     for (let i = 0; i < R.n; i++) {
       const to = i === R.n - 1 ? endName() : nm[i + 1];
-      h += `<tr><td>${esc(nm[i])} → ${esc(to)}</td>${A ? `<td>${dms(A.angs[i], A.DR && A.DR[i] ? 1 : 0)}${A.DR && A.DR[i] ? `<small style="display:block;opacity:.75">${dms(A.dirA[i])}, ${dms(A.DR[i].rev)}</small>` : ''}</td><td>${dms(A.bal[i], 1)}</td>` : ''}<td>${dms(R.az[i], 1)}</td><td>${bearing(R.az[i], 1)}</td><td>${f(R.dist[i], 2)}</td><td>${sgn(R.lat[i])}</td><td>${sgn(R.dep[i])}</td><td class="c">${sgn(R.cLat[i])}</td><td class="c">${sgn(R.cDep[i])}</td><td class="a">${sgn(R.aLat[i])}</td><td class="a">${sgn(R.aDep[i])}</td></tr>`;
+      h += `<tr><td>${esc(nm[i])} → ${esc(to)}</td>${A ? `<td>${dms(A.angs[i], A.DR && A.DR[i] ? 1 : 0)}${A.DR && A.DR[i] ? `<small style="display:block;opacity:.8;font-size:1em">${dms(A.dirA[i])}, ${dms(norm(A.DR[i].rev))}${A.DR[i].gross ? " (not used)" : ""}</small>` : ''}</td><td>${dms(A.bal[i], 1)}</td>` : ''}<td>${dms(R.az[i], 1)}</td><td>${bearing(R.az[i], 1)}</td><td>${f(R.dist[i], 2)}</td><td>${sgn(R.lat[i])}</td><td>${sgn(R.dep[i])}</td><td class="c">${sgn(R.cLat[i])}</td><td class="c">${sgn(R.cDep[i])}</td><td class="a">${sgn(R.aLat[i])}</td><td class="a">${sgn(R.aDep[i])}</td></tr>`;
     }
     h += `<tr class="tot"><td>Totals</td>${A ? `<td>${dms(A.sum)}</td><td>${dms(A.theo)}</td>` : ''}<td></td><td></td><td>${f(R.P, 2)}</td><td>${sgn(R.sumLat)}</td><td>${sgn(R.sumDep)}</td><td>${sgn(-R.misN)}</td><td>${sgn(-R.misE)}</td><td>${sgn(R.sumLat - R.misN)}</td><td>${sgn(R.sumDep - R.misE)}</td></tr></tbody></table>`;
     if (!R.loop) h += `<p class="note" style="padding:0 12px 12px">Connecting traverse: latitudes should total ${sgn(R.nEnd - R.n0)} and departures ${sgn(R.eEnd - R.e0)} (known end minus start).</p>`;
@@ -656,8 +676,13 @@
     let step = 1;
     if (A && A.DR) {
       out.push(`<h3>Step ${step++}. Mean of direct and reverse</h3><p>Each angle was measured twice: direct (face left) and reverse (telescope plunged, face right). Instrument errors push the two readings opposite ways, so their mean cancels most of them. The difference D − R is a check: a big one means a misread or a booking mistake, not instrument error.</p>`);
-      if (S.drIn === 'circle') out.push(`<p>The angle at each station is the foresight circle reading minus the backsight reading (add 360° if it comes out negative), worked out separately for each face.</p><div class="eq">${S.rows.map((r, i) => { const x = A.DR[i], P = (v) => dms(norm(parseAngle(v))); return `Station ${esc(nm[i])}: direct  ${P(r.fsD)} − ${P(r.bsD)} = <b>${dms(A.dirA[i])}</b>${x ? `\n            reverse ${P(r.fsR)} − ${P(r.bsR)} = <b>${dms(x.rev)}</b>` : '   (no reverse)'}`; }).join('\n')}</div>`);
-      out.push(`<div class="eq">${A.DR.map((x, i) => x ? `Station ${esc(nm[i])}: (${dms(A.dirA[i])} + ${dms(x.rev)}${x.shift ? ` [reverse booked ${dms(x.rev - x.shift)}, ${x.shift > 0 ? '+' : '−'} 180°]` : ''}) ÷ 2 = <b>${dms(x.mean, 1)}</b>    D − R = ${dms(x.diff, 0, true)}${Math.abs(x.diff) * 3600 > S.drTol ? '  ⚠' : ''}` : `Station ${esc(nm[i])}: direct only = <b>${dms(A.dirA[i])}</b>`).join('\n')}</div>`);
+      if (S.drIn === 'circle') out.push(`<p>The angle at each station is the foresight circle reading minus the backsight reading (add 360° if it comes out negative), worked out separately for each face.</p><div class="eq">${S.rows.map((r, i) => { const x = A.DR[i], P = (v) => dms(norm(parseAngle(v))); const X = (v) => (A.ext ? `${dms(norm(v))} → 360° − ${dms(norm(v))} = ` : ''); const rr = x ? norm(parseAngle(r.fsR) - parseAngle(r.bsR)) : 0; return `Station ${esc(nm[i])}: direct  ${P(r.fsD)} − ${P(r.bsD)} = ${X(A.raw[i])}<b>${dms(A.dirA[i])}</b>${x ? `\n            reverse ${P(r.fsR)} − ${P(r.bsR)} = ${X(rr)}<b>${dms(norm(x.rev))}</b>` : '   (no reverse)'}`; }).join('\n')}</div>${A.ext ? '<p>The readings turn the exterior angles (the loop runs clockwise), so each is taken from 360° to give the interior angle.</p>' : ''}`);
+      const drLine = (x, i) => {
+        if (!x) return `Station ${esc(nm[i])}: direct only = <b>${dms(A.dirA[i])}</b>`;
+        if (x.gross) return `Station ${esc(nm[i])}: direct only = <b>${dms(A.dirA[i])}</b>  ⚠ the reverse (${dms(norm(x.rev))}) is ${dms(Math.abs(x.diff))} off: a blunder, so it isn't averaged in`;
+        return `Station ${esc(nm[i])}: (${dms(A.dirA[i])} + ${dms(norm(x.rev))}${x.shift ? ` [reverse booked ${dms(norm(x.rev - x.shift))}, ${x.shift > 0 ? '+' : '−'} 180°]` : ''}) ÷ 2 = <b>${dms(x.mean, 1)}</b>    D − R = ${dms(x.diff, 0, true)}${Math.abs(x.diff) * 3600 > S.drTol ? '  ⚠' : ''}`;
+      };
+      out.push(`<div class="eq">${A.DR.map(drLine).join('\n')}</div>`);
     }
     if (A) {
       out.push(`<h3>Step ${step++}. Check and balance the angles</h3><p>The interior angles of an n-sided figure add up to (n − 2) × 180°.</p>`);
@@ -864,8 +889,8 @@ ${u === 'ft' ? `= ${f(R.area, 2)} ÷ 43,560 = <b>${f(R.area / 43560, 4)} acres</
   seg('mode', (v) => {
     if (v === S.mode) return;
     // switching modes: carry the current directions over so nothing is lost
-    if (R && v === 'dirs') S.rows = S.rows.map((r, i) => ({ st: r.st, dir: bearing(R.az[i]).replace('°', '-').replace("'", '-').replace(/"$/, ''), dist: r.dist }));
-    if (v === 'angles') S.rows = S.rows.map((r) => ({ st: r.st, ang: r.ang || '', rev: r.rev || '', dist: r.dist }));
+    if (R && v === 'dirs') S.rows = S.rows.map((r, i) => ({ ...r, dir: bearing(R.az[i]).replace('°', '-').replace("'", '-').replace(/"$/, '') }));   // keep the angle and circle fields for the way back
+    if (v === 'angles') S.rows = S.rows.map((r) => ({ ...r, ang: r.ang || '', rev: r.rev || '' }));
     S.mode = v; syncButtons(); renderRows(); compute();
   });
   seg('u', (v) => { S.units = v; compute(); });
@@ -873,18 +898,23 @@ ${u === 'ft' ? `= ${f(R.area, 2)} ÷ 43,560 = <b>${f(R.area / 43560, 4)} acres</
   seg('close', (v) => { S.close = v; syncButtons(); compute(); });
   seg('rule', (v) => { S.rule = v; compute(); });
   seg('req', (v) => { S.req = +v; compute(); });
-  seg('dr', (v) => { S.dr = v === '1'; if (S.dr && S.drIn === 'circle') S.rows = S.rows.map((r) => (r.fsD ? r : { ...r, bsD: r.bsD || '0-00-00', fsD: isFinite(parseAngle(r.ang)) ? book(parseAngle(r.ang)) : '' })); if (!S.dr && S.drIn === 'circle') S.rows = S.rows.map((r) => { const d = norm(parseAngle(r.fsD) - parseAngle(r.bsD)); return isFinite(d) ? { ...r, ang: book(d) } : r; }); syncButtons(); renderRows(); compute(); });
+  seg('dr', (v) => {
+    const on = v === '1'; if (on === S.dr) return;
+    if (S.drIn === 'circle') S.rows = on ? S.rows.map((r) => fillCirc(r, false)) : circToAngles(S.rows, false);   // keep booked readings unless the angle was edited
+    S.dr = on; syncButtons(); renderRows(); compute();
+  });
   seg('drtol', (v) => { S.drTol = +v; compute(); });
   seg('drin', (v) => {
     if (v === S.drIn) return;
     // carry what's typed across, so switching never loses a reading
-    if (v === 'angle') S.rows = S.rows.map((r) => { const d = norm(parseAngle(r.fsD) - parseAngle(r.bsD)), rv = norm(parseAngle(r.fsR) - parseAngle(r.bsR)); return { ...r, ang: isFinite(d) ? book(d) : (r.ang || ''), rev: isFinite(rv) ? book(rv) : '' }; });
-    else S.rows = S.rows.map((r) => { const d = parseAngle(r.ang), rv = parseAngle(r.rev); return { ...r, bsD: '0-00-00', fsD: isFinite(d) ? book(d) : '', bsR: isFinite(rv) ? '180-00-00' : '', fsR: isFinite(rv) ? book(180 + rv) : '' }; });
+    S.rows = v === 'angle' ? circToAngles(S.rows, true) : S.rows.map((r) => fillCirc(r, false));
     S.drIn = v; syncButtons(); renderRows(); compute();
   });
   ['n0', 'e0', 'az0', 'n1', 'e1'].forEach((k) => $(k).addEventListener('input', () => { S[k] = $(k).value; compute(); }));
   $('addRow').addEventListener('click', () => { S.rows.push({ st: String(S.rows.length + 1), ang: '', rev: '', bsD: S.dr && S.drIn === 'circle' ? '0-00-00' : '', fsD: '', bsR: '', fsR: '', dir: '', dist: '' }); renderRows(); const ins = $('rows').querySelectorAll('tbody tr:last-child input'); if (ins[1]) ins[1].focus(); compute(); });
-  function load(obj) { Object.assign(S, { mode: obj.mode || 'angles', rot: obj.rot || 'ccw', az0: obj.az0 || '', rows: obj.rows.map((r) => ({ ...r })), n0: '5000.000', e0: '5000.000', close: 'loop' }); if (obj.units) S.units = obj.units; if ('dr' in obj) S.dr = obj.dr; if (obj.drIn) S.drIn = obj.drIn; syncButtons(); renderRows(); compute(); }
+  function load(obj) { Object.assign(S, { mode: obj.mode || 'angles', rot: obj.rot || 'ccw', az0: obj.az0 || '', rows: obj.rows.map((r) => ({ ...r })), n0: '5000.000', e0: '5000.000', close: 'loop' }); if (obj.units) S.units = obj.units; if ('dr' in obj) S.dr = obj.dr; if (obj.drIn) S.drIn = obj.drIn;
+    if (S.dr && S.drIn === 'circle') S.rows = S.rows.map((r) => (String(r.fsD || '').trim() ? r : fillCirc(r, true)));   // e.g. the Example, which has turned angles only
+    syncButtons(); renderRows(); compute(); }
   $('sample').addEventListener('click', () => load(SAMPLE));
   $('problem').addEventListener('click', () => { load(makeProblem(false)); if (window.labTrack) labTrack('traverse'); });
   $('problemB').addEventListener('click', () => { load(makeProblem(true)); if (window.labTrack) labTrack('traverse'); });
