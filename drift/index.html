@@ -99,6 +99,44 @@
   input[type=range] { width: 100%; accent-color: var(--acc); }
   .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: #1B2735; border: 1px solid var(--acc); padding: 10px 16px; border-radius: 10px; font-weight: 600; z-index: 9; }
   .warnbox { border-left: 6px solid var(--warn); }
+  /* ---- fleet at a glance ---- */
+  .glance { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 18px; align-items: start; margin-top: 10px; }
+  @media (max-width: 800px) { .glance { grid-template-columns: minmax(0, 1fr); } }
+  .big { text-align: center; }
+  .big svg { width: 190px; height: 190px; display: block; margin: 0 auto; }
+  .big .pct { font: 700 2.6rem "IBM Plex Sans Condensed", sans-serif; }
+  .big p { color: var(--dim); margin-top: 4px; }
+  .racks { display: flex; flex-wrap: wrap; gap: 10px; }
+  .rack { background: #0B1118; border: 1px solid var(--line); border-radius: 10px; padding: 6px 6px 8px; flex: 1 1 84px; min-width: 76px; max-width: 170px; }
+  .rack h4 { font: 600 .95rem "IBM Plex Mono", monospace; color: var(--dim); text-align: center; }
+  .racks.small .rack { flex-basis: 70px; min-width: 62px; }
+  .slab { display: flex; align-items: center; gap: 6px; width: 100%; height: var(--slab, 44px); min-height: 0; margin-top: 4px; padding: 0 8px; border-radius: 6px; border: 1px solid #0006; font: 600 .95rem "IBM Plex Mono", monospace; color: #E8FFF2; background: #1F6B4A; transition: background-color .35s, color .35s; overflow: hidden; white-space: nowrap; }
+  .slab:hover { border-color: #fff8; background: #1F6B4A; }
+  .slab i { width: 8px; height: 8px; border-radius: 50%; background: #8DFFC8; flex: none; }
+  .slab.l1, .slab.l1:hover { background: #8A5A00; color: #FFF1D0; } .slab.l1 i { background: #FFD36E; }
+  .slab.l2, .slab.l2:hover { background: #8E1B2A; color: #FFE0E4; } .slab.l2 i { background: #FF8A96; animation: blink 1s steps(2) infinite; }
+  .slab.pend, .slab.pend:hover { background: #1B2633; color: #1B2633; } .slab.pend i { background: #2A3746; animation: none; }
+  .slab.sel { outline: 3px solid #FFD36E; outline-offset: 1px; }
+  .racks.small .slab { --slab: 22px; padding: 0 5px; font-size: 0; cursor: default; }
+  .racks.small .slab i { width: 6px; height: 6px; }
+  @keyframes blink { 50% { opacity: .2; } }
+  @media (prefers-reduced-motion: reduce) { .slab { transition: none; } .slab.l2 i { animation: none; } }
+  .nodeinfo { margin-top: 10px; }
+  .pbars { display: grid; gap: 12px; margin-top: 10px; }
+  .pbar { display: grid; grid-template-columns: 9rem minmax(0, 1fr); gap: 10px; align-items: center; }
+  @media (max-width: 600px) { .pbar { grid-template-columns: minmax(0, 1fr); gap: 4px; } }
+  .pbar b { font-weight: 700; }
+  .bar { display: flex; height: 30px; border-radius: 8px; overflow: hidden; background: #0B1118; border: 1px solid var(--line); }
+  .bar span { height: 100%; min-width: 4px; }
+  .bar .s0 { background: #1F6B4A; } .bar .s1 { background: #B07A12; } .bar .s2 { background: #8E1B2A; } .bar .s3 { background: #3A6EA5; }
+  .pbar .vals { font: 500 .95rem "IBM Plex Mono", monospace; color: var(--dim); margin-top: 3px; overflow-wrap: anywhere; }
+  .simtop { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 18px; align-items: start; }
+  @media (max-width: 800px) { .simtop { grid-template-columns: minmax(0, 1fr); } }
+  .big .spark { width: 100%; max-width: 320px; height: auto; display: block; margin: 12px auto 0; }
+  .evlog { list-style: none; display: grid; gap: 8px; margin-top: 10px; max-height: 360px; overflow: auto; }
+  .evlog li { background: var(--panel2); border: 1px solid var(--line); border-left: 6px solid var(--warn); border-radius: 10px; padding: 8px 12px; }
+  .evlog li.red { border-left-color: var(--bad); } .evlog li.fix { border-left-color: var(--ok); }
+  .monthv { font: 700 1.3rem "IBM Plex Sans Condensed", sans-serif; }
 </style>
 </head>
 <body>
@@ -113,6 +151,7 @@
     <button role="tab" id="t-check" aria-selected="true" data-tab="check">🔎 Check a fleet</button>
     <button role="tab" id="t-learn" aria-selected="false" data-tab="learn">📚 Learn the parts</button>
     <button role="tab" id="t-roll" aria-selected="false" data-tab="roll">🚦 Plan a rollout</button>
+    <button role="tab" id="t-sim" aria-selected="false" data-tab="sim">🎬 Watch it drift</button>
   </div>
 
   <!-- ===================== CHECK ===================== -->
@@ -141,6 +180,20 @@
 
     <div id="results" hidden>
       <div class="card" id="modelBox" hidden><label for="model">Server type to compare</label><p class="hint" style="margin-top:0">Different server types have different firmware, so each is checked on its own.</p><select id="model" style="margin-top:6px;max-width:100%"></select></div>
+      <div class="card" id="glanceCard">
+        <h2>The fleet at a glance</h2>
+        <div class="glance">
+          <div class="big"><svg viewBox="0 0 200 200" id="ring" role="img" aria-label="Share of nodes on the baseline"></svg><p id="bigSub"></p></div>
+          <div>
+            <div class="racks" id="racks"></div>
+            <p class="hint" id="racksHint"></p>
+            <div class="explain nodeinfo" id="nodeInfo" hidden></div>
+          </div>
+        </div>
+        <h3 style="margin-top:16px">How spread out each part is</h3>
+        <p class="hint" style="margin-top:2px">Green is the baseline; every other color is a node somewhere else.</p>
+        <div class="pbars" id="pbars"></div>
+      </div>
       <div class="tiles">
         <div class="tile" id="tNodes"><span class="muted">Nodes</span><b>0</b></div>
         <div class="tile" id="tDrift"><span class="muted">Nodes with drift</span><b>0</b></div>
@@ -215,6 +268,30 @@
         <div class="legend"><span><i class="sw" style="background:#5AB8FF"></i>canary</span><span><i class="sw" style="background:#1F6B4A"></i>updated, healthy</span><span><i class="sw" style="background:var(--bad)"></i>updated, broken</span><span><i class="sw" style="background:#5A4A1A"></i>held back</span></div>
         <div class="explain" id="rollMsg">Pick a canary size and a wave size, then run it.</div>
       </div>
+    </div>
+  </section>
+  <!-- ===================== WATCH IT DRIFT ===================== -->
+  <section id="p-sim" role="tabpanel" hidden>
+    <div class="card">
+      <h2>Watch a clean fleet drift</h2>
+      <p class="hint">A <b>simulation</b>: a made-up 64-node GPU fleet that starts the year fully on its golden baseline. Drag through 12 months of ordinary work (repairs, a busy rollout, a quick fix for one ticket) and watch it drift. Then roll out the fix.</p>
+      <div class="simtop" style="margin-top:12px">
+        <div class="big">
+          <svg viewBox="0 0 200 200" id="simRing" role="img" aria-label="Share of the simulated fleet on the baseline"></svg>
+          <p id="simSub"></p>
+          <svg class="spark" id="spark" viewBox="0 0 300 130" role="img" aria-label="Share of the fleet on the baseline, month by month"></svg>
+          <p class="hint" style="margin-top:2px">The drift graph: % of the fleet on its baseline, month 0 to 12. Top line = 100%, bottom = 0%.</p>
+        </div>
+        <div>
+          <label for="month">Month: <span class="monthv" id="monthV">0 (January, all clean)</span></label>
+          <input type="range" id="month" min="0" max="12" value="0">
+          <div class="row" style="margin-top:8px"><button id="simPlay" class="go">▶ Play the year</button><button id="simFix">🛠 Roll out the fix</button><button id="simReset">Start over</button></div>
+          <div class="racks small" id="simRacks" style="margin-top:12px" aria-hidden="true"></div>
+          <div class="explain" id="simMsg">Month 0: every node matches the golden baseline.</div>
+        </div>
+      </div>
+      <h3 style="margin-top:14px">What happened</h3>
+      <ul class="evlog" id="evlog"></ul>
     </div>
   </section>
 </div>
@@ -362,7 +439,7 @@ const BADS = ['drift', 'rule', 'mixed', 'fault', 'tie'];
 function analyze() {
   const { nodes, bad, dups } = parse($('paste').value);
   if (!nodes.length) { $('results').hidden = true; $('parseHint').textContent = 'No node lines found. Each line should be the JSON that fwinv.sh prints.'; return; }
-  ALL = nodes; const ms0 = models(); MODEL = ms0.length ? ms0[0][0] : null;
+  ANIM = true; ALL = nodes; const ms0 = models(); MODEL = ms0.length ? ms0[0][0] : null;
   $('parseHint').textContent = `🔒 Read ${nodes.length} node${nodes.length > 1 ? 's' : ''}` + (bad.length ? `; skipped line${bad.length > 1 ? 's' : ''} ${bad.slice(0, 8).join(', ')}${bad.length > 8 ? '…' : ''} (not fwinv.sh output)` : '') + (dups ? `; ${dups} duplicate host line${dups > 1 ? 's' : ''} (kept the last)` : '') + '. Nothing was uploaded.';
   track('check'); pickModel(MODEL);
 }
@@ -436,6 +513,7 @@ function render() {
   $('onlyDiffNote').textContent = ONLYDIFF && partsDiff ? `Showing ${show.length} of ${COLS.length} parts.` : `Showing all ${COLS.length} parts.`;
   $('fleet').innerHTML = `<thead><tr><th class="host">Node</th>${show.map(j => `<th>${LABEL[COLS[j]]}</th>`).join('')}</tr></thead><tbody>` +
     FLEET.map((n, i) => `<tr><th class="host">${esc(n.host)}</th>${show.map(j => { const k = COLS[j], x = st[i][j], v = n[k]; return `<td class="${x === 'skip' || x === 'na' ? 'na' : x === 'ok' ? '' : x === 'fault' ? 'rule' : x}" title="${esc(LABEL[k])}: ${esc(v ?? '')}">${esc(v ?? '')}</td>`; }).join('')}</tr>`).join('') + '</tbody>';
+  glance(ANIM); ANIM = false;
   $('base').innerHTML = '<tr><th>Part</th><th>Baseline</th><th>Seen</th></tr>' + COLS.map(k => {
     const c = counts(k), seen = c.some(([v]) => v === GOLD[k]), typed = GOLD[k] != null && !seen;
     return `<tr><td><b>${LABEL[k]}</b></td><td><select data-gold="${k}" aria-label="Baseline for ${LABEL[k]}"><option value="">${tied(k) ? 'no clear winner: pick one' : `most common${c.length ? ` (${esc(c[0][0])})` : ''}`}</option>${c.map(([v]) => `<option value="${esc(v)}" ${GOLD[k] === v ? 'selected' : ''}>${esc(v)}</option>`).join('')}<option value="__type" ${typed ? 'selected' : ''}>type a version…</option></select>` +
@@ -446,7 +524,9 @@ function render() {
 const plain = t => t.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"');
 function report() {
   const when = FLEET.map(n => n.collected).filter(Boolean).sort();
+  const G = glanceStats();
   const L = [`Firmware drift check: ${FLEET.length} node${FLEET.length > 1 ? 's' : ''}${models().length > 1 ? ` of type ${MODEL}` : ''} (augielab.dev/drift)`,
+    `On the baseline: ${G.pct}% (${G.ok} of ${G.L.length} nodes match on every part${G.red ? `; ${G.red} with a must-fix` : ''})`,
     `Report made ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC` + (when.length ? `; data collected ${when[0]}${when[0] !== when[when.length - 1] ? ' to ' + when[when.length - 1] : ''}` : ''), ''];
   findings().forEach(f => L.push('- ' + plain(f.t)));
   L.push('', 'Baseline used:'); COLS.forEach(k => L.push(`  ${LABEL[k]}: ${baseline(k) ?? '(no clear baseline)'}${GOLD[k] != null ? ' (golden, set by hand)' : tied(k) ? '' : ' (most common)'}`));
@@ -455,6 +535,149 @@ function report() {
 function csv() {
   const q = v => { let x = String(v ?? ''); if (/^[=+\-@\t\r]/.test(x)) x = "'" + x; return `"${x.replace(/"/g, '""')}"`; };   // stop spreadsheet formulas
   return [['host', ...COLS.map(k => LABEL[k])].map(q).join(','), ...FLEET.map(n => [n.host, ...COLS.map(k => n[k])].map(q).join(','))].join('\n');
+}
+
+// ---------- the fleet at a glance: big number, rack map, part bars ----------
+const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let ANIM = false, animT = [];
+function ringDraw(id, pct) {
+  const c = pct >= 95 ? '#34D58A' : pct >= 80 ? '#FFB224' : '#FF5263', C = 2 * Math.PI * 80;
+  $(id).innerHTML = `<circle cx="100" cy="100" r="80" fill="none" stroke="#1B2633" stroke-width="18"/>` +
+    `<circle cx="100" cy="100" r="80" fill="none" stroke="${c}" stroke-width="18" stroke-linecap="round" stroke-dasharray="${(C * pct / 100).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 100 100)"/>` +
+    `<text x="100" y="116" text-anchor="middle" fill="#E8EEF5" font-size="44" font-weight="700" font-family="IBM Plex Sans Condensed, sans-serif">${pct}%</text>`;
+}
+function countUp(id, to, ms) {
+  if (REDUCED || ms <= 0) return ringDraw(id, to);
+  const t0 = performance.now();
+  const step = t => { const f = Math.min(1, (t - t0) / ms); ringDraw(id, Math.round(to * (1 - Math.pow(1 - f, 3)) + (1 - f) * 0)); if (f < 1) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
+const shortName = h => { const m = String(h).match(/(\d+)\D*$/); return m ? m[1] : String(h).slice(-4); };
+function rackHTML(items, tag) {
+  const out = [];
+  for (let r = 0; r * 8 < items.length; r++) {
+    out.push(`<div class="rack"><h4>R${r + 1}</h4>` + items.slice(r * 8, r * 8 + 8).map((it, j) => {
+      const i = r * 8 + j;
+      return tag === 'button' ? `<button class="slab l${it.level}" data-node="${i}" aria-label="${esc(it.title)}"><i></i>${esc(it.label)}</button>`
+        : `<div class="slab l${it.level}" data-sim="${i}"><i></i></div>`;
+    }).join('') + '</div>');
+  }
+  return out.join('');
+}
+function nodeBad(n) { return COLS.map(k => [k, cellState(n, k)]).filter(([, x]) => BADS.includes(x)); }
+function glanceStats() {
+  const L = FLEET.map(n => { const b = nodeBad(n); return { n, b, level: b.some(([, x]) => x === 'rule' || x === 'fault') ? 2 : b.length ? 1 : 0 }; });
+  const ok = L.filter(x => !x.level).length;
+  return { L, ok, red: L.filter(x => x.level === 2).length, pct: L.length ? Math.round(100 * ok / L.length) : 0 };
+}
+function glance(anim) {
+  animT.forEach(clearTimeout); animT = [];
+  const G = glanceStats(), go = anim && !REDUCED;
+  $('bigSub').innerHTML = `<b>${G.ok} of ${G.L.length}</b> node${G.L.length > 1 ? 's' : ''} match the baseline on every part` + (G.red ? `.<br><b style="color:var(--bad)">${G.red} with a must-fix.</b>` : '.');
+  countUp('ring', G.pct, go ? 1300 : 0);
+  const R = $('racks');
+  R.style.setProperty('--slab', FLEET.length <= 32 ? '44px' : '30px');
+  R.innerHTML = rackHTML(G.L.map(x => ({ level: x.level, label: shortName(x.n.host), title: `${x.n.host}: ${x.level === 2 ? 'must-fix' : x.level ? x.b.length + ' part(s) off the baseline' : 'on the baseline'}` })), 'button');
+  $('racksHint').textContent = 'Grouped 8 to a rack in name order (the page can\'t see your real racks). Green: on the baseline. Amber: drift. Red, blinking: must-fix. Tap a node for its details.';
+  $('nodeInfo').hidden = true;
+  if (go) {
+    const slabs = [...R.querySelectorAll('.slab')], cls = slabs.map(b => b.className), gap = Math.min(70, 1200 / slabs.length);
+    slabs.forEach(b => b.className = 'slab pend');
+    slabs.forEach((b, i) => animT.push(setTimeout(() => b.className = cls[i], 150 + i * gap)));
+  }
+  // one bar per part that isn't on a single version
+  const rows = COLS.filter(k => k !== 'model' && (counts(k).length > 1 || FLEET.some(n => BADS.includes(cellState(n, k)))))
+    .map(k => ({ k, off: FLEET.filter(n => BADS.includes(cellState(n, k))).length })).sort((a, b) => b.off - a.off);
+  $('pbars').innerHTML = rows.length ? rows.map(({ k }) => {
+    const c = counts(k), tot = c.reduce((a, [, x]) => a + x, 0) || 1, b = baseline(k);
+    const segs = c.slice().sort((x, y) => (y[0] === b) - (x[0] === b) || y[1] - x[1]).map(([v, x]) => {
+      const nodes = FLEET.filter(n => String(n[k]) === v), st = nodes.map(n => cellState(n, k));
+      const s = v === b && !st.some(z => z === 'rule' || z === 'fault') ? 0 : st.some(z => z === 'rule' || z === 'fault') ? 2 : st.includes('tie') ? 3 : st.every(z => z === 'ok' || z === 'na') ? 0 : 1;
+      return { v, x, s };
+    });
+    return `<div class="pbar"><b>${LABEL[k]}</b><div><div class="bar" role="img" aria-label="${esc(LABEL[k])}: ${esc(segs.map(z => `${z.v} on ${z.x}`).join(', '))}">${segs.map(z => `<span class="s${z.s}" style="width:${(100 * z.x / tot).toFixed(2)}%" title="${esc(z.v)} × ${z.x}"></span>`).join('')}</div><div class="vals">${segs.map(z => `${esc(z.v)} × ${z.x}`).join(' · ')}</div></div></div>`;
+  }).join('') : '<p>Every part is on one version across these nodes.</p>';
+}
+function nodeInfo(i) {
+  const n = FLEET[i]; if (!n) return;
+  document.querySelectorAll('#racks .slab').forEach((b, j) => b.classList.toggle('sel', j === i));
+  const bad = nodeBad(n), word = { drift: 'off the baseline', rule: 'must-fix', fault: 'GPU fault', mixed: 'GPUs mixed inside the node', tie: 'no clear baseline' };
+  $('nodeInfo').hidden = false;
+  $('nodeInfo').innerHTML = `<b>${esc(n.host)}</b>: ` + (bad.length ? `${bad.length} part${bad.length > 1 ? 's' : ''} to look at<ul style="margin:6px 0 0 1.2em">${bad.map(([k, x]) => `<li><b>${LABEL[k]}</b> <code>${esc(n[k] ?? '')}</code>${baseline(k) != null && String(n[k]) !== baseline(k) ? ` (baseline <code>${esc(baseline(k))}</code>)` : ''}: ${word[x]}</li>`).join('')}</ul>` : 'on the baseline for every part the script can see.');
+  track('rack');
+}
+
+// ---------- watch it drift: a 12-month simulation ----------
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December', 'the next January'];
+const SIM_EVENTS = [
+  { m: 1, n: 1, lvl: 1, t: 'A replacement GPU arrived with its factory VBIOS. That node now has GPUs on two versions.' },
+  { m: 2, n: 1, lvl: 2, t: 'One node got a newer driver to fix a single ticket. Fabric Manager was left on the old version: must-fix, CUDA won\'t start there.' },
+  { m: 3, n: 2, lvl: 1, t: 'Two motherboard swaps. The new boards came with an older BIOS.' },
+  { m: 4, n: 12, lvl: 1, t: 'A BMC update went out, but 12 nodes were busy with customer jobs and got skipped. Nobody went back for them.' },
+  { m: 5, rack: 6, lvl: 1, t: 'Automatic updates were left on in rack R7: all 8 nodes moved to a newer kernel.' },
+  { m: 6, n: 2, lvl: 1, t: 'Two network cards were replaced. The spares had newer firmware.' },
+  { m: 7, n: 4, lvl: 1, t: 'Four nodes tested a new BIOS and microcode, and were never put back.' },
+  { m: 8, n: 2, lvl: 1, t: 'Two more GPU replacements, each with factory VBIOS.' },
+  { m: 9, n: 26, lvl: 1, t: 'A driver and Fabric Manager update started on a Friday and stopped at 26 nodes when on-call got busy.' },
+  { m: 10, rack: 2, lvl: 1, t: 'Rack R3\'s InfiniBand cards were updated by hand while someone chased a slow NCCL job.' },
+  { m: 11, n: 1, lvl: 2, t: 'Fabric Manager stopped after a hand update on one node and wasn\'t restarted: must-fix.' },
+  { m: 12, n: 3, lvl: 1, t: 'Three nodes were reinstalled from a newer OS image.' },
+];
+(function simPick() {   // fixed seed: the same story every time
+  let a = 20261215; const rnd = () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  SIM_EVENTS.forEach(e => {
+    if (e.rack != null) { e.nodes = Array.from({ length: 8 }, (_, i) => e.rack * 8 + i); return; }
+    const s = new Set(); while (s.size < e.n) s.add(Math.floor(rnd() * 64)); e.nodes = [...s].sort((x, y) => x - y);
+  });
+})();
+const simName = i => `R${Math.floor(i / 8) + 1}-${i % 8 + 1}`;
+let simMonth = 0, simClean = null, simBusy = false, simSeen = false;
+function simLevels(m) { const L = new Array(64).fill(0); SIM_EVENTS.forEach(e => { if (e.m <= m) e.nodes.forEach(i => L[i] = Math.max(L[i], e.lvl)); }); return L; }
+const simPct = L => Math.round(100 * L.filter(x => !x).length / L.length);
+function simDraw() {
+  let L = simLevels(simMonth); if (simClean) L = L.map((x, i) => simClean.has(i) ? 0 : x);
+  const pct = simPct(L), red = L.filter(x => x === 2).length;
+  ringDraw('simRing', pct);
+  $('simSub').innerHTML = `<b>${L.filter(x => !x).length} of 64</b> nodes on the baseline` + (red ? `<br><b style="color:var(--bad)">${red} must-fix</b>` : '');
+  const cells = $('simRacks').children.length ? [...$('simRacks').querySelectorAll('.slab')] : null;
+  if (!cells) $('simRacks').innerHTML = rackHTML(L.map(l => ({ level: l })), 'div');
+  else cells.forEach((c, i) => c.className = 'slab l' + L[i]);
+  $('monthV').textContent = `${simMonth} (${MONTHS[simMonth]}${simMonth === 0 ? ', all clean' : ''})`;
+  // the drift graph: % on baseline for each month so far
+  const P = Array.from({ length: simMonth + 1 }, (_, m) => simPct(simLevels(m)));
+  const X = m => 14 + m * (276 / 12), Y = p => 10 + (100 - p) * 1.1;
+  let g = [100, 75, 50, 25, 0].map(p => `<line x1="14" x2="290" y1="${Y(p)}" y2="${Y(p)}" stroke="#24313F" stroke-width="1"/>`).join('');
+  g += `<polyline fill="none" stroke="#FFB224" stroke-width="3" stroke-linejoin="round" points="${P.map((p, m) => `${X(m)},${Y(p)}`).join(' ')}"/>`;
+  g += P.map((p, m) => `<circle cx="${X(m)}" cy="${Y(p)}" r="4" fill="${p >= 95 ? '#34D58A' : p >= 80 ? '#FFB224' : '#FF5263'}"/>`).join('');
+  if (simClean && simClean.size) g += `<line x1="${X(simMonth)}" x2="${X(simMonth)}" y1="${Y(P[simMonth])}" y2="${Y(pct)}" stroke="#34D58A" stroke-width="3" stroke-dasharray="5 4"/><circle cx="${X(simMonth)}" cy="${Y(pct)}" r="6" fill="#34D58A"/>`;
+  $('spark').innerHTML = g;
+  $('evlog').innerHTML = SIM_EVENTS.filter(e => e.m <= simMonth).reverse().map(e => `<li class="${e.lvl === 2 ? 'red' : ''}"><b>Month ${e.m}:</b> ${e.t} <span class="muted">(${e.nodes.length > 4 ? e.nodes.length + ' nodes' : e.nodes.map(simName).join(', ')})</span></li>`).join('') || '<li class="fix">Nothing yet: the fleet is exactly on its golden baseline.</li>';
+  if (simClean && simClean.size === 64) $('evlog').insertAdjacentHTML('afterbegin', '<li class="fix"><b>Fix rolled out:</b> every node back on the golden baseline.</li>');
+  $('simFix').disabled = simBusy || simMonth === 0 || (simClean && simClean.size === 64);
+  $('simPlay').disabled = simBusy;
+  if (!simBusy && !(simClean && simClean.size)) $('simMsg').innerHTML = simMonth === 0 ? 'Month 0: every node matches the golden baseline.' :
+    `After ${simMonth} month${simMonth > 1 ? 's' : ''}: <b>${pct}% on baseline</b>. Nothing here was a big mistake: each change was a normal repair or a quick fix. That's how drift happens.`;
+}
+const simWait = ms => new Promise(r => setTimeout(r, REDUCED ? 0 : ms));
+async function simPlay() {
+  if (simBusy) return; simBusy = true; simClean = null; if (!simSeen) { simSeen = true; track('simulate'); }
+  if (simMonth >= 12) simMonth = 0;
+  simDraw();
+  while (simMonth < 12) { await simWait(850); simMonth++; $('month').value = simMonth; simDraw(); }
+  simBusy = false; simDraw();
+}
+async function simFix() {
+  if (simBusy || simMonth === 0) return; simBusy = true; track('fixall'); simClean = new Set(); simDraw();
+  const L = simLevels(simMonth);
+  $('simMsg').innerHTML = '🛠 <b>Canary:</b> fixing 2 drifted nodes first and watching them…';
+  L.map((x, i) => x ? i : -1).filter(i => i >= 0).slice(0, 2).forEach(i => simClean.add(i)); simDraw(); await simWait(900);
+  for (let w = 0; w < 4; w++) {
+    $('simMsg').innerHTML = `🛠 <b>Wave ${w + 1} of 4:</b> racks R${w * 2 + 1} and R${w * 2 + 2}…`;
+    for (let i = w * 16; i < w * 16 + 16; i++) simClean.add(i);
+    simDraw(); await simWait(650);
+  }
+  simBusy = false; simDraw();
+  $('simMsg').innerHTML = '✅ <b>Back to 100%.</b> And it starts drifting again tomorrow. That\'s why a fleet needs a golden baseline, a check like this every month, and repaired parts updated <b>before</b> they go back into service.';
 }
 
 // ---------- sample fleet ----------
@@ -542,14 +765,16 @@ async function rollout() {
 
 // ---------- wiring ----------
 function showTab(t) {
-  ['check', 'learn', 'roll'].forEach(x => { $('p-' + x).hidden = x !== t; $('t-' + x).setAttribute('aria-selected', x === t ? 'true' : 'false'); });
+  ['check', 'learn', 'roll', 'sim'].forEach(x => { $('p-' + x).hidden = x !== t; $('t-' + x).setAttribute('aria-selected', x === t ? 'true' : 'false'); });
   try { history.replaceState(null, '', '#' + t); } catch (e) {}
   if (t === 'learn') track('learn');
+  if (t === 'sim') simDraw();
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.tab) return showTab(b.dataset.tab);
   if (b.dataset.step != null) return orderPick(+b.dataset.step, b);
+  if (b.dataset.node != null) return nodeInfo(+b.dataset.node);
   switch (b.id) {
     case 'copyScript': track('script'); if (SCRIPT) copy(SCRIPT, 'Script'); else toast('Still loading: try again, or use Download'); break;
     case 'sample': $('paste').value = sample(); track('sample'); analyze(); break;
@@ -559,6 +784,9 @@ document.addEventListener('click', e => {
     case 'dlCsv': { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv()], { type: 'text/csv' })); a.download = 'firmware-drift.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); track('csv'); break; }
     case 'orderReset': orderStart(); break;
     case 'run': rollout(); break;
+    case 'simPlay': simPlay(); break;
+    case 'simFix': simFix(); break;
+    case 'simReset': if (!simBusy) { simMonth = 0; simClean = null; $('month').value = 0; simDraw(); } break;
   }
 });
 document.addEventListener('change', e => {
@@ -570,10 +798,12 @@ document.addEventListener('change', e => {
   if (s.value === '__type') { const box = s.parentNode.querySelector('input[data-goldtxt]'); box.hidden = false; box.focus(); return; }
   if (s.value === '') delete GOLD[s.dataset.gold]; else GOLD[s.dataset.gold] = s.value; render();
 });
+$('month').addEventListener('input', () => { if (simBusy) { $('month').value = simMonth; return; } simMonth = +$('month').value; simClean = null; if (!simSeen) { simSeen = true; track('simulate'); } simDraw(); });
 $('canary').addEventListener('input', () => $('canaryV').textContent = $('canary').value);
 $('wave').addEventListener('input', () => $('waveV').textContent = $('wave').value);
 mapInit(); orderStart();
-const h = location.hash.slice(1); if (['check', 'learn', 'roll'].includes(h)) showTab(h);
+const h = location.hash.slice(1); if (['check', 'learn', 'roll', 'sim'].includes(h)) showTab(h);
+simDraw();
 window.__drift = { parse, sample, findings: () => findings(), report: () => report(), csv: () => csv(), cellState, pickModel, fleet: () => FLEET, load: t => { $('paste').value = t; analyze(); } };
 </script>
 <script src="/lab/track.js" defer></script>
