@@ -331,7 +331,8 @@ function models() { const m = new Map(); ALL.forEach(n => { const x = modelOf(n)
 function placeOf(n) {
   const types = models().map(([m]) => m);
   const top = (m, k) => { const c = new Map(); ALL.filter(o => modelOf(o) === m).forEach(o => c.set(String(o[k]), (c.get(String(o[k])) || 0) + 1)); return [...c.entries()].sort((a, b) => b[1] - a[1])[0]?.[0]; };
-  const hit = types.filter(m => top(m, 'gpu') === String(n.gpu) && top(m, 'gpus') === String(n.gpus));
+  let hit = types.filter(m => top(m, 'gpu') === String(n.gpu) && top(m, 'gpus') === String(n.gpus));
+  if (!hit.length) hit = types.filter(m => top(m, 'gpu') === String(n.gpu));   // e.g. short a GPU: match on GPU model alone
   return hit.length ? hit : types;
 }
 function counts(k) { const m = new Map(); FLEET.forEach(n => { const v = n[k]; if (SKIP(v)) return; m.set(String(v), (m.get(String(v)) || 0) + 1); }); return [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])); }
@@ -379,7 +380,7 @@ function hosts(list) { return list.map(n => esc(n.host)).join(', '); }
 function findings() {
   const F = [], s = (a, one, many) => a.length > 1 ? many : one;
   const ms = models();
-  if (ms.length > 1) F.push({ c: 'note', t: `<b>${ms.length} server types in this paste.</b> Each type has its own baseline, so only <b>${esc(MODEL)}</b> (${FLEET.length} ${FLEET.length > 1 ? 'nodes' : 'node'}) is compared now. Pick another type in the box above.` + (ALL.some(n => modelOf(n) === null) ? ' Nodes collected without sudo have no model, so they are compared with every type.' : '') });
+  if (ms.length > 1) F.push({ c: 'note', t: `<b>${ms.length} server types in this paste.</b> Each type has its own baseline, so only <b>${esc(MODEL)}</b> (${FLEET.length} ${FLEET.length > 1 ? 'nodes' : 'node'}) is compared now. Pick another type in the box above.` + (ALL.some(n => modelOf(n) === null) ? ' Nodes collected without sudo have no model, so each is placed with the type whose GPUs match (or compared with every type if none match).' : '') });
   const smi = FLEET.filter(SMIFAIL);
   if (smi.length) F.push({ c: 'rule', t: `<b>nvidia-smi failed on ${hosts(smi)}</b>, so none of ${smi.length > 1 ? 'their' : 'its'} GPU versions could be read. That's a GPU or driver fault, not drift: check <code>nvidia-smi</code>, <code>dmesg</code> for Xid errors, and <code>lsmod | grep nvidia</code>.` });
   const fmMiss = FLEET.filter(n => cellState(n, 'fm') === 'rule' && NOFM(n.fm) && n.fm !== 'unknown');
