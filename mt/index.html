@@ -201,7 +201,11 @@
       <p class="odds" id="odds"></p>
       <label class="rules"><input type="checkbox" id="rule50" checked> Double-blank (0|0) counts <b>50</b></label>
     </div>
-    <div class="card">
+    <div class="card" id="numsNote" hidden>
+      <h2>📷 Number set? Use Claude</h2>
+      <p class="help" style="margin:0">Your set shows <b>numbers</b>, so the instant dot count (dots only) is turned off. Use <b>“Have Claude read each tile”</b> below, or tap your tiles in. Switch the style to <b>Dots</b> at the top if your set has dots.</p>
+    </div>
+    <div class="card" id="dcCard">
       <h2>⚡ Instant dot count</h2>
       <p class="help" style="margin:0 0 10px">The fast way at the table: snap your leftovers and your phone counts the dots itself in about a second. No AI, no internet. Dot sets only.</p>
       <div id="dcMT"></div>
@@ -523,7 +527,7 @@
     if (!p) { $('msg-send').textContent = 'Add players on the Scoreboard tab first.'; return; }
     game.scores[p] = game.scores[p] || {}; game.scores[p][r] = currentTotal(); saveGame();
     window.labTrack && labTrack('count', 1);
-    $('msg-send').textContent = `Added ${points(count.hand)} to ${p}, round ${r}|${r}.`;
+    $('msg-send').textContent = `Added ${currentTotal()} to ${p}, round ${r}|${r}.`;
   });
 
   // ================= Photo reading =================
@@ -558,7 +562,7 @@
     pick.addEventListener('click', () => $('gal-' + id).click());
     [$('file-' + id), $('gal-' + id)].forEach(inp => inp.addEventListener('change', () => { const f = inp.files[0]; inp.value = ''; if (f) read(f); }));
     async function read(f) {
-      btn.disabled = pick.disabled = true; btn.textContent = '⏳ Reading your tiles…'; say('Claude is counting the dots. This can take up to about 30 seconds.');
+      btn.disabled = pick.disabled = true; btn.textContent = '⏳ Reading your tiles…'; say(`Claude is ${style === 'nums' ? 'reading the numbers' : 'counting the dots'}. This can take up to about 30 seconds.`);
       try {
         const d = await askPhoto(f);
         if (!d.ok) { say(PHOTO_ERR[d.error] || "Couldn't read that photo. Try again in good light, or tap your tiles in.", 'bad'); return; }
@@ -662,6 +666,9 @@
     style = s; store.set('style', s);
     document.querySelectorAll('[data-style]').forEach(b => b.classList.toggle('on', b.dataset.style === s));
     open.draw(); count.draw(); if (typeof drawSet === 'function' && SET) drawSet(); if (!$('result').hidden) runSolve();
+    // the instant count only finds dots; on a number set it counts bits of the digits, so turn it off there
+    $('dcCard').hidden = s === 'nums'; $('numsNote').hidden = s !== 'nums';
+    if (s === 'nums' && src === 'photo') { src = 'tiles'; updateTotal(); }
   }
   document.querySelectorAll('[data-style]').forEach(b => b.addEventListener('click', () => setStyle(b.dataset.style)));
   setStyle(style); drawBoard();
