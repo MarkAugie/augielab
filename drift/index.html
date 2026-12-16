@@ -327,6 +327,13 @@ function parse(text) {
 let ALL = [], FLEET = [], COLS = [], GOLD = {}, MODEL = null, ONLYDIFF = true;
 const modelOf = n => SKIP(n.model) || n.model === 'n/a' ? null : String(n.model);   // no model (no sudo) = compared with every type
 function models() { const m = new Map(); ALL.forEach(n => { const x = modelOf(n); if (x != null) m.set(x, (m.get(x) || 0) + 1); }); return [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])); }
+// A node collected without sudo has no model: place it with the types whose GPUs (model and count) match. No match: compare with every type.
+function placeOf(n) {
+  const types = models().map(([m]) => m);
+  const top = (m, k) => { const c = new Map(); ALL.filter(o => modelOf(o) === m).forEach(o => c.set(String(o[k]), (c.get(String(o[k])) || 0) + 1)); return [...c.entries()].sort((a, b) => b[1] - a[1])[0]?.[0]; };
+  const hit = types.filter(m => top(m, 'gpu') === String(n.gpu) && top(m, 'gpus') === String(n.gpus));
+  return hit.length ? hit : types;
+}
 function counts(k) { const m = new Map(); FLEET.forEach(n => { const v = n[k]; if (SKIP(v)) return; m.set(String(v), (m.get(String(v)) || 0) + 1); }); return [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])); }
 function tied(k) { if (GOLD[k] != null) return false; const c = counts(k); return c.length > 1 && c[0][1] === c[1][1]; }
 function baseline(k) { if (GOLD[k] != null) return GOLD[k]; if (tied(k)) return null; const c = counts(k); return c.length ? c[0][0] : null; }
@@ -340,7 +347,7 @@ function cellState(n, k) {
     if (NOFM(v)) return peers && v !== 'needs sudo' ? 'rule' : (v === 'n/a' ? 'na' : 'skip');
     if (OLDFM(v) && !split(n.driver || '').includes(String(v))) return 'rule';
   }
-  if (k === 'fm_state' && !SKIP(v) && v !== 'n/a' && v !== 'active' && !NOFM(n.fm) && FLEET.some(o => o.fm_state === 'active')) return 'rule';
+  if (k === 'fm_state' && !SKIP(v) && v !== 'n/a' && v !== 'active' && !NOFM(n.fm)) return FLEET.some(o => o.fm_state === 'active') ? 'rule' : 'drift';
   if (SKIP(v)) return 'skip';
   if (MULTI.has(k) && GPUERR.test(String(v)) && !GPUERR.test(String(baseline(k) ?? ''))) return 'fault';
   if (k === 'gpus') { const b = baseline('gpus'); if (b != null && +v < +b) return 'rule'; if (b != null && +v > +b) return 'drift'; }
@@ -360,7 +367,7 @@ function analyze() {
 }
 function pickModel(m) {
   MODEL = m; GOLD = {};
-  FLEET = ALL.filter(n => modelOf(n) === null || modelOf(n) === MODEL);
+  FLEET = ALL.filter(n => modelOf(n) === MODEL || (modelOf(n) === null && placeOf(n).includes(MODEL)));
   COLS = SHOW.filter(k => FLEET.some(n => !SKIP(n[k]) && n[k] !== 'n/a') || (k === 'fm' && FLEET.some(n => cellState(n, 'fm') === 'rule')));
   const ms = models();
   $('modelBox').hidden = ms.length < 2;
@@ -374,7 +381,7 @@ function findings() {
   const ms = models();
   if (ms.length > 1) F.push({ c: 'note', t: `<b>${ms.length} server types in this paste.</b> Each type has its own baseline, so only <b>${esc(MODEL)}</b> (${FLEET.length} ${FLEET.length > 1 ? 'nodes' : 'node'}) is compared now. Pick another type in the box above.` + (ALL.some(n => modelOf(n) === null) ? ' Nodes collected without sudo have no model, so they are compared with every type.' : '') });
   const smi = FLEET.filter(SMIFAIL);
-  if (smi.length) F.push({ c: 'rule', t: `<b>nvidia-smi failed on ${hosts(smi)}</b>, so none of its GPU versions could be read. That's a GPU or driver fault, not drift: check <code>nvidia-smi</code>, <code>dmesg</code> for Xid errors, and <code>lsmod | grep nvidia</code>.` });
+  if (smi.length) F.push({ c: 'rule', t: `<b>nvidia-smi failed on ${hosts(smi)}</b>, so none of ${smi.length > 1 ? 'their' : 'its'} GPU versions could be read. That's a GPU or driver fault, not drift: check <code>nvidia-smi</code>, <code>dmesg</code> for Xid errors, and <code>lsmod | grep nvidia</code>.` });
   const fmMiss = FLEET.filter(n => cellState(n, 'fm') === 'rule' && NOFM(n.fm) && n.fm !== 'unknown');
   if (fmMiss.length) F.push({ c: 'rule', t: `<b>Fabric Manager missing on ${hosts(fmMiss)}</b>, while the other nodes have it. Without it an NVSwitch box can't set up NVLink and CUDA fails. Install the version that pairs with the driver.` });
   const fmUnk = FLEET.filter(n => cellState(n, 'fm') === 'rule' && n.fm === 'unknown');
@@ -384,7 +391,7 @@ function findings() {
   if (FLEET.some(n => !NOFM(n.fm) && !OLDFM(n.fm))) F.push({ c: 'note', t: 'Some Fabric Manager versions use their own numbering (not the driver\'s), so they can\'t be matched to the driver here. Check the release notes for the pair, and that the service is running.' });
   const fmOff = FLEET.filter(n => cellState(n, 'fm_state') === 'rule');
   const fmInst = FLEET.filter(n => !SMIFAIL(n) && !NOFM(n.fm) && !SKIP(n.fm_state) && n.fm_state !== 'n/a');
-  if (fmInst.length && !fmInst.some(n => n.fm_state === 'active')) F.push({ c: 'tie', t: `<b>Fabric Manager is installed but running on no node</b> (${[...new Set(fmInst.map(n => esc(n.fm_state)))].join(', ')} on ${hosts(fmInst)}). On NVSwitch boxes that stops CUDA: check <code>systemctl status nvidia-fabricmanager</code>. On boxes without NVSwitch it isn't needed.` });
+  if (fmInst.length && !fmInst.some(n => n.fm_state === 'active')) F.push({ c: 'drift', t: `<b>Fabric Manager is installed but running on no node</b> (${[...new Set(fmInst.map(n => esc(n.fm_state)))].join(', ')} on ${hosts(fmInst)}). On NVSwitch boxes that stops CUDA: check <code>systemctl status nvidia-fabricmanager</code>. On boxes without NVSwitch it isn't needed.` });
   if (fmOff.length) F.push({ c: 'rule', t: `<b>Fabric Manager not running on ${hosts(fmOff)}</b> (${[...new Set(fmOff.map(n => esc(n.fm_state)))].join(', ')}). Check <code>systemctl status nvidia-fabricmanager</code> and <code>journalctl -u nvidia-fabricmanager</code>.` });
   const flt = FLEET.filter(n => !SMIFAIL(n) && ['vbios', 'inforom', 'driver'].some(k => cellState(n, k) === 'fault'));
   if (flt.length) F.push({ c: 'rule', t: `<b>A GPU isn't answering on ${hosts(flt)}</b>: nvidia-smi shows an error instead of a version. That's a GPU fault, not drift: check <code>nvidia-smi -q</code> and <code>dmesg</code> for Xid errors (79 = fell off the bus).` });
@@ -401,7 +408,7 @@ function findings() {
     if (tied(k)) { if (k === 'bios_date' && tied('bios')) return; const c = counts(k); F.push({ c: 'tie', t: `<b>${LABEL[k]}: no clear baseline.</b> ${c.map(([v, x]) => `<code>${esc(v)}</code> × ${x}`).join(', ')}. Pick the golden version in the Baseline box below.` }); return; }
     if (k === 'fm_state' || k === 'gpus') return;
     if (k === 'bios_date' && COLS.includes('bios') && FLEET.every(n => (cellState(n, 'bios') === 'drift') === (cellState(n, 'bios_date') === 'drift'))) return;
-    const d = FLEET.filter(n => cellState(n, k) === 'drift'); if (!d.length) return;
+    const d = FLEET.filter(n => cellState(n, k) === 'drift' && !(k === 'fm' && OLDFM(n.fm) && cellState(n, 'driver') === 'drift')); if (!d.length) return;
     const vals = [...new Set(d.map(n => String(n[k])))];
     const p = PARTS.find(x => x.k === k);
     F.push({ c: 'drift', t: `<b>${LABEL[k]}: ${d.length} ${s(d, 'node', 'nodes')} off the baseline</b> <code>${esc(baseline(k))}</code> → ${vals.map(v => `<code>${esc(v)}</code>`).join(', ')} on ${hosts(d)}.` + (k === 'fm' ? ' <span class="muted">Keep every node on one Fabric Manager version, the one that pairs with its driver.</span>' : p ? ` <span class="muted">${p.drift.replace(/<b>Must-fix:<\/b> /, '')}</span>` : '') });
