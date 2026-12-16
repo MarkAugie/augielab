@@ -64,7 +64,8 @@
   .hot-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; margin-bottom: 8px; }
   .hot-head h2 { font: 700 1.2rem/1.2 "IBM Plex Sans Condensed", sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #1E242B; }
   .hot-when { font-size: 17px; color: #4A5562; }
-  .hot-wait { color: #5A6573; font-size: 17px; min-height: 150px; }
+  .hot-wait { color: #5A6573; font-size: 17px; min-height: 290px; }   /* about the height of the loaded headlines, so the page barely moves */
+  @media (max-width: 620px) { .hot-wait { min-height: 400px; } }
   .hot-when.quiet::before { display: none; }
   .hot-when::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #25B85C; margin-right: 7px; vertical-align: 1px; }
   .hot ul { list-style: none; }
@@ -212,17 +213,11 @@
     .qmain { flex: 1 1 0; min-width: 0; } }   /* phones only: the title shares the dot's row; on desktop it keeps its full width */
   @media (prefers-reduced-motion: reduce) { .qstat[data-state="online"] .qdot { animation: none; } }
 
-  /* ---------- news strip ---------- */
-  .news { max-width: 980px; margin: 0 auto 22px; display: flex; align-items: center; gap: 12px 18px; flex-wrap: wrap; text-decoration: none;
-    background: #1B140D; color: #F4E6D6; border-radius: 12px; padding: 12px 18px; border: 1px solid #5A3A1C; border-left: 6px solid #FF9A3C; }
-  .news:hover { border-color: #FF9A3C; } .news:focus-visible { outline: 3px solid #8FD3FF; outline-offset: 3px; }
-  .news-tag { font: 700 .82rem "IBM Plex Sans Condensed", sans-serif; letter-spacing: .1em; text-transform: uppercase; color: #1B1209; background: #FF9A3C; padding: 3px 10px; border-radius: 999px; white-space: nowrap; }
-  .news-main { flex: 1 1 420px; font-size: .95rem; line-height: 1.4; }
-  .news-main b { color: #FFC48A; }
-  .news-go { font: 700 .9rem "IBM Plex Sans Condensed", sans-serif; letter-spacing: .06em; text-transform: uppercase; color: #FFB866; white-space: nowrap; }
-
   /* ---------- view switch ---------- */
   .views { max-width: 980px; margin: -8px auto 18px; display: flex; align-items: center; justify-content: flex-end; gap: 12px; flex-wrap: wrap; }
+  .back-rack { display: flex; align-items: center; min-height: 46px; max-width: 980px; margin: 0 auto 18px; padding: 8px 20px; border: 0; border-radius: 999px; cursor: pointer; background: #2F363E; color: #fff; font: 700 17px "IBM Plex Sans Condensed", sans-serif; }
+  .back-rack[hidden] { display: none; }
+  .back-rack:focus-visible { outline: 3px solid #8FD3FF; outline-offset: 2px; }
   .views-lbl { font: 700 .8rem "IBM Plex Sans Condensed", sans-serif; letter-spacing: .1em; text-transform: uppercase; color: #5A6573; }
   .views-seg { display: inline-flex; background: #2F363E; border-radius: 999px; padding: 4px; gap: 2px; box-shadow: inset 0 1px 3px rgba(0,0,0,.4); }
   .views-seg button { display: inline-flex; align-items: center; gap: 7px; border: 0; cursor: pointer; border-radius: 999px; padding: 9px 16px;
@@ -414,7 +409,7 @@
   @media (prefers-reduced-motion: reduce) { dialog.guide[open] { animation: none; } .guide-btn { transition: none; } }
   /* phones: nothing on the first screen under 17 px */
   @media (max-width: 720px) {
-    .qmain span, .qnums, .qnums i, .news-tag, .news-go, .views-lbl, .key, footer { font-size: 17px; }
+    .qmain span, .qnums, .qnums i, .views-lbl, .key, footer { font-size: 17px; }
   }
 </style>
 </head>
@@ -440,7 +435,7 @@
 <section class="start" aria-labelledby="startTitle">
   <h2 id="startTitle">Start here: GPU-cloud support tools</h2>
   <div class="start-row">
-    <a class="pick" href="/drift/"><b>Firmware Drift Lab</b><span>Which GPU nodes drifted off the fleet's firmware baseline? A read-only collector, a browser-only checker with must-fix flags, and a rollout practice.</span><em>Open →</em></a>
+    <a class="pick" href="/drift/"><b>Firmware Drift Lab</b><span>Which GPU nodes drifted off the fleet's firmware baseline? A read-only collector script, a checker that runs only in your browser, and rollout practice.</span><em>Open →</em></a>
     <a class="pick" href="/broken/"><b>Broken Node Lab</b><span>Triage practice for a GPU-cloud support shift: spot the log line that matters, sort a ticket queue, fix a broken H100 node.</span><em>Open →</em></a>
     <a class="pick" href="/runbook/"><b>Triage Runbook</b><span>Tick the symptoms on a GPU-node ticket and get the right commands in order, what good output looks like, and the ticket note.</span><em>Open →</em></a>
   </div>
@@ -460,9 +455,14 @@
   const cls = { 'AI': 't-ai', 'Tech': 't-ai', 'Security': 't-sec', 'GPUs & data centers': 't-gpu' };
   const hide = () => { box.hidden = true; };
   const few = matchMedia('(max-width: 620px)').matches ? 2 : 3;     // two on a phone, so the Rack isn't pushed far down
-  fetch('/api/hot').then((r) => r.json()).then((d) => {
-    if (d && d.due) fetch('/api/hot?refresh=1', { keepalive: true }).catch(() => {});   // picks are old: make new ones in the background
+  let shown = '';
+  const load = (again) => fetch('/api/hot', again ? { cache: 'no-store' } : {}).then((r) => r.json()).then((d) => {
+    // picks are old: make new ones in the background, then show them in this visit too
+    if (!again && d && d.due) fetch('/api/hot?refresh=1', { keepalive: true }).then((r) => r.json()).then((x) => { if (x && x.ran && !box.hidden) load(true); }).catch(() => {});
+    // second look: keep what is there unless there really are newer picks and nobody is on a headline
+    if (again && (!d || !d.ok || d.fallback || d.made === shown || !Array.isArray(d.picks) || d.picks.length < 2 || document.getElementById('hotList').contains(document.activeElement))) return;
     if (!d || !d.ok || !Array.isArray(d.picks) || d.picks.length < 2) return hide();
+    shown = d.made;
     document.getElementById('hotList').innerHTML = d.picks.slice(0, few).map((p) => `<li><a href="${esc(p.url)}" rel="noopener">${esc(p.title)}</a>
       <div class="hot-src"><span class="hot-tag ${cls[p.tag] || 't-ai'}">${esc(p.tag)}</span>${esc(p.src)}${p.time ? ' · ' + ago(p.time) : ''}</div></li>`).join('');
     const whenEl = document.getElementById('hotWhen'), when = new Date(d.made);
@@ -470,7 +470,8 @@
     else { whenEl.classList.remove('quiet'); whenEl.textContent = 'Updated ' + when.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) +
       (when.toDateString() === new Date().toDateString() ? ' today' : ', ' + when.toLocaleDateString([], { month: 'short', day: 'numeric' })); }
     box.removeAttribute('aria-busy');
-  }).catch(hide);
+  }).catch(() => { if (!again) hide(); });
+  load(false);
 })();
 </script>
 
@@ -490,6 +491,8 @@
     <button type="button" data-view="records" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="3.2" fill="#fff"/><circle cx="12" cy="12" r="1"/></svg>Records</button>
   </div>
 </nav>
+
+<button type="button" id="backRack" class="back-rack" hidden>← Back to the Rack</button>
 
 <section id="shelfView" class="shelfview" aria-label="Projects on a bookshelf" hidden></section>
 <section id="recView" class="recview" aria-label="Projects as a jukebox" hidden></section>
@@ -1257,6 +1260,7 @@
     if (v === 'shelf' && !built.shelf) { buildShelf(); built.shelf = 1; }
     if (v === 'records' && !built.records) { buildRecords(); built.records = 1; }
     rack.hidden = v !== 'rack'; shelfV.hidden = v !== 'shelf'; recV.hidden = v !== 'records';
+    $('backRack').hidden = SHOW_VIEW_BUTTONS || v === 'rack';   // with the view buttons hidden, this is the way back
     requestAnimationFrame(() => dispatchEvent(new Event('resize')));
     document.querySelectorAll('[data-view]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === v)));
     try { localStorage.setItem('lab-view2', v); } catch (e) {}
@@ -1265,6 +1269,7 @@
     history.replaceState(null, '', u.pathname + u.search + u.hash);
   }
   document.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => { show(b.dataset.view); if (window.labTrack) labTrack('look'); }));
+  $('backRack').addEventListener('click', () => { show('rack'); const h = document.getElementById('startTitle'); h.tabIndex = -1; h.focus(); });
   let start = new URLSearchParams(location.search).get('view');
   if (!SHOW_VIEW_BUTTONS) document.querySelector('nav.views').hidden = true;
   else if (!start) { try { start = localStorage.getItem('lab-view2'); } catch (e) {} }
