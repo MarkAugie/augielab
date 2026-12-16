@@ -41,7 +41,7 @@
   .hint { margin-top: 6px; font-size: 1rem; }
   .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
   .tabs button[aria-selected="true"] { background: #3A2A06; border-color: var(--acc); color: #FFE2A6; }
-  textarea { width: 100%; min-height: 140px; font: 500 .9rem/1.4 "IBM Plex Mono", monospace; resize: vertical; margin-top: 8px; }
+  textarea { width: 100%; min-height: 140px; font: 500 .95rem/1.4 "IBM Plex Mono", monospace; resize: vertical; margin-top: 8px; }
   pre.code { background: #0B1118; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font: 500 .95rem/1.45 "IBM Plex Mono", monospace; white-space: pre-wrap; word-break: break-word; margin-top: 8px; }
   .steps { display: grid; gap: 14px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   @media (max-width: 900px) { .steps { grid-template-columns: minmax(0, 1fr); } }
@@ -325,13 +325,16 @@ function parse(text) {
 }
 
 let ALL = [], FLEET = [], COLS = [], GOLD = {}, MODEL = null, ONLYDIFF = true;
-const modelOf = n => SKIP(n.model) || n.model === 'n/a' ? '(model unknown)' : String(n.model);
-function models() { const m = new Map(); ALL.forEach(n => m.set(modelOf(n), (m.get(modelOf(n)) || 0) + 1)); return [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])); }
+const modelOf = n => SKIP(n.model) || n.model === 'n/a' ? null : String(n.model);   // no model (no sudo) = compared with every type
+function models() { const m = new Map(); ALL.forEach(n => { const x = modelOf(n); if (x != null) m.set(x, (m.get(x) || 0) + 1); }); return [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])); }
 function counts(k) { const m = new Map(); FLEET.forEach(n => { const v = n[k]; if (SKIP(v)) return; m.set(String(v), (m.get(String(v)) || 0) + 1); }); return [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])); }
 function tied(k) { if (GOLD[k] != null) return false; const c = counts(k); return c.length > 1 && c[0][1] === c[1][1]; }
 function baseline(k) { if (GOLD[k] != null) return GOLD[k]; if (tied(k)) return null; const c = counts(k); return c.length ? c[0][0] : null; }
+const GPUKEYS = new Set(['driver', 'vbios', 'inforom', 'gpus', 'gpu', 'fm', 'fm_state']);
+const SMIFAIL = n => n.driver === 'nvidia-smi failed';
 function cellState(n, k) {
   const v = n[k];
+  if (SMIFAIL(n) && GPUKEYS.has(k)) return 'fault';
   if (k === 'fm') {
     const peers = FLEET.some(o => o !== n && !NOFM(o.fm));
     if (NOFM(v)) return peers && v !== 'needs sudo' ? 'rule' : (v === 'n/a' ? 'na' : 'skip');
@@ -351,13 +354,13 @@ const BADS = ['drift', 'rule', 'mixed', 'fault', 'tie'];
 function analyze() {
   const { nodes, bad, dups } = parse($('paste').value);
   if (!nodes.length) { $('results').hidden = true; $('parseHint').textContent = 'No node lines found. Each line should be the JSON that fwinv.sh prints.'; return; }
-  ALL = nodes; MODEL = models()[0][0];
+  ALL = nodes; const ms0 = models(); MODEL = ms0.length ? ms0[0][0] : null;
   $('parseHint').textContent = `🔒 Read ${nodes.length} node${nodes.length > 1 ? 's' : ''}` + (bad.length ? `; skipped line${bad.length > 1 ? 's' : ''} ${bad.slice(0, 8).join(', ')}${bad.length > 8 ? '…' : ''} (not fwinv.sh output)` : '') + (dups ? `; ${dups} duplicate host line${dups > 1 ? 's' : ''} (kept the last)` : '') + '. Nothing was uploaded.';
   track('check'); pickModel(MODEL);
 }
 function pickModel(m) {
   MODEL = m; GOLD = {};
-  FLEET = ALL.filter(n => modelOf(n) === MODEL);
+  FLEET = ALL.filter(n => modelOf(n) === null || modelOf(n) === MODEL);
   COLS = SHOW.filter(k => FLEET.some(n => !SKIP(n[k]) && n[k] !== 'n/a') || (k === 'fm' && FLEET.some(n => cellState(n, 'fm') === 'rule')));
   const ms = models();
   $('modelBox').hidden = ms.length < 2;
@@ -369,15 +372,21 @@ function hosts(list) { return list.map(n => esc(n.host)).join(', '); }
 function findings() {
   const F = [], s = (a, one, many) => a.length > 1 ? many : one;
   const ms = models();
-  if (ms.length > 1) F.push({ c: 'note', t: `<b>${ms.length} server types in this paste.</b> Each type has its own baseline, so only <b>${esc(MODEL)}</b> (${FLEET.length} nodes) is compared now. Pick another type in the box above.` });
-  const fmMiss = FLEET.filter(n => cellState(n, 'fm') === 'rule' && NOFM(n.fm));
+  if (ms.length > 1) F.push({ c: 'note', t: `<b>${ms.length} server types in this paste.</b> Each type has its own baseline, so only <b>${esc(MODEL)}</b> (${FLEET.length} ${FLEET.length > 1 ? 'nodes' : 'node'}) is compared now. Pick another type in the box above.` + (ALL.some(n => modelOf(n) === null) ? ' Nodes collected without sudo have no model, so they are compared with every type.' : '') });
+  const smi = FLEET.filter(SMIFAIL);
+  if (smi.length) F.push({ c: 'rule', t: `<b>nvidia-smi failed on ${hosts(smi)}</b>, so none of its GPU versions could be read. That's a GPU or driver fault, not drift: check <code>nvidia-smi</code>, <code>dmesg</code> for Xid errors, and <code>lsmod | grep nvidia</code>.` });
+  const fmMiss = FLEET.filter(n => cellState(n, 'fm') === 'rule' && NOFM(n.fm) && n.fm !== 'unknown');
   if (fmMiss.length) F.push({ c: 'rule', t: `<b>Fabric Manager missing on ${hosts(fmMiss)}</b>, while the other nodes have it. Without it an NVSwitch box can't set up NVLink and CUDA fails. Install the version that pairs with the driver.` });
+  const fmUnk = FLEET.filter(n => cellState(n, 'fm') === 'rule' && n.fm === 'unknown');
+  if (fmUnk.length) F.push({ c: 'rule', t: `<b>Fabric Manager installed but its version can't be read on ${hosts(fmUnk)}.</b> Check <code>nv-fabricmanager --version</code> and the package (<code>dpkg -l | grep fabricmanager</code>): a broken install won't set up NVLink.` });
   const fmBad = FLEET.filter(n => cellState(n, 'fm') === 'rule' && !NOFM(n.fm));
   if (fmBad.length) F.push({ c: 'rule', t: `<b>Fabric Manager ≠ driver on ${fmBad.length} ${s(fmBad, 'node', 'nodes')}</b> (${hosts(fmBad)}). On these releases they must be the same version, or Fabric Manager won't start and CUDA fails. Update both together.` });
   if (FLEET.some(n => !NOFM(n.fm) && !OLDFM(n.fm))) F.push({ c: 'note', t: 'Some Fabric Manager versions use their own numbering (not the driver\'s), so they can\'t be matched to the driver here. Check the release notes for the pair, and that the service is running.' });
   const fmOff = FLEET.filter(n => cellState(n, 'fm_state') === 'rule');
+  const fmInst = FLEET.filter(n => !SMIFAIL(n) && !NOFM(n.fm) && !SKIP(n.fm_state) && n.fm_state !== 'n/a');
+  if (fmInst.length && !fmInst.some(n => n.fm_state === 'active')) F.push({ c: 'tie', t: `<b>Fabric Manager is installed but running on no node</b> (${[...new Set(fmInst.map(n => esc(n.fm_state)))].join(', ')} on ${hosts(fmInst)}). On NVSwitch boxes that stops CUDA: check <code>systemctl status nvidia-fabricmanager</code>. On boxes without NVSwitch it isn't needed.` });
   if (fmOff.length) F.push({ c: 'rule', t: `<b>Fabric Manager not running on ${hosts(fmOff)}</b> (${[...new Set(fmOff.map(n => esc(n.fm_state)))].join(', ')}). Check <code>systemctl status nvidia-fabricmanager</code> and <code>journalctl -u nvidia-fabricmanager</code>.` });
-  const flt = FLEET.filter(n => ['vbios', 'inforom', 'driver'].some(k => cellState(n, k) === 'fault'));
+  const flt = FLEET.filter(n => !SMIFAIL(n) && ['vbios', 'inforom', 'driver'].some(k => cellState(n, k) === 'fault'));
   if (flt.length) F.push({ c: 'rule', t: `<b>A GPU isn't answering on ${hosts(flt)}</b>: nvidia-smi shows an error instead of a version. That's a GPU fault, not drift: check <code>nvidia-smi -q</code> and <code>dmesg</code> for Xid errors (79 = fell off the bus).` });
   const gLow = FLEET.filter(n => cellState(n, 'gpus') === 'rule');
   if (gLow.length) F.push({ c: 'rule', t: `<b>Missing GPU on ${gLow.map(n => `${esc(n.host)} (${esc(n.gpus)})`).join(', ')}</b> (fleet: ${esc(baseline('gpus'))}). Check <code>nvidia-smi -L</code>, <code>lspci</code> and <code>dmesg</code> for Xid 79.` });
@@ -389,13 +398,13 @@ function findings() {
   });
   COLS.forEach(k => {
     if (k === 'model') return;
-    if (tied(k)) { const c = counts(k); F.push({ c: 'tie', t: `<b>${LABEL[k]}: no clear baseline.</b> ${c.map(([v, x]) => `<code>${esc(v)}</code> × ${x}`).join(', ')}. Pick the golden version in the Baseline box below.` }); return; }
-    if (k === 'fm' || k === 'fm_state' || k === 'gpus') return;
+    if (tied(k)) { if (k === 'bios_date' && tied('bios')) return; const c = counts(k); F.push({ c: 'tie', t: `<b>${LABEL[k]}: no clear baseline.</b> ${c.map(([v, x]) => `<code>${esc(v)}</code> × ${x}`).join(', ')}. Pick the golden version in the Baseline box below.` }); return; }
+    if (k === 'fm_state' || k === 'gpus') return;
     if (k === 'bios_date' && COLS.includes('bios') && FLEET.every(n => (cellState(n, 'bios') === 'drift') === (cellState(n, 'bios_date') === 'drift'))) return;
     const d = FLEET.filter(n => cellState(n, k) === 'drift'); if (!d.length) return;
     const vals = [...new Set(d.map(n => String(n[k])))];
     const p = PARTS.find(x => x.k === k);
-    F.push({ c: 'drift', t: `<b>${LABEL[k]}: ${d.length} ${s(d, 'node', 'nodes')} off the baseline</b> <code>${esc(baseline(k))}</code> → ${vals.map(v => `<code>${esc(v)}</code>`).join(', ')} on ${hosts(d)}.` + (p ? ` <span class="muted">${p.drift.replace(/<b>Must-fix:<\/b> /, '')}</span>` : '') });
+    F.push({ c: 'drift', t: `<b>${LABEL[k]}: ${d.length} ${s(d, 'node', 'nodes')} off the baseline</b> <code>${esc(baseline(k))}</code> → ${vals.map(v => `<code>${esc(v)}</code>`).join(', ')} on ${hosts(d)}.` + (k === 'fm' ? ' <span class="muted">Keep every node on one Fabric Manager version, the one that pairs with its driver.</span>' : p ? ` <span class="muted">${p.drift.replace(/<b>Must-fix:<\/b> /, '')}</span>` : '') });
   });
   const sudo = FLEET.filter(n => SHOW.some(k => n[k] === 'needs sudo'));
   if (sudo.length) F.push({ c: 'note', t: `${sudo.length} ${s(sudo, 'node was', 'nodes were')} collected without sudo, so BIOS and BMC are missing there. Re-run with <code>sudo</code>.` });
@@ -499,7 +508,7 @@ async function rollout() {
   if (rolling) return; rolling = true; track('rollout'); mapInit();
   const cells = [...$('map').children], canary = +$('canary').value, wave = +$('wave').value, flaw = $('flaw').checked;
   const sleep = ms => new Promise(r => setTimeout(r, ms));
-  let i = 0, broken = 0;
+  let i = 0, broken = 0, waveNo = 0, badWave = 0;
   const bad = Array.from({ length: 64 }, () => Math.random() < 1 / 3);   // the flaw shows on about 1 in 3 nodes, at random
   if (!bad.includes(true)) bad[Math.floor(Math.random() * 64)] = true;
   const hit = idx => flaw && bad[idx];
@@ -513,13 +522,13 @@ async function rollout() {
   while (i < 64) {
     const end = Math.min(64, i + wave); $('rollMsg').textContent = `Wave: nodes ${i + 1}–${end}…`;
     let wb = 0; for (let j = i; j < end; j++) { const b = hit(j); cells[j].className = 'n ' + (b ? 'down' : 'up'); wb += b; }
-    broken += wb; i = end; await sleep(650);
-    if (wb) { for (let j = i; j < 64; j++) cells[j].className = 'n held'; break; }
+    broken += wb; i = end; waveNo++; await sleep(650);
+    if (wb) { badWave = waveNo; for (let j = i; j < 64; j++) cells[j].className = 'n held'; break; }
   }
   if (!flaw) $('rollMsg').innerHTML = `✅ <b>Clean update:</b> all 64 nodes done in ${canary ? 'a canary and ' : ''}${Math.ceil((64 - canary) / wave)} wave${Math.ceil((64 - canary) / wave) > 1 ? 's' : ''}. Bigger waves finish sooner; smaller ones risk less when something is wrong.`;
-  else if (!canary) $('rollMsg').innerHTML = `💥 <b>No canary:</b> the first wave of ${Math.min(wave, 64)} went out and <b>${broken} node${broken > 1 ? 's' : ''} broke</b> before anyone noticed. ${64 - i > 0 ? `The other ${64 - i} were held.` : 'That was the whole fleet.'} A couple of canary nodes would have caught this with almost no harm.`;
+  else if (!canary) $('rollMsg').innerHTML = `💥 <b>No canary:</b> ${badWave === 1 ? 'the first wave' : `wave ${badWave}`} went out and <b>${broken} node${broken > 1 ? 's' : ''} broke</b> before anyone noticed. ${64 - i > 0 ? `The other ${64 - i} were held.` : 'That was the whole fleet.'} A couple of canary nodes would have caught this with almost no harm.`;
   else if (!broken) $('rollMsg').innerHTML = `✅ The flaw never hit a node this time. Run it again: it won't always be so lucky.`;
-  else $('rollMsg').innerHTML = `The canary passed by luck, then <b>${broken} node${broken > 1 ? 's' : ''} broke</b> in the first wave. A bigger canary, or watching it longer under real load, catches more.`;
+  else $('rollMsg').innerHTML = `The canary passed by luck, then <b>${broken} node${broken > 1 ? 's' : ''} broke</b> in ${badWave === 1 ? 'the first wave' : `wave ${badWave}`}. A bigger canary, or watching it longer under real load, catches more.`;
   rolling = false;
 }
 
