@@ -83,7 +83,8 @@ export async function onRequestPost({ request, env }) {
 
   // The model may think first (good for counting dots), so: generous max_tokens, tool_choice auto,
   // and a fallback that reads JSON from plain text if it answers without the tool.
-  let model = env.MT_MODEL || MODEL_DEFAULT;
+  const main = String(env.MT_MODEL || '').trim() || MODEL_DEFAULT;   // trimmed: a stray space would silently fail over
+  let model = main;
   const ask = extra => fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: { 'x-api-key': String(env.ANTHROPIC_API_KEY).trim(), 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
@@ -93,7 +94,9 @@ export async function onRequestPost({ request, env }) {
       tools: [TOOL],
       messages: [{ role: 'user', content: [
         { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: image } },
-        { type: 'text', text: prompt(style) },
+        { type: 'text', text: prompt(style) + (style === 'nums'
+          ? '\nThe player says this set shows NUMERALS. Leave a_rows and b_rows empty.'
+          : '\nThe player says this set shows DOTS (pips).') },
       ] }],
     }, extra)),
   });
@@ -101,11 +104,16 @@ export async function onRequestPost({ request, env }) {
   let r;
   try {
     r = await ask({ tool_choice: { type: 'auto' } });
-    // model not available to this key (not found / no access): try the backup model once
-    if ([403, 404].includes(r.status) || (r.status === 400 && /model/i.test(await r.clone().text().catch(() => '')))) {
-      if (model !== MODEL_BACKUP) { model = MODEL_BACKUP; r = await ask({ tool_choice: { type: 'auto' } }); }
-    }
-    if (r.status === 400) r = await ask({});          // older/odd model settings: plain request
+    // Fall back to the backup model once, only when the main model can't be used: not available to this key
+    // (403, 404, or a 400 whose error is not_found or starts with "model:"), or busy (429 rate limit, 529 overloaded).
+    const modelProblem = async res => {
+      if ([403, 404, 429, 529].includes(res.status)) return true;
+      if (res.status !== 400) return false;
+      const e = await res.clone().json().catch(() => null), er = (e && e.error) || {};
+      return er.type === 'not_found_error' || /^model:/i.test(String(er.message || ''));
+    };
+    if (model !== MODEL_BACKUP && await modelProblem(r)) { model = MODEL_BACKUP; r = await ask({ tool_choice: { type: 'auto' } }); }
+    else if (r.status === 400) r = await ask({});     // other 400s (older/odd model settings): one plain request
   } catch (e) { return json({ ok: false, error: 'network' }, 502); }
 
   if (!r.ok) {
@@ -129,7 +137,7 @@ export async function onRequestPost({ request, env }) {
   const rowSum = r => { if (typeof r !== 'string' || !/\d/.test(r)) return null; const n = (r.match(/\d+/g) || []).reduce((x, y) => x + +y, 0); return n <= 12 ? n : null; };
   for (const t0 of use.input.tiles || []) {
     const t = Object.assign({}, t0);
-    {                                                 // dot photos: trust the row-by-row count; disagreement means "check"
+    if (style === 'dots') {                           // dot photos: trust the row-by-row count; disagreement means "check"
       const ra = rowSum(t.a_rows), rb = rowSum(t.b_rows);
       if (ra !== null && ra !== t.a) { t.a = ra; t.sure = false; }
       if (rb !== null && rb !== t.b) { t.b = rb; t.sure = false; }
@@ -139,5 +147,5 @@ export async function onRequestPost({ request, env }) {
     const k = `${a}-${b}`; if (seen.has(k)) continue; seen.add(k);
     tiles.push({ a, b, sure: t.sure !== false });
   }
-  return json({ ok: true, tiles, note: String(use.input.note || '').slice(0, 200) });
+  return json({ ok: true, tiles, note: String(use.input.note || '').slice(0, 200), model: (data && data.model) || model, backup: model !== main });
 }

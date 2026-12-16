@@ -534,14 +534,16 @@
   });
 
   // ================= Photo reading =================
-  function shrink(file) {                       // longest side 1600px, JPEG
+  function shrink(file) {                       // longest side 2576px (the most Claude uses), JPEG; smaller file if it's too big
     return new Promise((ok, bad) => {
       const img = new Image(), url = URL.createObjectURL(file);
       img.onload = () => {
-        const k = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+        const k = Math.min(1, 2576 / Math.max(img.naturalWidth, img.naturalHeight));
         const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
         c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
-        ok(c.toDataURL('image/jpeg', .85).split(',')[1]);
+        let b64 = c.toDataURL('image/jpeg', .85).split(',')[1];
+        if (b64.length > 4_500_000) b64 = c.toDataURL('image/jpeg', .7).split(',')[1];   // stay under the 5 MB image limit
+        ok(b64);
       };
       img.onerror = () => { URL.revokeObjectURL(url); bad(new Error('img')); };
       img.src = url;
@@ -575,7 +577,8 @@
         window.labTrack && labTrack('photo', 1);
         say(`Found ${d.tiles.length} tile${d.tiles.length === 1 ? '' : 's'}. ` +
           (unsure ? `Look closely at the ${unsure} marked “check”. ` : '') +
-          'Make sure they match your real tiles: tap a wrong one to remove it, then tap in the right one.' + (d.note ? ' ' + d.note : ''), 'ok');
+          'Make sure they match your real tiles: tap a wrong one to remove it, then tap in the right one.' + (d.note ? ' ' + d.note : '') +
+          (d.backup ? ' (Read by the backup model today.)' : ''), 'ok');
         if (id === 'open') $('result').hidden = true;
       } catch (e) {
         say("Couldn't send the photo. Check your connection and try again, or tap your tiles in.", 'bad');
