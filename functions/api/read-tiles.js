@@ -5,7 +5,8 @@
 // A daily cap (MT_DAILY_CAP, default 150 photos) protects the prepaid credit.
 import { dbOf, today } from './hit.js';
 
-const MODEL_DEFAULT = 'claude-opus-5-5';
+const MODEL_DEFAULT = 'claude-fable-5-2';   // strongest at reading small numbers and dots
+const MODEL_BACKUP = 'claude-opus-5-5';    // used if the key can't use the main model
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 
 const TOOL = {
@@ -82,11 +83,12 @@ export async function onRequestPost({ request, env }) {
 
   // The model may think first (good for counting dots), so: generous max_tokens, tool_choice auto,
   // and a fallback that reads JSON from plain text if it answers without the tool.
+  let model = env.MT_MODEL || MODEL_DEFAULT;
   const ask = extra => fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: { 'x-api-key': String(env.ANTHROPIC_API_KEY).trim(), 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
     body: JSON.stringify(Object.assign({
-      model: env.MT_MODEL || MODEL_DEFAULT,
+      model,
       max_tokens: 16000,
       tools: [TOOL],
       messages: [{ role: 'user', content: [
@@ -99,6 +101,10 @@ export async function onRequestPost({ request, env }) {
   let r;
   try {
     r = await ask({ tool_choice: { type: 'auto' } });
+    // model not available to this key (not found / no access): try the backup model once
+    if ([403, 404].includes(r.status) || (r.status === 400 && /model/i.test(await r.clone().text().catch(() => '')))) {
+      if (model !== MODEL_BACKUP) { model = MODEL_BACKUP; r = await ask({ tool_choice: { type: 'auto' } }); }
+    }
     if (r.status === 400) r = await ask({});          // older/odd model settings: plain request
   } catch (e) { return json({ ok: false, error: 'network' }, 502); }
 
@@ -108,7 +114,7 @@ export async function onRequestPost({ request, env }) {
     return json({ ok: false, error, status: r.status }, 502);
   }
   const data = await r.json().catch(() => null);
-  await recordUse(env, ((data && data.model) || env.MT_MODEL || MODEL_DEFAULT) + '|Mexican Train photos', data && data.usage);
+  await recordUse(env, ((data && data.model) || model) + '|Mexican Train photos', data && data.usage);
   const content = (data && data.content) || [];
   let input = (content.find(c => c.type === 'tool_use') || {}).input;
   if (!input) {                                       // answered in text instead: look for {"tiles": ...}
