@@ -113,11 +113,13 @@
   .slab { display: flex; align-items: center; gap: 6px; width: 100%; height: var(--slab, 44px); min-height: 0; margin-top: 4px; padding: 0 8px; border-radius: 6px; border: 1px solid #0006; font: 600 .95rem "IBM Plex Mono", monospace; color: #E8FFF2; background: #1F6B4A; transition: background-color .35s, color .35s; overflow: hidden; white-space: nowrap; }
   .slab:hover { border-color: #fff8; background: #1F6B4A; }
   .slab i { width: 8px; height: 8px; border-radius: 50%; background: #8DFFC8; flex: none; }
-  .slab.l1, .slab.l1:hover { background: #8A5A00; color: #FFF1D0; } .slab.l1 i { background: #FFD36E; }
-  .slab.l2, .slab.l2:hover { background: #8E1B2A; color: #FFE0E4; } .slab.l2 i { background: #FF8A96; animation: blink 1s steps(2) infinite; }
+  .slab.l1, .slab.l1:hover { background: repeating-linear-gradient(135deg, #8A5A00 0 8px, #6E4800 8px 16px); color: #FFF1D0; } .slab.l1 i { background: #FFD36E; }
+  .slab.l2, .slab.l2:hover { background: #8E1B2A; color: #FFE0E4; border: 3px solid #FF8A96; } .slab.l2 i { background: #FF8A96; animation: blink 1s steps(2) infinite; }
   .slab.pend, .slab.pend:hover { background: #1B2633; color: #1B2633; } .slab.pend i { background: #2A3746; animation: none; }
   .slab.sel { outline: 3px solid #FFD36E; outline-offset: 1px; }
   .racks.small .slab { --slab: 22px; padding: 0 5px; font-size: 0; cursor: default; }
+  .racks.small .slab.l2 { border-width: 2px; }
+  input[type=range] { height: 44px; }
   .racks.small .slab i { width: 6px; height: 6px; }
   @keyframes blink { 50% { opacity: .2; } }
   @media (prefers-reduced-motion: reduce) { .slab { transition: none; } .slab.l2 i { animation: none; } }
@@ -541,6 +543,7 @@ function csv() {
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let ANIM = false, animT = [];
 function ringDraw(id, pct) {
+  $(id).setAttribute('aria-label', `${pct}% on the baseline`);
   const c = pct >= 95 ? '#34D58A' : pct >= 80 ? '#FFB224' : '#FF5263', C = 2 * Math.PI * 80;
   $(id).innerHTML = `<circle cx="100" cy="100" r="80" fill="none" stroke="#1B2633" stroke-width="18"/>` +
     `<circle cx="100" cy="100" r="80" fill="none" stroke="${c}" stroke-width="18" stroke-linecap="round" stroke-dasharray="${(C * pct / 100).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 100 100)"/>` +
@@ -573,12 +576,13 @@ function glanceStats() {
 function glance(anim) {
   animT.forEach(clearTimeout); animT = [];
   const G = glanceStats(), go = anim && !REDUCED;
-  $('bigSub').innerHTML = `<b>${G.ok} of ${G.L.length}</b> node${G.L.length > 1 ? 's' : ''} match the baseline on every part` + (G.red ? `.<br><b style="color:var(--bad)">${G.red} with a must-fix.</b>` : '.');
+  $('bigSub').innerHTML = `<b>${G.ok} of ${G.L.length}</b> node${G.L.length > 1 ? 's' : ''} ${G.ok === 1 ? 'matches' : 'match'} the baseline on every part` + (G.red ? `.<br><b style="color:var(--bad)">${G.red} with a must-fix.</b>` : '.');
   countUp('ring', G.pct, go ? 1300 : 0);
   const R = $('racks');
-  R.style.setProperty('--slab', FLEET.length <= 32 ? '44px' : '30px');
-  R.innerHTML = rackHTML(G.L.map(x => ({ level: x.level, label: shortName(x.n.host), title: `${x.n.host}: ${x.level === 2 ? 'must-fix' : x.level ? x.b.length + ' part(s) off the baseline' : 'on the baseline'}` })), 'button');
-  $('racksHint').textContent = 'Grouped 8 to a rack in name order (the page can\'t see your real racks). Green: on the baseline. Amber: drift. Red, blinking: must-fix. Tap a node for its details.';
+  const sn = G.L.map(x => shortName(x.n.host)), dupe = new Set(sn.filter((v, i) => sn.indexOf(v) !== i));
+  const lab = (x, i) => (x.level === 2 ? '!' : x.level ? '~' : '') + (dupe.has(sn[i]) ? String(x.n.host).slice(-8) : sn[i]);
+  R.innerHTML = rackHTML(G.L.map((x, i) => ({ level: x.level, label: lab(x, i), title: `${x.n.host}: ${x.level === 2 ? 'must-fix' : x.level ? x.b.length + ' part(s) off the baseline' : 'on the baseline'}` })), 'button');
+  $('racksHint').textContent = 'Grouped 8 to a rack in name order (the page can\'t see your real racks). Green: on the baseline. Amber with stripes and ~: drift. Red with a bright border and !: must-fix. Tap a node for its details.';
   $('nodeInfo').hidden = true;
   if (go) {
     const slabs = [...R.querySelectorAll('.slab')], cls = slabs.map(b => b.className), gap = Math.min(70, 1200 / slabs.length);
@@ -590,11 +594,10 @@ function glance(anim) {
     .map(k => ({ k, off: FLEET.filter(n => BADS.includes(cellState(n, k))).length })).sort((a, b) => b.off - a.off);
   $('pbars').innerHTML = rows.length ? rows.map(({ k }) => {
     const c = counts(k), tot = c.reduce((a, [, x]) => a + x, 0) || 1, b = baseline(k);
-    const segs = c.slice().sort((x, y) => (y[0] === b) - (x[0] === b) || y[1] - x[1]).map(([v, x]) => {
-      const nodes = FLEET.filter(n => String(n[k]) === v), st = nodes.map(n => cellState(n, k));
-      const s = v === b && !st.some(z => z === 'rule' || z === 'fault') ? 0 : st.some(z => z === 'rule' || z === 'fault') ? 2 : st.includes('tie') ? 3 : st.every(z => z === 'ok' || z === 'na') ? 0 : 1;
-      return { v, x, s };
-    });
+    const lv = x => x === 'rule' || x === 'fault' ? 2 : x === 'tie' ? 3 : BADS.includes(x) ? 1 : 0;
+    const grp = new Map();
+    FLEET.forEach(n => { const v = n[k]; if (SKIP(v)) return; const z = lv(cellState(n, k)), key = String(v) + '\u0000' + z; const g = grp.get(key) || { v: String(v), s: z, x: 0 }; g.x++; grp.set(key, g); });
+    const segs = [...grp.values()].sort((p, q) => (q.v === b && !q.s) - (p.v === b && !p.s) || p.s - q.s || q.x - p.x);
     return `<div class="pbar"><b>${LABEL[k]}</b><div><div class="bar" role="img" aria-label="${esc(LABEL[k])}: ${esc(segs.map(z => `${z.v} on ${z.x}`).join(', '))}">${segs.map(z => `<span class="s${z.s}" style="width:${(100 * z.x / tot).toFixed(2)}%" title="${esc(z.v)} × ${z.x}"></span>`).join('')}</div><div class="vals">${segs.map(z => `${esc(z.v)} × ${z.x}`).join(' · ')}</div></div></div>`;
   }).join('') : '<p>Every part is on one version across these nodes.</p>';
 }
@@ -604,6 +607,7 @@ function nodeInfo(i) {
   const bad = nodeBad(n), word = { drift: 'off the baseline', rule: 'must-fix', fault: 'GPU fault', mixed: 'GPUs mixed inside the node', tie: 'no clear baseline' };
   $('nodeInfo').hidden = false;
   $('nodeInfo').innerHTML = `<b>${esc(n.host)}</b>: ` + (bad.length ? `${bad.length} part${bad.length > 1 ? 's' : ''} to look at<ul style="margin:6px 0 0 1.2em">${bad.map(([k, x]) => `<li><b>${LABEL[k]}</b> <code>${esc(n[k] ?? '')}</code>${baseline(k) != null && String(n[k]) !== baseline(k) ? ` (baseline <code>${esc(baseline(k))}</code>)` : ''}: ${word[x]}</li>`).join('')}</ul>` : 'on the baseline for every part the script can see.');
+  $('nodeInfo').scrollIntoView({ block: 'nearest', behavior: REDUCED ? 'auto' : 'smooth' });
   track('rack');
 }
 
@@ -625,9 +629,10 @@ const SIM_EVENTS = [
 ];
 (function simPick() {   // fixed seed: the same story every time
   let a = 20261215; const rnd = () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const used = new Set();
   SIM_EVENTS.forEach(e => {
-    if (e.rack != null) { e.nodes = Array.from({ length: 8 }, (_, i) => e.rack * 8 + i); return; }
-    const s = new Set(); while (s.size < e.n) s.add(Math.floor(rnd() * 64)); e.nodes = [...s].sort((x, y) => x - y);
+    if (e.rack != null) { e.nodes = Array.from({ length: 8 }, (_, i) => e.rack * 8 + i); e.nodes.forEach(i => used.add(i)); return; }
+    const s = new Set(); let tries = 0; while (s.size < e.n) { const i = Math.floor(rnd() * 64); if (e.n > 4 || !used.has(i) || tries++ > 500) s.add(i); } e.nodes = [...s].sort((x, y) => x - y); e.nodes.forEach(i => used.add(i));
   });
 })();
 const simName = i => `R${Math.floor(i / 8) + 1}-${i % 8 + 1}`;
@@ -654,23 +659,26 @@ function simDraw() {
   $('evlog').innerHTML = SIM_EVENTS.filter(e => e.m <= simMonth).reverse().map(e => `<li class="${e.lvl === 2 ? 'red' : ''}"><b>Month ${e.m}:</b> ${e.t} <span class="muted">(${e.nodes.length > 4 ? e.nodes.length + ' nodes' : e.nodes.map(simName).join(', ')})</span></li>`).join('') || '<li class="fix">Nothing yet: the fleet is exactly on its golden baseline.</li>';
   if (simClean && simClean.size === 64) $('evlog').insertAdjacentHTML('afterbegin', '<li class="fix"><b>Fix rolled out:</b> every node back on the golden baseline.</li>');
   $('simFix').disabled = simBusy || simMonth === 0 || (simClean && simClean.size === 64);
-  $('simPlay').disabled = simBusy;
+  $('simPlay').disabled = simBusy && $('simPlay').textContent.indexOf('Stop') < 0;
   if (!simBusy && !(simClean && simClean.size)) $('simMsg').innerHTML = simMonth === 0 ? 'Month 0: every node matches the golden baseline.' :
     `After ${simMonth} month${simMonth > 1 ? 's' : ''}: <b>${pct}% on baseline</b>. Nothing here was a big mistake: each change was a normal repair or a quick fix. That's how drift happens.`;
 }
 const simWait = ms => new Promise(r => setTimeout(r, REDUCED ? 0 : ms));
+let simStop = false;
 async function simPlay() {
-  if (simBusy) return; simBusy = true; simClean = null; if (!simSeen) { simSeen = true; track('simulate'); }
+  if (simBusy) { simStop = true; return; }
+  simBusy = true; simStop = false; $('simPlay').disabled = false; $('simPlay').textContent = '⏸ Stop'; simClean = null; if (!simSeen) { simSeen = true; track('simulate'); }
   if (simMonth >= 12) simMonth = 0;
   simDraw();
-  while (simMonth < 12) { await simWait(850); simMonth++; $('month').value = simMonth; simDraw(); }
-  simBusy = false; simDraw();
+  while (simMonth < 12) { await simWait(850); if (simStop) break; simMonth++; $('month').value = simMonth; simDraw(); $('simPlay').disabled = false; }
+  simBusy = false; $('simPlay').textContent = '▶ Play the year'; simDraw();
 }
 async function simFix() {
   if (simBusy || simMonth === 0) return; simBusy = true; track('fixall'); simClean = new Set(); simDraw();
   const L = simLevels(simMonth);
-  $('simMsg').innerHTML = '🛠 <b>Canary:</b> fixing 2 drifted nodes first and watching them…';
-  L.map((x, i) => x ? i : -1).filter(i => i >= 0).slice(0, 2).forEach(i => simClean.add(i)); simDraw(); await simWait(900);
+  const can = L.map((x, i) => x ? i : -1).filter(i => i >= 0).slice(0, 2);
+  $('simMsg').innerHTML = `🛠 <b>Canary:</b> fixing ${can.length === 1 ? 'the 1 drifted node' : '2 drifted nodes'} first and watching ${can.length === 1 ? 'it' : 'them'}…`;
+  can.forEach(i => simClean.add(i)); simDraw(); await simWait(900);
   for (let w = 0; w < 4; w++) {
     $('simMsg').innerHTML = `🛠 <b>Wave ${w + 1} of 4:</b> racks R${w * 2 + 1} and R${w * 2 + 2}…`;
     for (let i = w * 16; i < w * 16 + 16; i++) simClean.add(i);
@@ -786,7 +794,7 @@ document.addEventListener('click', e => {
     case 'run': rollout(); break;
     case 'simPlay': simPlay(); break;
     case 'simFix': simFix(); break;
-    case 'simReset': if (!simBusy) { simMonth = 0; simClean = null; $('month').value = 0; simDraw(); } break;
+    case 'simReset': if (simBusy && $('simPlay').textContent.indexOf('Stop') >= 0) simStop = true; if (!simBusy || simStop) { simMonth = 0; simClean = null; $('month').value = 0; simDraw(); } break;
   }
 });
 document.addEventListener('change', e => {
