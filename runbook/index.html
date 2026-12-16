@@ -392,17 +392,25 @@ const RULES = [
   [/no space left|disk full|quota/i, ['disk']],
   [/oom-kill|out of memory: killed|killed process/i, ['oom']],
   [/(works|answers?) (on the box|from the box)|localhost works|not from (the )?outside|failed to connect to \S+ port (?!(22|80|443)\b)\d{2,5}|err_connection_(timed_out|refused|reset)/i, ['port']],
-  [/^(?![\s\S]*\b(ssh|node|nccl|c10d|torch|slurm\w*|ipmi\w*|sbatch|srun)\b)[\s\S]*?((curl|connect|reach)[^\n]{0,40}(from|on) my (laptop|pc|computer|machine)|port (?!22\b)\d{3,5}\b(?!:)[^\n]{0,30}(blocked|not reachable|unreachable)|port (?!(22|443)\b)\d{3,5}\b(?!:)[^\n]{0,30}time(s|d)? out|(connection timed out|connection refused)[^\n]{0,40}(port (?!(22|443)\b)\d{3,5}\b|:(?!(22|443)\b)\d{3,5}\b(?!:)))/i, ['port']],
+  [/^(?![^\n]*\b(ssh|node)\b)[^\n]*?((curl|connect|reach)[^\n]{0,40}(from|on) my (laptop|pc|computer|machine)|port (?!22\b)\d{3,5}\b(?!:)[^\n]{0,30}(blocked|not reachable|unreachable)|port (?!(22|443)\b)\d{3,5}\b(?!:)[^\n]{0,30}time(s|d)? out|port (?!(22|443)\b)\d{3,5}\b[^\n]{0,30}refused|(connection timed out|connection refused)[^\n]{0,40}(port (?!(22|443)\b)\d{3,5}\b|:(?!(22|443)\b)\d{3,5}\b(?!:))|(^|\s|\d+\.\d+\.\d+\.\d+|localhost|https?:\/\/[^\s:\/]+):(?!(22|443)\b)\d{3,5}\b(?!:)[^\n]{0,20}(refused|time(s|d)? out))/im, m => CLUSTER.test(m.input) ? [] : ['port']],
   [/^(?![\s\S]*could not resolve hostname)[\s\S]*?(temporary failure in name resolution|temporary failure resolving|could not resolve (host:|proxy|')|name or service not known|unable to resolve host|no servers could be reached|servfail|getaddrinfo|failed to resolve '[^'\s]+'(?! from)|(?<![\w-])dns (is |seems |looks )?(broken|down|not working|failing)|names? (don't|do not|won't) resolve)/i, ['dns']],
   [/can't ssh|cannot ssh|ssh: connect|unreachable|no route to host|not responding|won't boot|can't reach|connection refused|kernel panic/i, ['boot']],
 ];
-// A refused or timed-out port (or any curl failure) is not a dead node or a hung job: ignore those words on those lines, then ask the two rules again.
-const PORT_WORDS = /connection refused|time[sd]? ?out|unreachable|can't reach/gi;
+// Port numbers in a cluster job's own log (NCCL, Slurm, IPMI) are not a service the customer is trying to reach.
+const CLUSTER = /\b(nccl|c10d|torch|slurm\w*|ipmi\w*|sbatch|srun)\b/i;
+const hits = ([re, out], t) => { const m = t.match(re); return m ? (typeof out === 'function' ? out(m) : out) : []; };
+// A refused or timed-out port (or any curl failure) is not a dead node or a hung job. Drop those words only where they sit next to the port,
+// then ask the Job hangs and Node down rules again: "my job timed out; also connection refused 10.0.0.5:8000" is both.
+const PW = "(?:connection refused|refused|time[sd]? ?out|unreachable|can't reach)", PN = '(?:port \\d{2,5}\\b|:\\d{3,5}\\b(?!:))', GAP = `(?:(?!${PW}|;|\\band\\b|\\balso\\b)[^\\n]){0,40}?`;
+const PORT_WORDS = new RegExp(PW, 'gi'), WORD_PORT = new RegExp(PW + GAP + PN, 'gi'), PORT_WORD = new RegExp(PN + GAP + PW, 'gi');
 function symptomsIn(t) {
-  const found = new Set(); RULES.forEach(([re, out]) => { const m = t.match(re); if (m) (typeof out === 'function' ? out(m) : out).forEach(s => found.add(s)); });
-  const ports = RULES.filter(([, out]) => out[0] === 'port');
-  const rest = t.split('\n').map(l => /^\s*curl:/i.test(l) || (found.has('port') && ports.some(([re]) => re.test(l))) ? l.replace(PORT_WORDS, '') : l).join('\n');
-  ['hang', 'boot'].forEach(id => { if (found.has(id) && !RULES.some(([re, out]) => out[0] === id && re.test(rest))) found.delete(id); });
+  const found = new Set(RULES.flatMap(r => hits(r, t)));
+  const rest = t.split('\n').map(l => {
+    if (/^\s*curl:/i.test(l)) return l.replace(PORT_WORDS, '');
+    if (!found.has('port') || !RULES.some(r => hits(r, l).includes('port'))) return l;
+    return new RegExp(PN, 'i').test(l) ? l.replace(WORD_PORT, '').replace(PORT_WORD, '') : l.replace(PORT_WORDS, '');
+  }).join('\n');
+  ['hang', 'boot'].forEach(id => { if (found.has(id) && !RULES.some(r => hits(r, rest).includes(id))) found.delete(id); });
   return found;
 }
 const XIDS = [['13', 'Graphics engine exception', 'usually the application'], ['31', 'GPU memory page fault', 'usually the application (bad pointer)'], ['43', 'GPU stopped processing', 'usually the application'], ['45', 'Preemptive cleanup', 'follows another error: look at what came before'], ['48', 'Double-bit ECC error', 'on H100 usually repaired by row remapping after a GPU reset; check ECC and remapping'], ['62', 'Internal micro-controller halt', 'reset the GPU; hardware ticket if it repeats'], ['63 / 64', 'Row remapping event / failure', '63 = repair recorded (reset to apply); 64 = repair failed (RMA)'], ['74', 'NVLink error', 'hardware link: check nvlink and fabric manager'], ['79', 'GPU has fallen off the bus', 'hardware: drain, power cycle, RMA if it repeats'], ['92', 'High single-bit ECC rate', 'memory wearing out: watch it, RMA if it grows'], ['94', 'Contained ECC error', 'only the one application was stopped; reset the GPU at a quiet moment'], ['95', 'Uncontained ECC error', 'everything on that GPU is affected: drain and reset now'], ['109', 'Context switch timeout', 'often the application; hardware if it repeats with no app cause'], ['119 / 120', 'GSP (GPU firmware) error or timeout', 'driver/firmware: reset; update driver if it repeats'], ['140', 'Unrecovered ECC error', 'drain, reset, check remapping; RMA if it repeats']];
