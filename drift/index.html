@@ -688,7 +688,7 @@ function ringDraw(id, pct, split) {
 function countUp(id, to, ms, split) {
   if (REDUCED || ms <= 0) return ringDraw(id, to, split);
   const t0 = performance.now();
-  const step = t => { const f = Math.min(1, (t - t0) / ms); ringDraw(id, Math.round(to * (1 - Math.pow(1 - f, 3)) + (1 - f) * 0), split); if (f < 1) requestAnimationFrame(step); };
+  const step = t => { const f = Math.max(0, Math.min(1, (t - t0) / ms));   // the first frame can be stamped before t0 ringDraw(id, Math.round(to * (1 - Math.pow(1 - f, 3)) + (1 - f) * 0), split); if (f < 1) requestAnimationFrame(step); };
   requestAnimationFrame(step);
 }
 const shortName = h => { const m = String(h).match(/(\d+)\D*$/); return m ? m[1] : String(h).slice(-4); };
