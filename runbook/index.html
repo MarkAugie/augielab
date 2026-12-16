@@ -27,7 +27,7 @@
   button:hover { border-color: #3C5168; background: #1B2735; }
   :focus-visible { outline: 3px solid #FFD36E; outline-offset: 2px; }
   .wrap { max-width: 1400px; margin: 0 auto; }
-  header a.home { color: var(--dim); text-decoration: none; font-weight: 600; display: inline-block; padding: 8px 0; }
+  header a.home { color: var(--dim); text-decoration: none; font-weight: 600; display: inline-flex; align-items: center; min-height: 44px; padding: 8px 0; }
   h1 { font: 700 clamp(1.8rem, 4vw, 2.6rem)/1.1 "IBM Plex Sans Condensed", sans-serif; }
   h1 span { color: var(--acc); }
   .sub { color: var(--dim); max-width: 80ch; margin-top: 4px; }
@@ -35,7 +35,7 @@
   .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
   .grid { display: grid; grid-template-columns: 380px minmax(0, 1fr); gap: 14px; align-items: start; margin-top: 14px; }
   @media (max-width: 950px) { .grid { grid-template-columns: minmax(0, 1fr); } }
-  .sticky { position: sticky; top: 10px; max-height: calc(100vh - 20px); overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+  .sticky { position: sticky; top: 10px; max-height: calc(100vh - 20px); overflow-y: auto; scrollbar-gutter: stable; }
   @media (max-width: 950px) { .sticky { position: static; max-height: none; overflow: visible; } }
   textarea { width: 100%; min-height: 96px; font: 500 .98rem/1.4 "IBM Plex Mono", monospace; resize: vertical; margin-top: 8px; }
   .syms { display: grid; gap: 8px; margin-top: 10px; }
@@ -55,7 +55,7 @@
   .ch { display: flex; gap: 10px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; }
   .num { font: 700 1.1rem "IBM Plex Mono", monospace; color: var(--acc); margin-right: 6px; }
   .ttl { font: 700 1.15rem "IBM Plex Sans Condensed", sans-serif; }
-  .where { font: 700 .95rem "IBM Plex Mono", monospace; padding: 2px 8px; border-radius: 6px; background: #1B2735; color: var(--dim); white-space: nowrap; }
+  .where { font: 700 .95rem "IBM Plex Mono", monospace; padding: 2px 8px; border-radius: 6px; background: #1B2735; color: var(--dim); }
   .where.bmc { background: #2A1F45; color: #D8C6FF; } .where.ctr { background: #102742; color: #9DCBFF; } .where.jump { background: #2B2410; color: #FFD58A; }
   .cmd { display: flex; gap: 8px; align-items: stretch; margin-top: 10px; }
   .cmd pre { flex: 1; min-width: 0; background: #05080C; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font: 600 1rem/1.45 "IBM Plex Mono", monospace; color: #E7F7F0; white-space: pre-wrap; word-break: break-word; }
@@ -387,15 +387,24 @@ const RULES = [
   [/thermal|temperature|overheat|throttl|too hot|\bhot\b/i, ['hot']],
   [/slow|throughput|tokens\/s|it\/s|performance|degrad/i, ['slow']],
   [/infiniband|\bib\d|mlx5|net\/socket|nccl warn|ibstat/i, ['ib']],
-  [/timeout|timed out|hang|hung|stuck|watchdog|no progress/i, ['hang']],
+  [/timeout|timed out|\bhang|\bhung\b|stuck|watchdog|no progress/i, ['hang']],
   [/cuda\.is_available|no cuda|cuda driver version is insufficient|couldn't communicate with the nvidia driver|can't see.*gpu|no gpu/i, ['cuda']],
   [/no space left|disk full|quota/i, ['disk']],
   [/oom-kill|out of memory: killed|killed process/i, ['oom']],
-  [/(works|answers?) (on the box|from the box)|localhost works|failed to connect to \S+ port (?!22\b)\d{2,5}|err_connection_(timed_out|refused)/i, ['port']],
-  [/^(?![\s\S]*\b(ssh|node|nccl|c10d|torch|slurm\w*|ipmi\w*|sbatch|srun)\b)[\s\S]*?((curl|connect|reach)[^\n]{0,40}(from|on) my (laptop|pc|computer|machine)|port (?!22\b)\d{3,5}\b(?!:)[^\n]{0,30}(blocked|not reachable|unreachable|time(s|d)? out)|(connection timed out|connection refused)[^\n]{0,40}(port (?!22\b)\d{3,5}\b|:(?!22\b)\d{3,5}\b(?!:)))/i, ['port']],
-  [/^(?![\s\S]*could not resolve hostname)[\s\S]*?(temporary failure in name resolution|temporary failure resolving|could not resolve (host:|proxy|')|name or service not known|unable to resolve host|no servers could be reached|servfail|getaddrinfo|names? (don't|do not|won't) resolve)/i, ['dns']],
+  [/(works|answers?) (on the box|from the box)|localhost works|not from (the )?outside|failed to connect to \S+ port (?!(22|80|443)\b)\d{2,5}|err_connection_(timed_out|refused|reset)/i, ['port']],
+  [/^(?![\s\S]*\b(ssh|node|nccl|c10d|torch|slurm\w*|ipmi\w*|sbatch|srun)\b)[\s\S]*?((curl|connect|reach)[^\n]{0,40}(from|on) my (laptop|pc|computer|machine)|port (?!22\b)\d{3,5}\b(?!:)[^\n]{0,30}(blocked|not reachable|unreachable)|port (?!(22|443)\b)\d{3,5}\b(?!:)[^\n]{0,30}time(s|d)? out|(connection timed out|connection refused)[^\n]{0,40}(port (?!(22|443)\b)\d{3,5}\b|:(?!(22|443)\b)\d{3,5}\b(?!:)))/i, ['port']],
+  [/^(?![\s\S]*could not resolve hostname)[\s\S]*?(temporary failure in name resolution|temporary failure resolving|could not resolve (host:|proxy|')|name or service not known|unable to resolve host|no servers could be reached|servfail|getaddrinfo|failed to resolve '[^'\s]+'(?! from)|(?<![\w-])dns (is |seems |looks )?(broken|down|not working|failing)|names? (don't|do not|won't) resolve)/i, ['dns']],
   [/can't ssh|cannot ssh|ssh: connect|unreachable|no route to host|not responding|won't boot|can't reach|connection refused|kernel panic/i, ['boot']],
 ];
+// A refused or timed-out port (or any curl failure) is not a dead node or a hung job: ignore those words on those lines, then ask the two rules again.
+const PORT_WORDS = /connection refused|time[sd]? ?out|unreachable|can't reach/gi;
+function symptomsIn(t) {
+  const found = new Set(); RULES.forEach(([re, out]) => { const m = t.match(re); if (m) (typeof out === 'function' ? out(m) : out).forEach(s => found.add(s)); });
+  const ports = RULES.filter(([, out]) => out[0] === 'port');
+  const rest = t.split('\n').map(l => /^\s*curl:/i.test(l) || (found.has('port') && ports.some(([re]) => re.test(l))) ? l.replace(PORT_WORDS, '') : l).join('\n');
+  ['hang', 'boot'].forEach(id => { if (found.has(id) && !RULES.some(([re, out]) => out[0] === id && re.test(rest))) found.delete(id); });
+  return found;
+}
 const XIDS = [['13', 'Graphics engine exception', 'usually the application'], ['31', 'GPU memory page fault', 'usually the application (bad pointer)'], ['43', 'GPU stopped processing', 'usually the application'], ['45', 'Preemptive cleanup', 'follows another error: look at what came before'], ['48', 'Double-bit ECC error', 'on H100 usually repaired by row remapping after a GPU reset; check ECC and remapping'], ['62', 'Internal micro-controller halt', 'reset the GPU; hardware ticket if it repeats'], ['63 / 64', 'Row remapping event / failure', '63 = repair recorded (reset to apply); 64 = repair failed (RMA)'], ['74', 'NVLink error', 'hardware link: check nvlink and fabric manager'], ['79', 'GPU has fallen off the bus', 'hardware: drain, power cycle, RMA if it repeats'], ['92', 'High single-bit ECC rate', 'memory wearing out: watch it, RMA if it grows'], ['94', 'Contained ECC error', 'only the one application was stopped; reset the GPU at a quiet moment'], ['95', 'Uncontained ECC error', 'everything on that GPU is affected: drain and reset now'], ['109', 'Context switch timeout', 'often the application; hardware if it repeats with no app cause'], ['119 / 120', 'GSP (GPU firmware) error or timeout', 'driver/firmware: reset; update driver if it repeats'], ['140', 'Unrecovered ECC error', 'drain, reset, check remapping; RMA if it repeats']];
 
 let picked = new Set(store.get('rb-picked', [])), marks = store.get('rb-marks', {});
@@ -473,7 +482,7 @@ document.addEventListener('click', e => {
 let pt;
 $('paste').addEventListener('input', () => { clearTimeout(pt); pt = setTimeout(() => {
   const t = $('paste').value; if (!t.trim()) return;
-  const found = new Set(); RULES.forEach(([re, out]) => { const m = t.match(re); if (m) (typeof out === 'function' ? out(m) : out).forEach(s => found.add(s)); });
+  const found = symptomsIn(t);
   found.forEach(s => picked.add(s)); save();
   const gpuOom = /cuda (error: )?out of memory|torch\.(cuda\.)?outofmemoryerror/i.test(t);
   $('pasteHint').textContent = (found.size ? `Ticked: ${SYMS.filter(s => found.has(s[0])).map(s => s[2]).join(', ')}.` : gpuOom ? '' : 'No match yet. Tick the symptoms by hand.') + (gpuOom ? ' "CUDA out of memory" is GPU memory and the customer\'s side: a smaller batch size, mixed precision or gradient checkpointing. Not a node problem.' : '');
