@@ -108,7 +108,8 @@
   .big p { color: var(--dim); margin-top: 4px; }
   .racks { display: flex; flex-wrap: wrap; gap: 10px; }
   .rack { background: #0B1118; border: 1px solid var(--line); border-radius: 10px; padding: 6px 6px 8px; flex: 1 1 84px; min-width: 76px; max-width: 170px; }
-  .racks:not(.small) .rack { min-width: var(--rackmin, 76px); flex-basis: var(--rackmin, 84px); max-width: max(170px, var(--rackmin, 0px)); }
+  .racks:not(.small) .rack { min-width: min(var(--rackmin, 76px), 100%); flex-basis: min(var(--rackmin, 84px), 100%); max-width: min(max(170px, var(--rackmin, 0px)), 100%); }
+  .slab .t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .rack h4 { font: 600 .95rem "IBM Plex Mono", monospace; color: var(--dim); text-align: center; }
   .racks.small .rack { flex-basis: 70px; min-width: 62px; }
   .slab { display: flex; align-items: center; gap: 6px; width: 100%; height: var(--slab, 44px); min-height: 0; margin-top: 4px; padding: 0 8px; border-radius: 6px; border: 1px solid #0006; font: 600 .95rem "IBM Plex Mono", monospace; color: #E8FFF2; background: #1F6B4A; transition: background-color .35s, color .35s; overflow: hidden; white-space: nowrap; }
@@ -120,7 +121,7 @@
   .slab.sel { outline: 3px solid #FFD36E; outline-offset: 1px; }
   .racks.small .slab { --slab: 22px; padding: 0 5px; font-size: 0; cursor: default; }
   .racks.small .slab.l2 { border-width: 2px; }
-  @media (max-width: 600px) { .racks:not(.small) .rack { flex: 1 1 max(28%, var(--rackmin, 0px)); max-width: none; } .racks:not(.small) .slab { padding: 0 5px; gap: 0; justify-content: center; } .racks:not(.small) .slab i { display: none; } }
+  @media (max-width: 600px) { .racks:not(.small) .rack { flex: 1 1 min(max(28%, var(--rackmin, 0px)), 100%); max-width: 100%; } .racks:not(.small) .slab { padding: 0 5px; gap: 0; justify-content: center; } .racks:not(.small) .slab i { display: none; } }
   input[type=range] { height: 44px; }
   .racks.small .slab i { width: 6px; height: 6px; }
   @keyframes blink { 50% { opacity: .2; } }
@@ -563,7 +564,7 @@ function rackHTML(items, tag) {
   for (let r = 0; r * 8 < items.length; r++) {
     out.push(`<div class="rack"><h4>R${r + 1}</h4>` + items.slice(r * 8, r * 8 + 8).map((it, j) => {
       const i = r * 8 + j;
-      return tag === 'button' ? `<button class="slab l${it.level}" data-node="${i}" aria-label="${esc(it.title)}"><i></i>${esc(it.label)}</button>`
+      return tag === 'button' ? `<button class="slab l${it.level}" data-node="${i}" aria-label="${esc(it.title)}" title="${esc(it.title)}"><i></i><span class="t">${esc(it.label)}</span></button>`
         : `<div class="slab l${it.level}" data-sim="${i}"><i></i></div>`;
     }).join('') + '</div>');
   }
