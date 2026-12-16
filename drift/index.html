@@ -130,9 +130,11 @@
   .pbars { display: grid; gap: 12px; margin-top: 10px; }
   .pbar { display: grid; grid-template-columns: 9rem minmax(0, 1fr); gap: 10px; align-items: center; }
   @media (max-width: 600px) { .pbar { grid-template-columns: minmax(0, 1fr); gap: 4px; } }
-  .pbar b { font-weight: 700; }
+  .pbar b { font-weight: 700; overflow-wrap: anywhere; }
+  .oobtag { font: 700 .95rem "IBM Plex Mono", monospace; background: #2A1F45; color: #D8C6FF; border-radius: 6px; padding: 1px 7px; white-space: nowrap; }
   .bar { display: flex; height: 30px; border-radius: 8px; overflow: hidden; background: #0B1118; border: 1px solid var(--line); }
   .bar span { height: 100%; min-width: 4px; }
+  .bar span + span { border-left: 3px solid #0B1118; } .bar .s3:nth-child(even) { background: repeating-linear-gradient(135deg, #5C93CC 0 8px, #3A6EA5 8px 16px); }
   .bar .s0 { background: #1F6B4A; } .bar .s1 { background: #B07A12; } .bar .s2 { background: #8E1B2A; } .bar .s3 { background: #3A6EA5; }
   .pbar .vals { font: 500 .95rem "IBM Plex Mono", monospace; color: var(--dim); margin-top: 3px; overflow-wrap: anywhere; }
   .simtop { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 18px; align-items: start; }
@@ -172,11 +174,24 @@
         <p class="hint">A whole fleet, one line per node:</p>
         <pre class="code">for h in $(cat hosts.txt); do ssh -o BatchMode=yes -o ConnectTimeout=5 "$h" 'sudo bash -s' &lt; fwinv.sh || echo "$h: no answer" &gt;&amp;2; done &gt; fleet.jsonl</pre>
         <p class="hint">A host that's down or asks for a password is skipped and named on the screen, so the loop never hangs.</p>
+        <details id="oobBox" style="margin-top:10px"><summary>Parts the OS can't see: ask the BMC</summary>
+          <p class="hint">CPLD, voltage regulators, power supplies, NVSwitch and GPU baseboard, PCIe retimers. A second <b>read-only</b> script asks each server's BMC for its Redfish firmware list. Run it from a machine on the management network. It only sends GET requests.</p>
+          <div class="row" style="margin-top:10px"><button id="copyRf" class="go">Copy the BMC script</button><a class="btn" href="/drift/fwinv-redfish.sh" download>Download fwinv-redfish.sh</a></div>
+          <details style="margin-top:6px"><summary>Show the BMC script</summary><pre class="code" id="rfText">Loading…</pre></details>
+          <p class="hint">A hosts file, one node per line. The name must be the one fwinv.sh prints, so the two lines join up:</p>
+          <pre class="code">gpu-node-01 10.0.0.11
+gpu-node-02 10.0.0.12</pre>
+          <p class="hint">It asks for the password. Paste its lines in the same box as the others:</p>
+          <pre class="code">bash fwinv-redfish.sh -u USER bmc-hosts.txt &gt; fleet-bmc.jsonl</pre>
+          <p class="hint"><b>Certificates:</b> most BMCs ship with a self-signed certificate, so the check fails at first. <code>--cacert</code> trusts your own. <code>--insecure</code> skips the check. It's off by default, because with no check, anything answering on that address could be handed your BMC password.</p>
+          <p class="hint"><b>Names vary by vendor.</b> The page doesn't guess what a part is: it uses the name each BMC gives.</p>
+          <p class="hint"><b>Not yet tried on real hardware:</b> tested against stand-in BMCs only. Try it on one node first.</p>
+        </details>
         <p class="hint">Read the script before you run it on someone else's machine. Inside a VM, the BIOS shown is the VM's own virtual firmware and the BMC shows "n/a (VM)": the real BIOS and BMC belong to the host.</p>
       </div>
       <div class="card">
         <h2>2 · Paste the lines here</h2>
-        <p class="hint">Or <button id="sample">load a sample 16-node fleet</button> with some drift built in.</p>
+        <p class="hint">Or <button id="sample">load a sample 16-node fleet</button> with some drift built in, from the OS and from the BMCs.</p>
         <textarea id="paste" placeholder='{"host":"gpu-node-01","bios":"2.1","bmc":"1.10", ... }'></textarea>
         <div class="row" style="margin-top:8px"><button id="analyze" class="go">Find the drift</button><button id="clear">Clear</button></div>
         <p class="hint" id="parseHint">🔒 Runs only in your browser. Nothing is uploaded or saved.</p>
@@ -196,7 +211,7 @@
           </div>
         </div>
         <h3 style="margin-top:16px">How spread out each part is</h3>
-        <p class="hint" style="margin-top:2px">Green is the baseline; every other color is a node somewhere else.</p>
+        <p class="hint" style="margin-top:2px">Green is the baseline, amber is drift, red is must-fix, blue is a split with no clear baseline.</p>
         <div class="pbars" id="pbars"></div>
       </div>
       <div class="tiles">
@@ -217,8 +232,8 @@
         <div class="legend">
           <span><i class="sw" style="background:#3A2A06"></i>differs from the baseline</span>
           <span><i class="sw" style="background:#3A0F16"></i>must-fix mismatch</span>
-          <span><i class="sw" style="background:#2A1F45"></i>GPUs mixed inside one node</span>
-          <span><i class="sw" style="background:#102742"></i>no clear baseline: pick one</span>
+          <span><i class="sw" style="background:#2A1F45"></i>two versions inside one node</span>
+          <span><i class="sw" style="background:#102742"></i>split, no clear baseline: pick one</span>
           <span><i class="sw" style="background:transparent;border-color:#6E7E90"></i>n/a = not on this node</span>
         </div>
         <div class="row" style="margin-top:8px"><label class="switch"><input type="checkbox" id="onlyDiff" checked> Show only parts that differ</label><span class="muted" id="onlyDiffNote"></span></div>
@@ -312,7 +327,8 @@ function copy(text, what) {
   const fail = () => { if (copyOld(text)) toast(what + ' copied'); else toast('Copy failed: open "Show the script" and copy by hand'); };
   try { navigator.clipboard.writeText(text).then(() => toast(what + ' copied'), fail); } catch (e) { fail(); }
 }
-let SCRIPT = null;
+let SCRIPT = null, RFSCRIPT = null;
+fetch('/drift/fwinv-redfish.sh').then(r => r.ok ? r.text() : Promise.reject()).then(t => { RFSCRIPT = t; $('rfText').textContent = t; }).catch(() => { $('rfText').textContent = 'Could not load it here: use the Download link.'; });
 fetch('/drift/fwinv.sh').then(r => r.ok ? r.text() : Promise.reject()).then(t => { SCRIPT = t; $('scriptText').textContent = t; }).catch(() => { $('scriptText').textContent = 'Could not load it here: use the Download link.'; });
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -320,73 +336,94 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 const PARTS = [
   { k: 'bios', n: 'BIOS / UEFI', tag: 'board', what: 'The system firmware. It runs the power-on self test: CPU setup, memory training, finding every PCIe device (GPUs, NICs, drives), then hands off to the boot loader.',
     read: 'In-band: <code>sudo dmidecode -s bios-version</code>. Out-of-band: Redfish <code>/redfish/v1/UpdateService/FirmwareInventory</code>.',
-    drift: 'Different memory training and PCIe settings: odd ECC counts, a GPU or NIC at a lower PCIe speed, boot hangs after a part swap.',
+    drift: 'Can mean different memory training and PCIe settings. Watch for odd ECC counts, a GPU or NIC at a lower PCIe speed, or boot hangs after a part swap.',
+    chk: 'compare <code>sudo lspci -vv | grep LnkSta</code> with a good node',
     update: 'Through the BMC (or the vendor tool), then a reboot. Settings can reset to defaults, so re-apply the fleet\'s BIOS profile.' },
   { k: 'bmc', n: 'BMC firmware', tag: 'board', what: 'The small computer on the board that is on even when the server is off: power control, sensors, event log, remote console, and the Redfish/IPMI interface.',
     read: 'In-band: <code>sudo ipmitool mc info</code> (Firmware Revision). Out-of-band: Redfish Manager or FirmwareInventory.',
-    drift: 'Redfish calls that work on some nodes and fail on others, wrong sensor readings, fan curves that differ, automation that breaks on "only those racks".',
+    drift: 'Can show up as Redfish calls that work on some nodes and fail on others, wrong sensor readings, different fan curves, or automation that breaks on "only those racks".',
+    chk: 'run the same Redfish or <code>ipmitool</code> call on this node and a good one',
     update: 'Usually <b>first</b>: the BMC is what installs most of the other firmware. Updating it does not reboot the host.' },
   { k: 'cpld', n: 'CPLD', tag: 'board', what: 'Small programmable chips that handle power sequencing and resets: which rail comes up first, when the CPU leaves reset, front-panel buttons.',
-    read: 'Usually not visible from the OS. Out-of-band: Redfish FirmwareInventory, or the vendor\'s BMC tool.',
-    drift: 'Rare but nasty: nodes that won\'t power on, power-cycle on their own, or fail to come back after a reboot.',
+    read: 'Usually not visible from the OS. Out-of-band: Redfish FirmwareInventory, or the vendor\'s BMC tool. <code>fwinv-redfish.sh</code> on the first tab reads it.',
+    drift: 'Rare but nasty: can lead to nodes that won\'t power on, power-cycle on their own, or don\'t come back after a reboot.',
+    chk: 'look in the BMC event log (<code>sudo ipmitool sel list</code>) for power events',
     update: 'Through the BMC. Often needs a full <b>AC power cycle</b> (power removed, not just a reboot) to take effect.' },
   { k: 'vr', n: 'Voltage regulator (VR) firmware', tag: 'board', what: 'The regulators that turn 12 V or 54 V into the exact rail voltages the CPU, memory and GPUs need, and report current and temperature.',
-    read: 'Out-of-band only on most boards: Redfish FirmwareInventory, or the vendor bundle\'s report.',
-    drift: 'Instability only under heavy load, unexpected power throttling, or one node that crashes in burn-in while its neighbors pass.',
+    read: 'Out-of-band only on most boards: Redfish FirmwareInventory, or the vendor bundle\'s report. <code>fwinv-redfish.sh</code> on the first tab reads it.',
+    drift: 'Can show up only under heavy load: power throttling nobody expected, or one node that crashes in burn-in while its neighbors pass.',
+    chk: 'run the same burn-in on this node and a good one, and compare the BMC event logs',
     update: 'Part of the board or GPU-baseboard bundle, through the BMC, usually with an AC power cycle.' },
   { k: 'psu', n: 'Power supply firmware', tag: 'board', what: 'The PSUs\' own controllers: load sharing, redundancy, reporting to the BMC.',
     read: 'Out-of-band: Redfish PowerSubsystem / FirmwareInventory; <code>sudo ipmitool sdr type "Power Supply"</code> for status.',
-    drift: 'PSUs that don\'t share load evenly, redundancy alarms, or a node that drops when one PSU is pulled.',
+    drift: 'Can mean PSUs that don\'t share load evenly, redundancy alarms, or a node that drops when one PSU is pulled.',
+    chk: '<code>sudo ipmitool sdr type "Power Supply"</code> for status, and the BMC event log',
     update: 'Through the BMC; often one PSU at a time so the node stays powered.' },
   { k: 'microcode', n: 'CPU microcode', tag: 'board', what: 'Fixes for the CPU itself, loaded at boot by the BIOS or the OS.',
     read: '<code>grep -m1 microcode /proc/cpuinfo</code>',
-    drift: 'Different security fixes and errata per node; sometimes small performance differences.',
+    drift: 'Nodes have different CPU security fixes and errata, and sometimes small performance differences.',
+    chk: '<code>lscpu</code> (the Vulnerability lines) on this node and a good one',
     update: 'Comes with a BIOS update or the OS microcode package; takes effect at reboot.' },
   { k: 'vbios', n: 'GPU VBIOS', tag: 'gpu', what: 'Each GPU\'s own firmware: clocks, power limits, memory settings for that GPU model.',
     read: '<code>nvidia-smi --query-gpu=index,vbios_version --format=csv</code>',
-    drift: 'Two GPUs in the <b>same node</b> on different VBIOS is a red flag (usually a replaced GPU). Different power or clock behavior, odd results in multi-GPU jobs.',
+    drift: 'Two GPUs in the <b>same node</b> on different VBIOS is a red flag (a replaced GPU is one common cause). Can mean different power or clock behavior.',
+    chk: '<code>nvidia-smi --query-gpu=index,serial,vbios_version --format=csv</code>, then the repair history',
     update: 'With the GPU-baseboard bundle (8-GPU boxes) or the vendor\'s GPU tool, then a reset or reboot.' },
   { k: 'inforom', n: 'GPU InfoROM', tag: 'gpu', what: 'A small store on each GPU that keeps its ECC counts, retired or remapped memory, and settings.',
     read: '<code>nvidia-smi -q | grep -A4 -i inforom</code>',
-    drift: 'Different InfoROM versions inside one node hint at a GPU from another batch or one that missed an update.',
+    drift: 'Different InfoROM versions inside one node can hint at a GPU from another batch, or one that missed an update.',
+    chk: '<code>nvidia-smi -q | grep -i inforom</code> for corruption warnings, then the repair history',
     update: 'Mostly set at the factory; some GPU firmware updates change it. Check the vendor\'s release notes.' },
   { k: 'nvswitch', n: 'Baseboard / NVSwitch firmware', tag: 'gpu', what: 'On 8-GPU NVLink boxes, the baseboard that holds the GPUs and the NVSwitch chips that connect them, with their own firmware (and often their own controller).',
-    read: 'Out-of-band: the baseboard\'s Redfish FirmwareInventory, through the host BMC.',
-    drift: 'NVLink errors, Fabric Manager failing to start, GPUs that can\'t talk to each other at full speed.',
+    read: 'Out-of-band: the baseboard\'s Redfish FirmwareInventory, through the host BMC (<code>fwinv-redfish.sh</code>).',
+    drift: 'Can show up as NVLink errors, Fabric Manager failing to start, or GPUs that can\'t talk to each other at full speed.',
+    chk: '<code>nvidia-smi nvlink -s</code> and <code>systemctl status nvidia-fabricmanager</code>',
     update: 'As one baseboard bundle (GPU VBIOS + NVSwitch + baseboard parts together), then an AC power cycle.' },
   { k: 'driver', n: 'NVIDIA driver', tag: 'soft', what: 'The kernel driver and libraries that let programs use the GPUs.',
     read: '<code>nvidia-smi</code> (top line) or <code>cat /proc/driver/nvidia/version</code>',
-    drift: 'Jobs that work on some nodes and not others, CUDA version errors, "driver/library version mismatch" after an update without a reboot.',
+    drift: 'Can mean jobs that work on some nodes and not others, CUDA version errors, or "driver/library version mismatch" after an update without a reboot.',
+    chk: '<code>nvidia-smi</code> on this node, and whether it was rebooted after the update',
     update: 'Package update, then reload or reboot. Update <b>together</b> with Fabric Manager.' },
   { k: 'fm', n: 'Fabric Manager', tag: 'soft', what: 'The service that sets up NVLink/NVSwitch routing on NVSwitch boxes. On older releases its version is the <b>same</b> number as the driver\'s; newer releases can give it its own numbering (for example 2.x), and the release notes say which driver it pairs with.',
     read: '<code>nv-fabricmanager --version</code> and <code>systemctl status nvidia-fabricmanager</code>',
-    drift: '<b>Must-fix:</b> missing, stopped, or not the driver\'s pair, and Fabric Manager won\'t set up NVLink, so CUDA fails to initialize on the whole node.',
+    drift: '<b>Must-fix:</b> on an NVSwitch box, if it is missing, stopped, or not the driver\'s pair, NVLink may not get set up, and then CUDA can fail to initialize on the whole node.',
+    chk: '<code>systemctl status nvidia-fabricmanager</code>',
     update: 'Always the version that pairs with the driver, in the same change. Then check the service is running.' },
   { k: 'hca_fw', n: 'InfiniBand / NIC firmware', tag: 'io', what: 'Firmware on the network adapters (for example ConnectX) that carry the GPU-to-GPU traffic between nodes.',
     read: '<code>cat /sys/class/infiniband/*/fw_ver</code>; Ethernet: <code>ethtool -i &lt;nic&gt;</code>',
-    drift: 'Link flaps, lower speeds, NCCL jobs that are slow only when certain nodes are in them.',
+    drift: 'Can show up as link flaps, lower speeds, or NCCL jobs that are slow only when certain nodes are in them.',
+    chk: '<code>ibstat</code> for state and rate, on this node and a good one',
     update: 'Vendor firmware tool, then a reset or reboot. Each network driver release supports a range of firmware: keep them as a pair.' },
   { k: 'ofed', n: 'Network driver stack', tag: 'soft', what: 'The RDMA / InfiniBand driver and tools on the host (for example OFED or DOCA).',
     read: '<code>ofed_info -s</code> when OFED or DOCA is installed. With only the driver built into the kernel there is no separate version: <code>modinfo mlx5_core</code> shows no version line, and the kernel version is the one that counts.',
-    drift: 'A driver that doesn\'t support the adapter\'s firmware: warnings, missing features, odd performance.',
+    drift: 'The driver may not support the adapter\'s firmware: warnings, missing features, odd performance.',
+    chk: '<code>sudo dmesg | grep -i mlx5</code> for firmware warnings',
     update: 'Package update matched to the adapter firmware.' },
   { k: 'nvme_fw', n: 'NVMe drive firmware', tag: 'io', what: 'Firmware inside each SSD.',
     read: '<code>cat /sys/class/nvme/nvme*/firmware_rev</code> or <code>sudo nvme list</code>',
-    drift: 'Drive timeouts or resets under load, known bugs fixed in later versions.',
+    drift: 'Can mean a node still has a drive bug that a later version fixes, such as timeouts or resets under load.',
+    chk: '<code>sudo dmesg | grep -i nvme</code>, and the drive vendor\'s release notes',
     update: 'Vendor tool or <code>nvme fw-download</code> / <code>fw-commit</code>; some need a reboot.' },
   { k: 'retimer', n: 'PCIe retimers and switches', tag: 'io', what: 'Chips that clean up the PCIe signal over long board traces and risers, between the CPU and the GPUs or NICs.',
-    read: 'Out-of-band (FirmwareInventory). From the OS you see the effect: <code>sudo lspci -vv | grep LnkSta</code>',
-    drift: 'A GPU or NIC that trains at a lower PCIe speed or width, or AER errors in <code>dmesg</code>.',
+    read: 'Out-of-band: FirmwareInventory (<code>fwinv-redfish.sh</code>). From the OS you see the effect: <code>sudo lspci -vv | grep LnkSta</code>',
+    drift: 'Can show up as a GPU or NIC that trains at a lower PCIe speed or width, or AER errors in <code>dmesg</code>.',
+    chk: '<code>sudo lspci -vv | grep LnkSta</code> and <code>sudo dmesg | grep -i aer</code>',
     update: 'Part of the board or baseboard bundle, through the BMC.' },
   { k: 'kernel', n: 'OS kernel', tag: 'soft', what: 'Not firmware, but part of the set: the driver is built for a kernel.',
     read: '<code>uname -r</code>',
-    drift: 'A node on a newer kernel without the matching driver module (DKMS didn\'t build): nvidia-smi can\'t talk to the driver.',
+    drift: 'A risk to check, not a fault by itself: if the driver module wasn\'t built for this kernel, nvidia-smi can\'t talk to the driver. This page only sees that the kernel differs.',
+    chk: '<code>dkms status</code>, and <code>nvidia-smi</code> on that node',
     update: 'Pin the kernel with the driver, or make sure the driver rebuilds for each kernel.' },
 ];
-const SHOW = ['bios', 'bios_date', 'bmc', 'microcode', 'kernel', 'os', 'driver', 'fm', 'fm_state', 'vbios', 'inforom', 'gpus', 'gpu', 'hca_fw', 'hca', 'ofed', 'nic_fw', 'nvme_fw', 'model', 'cpu', 'virt'];
-const LABEL = { bios: 'BIOS', bios_date: 'BIOS date', bmc: 'BMC', microcode: 'Microcode', kernel: 'Kernel', os: 'OS', driver: 'Driver', fm: 'Fabric Mgr', fm_state: 'FM running', vbios: 'GPU VBIOS', inforom: 'InfoROM', gpus: 'GPUs', gpu: 'GPU model', hca_fw: 'IB/HCA FW', hca: 'HCA', ofed: 'Net driver', nic_fw: 'NIC FW', nvme_fw: 'NVMe FW', model: 'Server', cpu: 'CPU', virt: 'Virt' };
+const SHOW = ['bios', 'bmc', 'microcode', 'kernel', 'os', 'driver', 'fm', 'fm_state', 'vbios', 'inforom', 'gpus', 'gpu', 'hca_fw', 'hca', 'ofed', 'nic_fw', 'nvme_fw', 'model', 'cpu', 'virt'];
+const LABEL = { bios: 'BIOS', bmc: 'BMC', microcode: 'Microcode', kernel: 'Kernel', os: 'OS', driver: 'Driver', fm: 'Fabric Mgr', fm_state: 'FM running', vbios: 'GPU VBIOS', inforom: 'InfoROM', gpus: 'GPUs', gpu: 'GPU model', hca_fw: 'IB/HCA FW', hca: 'HCA', ofed: 'Net driver', nic_fw: 'NIC FW', nvme_fw: 'NVMe FW', model: 'Server', cpu: 'CPU', virt: 'Virt' };
 // Per-GPU values: several different values inside one node is a red flag. (NIC and NVMe lists are compared whole: a node normally has several.)
 const MULTI = new Set(['vbios', 'inforom', 'driver', 'gpu']);
+const L_ = k => k.startsWith('oob:') ? k.slice(4) : LABEL[k];   // out-of-band parts carry the BMC's own name (cleaned in oobName)
+// The BIOS date is shown beside the version and never counted as a part of its own.
+const dateOf = n => SKIP(n.bios_date) || n.bios_date === 'n/a' ? '' : String(n.bios_date);
+const cellText = (n, k) => k === 'bios' && dateOf(n) && !SKIP(n.bios) ? `${n.bios} (${dateOf(n)})` : String(n[k] ?? '');
+function verText(k, v) { if (k !== 'bios') return String(v); const d = [...new Set(FLEET.filter(n => String(n.bios) === String(v)).map(dateOf).filter(Boolean))]; return d.length ? `${v} (${d.join(' or ')})` : String(v); }
 const SKIP = v => v === 'needs sudo' || v === '' || v == null;
 const split = v => String(v).split(/;|,(?! )/).map(s => s.trim()).filter(Boolean);   // ";" now, "," in older output
 const GPUERR = /\[(N\/A|Unknown ?Error|GPU is lost|Not Supported|Insufficient Permissions)\]|ERR!/i;
@@ -402,9 +439,80 @@ function parse(text) {
     if (a < 0 || b < a) { bad.push(i + 1); return; }
     try { const o = JSON.parse(t.slice(a, b + 1)); if (o && typeof o === 'object' && o.host) nodes.push(o); else bad.push(i + 1); } catch (e) { bad.push(i + 1); }
   });
-  const byHost = new Map(); nodes.forEach(n => byHost.set(String(n.host), n));   // duplicate hosts: keep the last line
-  return { nodes: [...byHost.values()].sort((x, y) => String(x.host).localeCompare(String(y.host), undefined, { numeric: true })), bad, dups: nodes.length - byHost.size };
+  // Two kinds of line: fwinv.sh (from the OS) and fwinv-redfish.sh (from the BMC). Join them by node name.
+  // Names match whatever the capitals, and "node-01" also matches "node-01.example.com". Duplicate lines of one kind: keep the last.
+  const isOob = n => n.source === 'redfish' || Array.isArray(n.oob);
+  const os = new Map(), bmc = new Map(), low = h => String(h).toLowerCase();
+  nodes.forEach(n => (isOob(n) ? bmc : os).set(low(n.host), n));
+  const dups = nodes.length - os.size - bmc.size, short = h => /^[\d.]+$/.test(h) || h.includes(':') ? h : h.split('.')[0];
+  const byShort = new Map(); os.forEach((n, h) => { const x = short(h); byShort.set(x, byShort.has(x) ? null : h); });
+  const out = new Map(); os.forEach((n, h) => out.set(h, { ...n, _os: true }));
+  bmc.forEach((b, h) => {
+    const at = out.has(h) ? h : byShort.get(short(h)), hit = at != null && out.get(at);
+    const items = (Array.isArray(b.oob) ? b.oob : []).filter(x => x && typeof x === 'object').slice(0, 500);
+    const add = { _oob: items, _part: +b.read < +b.listed, _at: b.collected };
+    if (hit && !hit._oob) Object.assign(hit, add); else out.set('bmc ' + h, { host: b.host, _os: false, ...add });
+  });
+  return { nodes: [...out.values()].sort((x, y) => String(x.host).localeCompare(String(y.host), undefined, { numeric: true })), bad, dups, nOs: os.size, nBmc: bmc.size };
 }
+
+// ---------- out-of-band parts ----------
+// Vendors name these parts differently, so nothing here decides what a part IS: the part is the Name its BMC gives.
+// - A BMC that gives several entries the same Name (some call everything "Software Inventory"): the Id is added to tell them apart.
+// - Numbered twins (PSU 1 / PSU 2, NVSwitch 0-3) become one part only when most nodes run all of them on one version.
+//   Then a node with two versions stands out. Twins that normally differ stay separate parts.
+const oobName = s => String(s ?? '').replace(/[<>&"'`\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
+const SPARE = /^(previous|available)-/i;   // a copy that isn't running (rollback or download slot)
+function oobBuild(fleet) {
+  const N = fleet.filter(n => n._oob); fleet.forEach(n => { Object.keys(n).forEach(k => { if (k.startsWith('oob:')) delete n[k]; }); n._mix = new Set(); n._twin = {}; });
+  OOBSAME = []; OOBDIFF = []; OOBFEW = [];
+  if (!N.length) return [];
+  const items = N.map(n => n._oob.map(x => ({ id: String(x.id ?? ''), name: oobName(x.name), v: oobName(x.version) })).filter(x => (x.name || x.id) && !SPARE.test(x.id)));
+  const twice = new Set(); items.forEach(a => { const s = new Set(); a.forEach(x => { if (s.has(x.name)) twice.add(x.name); s.add(x.name); }); });
+  const maps = items.map(a => { const m = new Map(); a.forEach(x => {
+    const id = oobName(x.v ? x.id.split(x.v).join('') : x.id);   // some Ids contain the version: leave that out, or every version would be its own part
+    const key = !x.name ? id : twice.has(x.name) ? `${x.name} [${id}]` : x.name; m.set(key, x.v || 'not reported'); }); return m; });
+  // numbered twins: the same name apart from one number
+  const fam = new Map(); new Set(maps.flatMap(m => [...m.keys()])).forEach(k => { const g = k.replace(/\d+(?!.*\d)/, '#'); if (g !== k) fam.set(g, [...(fam.get(g) || []), k]); });
+  const joined = new Map();
+  fam.forEach((ks, g) => { if (ks.length < 2) return;
+    const same = maps.filter(m => ks.filter(k => m.has(k)).length > 1); if (!same.length) return;
+    if (same.filter(m => new Set(ks.filter(k => m.has(k)).map(k => m.get(k))).size === 1).length * 2 > same.length) joined.set(g, ks); });
+  const inFam = new Map(); joined.forEach((ks, g) => ks.forEach(k => inFam.set(k, g)));
+  // how many twins a node normally has (fully read BMCs first; a tie goes to the larger number)
+  const usualOf = new Map(); joined.forEach((ks, g) => { const num = a => a.map(m => ks.filter(k => m.has(k)).length).filter(Boolean); let c = num(maps.filter((m, i) => !N[i]._part)); if (!c.length) c = num(maps);
+    const t = new Map(); c.forEach(x => t.set(x, (t.get(x) || 0) + 1)); usualOf.set(g, [...t.entries()].sort((x, y) => y[1] - x[1] || y[0] - x[0])[0][0]); });
+  const cols = new Set();
+  N.forEach((n, i) => { const m = maps[i]; m.forEach((v, k) => { if (!inFam.has(k)) { n['oob:' + k] = v; cols.add('oob:' + k); } });
+    joined.forEach((ks, g) => { const usual = usualOf.get(g), have = ks.filter(k => m.has(k)); if (!have.length) return;
+      const vs = [...new Set(have.map(k => m.get(k)))].sort();
+      const key = 'oob:' + g.replace('#', '').replace(/\s+/g, ' ').replace(/[\s_-]+$/, '').trim() + ` ×${usual}`; cols.add(key);
+      n[key] = vs.join('; ') + (have.length < usual && !n._part ? ` (${have.length} of ${usual} listed)` : '');
+      n._twin[key] = have.map(k => [k, m.get(k)]);
+      if (vs.length > 1) n._mix.add(key); }); });
+  // A part most BMCs list and this one doesn't. Not said when this BMC was only partly read, nor when only a few BMCs list the part.
+  const full = N.filter(n => !n._part); OOBFEW = [];
+  cols.forEach(k => { const has = full.filter(n => n[k] != null).length; if (has * 2 > full.length) full.forEach(n => { if (n[k] == null) n[k] = 'not listed'; }); else if (has < full.length) OOBFEW.push(k); });
+  // BIOS and BMC can be read both ways. When both ways split the nodes the same, count the part once (as read from the OS).
+  [['bios', /^(system |host |s)?(bios|uefi)( firmware| version)?$/i], ['bmc', /^(host ?)?bmc([ _]?0)?( firmware| version)?$/i]].forEach(([k, re]) => {
+    const c = [...cols].filter(x => re.test(x.slice(4))); if (c.length !== 1) return;
+    const both = fleet.filter(n => n[c[0]] != null && n[c[0]] !== 'not listed' && !SKIP(n[k]) && !/^n\/a/.test(n[k])); if (!both.length) return;
+    const f = new Map(), b = new Map(), clash = both.some(n => { const x = String(n[k]), y = n[c[0]]; const bad = (f.has(x) && f.get(x) !== y) || (b.has(y) && b.get(y) !== x); if (!bad) { f.set(x, y); b.set(y, x); } return bad; });
+    if (clash) OOBDIFF.push([k, c[0]]); else if (both.length === N.length) { cols.delete(c[0]); fleet.forEach(n => delete n[c[0]]); OOBSAME.push(k); }
+  });
+  return [...cols].sort((x, y) => x.localeCompare(y, undefined, { numeric: true }));
+}
+let OOBSAME = [], OOBDIFF = [], OOBFEW = [];
+// Only for the plain-English line: which explanation fits a BMC's part name. First match wins; no match gets the last line.
+const OOBKIND = [
+  [/erot|root of trust/i, { n: 'security chip (root of trust)', drift: 'This chip checks that the other firmware is signed. A mismatch can make a later update fail or be refused.', chk: 'the vendor\'s bundle notes for the version that goes with the rest' }],
+  [/cpld/i, 'cpld'], [/retimer|pcie ?sw|pcie ?switch/i, 'retimer'], [/nvswitch|nvlink|hgx|baseboard|gpu ?tray/i, 'nvswitch'], [/psu|power ?supply/i, 'psu'],
+  [/\bvrm?\d*\b|voltage|regulator/i, 'vr'], [/bmc|idrac|\bilo\b|xcc/i, 'bmc'], [/bios|uefi/i, 'bios'], [/nvme|ssd|disk|drive/i, 'nvme_fw'], [/\bnic\b|connectx|ethernet|infiniband/i, 'hca_fw'],
+];
+const oobKind = k => { const h = OOBKIND.find(([re]) => re.test(k.slice(4).replace(/_/g, ' '))); return h ? (typeof h[1] === 'string' ? PARTS.find(p => p.k === h[1]) : h[1]) : { drift: 'This page doesn\'t know what this part does. It only sees that the version differs from the other nodes.', chk: 'the server vendor\'s firmware notes for this name' }; };
+// Which of the twins is off: "Power Supply 2 is on 2.1"
+function twinOff(n, k) { const b = baseline(k), t = (n._twin[k] || []).filter(([, v]) => v !== b); return t.map(([x, v]) => `${x} is on ${v}`).join(', '); }
+const isO = k => k.startsWith('oob:');
 
 let ALL = [], FLEET = [], COLS = [], GOLD = {}, MODEL = null, ONLYDIFF = true;
 const modelOf = n => SKIP(n.model) || n.model === 'n/a' ? null : String(n.model);   // no model (no sudo) = compared with every type
@@ -424,6 +532,8 @@ const GPUKEYS = new Set(['driver', 'vbios', 'inforom', 'gpus', 'gpu', 'fm', 'fm_
 const SMIFAIL = n => n.driver === 'nvidia-smi failed';
 function cellState(n, k) {
   const v = n[k];
+  if (isO(k)) { if (SKIP(v)) return 'skip'; if (n._mix.has(k)) return 'mixed'; if (tied(k)) return 'tie'; const b = baseline(k); return b != null && String(v) !== b ? 'drift' : 'ok'; }
+  if (!n._os) return 'skip';   // only a BMC line for this node
   if (SMIFAIL(n) && GPUKEYS.has(k)) return 'fault';
   if (k === 'fm') {
     const peers = FLEET.some(o => o !== n && !NOFM(o.fm));
@@ -440,74 +550,96 @@ function cellState(n, k) {
   return v === 'n/a' ? 'na' : 'ok';
 }
 const BADS = ['drift', 'rule', 'mixed', 'fault', 'tie'];
+const OFF = ['drift', 'rule', 'mixed', 'fault'];   // counts against a node. A split part doesn't: until a golden version is picked, nobody knows which half is off.
 
 function analyze() {
-  const { nodes, bad, dups } = parse($('paste').value);
-  if (!nodes.length) { $('results').hidden = true; $('parseHint').textContent = 'No node lines found. Each line should be the JSON that fwinv.sh prints.'; return; }
+  const { nodes, bad, dups, nOs, nBmc } = parse($('paste').value);
+  if (!nodes.length) { $('results').hidden = true; $('parseHint').textContent = 'No node lines found. Each line should be the JSON that fwinv.sh or fwinv-redfish.sh prints.'; return; }
   ANIM = true; ALL = nodes; const ms0 = models(); MODEL = ms0.length ? ms0[0][0] : null;
-  $('parseHint').textContent = `🔒 Read ${nodes.length} node${nodes.length > 1 ? 's' : ''}` + (bad.length ? `; skipped line${bad.length > 1 ? 's' : ''} ${bad.slice(0, 8).join(', ')}${bad.length > 8 ? '…' : ''} (not fwinv.sh output)` : '') + (dups ? `; ${dups} duplicate host line${dups > 1 ? 's' : ''} (kept the last)` : '') + '. Nothing was uploaded.';
+  $('parseHint').textContent = `🔒 Read ${nodes.length} node${nodes.length > 1 ? 's' : ''}` + (nBmc ? ` (${nOs} line${nOs === 1 ? '' : 's'} from the OS, ${nBmc} from BMCs)` : '') + (bad.length ? `; skipped line${bad.length > 1 ? 's' : ''} ${bad.slice(0, 8).join(', ')}${bad.length > 8 ? '…' : ''} (not output from these scripts)` : '') + (dups ? `; ${dups} duplicate host line${dups > 1 ? 's' : ''} (kept the last)` : '') + '. Nothing was uploaded.';
   track('check'); pickModel(MODEL);
 }
 function pickModel(m) {
   MODEL = m; GOLD = {};
   FLEET = ALL.filter(n => modelOf(n) === MODEL || (modelOf(n) === null && placeOf(n).includes(MODEL)));
-  COLS = SHOW.filter(k => FLEET.some(n => !SKIP(n[k]) && n[k] !== 'n/a') || (k === 'fm' && FLEET.some(n => cellState(n, 'fm') === 'rule')));
+  const oc = oobBuild(FLEET);
+  COLS = [...SHOW.filter(k => FLEET.some(n => n._os && !SKIP(n[k]) && n[k] !== 'n/a') || (k === 'fm' && FLEET.some(n => cellState(n, 'fm') === 'rule'))), ...oc];
   const ms = models();
   $('modelBox').hidden = ms.length < 2;
   $('model').innerHTML = ms.map(([v, x]) => `<option value="${esc(v)}" ${v === MODEL ? 'selected' : ''}>${esc(v)} (${x} node${x > 1 ? 's' : ''})</option>`).join('');
   render();
 }
 
+// "gpu-node-01 to gpu-node-08" when the nodes are next to each other in the list, else every name
+function hostSpan(list) { const at = list.map(n => FLEET.indexOf(n)); return list.length > 2 && at.every((x, i) => !i || x === at[i - 1] + 1) ? `${esc(list[0].host)} to ${esc(list[list.length - 1].host)}` : hosts(list); }
 function hosts(list) { return list.map(n => esc(n.host)).join(', '); }
 function findings() {
   const F = [], s = (a, one, many) => a.length > 1 ? many : one;
   const ms = models();
   if (ms.length > 1) F.push({ c: 'note', t: `<b>${ms.length} server types in this paste.</b> Each type has its own baseline, so only <b>${esc(MODEL)}</b> (${FLEET.length} ${FLEET.length > 1 ? 'nodes' : 'node'}) is compared now. Pick another type in the box above.` + (ALL.some(n => modelOf(n) === null) ? ' Nodes collected without sudo have no model, so each is placed with the type whose GPUs match (or compared with every type if none match).' : '') });
   const smi = FLEET.filter(SMIFAIL);
-  if (smi.length) F.push({ c: 'rule', t: `<b>nvidia-smi failed on ${hosts(smi)}</b>, so none of ${smi.length > 1 ? 'their' : 'its'} GPU versions could be read. That's a GPU or driver fault, not drift: check <code>nvidia-smi</code>, <code>dmesg</code> for Xid errors, and <code>lsmod | grep nvidia</code>.` });
+  if (smi.length) F.push({ c: 'rule', t: `<b>nvidia-smi failed on ${hosts(smi)}</b>, so none of ${smi.length > 1 ? 'their' : 'its'} GPU versions could be read. That points to a GPU or driver fault, not drift: check <code>nvidia-smi</code>, <code>dmesg</code> for Xid errors, and <code>lsmod | grep nvidia</code>.` });
   const fmMiss = FLEET.filter(n => cellState(n, 'fm') === 'rule' && NOFM(n.fm) && n.fm !== 'unknown');
-  if (fmMiss.length) F.push({ c: 'rule', t: `<b>Fabric Manager missing on ${hosts(fmMiss)}</b>, while the other nodes have it. Without it an NVSwitch box can't set up NVLink and CUDA fails. Install the version that pairs with the driver.` });
+  if (fmMiss.length) F.push({ c: 'rule', t: `<b>Fabric Manager missing on ${hosts(fmMiss)}</b>, while the other nodes have it. On an NVSwitch box, CUDA can fail without it. Check whether this node has NVSwitch, then install the version that pairs with the driver.` });
   const fmUnk = FLEET.filter(n => cellState(n, 'fm') === 'rule' && n.fm === 'unknown');
-  if (fmUnk.length) F.push({ c: 'rule', t: `<b>Fabric Manager installed but its version can't be read on ${hosts(fmUnk)}.</b> Check <code>nv-fabricmanager --version</code> and the package (<code>dpkg -l | grep fabricmanager</code>): a broken install won't set up NVLink.` });
+  if (fmUnk.length) F.push({ c: 'rule', t: `<b>Fabric Manager installed but its version can't be read on ${hosts(fmUnk)}.</b> Check <code>nv-fabricmanager --version</code> and the package (<code>dpkg -l | grep fabricmanager</code>): the install may be broken.` });
   const fmBad = FLEET.filter(n => cellState(n, 'fm') === 'rule' && !NOFM(n.fm));
-  if (fmBad.length) F.push({ c: 'rule', t: `<b>Fabric Manager ≠ driver on ${fmBad.length} ${s(fmBad, 'node', 'nodes')}</b> (${hosts(fmBad)}). On these releases they must be the same version, or Fabric Manager won't start and CUDA fails. Update both together.` });
+  if (fmBad.length) F.push({ c: 'rule', t: `<b>Fabric Manager ≠ driver on ${fmBad.length} ${s(fmBad, 'node', 'nodes')}</b> (${hosts(fmBad)}). On these releases the two are meant to be the same version. With a mismatch Fabric Manager can fail to start, and then CUDA fails. Check <code>systemctl status nvidia-fabricmanager</code>, and update both together.` });
   if (FLEET.some(n => !NOFM(n.fm) && !OLDFM(n.fm))) F.push({ c: 'note', t: 'Some Fabric Manager versions use their own numbering (not the driver\'s), so they can\'t be matched to the driver here. Check the release notes for the pair, and that the service is running.' });
   const fmOff = FLEET.filter(n => cellState(n, 'fm_state') === 'rule');
   const fmInst = FLEET.filter(n => !SMIFAIL(n) && !NOFM(n.fm) && !SKIP(n.fm_state) && n.fm_state !== 'n/a');
-  if (fmInst.length && !fmInst.some(n => n.fm_state === 'active')) F.push({ c: 'drift', t: `<b>Fabric Manager is installed but running on no node</b> (${[...new Set(fmInst.map(n => esc(n.fm_state)))].join(', ')} on ${hosts(fmInst)}). On NVSwitch boxes that stops CUDA: check <code>systemctl status nvidia-fabricmanager</code>. On boxes without NVSwitch it isn't needed.` });
+  if (fmInst.length && !fmInst.some(n => n.fm_state === 'active')) F.push({ c: 'drift', t: `<b>Fabric Manager is installed but running on no node</b> (${[...new Set(fmInst.map(n => esc(n.fm_state)))].join(', ')} on ${hosts(fmInst)}). On NVSwitch boxes that can stop CUDA: check <code>systemctl status nvidia-fabricmanager</code>. On boxes without NVSwitch it isn't needed.` });
   if (fmOff.length) F.push({ c: 'rule', t: `<b>Fabric Manager not running on ${hosts(fmOff)}</b> (${[...new Set(fmOff.map(n => esc(n.fm_state)))].join(', ')}). Check <code>systemctl status nvidia-fabricmanager</code> and <code>journalctl -u nvidia-fabricmanager</code>.` });
   const flt = FLEET.filter(n => !SMIFAIL(n) && ['vbios', 'inforom', 'driver'].some(k => cellState(n, k) === 'fault'));
-  if (flt.length) F.push({ c: 'rule', t: `<b>A GPU isn't answering on ${hosts(flt)}</b>: nvidia-smi shows an error instead of a version. That's a GPU fault, not drift: check <code>nvidia-smi -q</code> and <code>dmesg</code> for Xid errors (79 = fell off the bus).` });
+  if (flt.length) F.push({ c: 'rule', t: `<b>A GPU isn't answering on ${hosts(flt)}</b>: nvidia-smi shows an error instead of a version. That points to a GPU fault, not drift: check <code>nvidia-smi -q</code> and <code>dmesg</code> for Xid errors (79 = fell off the bus).` });
   const gLow = FLEET.filter(n => cellState(n, 'gpus') === 'rule');
-  if (gLow.length) F.push({ c: 'rule', t: `<b>Missing GPU on ${gLow.map(n => `${esc(n.host)} (${esc(n.gpus)})`).join(', ')}</b> (fleet: ${esc(baseline('gpus'))}). Check <code>nvidia-smi -L</code>, <code>lspci</code> and <code>dmesg</code> for Xid 79.` });
+  if (gLow.length) F.push({ c: 'rule', t: `<b>Fewer GPUs seen on ${gLow.map(n => `${esc(n.host)} (${esc(n.gpus)})`).join(', ')}</b> (fleet: ${esc(baseline('gpus'))}). One may have dropped off or been pulled. Check <code>nvidia-smi -L</code>, <code>lspci</code> and <code>dmesg</code> for Xid 79.` });
   const gHigh = FLEET.filter(n => cellState(n, 'gpus') === 'drift');
-  if (gHigh.length) F.push({ c: 'drift', t: `<b>More GPUs than the fleet on ${gHigh.map(n => `${esc(n.host)} (${esc(n.gpus)})`).join(', ')}</b> (fleet: ${esc(baseline('gpus'))}). A different server build, or the other nodes are each missing one: check which is right.` });
+  if (gHigh.length) F.push({ c: 'drift', t: `<b>More GPUs than the fleet on ${gHigh.map(n => `${esc(n.host)} (${esc(n.gpus)})`).join(', ')}</b> (fleet: ${esc(baseline('gpus'))}). It could be a different server build, or the other nodes may each be missing one: check which is right.` });
   ['vbios', 'inforom', 'driver', 'gpu'].forEach(k => {
     const m = FLEET.filter(n => cellState(n, k) === 'mixed');
-    if (m.length) F.push({ c: 'mixed', t: `<b>${LABEL[k]} mixed inside ${m.length} ${s(m, 'node', 'nodes')}</b> (${hosts(m)}): GPUs in the same box on different versions, often a replaced GPU that never got the fleet's update.` });
+    if (m.length) F.push({ c: 'mixed', t: `<b>${LABEL[k]} mixed inside ${m.length} ${s(m, 'node', 'nodes')}</b> (${hosts(m)}): GPUs in the same box on different versions. A replaced GPU that missed the fleet's update is one common cause. Check: ${PARTS.find(p => p.k === k)?.chk || '<code>nvidia-smi -L</code>'}.` });
   });
   COLS.forEach(k => {
     if (k === 'model') return;
-    if (tied(k)) { if (k === 'bios_date' && tied('bios')) return; const c = counts(k); F.push({ c: 'tie', t: `<b>${LABEL[k]}: no clear baseline.</b> ${c.map(([v, x]) => `<code>${esc(v)}</code> × ${x}`).join(', ')}. Pick the golden version in the Baseline box below.` }); return; }
+    if (isO(k)) {
+      const p = oobKind(k), why = ` <span class="muted">${p.drift} Check: ${p.chk}.</span>`;
+      const mx = FLEET.filter(n => cellState(n, k) === 'mixed');
+      if (mx.length) F.push({ c: 'mixed', t: `<b>${L_(k)} <span class="oobtag">BMC</span>: two versions inside ${mx.length === 1 ? 'one node' : mx.length + ' nodes'}</b>, ${mx.map(n => `${esc(n.host)} (${esc(twinOff(n, k))})`).join('; ')}. The other nodes run theirs on one version. A swapped part that missed the update is one possible cause.${why}` });
+    }
+    if (tied(k)) { const c = counts(k); F.push({ c: 'tie', t: `<b>${L_(k)}: no clear baseline.</b> The nodes are split: ${c.map(([v, x]) => `<code>${esc(verText(k, v))}</code> × ${x}${FLEET.length <= 24 ? ` (${hostSpan(FLEET.filter(n => String(n[k]) === v))})` : ''}`).join(', ')}. The page can't tell which is right. A rollout that stopped partway is one possible cause: check the change log, then pick the golden version in the Baseline box below.` }); return; }
     if (k === 'fm_state' || k === 'gpus') return;
-    if (k === 'bios_date' && COLS.includes('bios') && FLEET.every(n => (cellState(n, 'bios') === 'drift') === (cellState(n, 'bios_date') === 'drift'))) return;
-    const d = FLEET.filter(n => cellState(n, k) === 'drift' && !(k === 'fm' && OLDFM(n.fm) && cellState(n, 'driver') === 'drift')); if (!d.length) return;
+    const nl = FLEET.filter(n => isO(k) && n[k] === 'not listed' && cellState(n, k) === 'drift');
+    if (nl.length) F.push({ c: 'drift', t: `<b>${L_(k)} <span class="oobtag">BMC</span>: not listed on ${hosts(nl)}</b>. Most of the other BMCs report it${baseline(k) != null ? ` (<code>${esc(baseline(k))}</code>)` : ''}.` });
+    const d = FLEET.filter(n => cellState(n, k) === 'drift' && n[k] !== 'not listed' && !(k === 'fm' && OLDFM(n.fm) && cellState(n, 'driver') === 'drift')); if (!d.length) return;
     const vals = [...new Set(d.map(n => String(n[k])))];
-    const p = PARTS.find(x => x.k === k);
-    F.push({ c: 'drift', t: `<b>${LABEL[k]}: ${d.length} ${s(d, 'node', 'nodes')} off the baseline</b> <code>${esc(baseline(k))}</code> → ${vals.map(v => `<code>${esc(v)}</code>`).join(', ')} on ${hosts(d)}.` + (k === 'fm' ? ' <span class="muted">Keep every node on one Fabric Manager version, the one that pairs with its driver.</span>' : p ? ` <span class="muted">${p.drift.replace(/<b>Must-fix:<\/b> /, '')}</span>` : '') });
+    const p = isO(k) ? oobKind(k) : PARTS.find(x => x.k === k);
+    F.push({ c: 'drift', t: `<b>${L_(k)}${isO(k) ? ' <span class="oobtag">BMC</span>' : ''}: ${d.length} ${s(d, 'node', 'nodes')} off the baseline</b> <code>${esc(verText(k, baseline(k)))}</code> → ${vals.map(v => `<code>${esc(verText(k, v))}</code>`).join(', ')} on ${hosts(d)}.` + (k === 'fm' ? ' <span class="muted">Keep every node on one Fabric Manager version, the one that pairs with its driver.</span>' : p ? ` <span class="muted">${p.drift.replace(/<b>Must-fix:<\/b> /, '')} Check: ${p.chk}.</span>` : '') });
   });
+  const sameVer = counts('bios').map(([v]) => [v, [...new Set(FLEET.filter(n => String(n.bios) === v).map(dateOf).filter(Boolean))]]).filter(([, d]) => d.length > 1);
+  if (sameVer.length) F.push({ c: 'note', t: `BIOS ${sameVer.map(([v, d]) => `<code>${esc(v)}</code> shows more than one date (${d.map(esc).join(', ')})`).join('; ')}. The version matches, so it isn't counted as drift, but ask the vendor whether these are the same build.` });
+  OOBDIFF.forEach(([k, c]) => F.push({ c: 'note', t: `<b>${LABEL[k]}: the OS and the BMC don't agree on which nodes differ</b>, so both are shown (<b>${LABEL[k]}</b> from the OS and <b>${L_(c)}</b> <span class="oobtag">BMC</span>). One thing to check: an update that is installed but waiting for a reboot or power cycle.` }));
+  const withB = FLEET.filter(n => n._oob), only = withB.filter(n => n._os && COLS.some(k => isO(k) && ['drift', 'mixed'].includes(cellState(n, k))) && !COLS.some(k => !isO(k) && k !== 'model' && ['drift', 'rule', 'fault', 'mixed'].includes(cellState(n, k))));
+  if (only.length) F.push({ c: 'note', t: `<b>The OS alone would have missed ${hosts(only)}.</b> ${only.length > 1 ? 'They look' : 'It looks'} clean from inside the OS: only the BMC shows the difference.` });
+  if (OOBFEW.length) F.push({ c: 'note', t: `${OOBFEW.length} BMC part name${OOBFEW.length > 1 ? 's appear' : ' appears'} on only some nodes (${OOBFEW.slice(0, 6).map(k => `<code>${L_(k)}</code>`).join(', ')}${OOBFEW.length > 6 ? ', …' : ''}), compared only among those. Another vendor or BMC version may use a different name for the same part.` });
+  if (FLEET.some(n => COLS.some(k => isO(k) && /not listed$|listed\)$/.test(n[k] ?? '')))) F.push({ c: 'note', t: 'A part a BMC doesn\'t list can be missing hardware, an older BMC that doesn\'t report it, or a node that was powered off when it was read.' });
+  const part = withB.filter(n => n._part); if (part.length) F.push({ c: 'note', t: `Only some entries could be read from the BMC of ${hosts(part)}, so its missing parts are left blank, not counted. Run fwinv-redfish.sh again there.` });
+  if (withB.some(n => !n._os) && FLEET.some(n => n._os && !n._oob)) F.unshift({ c: 'drift', t: `<b>Some names don't line up, so some servers may be counted twice.</b> OS line only: ${hosts(FLEET.filter(n => !n._oob))}. BMC line only: ${hosts(FLEET.filter(n => !n._os))}. The first column of your BMC hosts file should be the name fwinv.sh prints. Fix it and paste again.` });
+  else if (withB.length && withB.length < FLEET.length) { const a = FLEET.filter(n => !n._oob), b = FLEET.filter(n => !n._os); F.push({ c: 'note', t: (a.length ? `No BMC line for ${hosts(a)}. ` : '') + (b.length ? `No OS line for ${hosts(b)}. ` : '') + 'The two lines are joined by node name: the first column of your BMC hosts file should be the name fwinv.sh prints.' }); }
+  else if (withB.some(n => !n._os) && FLEET.some(n => n._os)) F.push({ c: 'note', t: `No OS line for ${hosts(FLEET.filter(n => !n._os))}. The two lines are joined by node name.` });
+  if (withB.length) F.push({ c: 'note', t: 'Parts marked <span class="oobtag">BMC</span> carry the name each BMC gives them. Names vary by vendor, so compare servers of one type, and look the name up in that vendor\'s notes.' + (OOBSAME.length ? ` ${OOBSAME.map(k => LABEL[k]).join(' and ')} ${OOBSAME.length > 1 ? 'were' : 'was'} read both ways and agreed, so ${OOBSAME.length > 1 ? 'each is' : 'it is'} counted once.` : '') });
   const sudo = FLEET.filter(n => SHOW.some(k => n[k] === 'needs sudo'));
   if (sudo.length) F.push({ c: 'note', t: `${sudo.length} ${s(sudo, 'node was', 'nodes were')} collected without sudo, so BIOS and BMC are missing there. Re-run with <code>sudo</code>.` });
   if (FLEET.some(n => n.virt && !['none', 'unknown', 'noneunknown'].includes(n.virt))) F.push({ c: 'note', t: 'Some nodes are VMs: the BIOS shown is the VM\'s own, and the real BIOS, BMC, CPLD and baseboard firmware belong to the host. Check those out-of-band (Redfish FirmwareInventory) on the hosts.' });
-  F.push({ c: 'note', t: 'Not visible from the OS: CPLD, voltage regulators, PSUs, NVSwitch/baseboard and PCIe retimers. Compare those out-of-band with Redfish <code>/redfish/v1/UpdateService/FirmwareInventory</code>.' });
-  if (!F.some(f => f.c !== 'note')) F.unshift({ c: 'ok', t: '<b>No drift found:</b> every node matches the baseline on every part the script can see.' });
+  if (!withB.length) F.push({ c: 'note', t: 'Not visible from the OS: CPLD, voltage regulators, PSUs, NVSwitch/baseboard and PCIe retimers. Compare those out-of-band with <code>fwinv-redfish.sh</code> (box 1, "parts the OS can\'t see").' });
+  if (!F.some(f => f.c !== 'note')) F.unshift({ c: 'ok', t: '<b>No drift found:</b> every node matches the baseline on every part these scripts can see.' });
   return F;
 }
 
 function render() {
   $('results').hidden = false;
   const st = FLEET.map(n => COLS.map(k => cellState(n, k)));
-  const drifted = st.filter(r => r.some(x => BADS.includes(x))).length;
+  const drifted = st.filter(r => r.some(x => OFF.includes(x))).length;
   const rules = st.filter(r => r.some(x => x === 'rule' || x === 'fault')).length;
   const diffIdx = COLS.map((k, j) => st.some(r => BADS.includes(r[j])));
   const partsDiff = diffIdx.filter(Boolean).length;
@@ -516,46 +648,47 @@ function render() {
   $('findings').innerHTML = findings().map(f => `<li class="${f.c}">${f.t}</li>`).join('');
   const show = COLS.map((k, j) => j).filter(j => !ONLYDIFF || !partsDiff || diffIdx[j]);
   $('onlyDiffNote').textContent = ONLYDIFF && partsDiff ? `Showing ${show.length} of ${COLS.length} parts.` : `Showing all ${COLS.length} parts.`;
-  $('fleet').innerHTML = `<thead><tr><th class="host">Node</th>${show.map(j => `<th>${LABEL[COLS[j]]}</th>`).join('')}</tr></thead><tbody>` +
-    FLEET.map((n, i) => `<tr><th class="host">${esc(n.host)}</th>${show.map(j => { const k = COLS[j], x = st[i][j], v = n[k]; return `<td class="${x === 'skip' || x === 'na' ? 'na' : x === 'ok' ? '' : x === 'fault' ? 'rule' : x}" title="${esc(LABEL[k])}: ${esc(v ?? '')}">${esc(v ?? '')}</td>`; }).join('')}</tr>`).join('') + '</tbody>';
+  $('fleet').innerHTML = `<thead><tr><th class="host">Node</th>${show.map(j => `<th>${L_(COLS[j])}${isO(COLS[j]) ? ' <span class="oobtag">BMC</span>' : ''}</th>`).join('')}</tr></thead><tbody>` +
+    FLEET.map((n, i) => `<tr><th class="host">${esc(n.host)}</th>${show.map(j => { const k = COLS[j], x = st[i][j]; return `<td class="${x === 'skip' || x === 'na' ? 'na' : x === 'ok' ? '' : x === 'fault' ? 'rule' : x}" title="${esc(L_(k))}: ${esc(cellText(n, k))}">${esc(cellText(n, k))}</td>`; }).join('')}</tr>`).join('') + '</tbody>';
   glance(ANIM); ANIM = false;
   $('base').innerHTML = '<tr><th>Part</th><th>Baseline</th><th>Seen</th></tr>' + COLS.map(k => {
     const c = counts(k), seen = c.some(([v]) => v === GOLD[k]), typed = GOLD[k] != null && !seen;
-    return `<tr><td><b>${LABEL[k]}</b></td><td><select data-gold="${k}" aria-label="Baseline for ${LABEL[k]}"><option value="">${tied(k) ? 'no clear winner: pick one' : `most common${c.length ? ` (${esc(c[0][0])})` : ''}`}</option>${c.map(([v]) => `<option value="${esc(v)}" ${GOLD[k] === v ? 'selected' : ''}>${esc(v)}</option>`).join('')}<option value="__type" ${typed ? 'selected' : ''}>type a version…</option></select>` +
-      `<input type="text" data-goldtxt="${k}" placeholder="golden version" aria-label="Type the golden version for ${LABEL[k]}" value="${typed ? esc(GOLD[k]) : ''}" ${typed ? '' : 'hidden'}></td><td class="mono">${c.map(([v, x]) => `${esc(v)} × ${x}`).join('<br>')}</td></tr>`;
+    return `<tr><td><b>${L_(k)}</b>${isO(k) ? ' <span class="oobtag">BMC</span>' : ''}</td><td><select data-gold="${k}" aria-label="Baseline for ${esc(L_(k))}"><option value="">${tied(k) ? 'no clear winner: pick one' : `most common${c.length ? ` (${esc(verText(k, c[0][0]))})` : ''}`}</option>${c.map(([v]) => `<option value="${esc(v)}" ${GOLD[k] === v ? 'selected' : ''}>${esc(verText(k, v))}</option>`).join('')}<option value="__type" ${typed ? 'selected' : ''}>type a version…</option></select>` +
+      `<input type="text" data-goldtxt="${k}" placeholder="golden version" aria-label="Type the golden version for ${esc(L_(k))}" value="${typed ? esc(GOLD[k]) : ''}" ${typed ? '' : 'hidden'}></td><td class="mono">${c.map(([v, x]) => `${esc(verText(k, v))} × ${x}`).join('<br>')}</td></tr>`;
   }).join('');
 }
 
 const plain = t => t.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"');
 function report() {
-  const when = FLEET.map(n => n.collected).filter(Boolean).sort();
+  const when = FLEET.flatMap(n => [n.collected, n._at]).filter(Boolean).sort();
   const G = glanceStats();
   const L = [`Firmware drift check: ${FLEET.length} node${FLEET.length > 1 ? 's' : ''}${models().length > 1 ? ` of type ${MODEL}` : ''} (augielab.dev/drift)`,
-    `On the baseline: ${G.pct}% (${G.ok} of ${G.L.length} nodes match on every part${G.red ? `; ${G.red} with a must-fix` : ''})`,
+    `On the baseline: ${G.pct}% (${G.ok} of ${G.L.length} nodes match on every part${G.ties ? ` that has a baseline; ${G.ties} split part${G.ties > 1 ? 's' : ''} not counted` : ''}${G.red ? `; ${G.red} with a must-fix` : ''})`,
     `Report made ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC` + (when.length ? `; data collected ${when[0]}${when[0] !== when[when.length - 1] ? ' to ' + when[when.length - 1] : ''}` : ''), ''];
   findings().forEach(f => L.push('- ' + plain(f.t)));
-  L.push('', 'Baseline used:'); COLS.forEach(k => L.push(`  ${LABEL[k]}: ${baseline(k) ?? '(no clear baseline)'}${GOLD[k] != null ? ' (golden, set by hand)' : tied(k) ? '' : ' (most common)'}`));
+  L.push('', 'Baseline used:'); COLS.forEach(k => L.push(`  ${L_(k)}${isO(k) ? ' [BMC]' : ''}: ${baseline(k) != null ? verText(k, baseline(k)) : '(no clear baseline)'}${GOLD[k] != null ? ' (golden, set by hand)' : tied(k) ? '' : ' (most common)'}`));
   return L.join('\n');
 }
 function csv() {
   const q = v => { let x = String(v ?? ''); if (/^[=+\-@\t\r]/.test(x)) x = "'" + x; return `"${x.replace(/"/g, '""')}"`; };   // stop spreadsheet formulas
-  return [['host', ...COLS.map(k => LABEL[k])].map(q).join(','), ...FLEET.map(n => [n.host, ...COLS.map(k => n[k])].map(q).join(','))].join('\n');
+  const date = FLEET.some(dateOf), head = k => isO(k) ? L_(k) + ' [BMC]' : LABEL[k];   // the BIOS date keeps its own column here
+  return [['host', ...COLS.flatMap(k => k === 'bios' && date ? ['BIOS', 'BIOS date'] : [head(k)])].map(q).join(','), ...FLEET.map(n => [n.host, ...COLS.flatMap(k => k === 'bios' && date ? [n.bios, n.bios_date] : [n[k]])].map(q).join(','))].join('\n');
 }
 
 // ---------- the fleet at a glance: big number, rack map, part bars ----------
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let ANIM = false, animT = [];
-function ringDraw(id, pct) {
+function ringDraw(id, pct, split) {
   $(id).setAttribute('aria-label', `${pct}% on the baseline`);
-  const c = pct >= 95 ? '#34D58A' : pct >= 80 ? '#FFB224' : '#FF5263', C = 2 * Math.PI * 80;
+  const c = split && pct >= 95 ? '#5AB8FF' : pct >= 95 ? '#34D58A' : pct >= 80 ? '#FFB224' : '#FF5263', C = 2 * Math.PI * 80;
   $(id).innerHTML = `<circle cx="100" cy="100" r="80" fill="none" stroke="#1B2633" stroke-width="18"/>` +
     `<circle cx="100" cy="100" r="80" fill="none" stroke="${c}" stroke-width="18" stroke-linecap="round" stroke-dasharray="${(C * pct / 100).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 100 100)"/>` +
     `<text x="100" y="116" text-anchor="middle" fill="#E8EEF5" font-size="44" font-weight="700" font-family="IBM Plex Sans Condensed, sans-serif">${pct}%</text>`;
 }
-function countUp(id, to, ms) {
-  if (REDUCED || ms <= 0) return ringDraw(id, to);
+function countUp(id, to, ms, split) {
+  if (REDUCED || ms <= 0) return ringDraw(id, to, split);
   const t0 = performance.now();
-  const step = t => { const f = Math.min(1, (t - t0) / ms); ringDraw(id, Math.round(to * (1 - Math.pow(1 - f, 3)) + (1 - f) * 0)); if (f < 1) requestAnimationFrame(step); };
+  const step = t => { const f = Math.min(1, (t - t0) / ms); ringDraw(id, Math.round(to * (1 - Math.pow(1 - f, 3)) + (1 - f) * 0), split); if (f < 1) requestAnimationFrame(step); };
   requestAnimationFrame(step);
 }
 const shortName = h => { const m = String(h).match(/(\d+)\D*$/); return m ? m[1] : String(h).slice(-4); };
@@ -572,15 +705,15 @@ function rackHTML(items, tag) {
 }
 function nodeBad(n) { return COLS.map(k => [k, cellState(n, k)]).filter(([, x]) => BADS.includes(x)); }
 function glanceStats() {
-  const L = FLEET.map(n => { const b = nodeBad(n); return { n, b, level: b.some(([, x]) => x === 'rule' || x === 'fault') ? 2 : b.length ? 1 : 0 }; });
+  const L = FLEET.map(n => { const b = nodeBad(n); return { n, b, off: b.filter(([, x]) => x !== 'tie').length, level: b.some(([, x]) => x === 'rule' || x === 'fault') ? 2 : b.some(([, x]) => x !== 'tie') ? 1 : 0 }; });
   const ok = L.filter(x => !x.level).length;
-  return { L, ok, red: L.filter(x => x.level === 2).length, pct: L.length ? Math.round(100 * ok / L.length) : 0 };
+  return { L, ok, ties: COLS.filter(tied).length, red: L.filter(x => x.level === 2).length, pct: L.length ? Math.round(100 * ok / L.length) : 0 };
 }
 function glance(anim) {
   animT.forEach(clearTimeout); animT = [];
   const G = glanceStats(), go = anim && !REDUCED;
-  $('bigSub').innerHTML = `<b>${G.ok} of ${G.L.length}</b> node${G.L.length > 1 ? 's' : ''} ${G.ok === 1 ? 'matches' : 'match'} the baseline on every part` + (G.red ? `.<br><b style="color:var(--bad)">${G.red} with a must-fix.</b>` : '.');
-  countUp('ring', G.pct, go ? 1300 : 0);
+  $('bigSub').innerHTML = `<b>${G.ok} of ${G.L.length}</b> node${G.L.length > 1 ? 's' : ''} ${G.ok === 1 ? 'matches' : 'match'} the baseline on every part${G.ties ? ' that has one' : ''}` + (G.red ? `.<br><b style="color:var(--bad)">${G.red} with a must-fix.</b>` : '.') + (G.ties ? `<br><b style="color:var(--info)">${G.ties} part${G.ties > 1 ? 's are' : ' is'} split</b> with no clear baseline, so ${G.ties > 1 ? 'they aren\'t' : 'it isn\'t'} counted yet.` : '');
+  countUp('ring', G.pct, go ? 1300 : 0, G.ties > 0);
   const R = $('racks');
   // Short, unique labels: the last number ("gpu-node-07" -> 07); if those repeat, every number ("r10-n01" -> 10-01); else the shortest unique tail.
   const H = G.L.map(x => String(x.n.host)), uniq = a => new Set(a).size === a.length;
@@ -590,8 +723,8 @@ function glance(anim) {
   const lab = (x, i) => (x.level === 2 ? '!' : x.level ? '~' : '') + sn[i];
   const longest = Math.max(...sn.map(v => v.length)) + 1;
   R.style.setProperty('--rackmin', Math.ceil(longest * 10.6 + 46) + 'px');   // racks wide enough for the longest label; rows wrap
-  R.innerHTML = rackHTML(G.L.map((x, i) => ({ level: x.level, label: lab(x, i), title: `${x.n.host}: ${x.level === 2 ? 'must-fix' : x.level ? x.b.length + ' part(s) off the baseline' : 'on the baseline'}` })), 'button');
-  $('racksHint').textContent = 'Grouped 8 to a rack in name order (the page can\'t see your real racks). Green: on the baseline. Amber with stripes and ~: drift. Red with a bright border and !: must-fix. Tap a node for its details.';
+  R.innerHTML = rackHTML(G.L.map((x, i) => ({ level: x.level, label: lab(x, i), title: `${x.n.host}: ${x.level === 2 ? 'must-fix' : x.level ? x.off + (x.off > 1 ? ' parts' : ' part') + ' off the baseline' : 'on the baseline'}` })), 'button');
+  $('racksHint').textContent = 'Grouped 8 to a rack in name order (the page can\'t see your real racks). Green: on the baseline. Amber with stripes and ~: drift. Red with a bright border and !: must-fix.' + (G.ties ? ' A split part colors no node until you pick its golden version.' : '') + ' Tap a node for its details.';
   $('nodeInfo').hidden = true;
   if (go) {
     const slabs = [...R.querySelectorAll('.slab')], cls = slabs.map(b => b.className), gap = Math.min(70, 1200 / slabs.length);
@@ -605,17 +738,19 @@ function glance(anim) {
     const c = counts(k), tot = c.reduce((a, [, x]) => a + x, 0) || 1, b = baseline(k);
     const lv = x => x === 'rule' || x === 'fault' ? 2 : x === 'tie' ? 3 : BADS.includes(x) ? 1 : 0;
     const grp = new Map();
-    FLEET.forEach(n => { const v = n[k]; if (SKIP(v)) return; const z = lv(cellState(n, k)), key = String(v) + '\u0000' + z; const g = grp.get(key) || { v: String(v), s: z, x: 0 }; g.x++; grp.set(key, g); });
-    const segs = [...grp.values()].sort((p, q) => (q.v === b && !q.s) - (p.v === b && !p.s) || p.s - q.s || q.x - p.x);
-    return `<div class="pbar"><b>${LABEL[k]}</b><div><div class="bar" role="img" aria-label="${esc(LABEL[k])}: ${esc(segs.map(z => `${z.v} on ${z.x}`).join(', '))}">${segs.map(z => `<span class="s${z.s}" style="width:${(100 * z.x / tot).toFixed(2)}%" title="${esc(z.v)} × ${z.x}"></span>`).join('')}</div><div class="vals">${segs.map(z => `${esc(z.v)} × ${z.x}`).join(' · ')}</div></div></div>`;
+    FLEET.forEach(n => { const v = n[k]; if (SKIP(v)) return; const z = lv(cellState(n, k)), key = String(v) + '\u0000' + z; const g = grp.get(key) || { v: verText(k, v), raw: String(v), s: z, w: z && z !== 3 ? STATEWORD[cellState(n, k)] : '', x: 0 }; g.x++; grp.set(key, g); });
+    const segs = [...grp.values()].sort((p, q) => (q.raw === b && !q.s) - (p.raw === b && !p.s) || p.s - q.s || q.x - p.x);
+    const tx = z => `${z.v} × ${z.x}${z.w ? ` (${z.w})` : ''}`;   // say what each piece is, so one version can appear twice (a must-fix node and a drifted node)
+    return `<div class="pbar"><b>${L_(k)}${isO(k) ? ' <span class="oobtag">BMC</span>' : ''}</b><div><div class="bar" role="img" aria-label="${esc(L_(k))}: ${esc(segs.map(tx).join(', '))}">${segs.map(z => `<span class="s${z.s}" style="width:${(100 * z.x / tot).toFixed(2)}%" title="${esc(tx(z))}"></span>`).join('')}</div><div class="vals">${segs.map(z => esc(tx(z))).join(' · ')}</div></div></div>`;
   }).join('') : '<p>Every part is on one version across these nodes.</p>';
 }
+const STATEWORD = { drift: 'drift', rule: 'must-fix', fault: 'GPU fault', mixed: 'mixed inside one node', tie: 'split' };
 function nodeInfo(i) {
   const n = FLEET[i]; if (!n) return;
   document.querySelectorAll('#racks .slab').forEach((b, j) => b.classList.toggle('sel', j === i));
-  const bad = nodeBad(n), word = { drift: 'off the baseline', rule: 'must-fix', fault: 'GPU fault', mixed: 'GPUs mixed inside the node', tie: 'no clear baseline' };
+  const all = nodeBad(n), bad = all.filter(([, x]) => x !== 'tie'), tie = all.filter(([, x]) => x === 'tie'), word = { drift: 'off the baseline', rule: 'must-fix', fault: 'GPU fault', mixed: 'two versions inside this node', tie: 'the fleet is split, no clear baseline' };
   $('nodeInfo').hidden = false;
-  $('nodeInfo').innerHTML = `<b>${esc(n.host)}</b>: ` + (bad.length ? `${bad.length} part${bad.length > 1 ? 's' : ''} to look at<ul style="margin:6px 0 0 1.2em">${bad.map(([k, x]) => `<li><b>${LABEL[k]}</b> <code>${esc(n[k] ?? '')}</code>${baseline(k) != null && String(n[k]) !== baseline(k) ? ` (baseline <code>${esc(baseline(k))}</code>)` : ''}: ${word[x]}</li>`).join('')}</ul>` : 'on the baseline for every part the script can see.');
+  $('nodeInfo').innerHTML = `<b>${esc(n.host)}</b>: ` + (bad.length ? `${bad.length} part${bad.length > 1 ? 's' : ''} to look at<ul style="margin:6px 0 0 1.2em">${bad.map(([k, x]) => `<li><b>${L_(k)}</b>${isO(k) ? ' <span class="oobtag">BMC</span>' : ''} <code>${esc(cellText(n, k))}</code>${baseline(k) != null && String(n[k]) !== baseline(k) ? ` (baseline <code>${esc(verText(k, baseline(k)))}</code>)` : ''}: ${word[x]}${x === 'mixed' && isO(k) ? ` (${esc(twinOff(n, k))})` : ''}</li>`).join('')}</ul>` : 'on the baseline for every part that has one.') + (tie.length ? `<p style="margin-top:6px">Not counted: ${tie.map(([k]) => `<b>${L_(k)}</b> <code>${esc(cellText(n, k))}</code>`).join(', ')} (${word.tie}).</p>` : '');
   $('nodeInfo').scrollIntoView({ block: 'nearest', behavior: REDUCED ? 'auto' : 'smooth' });
   track('rack');
 }
@@ -624,7 +759,7 @@ function nodeInfo(i) {
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December', 'the next January'];
 const SIM_EVENTS = [
   { m: 1, n: 1, lvl: 1, t: 'A replacement GPU arrived with its factory VBIOS. That node now has GPUs on two versions.' },
-  { m: 2, n: 1, lvl: 2, t: 'One node got a newer driver to fix a single ticket. Fabric Manager was left on the old version: must-fix, CUDA won\'t start there.' },
+  { m: 2, n: 1, lvl: 2, t: 'One node got a newer driver to fix a single ticket. Fabric Manager was left on the old version: must-fix, because CUDA can fail to start there.' },
   { m: 3, n: 2, lvl: 1, t: 'Two motherboard swaps. The new boards came with an older BIOS.' },
   { m: 4, n: 12, lvl: 1, t: 'A BMC update went out, but 12 nodes were busy with customer jobs and got skipped. Nobody went back for them.' },
   { m: 5, rack: 6, lvl: 1, t: 'Automatic updates were left on in rack R7: all 8 nodes moved to a newer kernel.' },
@@ -710,11 +845,20 @@ function sample() {
     13: { hca_fw: '28.42.1000' }, 14: { hca_fw: '28.42.1000' },
     16: { driver: '565.57.01', fm: '565.57.01', bmc: '1.21' },
   };
-  return Array.from({ length: 16 }, (_, i) => JSON.stringify({ host: `gpu-node-${String(i + 1).padStart(2, '0')}`, ...base, ...(tweak[i + 1] || {}) })).join('\n');
+  // NIC firmware: a rollout that reached only the second rack (nodes 09-16), so it is split 8 / 8 with no clear baseline.
+  const name = i => `gpu-node-${String(i + 1).padStart(2, '0')}`, all = Array.from({ length: 16 }, (_, i) => i);
+  const os = all.map(i => JSON.stringify({ host: name(i), ...base, ...(i >= 8 ? { nic_fw: '22.43.2566' } : {}), ...(tweak[i + 1] || {}) }));
+  // The same 16 nodes as their BMCs see them (made-up names and versions). Node 05 has an older CPLD; node 10 has one power supply on another version.
+  const rf = all.map(i => {
+    const n = i + 1, it = [['BIOS', 'BIOS', n === 7 ? '2.1' : '2.4'], ['BMC', 'BMC', n === 16 ? '1.21' : '1.32'], ['CPLD_MB', 'Motherboard CPLD', n === 5 ? '0.2.1.6' : '0.2.1.9'], ['VR_CPU', 'CPU Voltage Regulator', '7.1.3'],
+      ['PSU1', 'Power Supply 1', '2.4'], ['PSU2', 'Power Supply 2', n === 10 ? '2.1' : '2.4'], ...[0, 1, 2, 3].map(x => [`NVSWITCH_${x}`, `NVSwitch ${x}`, '96.10.73.00.01']), ...[0, 1, 2, 3, 4, 5, 6, 7].map(x => [`RETIMER_${x}`, `PCIe Retimer ${x}`, '2.7.9'])];
+    return JSON.stringify({ host: name(i), source: 'redfish', listed: it.length, read: it.length, oob: it.map(([id, nm, version]) => ({ id, name: nm, version })), collected: '2026-12-15T20:05Z' });
+  });
+  return [...os, ...rf].join('\n');
 }
 
 // ---------- learn ----------
-$('parts').innerHTML = PARTS.map(p => `<article class="part"><div class="row" style="justify-content:space-between"><h3>${p.n}</h3><span class="tag ${p.tag}">${{ board: 'board', gpu: 'GPU', io: 'I/O', soft: 'software' }[p.tag]}</span></div><p style="margin-top:6px">${p.what}</p><dl><dt>How to read it</dt><dd>${p.read}</dd><dt>When it drifts</dt><dd>${p.drift}</dd><dt>Updating it</dt><dd>${p.update}</dd></dl></article>`).join('');
+$('parts').innerHTML = PARTS.map(p => `<article class="part"><div class="row" style="justify-content:space-between"><h3>${p.n}</h3><span class="tag ${p.tag}">${{ board: 'board', gpu: 'GPU', io: 'I/O', soft: 'software' }[p.tag]}</span></div><p style="margin-top:6px">${p.what}</p><dl><dt>How to read it</dt><dd>${p.read}</dd><dt>When it drifts</dt><dd>${p.drift}</dd><dt>How to check</dt><dd>${p.chk[0].toUpperCase() + p.chk.slice(1)}.</dd><dt>Updating it</dt><dd>${p.update}</dd></dl></article>`).join('');
 
 // ---------- rollout: order quiz ----------
 const ORDER = [
@@ -794,6 +938,7 @@ document.addEventListener('click', e => {
   if (b.dataset.node != null) return nodeInfo(+b.dataset.node);
   switch (b.id) {
     case 'copyScript': track('script'); if (SCRIPT) copy(SCRIPT, 'Script'); else toast('Still loading: try again, or use Download'); break;
+    case 'copyRf': track('script'); if (RFSCRIPT) copy(RFSCRIPT, 'BMC script'); else toast('Still loading: try again, or use Download'); break;
     case 'sample': $('paste').value = sample(); track('sample'); analyze(); break;
     case 'analyze': analyze(); break;
     case 'clear': $('paste').value = ''; FLEET = []; ALL = []; $('results').hidden = true; $('parseHint').textContent = '🔒 Runs only in your browser. Nothing is uploaded or saved.'; break;
