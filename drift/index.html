@@ -191,7 +191,7 @@ gpu-node-02 10.0.0.12</pre>
       </div>
       <div class="card">
         <h2>2 · Paste the lines here</h2>
-        <p class="hint">Or <button id="sample">load a sample 16-node fleet</button> with some drift built in, from the OS and from the BMCs.</p>
+        <p class="hint">Or <button id="sample">load a sample 16-node fleet</button> with some drift built in, from the OS and from the BMCs. Or <button id="sampleReal">see a real GPU instance</button>: one cloud VM, read by fwinv.sh on December 16, 2026, with its name, IP address and network-card board code removed.</p>
         <textarea id="paste" placeholder='{"host":"gpu-node-01","bios":"2.1","bmc":"1.10", ... }'></textarea>
         <div class="row" style="margin-top:8px"><button id="analyze" class="go">Find the drift</button><button id="clear">Clear</button></div>
         <p class="hint" id="parseHint">🔒 Runs only in your browser. Nothing is uploaded or saved.</p>
@@ -530,12 +530,15 @@ function tied(k) { if (GOLD[k] != null) return false; const c = counts(k); retur
 function baseline(k) { if (GOLD[k] != null) return GOLD[k]; if (tied(k)) return null; const c = counts(k); return c.length ? c[0][0] : null; }
 const GPUKEYS = new Set(['driver', 'vbios', 'inforom', 'gpus', 'gpu', 'fm', 'fm_state']);
 const SMIFAIL = n => n.driver === 'nvidia-smi failed';
+const oneGpu = () => baseline('gpus') === '1';
 function cellState(n, k) {
   const v = n[k];
   if (isO(k)) { if (SKIP(v)) return 'skip'; if (n._mix.has(k)) return 'mixed'; if (tied(k)) return 'tie'; const b = baseline(k); return b != null && String(v) !== b ? 'drift' : 'ok'; }
   if (!n._os) return 'skip';   // only a BMC line for this node
   if (SMIFAIL(n) && GPUKEYS.has(k)) return 'fault';
-  if (k === 'fm') {
+  // One GPU per box means no NVSwitch, so Fabric Manager may be off, missing or any version (seen on a real 1-GPU cloud instance).
+  if (k === 'fm_state' && oneGpu()) return 'skip';
+  if (k === 'fm' && !oneGpu()) {
     const peers = FLEET.some(o => o !== n && !NOFM(o.fm));
     if (NOFM(v)) return peers && v !== 'needs sudo' ? 'rule' : (v === 'n/a' ? 'na' : 'skip');
     if (OLDFM(v) && !split(n.driver || '').includes(String(v))) return 'rule';
@@ -585,10 +588,11 @@ function findings() {
   if (fmUnk.length) F.push({ c: 'rule', t: `<b>Fabric Manager installed but its version can't be read on ${hosts(fmUnk)}.</b> Check <code>nv-fabricmanager --version</code> and the package (<code>dpkg -l | grep fabricmanager</code>): the install may be broken.` });
   const fmBad = FLEET.filter(n => cellState(n, 'fm') === 'rule' && !NOFM(n.fm));
   if (fmBad.length) F.push({ c: 'rule', t: `<b>Fabric Manager ≠ driver on ${fmBad.length} ${s(fmBad, 'node', 'nodes')}</b> (${hosts(fmBad)}). On these releases the two are meant to be the same version. With a mismatch Fabric Manager can fail to start, and then CUDA fails. Check <code>systemctl status nvidia-fabricmanager</code>, and update both together.` });
-  if (FLEET.some(n => !NOFM(n.fm) && !OLDFM(n.fm))) F.push({ c: 'note', t: 'Some Fabric Manager versions use their own numbering (not the driver\'s), so they can\'t be matched to the driver here. Check the release notes for the pair, and that the service is running.' });
+  if (!oneGpu() && FLEET.some(n => !NOFM(n.fm) && !OLDFM(n.fm))) F.push({ c: 'note', t: 'Some Fabric Manager versions use their own numbering (not the driver\'s), so they can\'t be matched to the driver here. Check the release notes for the pair, and that the service is running.' });
   const fmOff = FLEET.filter(n => cellState(n, 'fm_state') === 'rule');
   const fmInst = FLEET.filter(n => !SMIFAIL(n) && !NOFM(n.fm) && !SKIP(n.fm_state) && n.fm_state !== 'n/a');
-  if (fmInst.length && !fmInst.some(n => n.fm_state === 'active')) F.push({ c: 'drift', t: `<b>Fabric Manager is installed but running on no node</b> (${[...new Set(fmInst.map(n => esc(n.fm_state)))].join(', ')} on ${hosts(fmInst)}). On NVSwitch boxes that can stop CUDA: check <code>systemctl status nvidia-fabricmanager</code>. On boxes without NVSwitch it isn't needed.` });
+  if (oneGpu() && fmInst.some(n => n.fm_state !== 'active')) F.push({ c: 'note', t: 'Fabric Manager is installed but not running. That is normal here: these nodes have one GPU each, and Fabric Manager is only for boxes with NVSwitch.' });
+  else if (fmInst.length && !fmInst.some(n => n.fm_state === 'active')) F.push({ c: 'drift', t: `<b>Fabric Manager is installed but running on no node</b> (${[...new Set(fmInst.map(n => esc(n.fm_state)))].join(', ')} on ${hosts(fmInst)}). On NVSwitch boxes that can stop CUDA: check <code>systemctl status nvidia-fabricmanager</code>. On boxes without NVSwitch it isn't needed.` });
   if (fmOff.length) F.push({ c: 'rule', t: `<b>Fabric Manager not running on ${hosts(fmOff)}</b> (${[...new Set(fmOff.map(n => esc(n.fm_state)))].join(', ')}). Check <code>systemctl status nvidia-fabricmanager</code> and <code>journalctl -u nvidia-fabricmanager</code>.` });
   const flt = FLEET.filter(n => !SMIFAIL(n) && ['vbios', 'inforom', 'driver'].some(k => cellState(n, k) === 'fault'));
   if (flt.length) F.push({ c: 'rule', t: `<b>A GPU isn't answering on ${hosts(flt)}</b>: nvidia-smi shows an error instead of a version. That points to a GPU fault, not drift: check <code>nvidia-smi -q</code> and <code>dmesg</code> for Xid errors (79 = fell off the bus).` });
@@ -630,9 +634,10 @@ function findings() {
   if (withB.length) F.push({ c: 'note', t: 'Parts marked <span class="oobtag">BMC</span> carry the name each BMC gives them. Names vary by vendor, so compare servers of one type, and look the name up in that vendor\'s notes.' + (OOBSAME.length ? ` ${OOBSAME.map(k => LABEL[k]).join(' and ')} ${OOBSAME.length > 1 ? 'were' : 'was'} read both ways and agreed, so ${OOBSAME.length > 1 ? 'each is' : 'it is'} counted once.` : '') });
   const sudo = FLEET.filter(n => SHOW.some(k => n[k] === 'needs sudo'));
   if (sudo.length) F.push({ c: 'note', t: `${sudo.length} ${s(sudo, 'node was', 'nodes were')} collected without sudo, so BIOS and BMC are missing there. Re-run with <code>sudo</code>.` });
-  if (FLEET.some(n => n.virt && !['none', 'unknown', 'noneunknown'].includes(n.virt))) F.push({ c: 'note', t: 'Some nodes are VMs: the BIOS shown is the VM\'s own, and the real BIOS, BMC, CPLD and baseboard firmware belong to the host. Check those out-of-band (Redfish FirmwareInventory) on the hosts.' });
+  if (FLEET.some(n => n.virt && !['none', 'unknown', 'noneunknown'].includes(n.virt))) F.push({ c: 'note', t: (FLEET.length === 1 ? 'This node is a VM' : 'Some nodes are VMs') + ': the BIOS shown is the VM\'s own, and the real BIOS, BMC, CPLD and baseboard firmware belong to the host. Check those out-of-band (Redfish FirmwareInventory) on the hosts.' });
   if (!withB.length) F.push({ c: 'note', t: 'Not visible from the OS: CPLD, voltage regulators, PSUs, NVSwitch/baseboard and PCIe retimers. Compare those out-of-band with <code>fwinv-redfish.sh</code> (box 1, "parts the OS can\'t see").' });
-  if (!F.some(f => f.c !== 'note')) F.unshift({ c: 'ok', t: '<b>No drift found:</b> every node matches the baseline on every part these scripts can see.' });
+  if (FLEET.length === 1 && !F.some(f => f.c !== 'note')) F.unshift({ c: 'ok', t: '<b>One node, so nothing to compare it with yet.</b> This is its inventory. Paste more nodes, or pick golden versions in the Baseline box below, and the page checks against those.' });
+  else if (!F.some(f => f.c !== 'note')) F.unshift({ c: 'ok', t: '<b>No drift found:</b> every node matches the baseline on every part these scripts can see.' });
   return F;
 }
 
@@ -832,6 +837,9 @@ async function simFix() {
   $('simMsg').innerHTML = '✅ <b>Back to 100%.</b> And it starts drifting again tomorrow. That\'s why a fleet needs a golden baseline, a check like this every month, and repaired parts updated <b>before</b> they go back into service.';
 }
 
+// Real output of fwinv.sh on a 1-GPU cloud VM. Changed before publishing: the host name (it held the IP address), the NIC's board code, the time of day.
+const REAL = '{"host":"gpu-vm-01","virt":"kvm","model":"Standard PC (Q35 + ICH9, 2009)","bios":"1.13.0-1ubuntu1.1","bios_date":"04/01/2014","bmc":"n/a (VM)","cpu":"Intel(R) Xeon(R) Platinum 8358 CPU @ 2.60GHz","microcode":"0xd000331","os":"ubuntu 24.04","kernel":"6.8.0-1064-nvidia","gpu":"NVIDIA A10","gpus":"1","driver":"580.105.08","vbios":"94.02.5C.00.04","inforom":"G133.0215.00.06","fm":"580.105.08","fm_state":"inactive","hca":"MT4126","hca_fw":"22.31.1660","ofed":"OFED-internal-24.10-3.2.5","nic_fw":"22.31.1660","nvme_fw":"n/a","collected":"2026-12-16"}';
+
 // ---------- sample fleet ----------
 function sample() {
   const base = { virt: 'none', model: 'GPU-SERVER-8X', bios: '2.4', bios_date: '06/10/2026', bmc: '1.32', cpu: 'Xeon (sample)', microcode: '0x2b000620', os: 'ubuntu 22.04', kernel: '5.15.0-126-generic', gpu: 'NVIDIA H100 80GB HBM3', gpus: '8', driver: '570.172.08', vbios: '96.00.A5.00.01', inforom: 'G520.0200.00.05', fm: '570.172.08', fm_state: 'active', hca: 'MT4129', hca_fw: '28.43.2026', ofed: 'OFED-24.10-2.1.8', nic_fw: '22.41.1000', nvme_fw: 'GDC7302Q', collected: '2026-12-15T20:00Z' };
@@ -939,6 +947,7 @@ document.addEventListener('click', e => {
   switch (b.id) {
     case 'copyScript': track('script'); if (SCRIPT) copy(SCRIPT, 'Script'); else toast('Still loading: try again, or use Download'); break;
     case 'copyRf': track('script'); if (RFSCRIPT) copy(RFSCRIPT, 'BMC script'); else toast('Still loading: try again, or use Download'); break;
+    case 'sampleReal': $('paste').value = REAL; track('sample'); analyze(); break;
     case 'sample': $('paste').value = sample(); track('sample'); analyze(); break;
     case 'analyze': analyze(); break;
     case 'clear': $('paste').value = ''; FLEET = []; ALL = []; $('results').hidden = true; $('parseHint').textContent = '🔒 Runs only in your browser. Nothing is uploaded or saved.'; break;
