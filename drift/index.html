@@ -119,6 +119,7 @@
   .slab.sel { outline: 3px solid #FFD36E; outline-offset: 1px; }
   .racks.small .slab { --slab: 22px; padding: 0 5px; font-size: 0; cursor: default; }
   .racks.small .slab.l2 { border-width: 2px; }
+  @media (max-width: 600px) { .racks:not(.small) .rack { flex: 1 1 28%; max-width: none; } .racks:not(.small) .slab { padding: 0 5px; gap: 0; justify-content: center; } .racks:not(.small) .slab i { display: none; } }
   input[type=range] { height: 44px; }
   .racks.small .slab i { width: 6px; height: 6px; }
   @keyframes blink { 50% { opacity: .2; } }
@@ -580,7 +581,7 @@ function glance(anim) {
   countUp('ring', G.pct, go ? 1300 : 0);
   const R = $('racks');
   const sn = G.L.map(x => shortName(x.n.host)), dupe = new Set(sn.filter((v, i) => sn.indexOf(v) !== i));
-  const lab = (x, i) => (x.level === 2 ? '!' : x.level ? '~' : '') + (dupe.has(sn[i]) ? String(x.n.host).slice(-8) : sn[i]);
+  const lab = (x, i) => (x.level === 2 ? '!' : x.level ? '~' : '') + (dupe.has(sn[i]) ? String(x.n.host).slice(innerWidth < 600 ? -5 : -8) : sn[i]);
   R.innerHTML = rackHTML(G.L.map((x, i) => ({ level: x.level, label: lab(x, i), title: `${x.n.host}: ${x.level === 2 ? 'must-fix' : x.level ? x.b.length + ' part(s) off the baseline' : 'on the baseline'}` })), 'button');
   $('racksHint').textContent = 'Grouped 8 to a rack in name order (the page can\'t see your real racks). Green: on the baseline. Amber with stripes and ~: drift. Red with a bright border and !: must-fix. Tap a node for its details.';
   $('nodeInfo').hidden = true;
@@ -664,14 +665,14 @@ function simDraw() {
     `After ${simMonth} month${simMonth > 1 ? 's' : ''}: <b>${pct}% on baseline</b>. Nothing here was a big mistake: each change was a normal repair or a quick fix. That's how drift happens.`;
 }
 const simWait = ms => new Promise(r => setTimeout(r, REDUCED ? 0 : ms));
-let simStop = false;
+let simStop = false, simPlaying = false;
 async function simPlay() {
   if (simBusy) { simStop = true; return; }
-  simBusy = true; simStop = false; $('simPlay').disabled = false; $('simPlay').textContent = '⏸ Stop'; simClean = null; if (!simSeen) { simSeen = true; track('simulate'); }
+  simBusy = true; simPlaying = true; simStop = false; $('simPlay').disabled = false; $('simPlay').textContent = '⏸ Stop'; simClean = null; if (!simSeen) { simSeen = true; track('simulate'); }
   if (simMonth >= 12) simMonth = 0;
   simDraw();
   while (simMonth < 12) { await simWait(850); if (simStop) break; simMonth++; $('month').value = simMonth; simDraw(); $('simPlay').disabled = false; }
-  simBusy = false; $('simPlay').textContent = '▶ Play the year'; simDraw();
+  simBusy = false; simPlaying = false; simStop = false; $('simPlay').textContent = '▶ Play the year'; simDraw();
 }
 async function simFix() {
   if (simBusy || simMonth === 0) return; simBusy = true; track('fixall'); simClean = new Set(); simDraw();
@@ -794,7 +795,7 @@ document.addEventListener('click', e => {
     case 'run': rollout(); break;
     case 'simPlay': simPlay(); break;
     case 'simFix': simFix(); break;
-    case 'simReset': if (simBusy && $('simPlay').textContent.indexOf('Stop') >= 0) simStop = true; if (!simBusy || simStop) { simMonth = 0; simClean = null; $('month').value = 0; simDraw(); } break;
+    case 'simReset': if (simPlaying) simStop = true; if (!simBusy || simPlaying) { simMonth = 0; simClean = null; $('month').value = 0; simDraw(); } break;
   }
 });
 document.addEventListener('change', e => {
