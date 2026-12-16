@@ -27,14 +27,16 @@ const clean = s => String(s || '').replace(/[\u0000-\u001f<>]/g, ' ').replace(/\
 const hoursAgo = t => (Date.now() - Date.parse(t || 0)) / H;
 
 // Some feeds slip in a headline in another language (The Decoder, German, 2026-12-16). Two or more different German, French
-// or Spanish little words, and more of them than English ones, means it isn't English. Words that are common in names or English (Los, Las, La, El, Des, Con, Plus) don't count.
-const FOREIGN = new Set(('der das dem den ein eine einen einem einer und oder mit für über unter gegen nach bei beim vom zum zur von auf aus ist sind wird werden wurde hat haben kann nicht auch wie warum sich im ' +
-  'neue neuer neues neuen mehr bringt zeigt macht findet stellt vor durch ohne les une dans pour avec sur est sont aux du et qui que nouveau nouvelle una para por del más sobre como nuevo nueva contra').split(' '));
+// or Spanish little words, and more of them than English ones, means it isn't English. Words that are common in names or English (Los, Las, El, Des, Con, Plus, Red Hat, MIT) don't count.
+const FOREIGN = new Set(('der das dem ein eine einen einem einer und oder für über unter gegen nach bei beim vom zum zur von auf aus ist sind wird werden wurde haben kann nicht auch wie warum sich ' +
+  'neue neuer neues neuen mehr bringt zeigt macht findet stellt vor durch ohne une dans pour avec sont qui que nouveau nouvelle una por más sobre nuevo nueva').split(' '));
 const ENGLISH = new Set('the a an of to in for and with on is are as by at from after over will how why its it that this be has have can new not but or into up out says'.split(' '));
 export function notEnglish(title) {
   const w = [...new Set(String(title || '').toLowerCase().replace(/\bvon der leyen\b/g, '').split(/[^\p{L}]+/u).filter(Boolean))];
   const f = w.filter(x => FOREIGN.has(x)).length;
-  return f >= 2 && f > w.filter(x => ENGLISH.has(x)).length;
+  const e = w.filter(x => ENGLISH.has(x)).length;
+  if (!e && /(^|[\s"„(])KI(?=[-\s:,.!?]|$)/.test(String(title || ''))) return true;   // "KI" is German for AI ("Meta kauft KI-Startup")
+  return f >= 2 && f > e;
 }
 
 // Asks Newscon and Threatcon for their finished lists (2 requests). Running their feed readers inside this call
