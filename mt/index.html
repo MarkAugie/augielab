@@ -31,7 +31,7 @@
   .sub { color: var(--dim); font-size: 1.05rem; }
 
   .style { display: inline-flex; border: 2px solid var(--ink); border-radius: 999px; overflow: hidden; }
-  .style button { font: 700 .9rem "IBM Plex Sans", sans-serif; padding: 6px 12px; border: 0; background: transparent; color: var(--ink); cursor: pointer; }
+  .style button { font: 700 .9rem "IBM Plex Sans", sans-serif; padding: 6px 14px; min-height: 44px; border: 0; background: transparent; color: var(--ink); cursor: pointer; }
   .style button.on { background: var(--ink); color: #fff; }
 
   .tabs { position: sticky; top: 0; z-index: 5; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 16px 0; padding: 8px 0; background: var(--paper); }
@@ -198,6 +198,7 @@
     <div class="card">
       <span class="lbl">Points left in your hand</span>
       <div class="totalrow"><div class="total" id="total">0</div><div class="help" id="totalNote">0 tiles</div></div>
+      <p class="help" id="srcNote" aria-live="polite" style="margin:6px 0 0;color:#8A5E00;font-weight:600"></p>
       <p class="odds" id="odds"></p>
       <label class="rules"><input type="checkbox" id="rule50" checked> Double-blank (0|0) counts <b>50</b></label>
     </div>
@@ -208,6 +209,7 @@
     <div class="card" id="dcCard">
       <h2>⚡ Instant dot count</h2>
       <p class="help" style="margin:0 0 10px">The fast way at the table: snap your leftovers and your phone counts the dots itself in about a second. No AI, no internet. Dot sets only.</p>
+      <button class="btn small" id="toNums" type="button" style="margin:0 0 12px;min-height:44px">Numbers on your tiles? Tap here</button>
       <div id="dcMT"></div>
       <label class="rules"><input type="checkbox" id="dcBlank"> I'm also holding the double blank (0|0)</label>
     </div>
@@ -429,7 +431,7 @@
 
   let src = 'tiles', instant = 0, dc = null;     // where the leftover total comes from: tapped tiles or the instant photo count
   const open = makeEntry('open', () => { $('result').hidden = true; });
-  const count = makeEntry('count', () => { src = 'tiles'; updateTotal(); });
+  const count = makeEntry('count', () => { src = 'tiles'; const n = $('srcNote'); if (n) n.textContent = ''; updateTotal(); });
 
   function trainHTML(sol, hand, engine) {
     const s = TS(), used = new Set(sol.path.map(p => p[0]));
@@ -476,7 +478,8 @@
     $('odds').textContent = oddsText(h);
   }
   updateTotal();
-  dc = DotCount.mount($('dcMT'), { onCount(n) { instant = n; src = 'photo'; updateTotal(); } });
+  dc = DotCount.mount($('dcMT'), { onCount(n) { if (style === 'nums') return; instant = n; src = 'photo'; $('srcNote').textContent = ''; updateTotal(); } });   // a count finishing after a switch to Numbers is ignored
+  $('toNums').addEventListener('click', () => setStyle('nums'));
   $('dcBlank').addEventListener('change', () => { if (src === 'photo') updateTotal(); });
 
   // ================= Scoreboard =================
@@ -668,7 +671,10 @@
     open.draw(); count.draw(); if (typeof drawSet === 'function' && SET) drawSet(); if (!$('result').hidden) runSolve();
     // the instant count only finds dots; on a number set it counts bits of the digits, so turn it off there
     $('dcCard').hidden = s === 'nums'; $('numsNote').hidden = s !== 'nums';
-    if (s === 'nums' && src === 'photo') { src = 'tiles'; updateTotal(); }
+    if (s === 'nums') {
+      if (dc) dc.reset(); $('dcBlank').checked = false;       // clear the old photo, so switching back shows a fresh card
+      if (src === 'photo') { src = 'tiles'; instant = 0; updateTotal(); $('srcNote').textContent = 'Photo count cleared. The total now comes from the tiles below.'; }
+    }
   }
   document.querySelectorAll('[data-style]').forEach(b => b.addEventListener('click', () => setStyle(b.dataset.style)));
   setStyle(style); drawBoard();
