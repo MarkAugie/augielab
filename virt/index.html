@@ -22,7 +22,7 @@
   html { background: var(--bg); font-size: 18px; -webkit-text-size-adjust: 100%; }
   body { color: var(--ink); font-family: "IBM Plex Sans", system-ui, sans-serif; line-height: 1.5; min-height: 100vh; padding: 12px 14px 90px; }
   .mono, code, kbd, pre { font-family: "IBM Plex Mono", ui-monospace, monospace; }
-  code { background: #0C131B; border: 1px solid var(--line); border-radius: 5px; padding: 0 5px; font-size: .92em; }
+  code { background: #0C131B; border: 1px solid var(--line); border-radius: 5px; padding: 0 5px; font-size: .95em; }
   a { color: var(--info); }
   [hidden] { display: none !important; }
   button, select, input { font: 600 1rem "IBM Plex Sans", sans-serif; color: var(--ink); background: var(--panel2); border: 1px solid var(--line); border-radius: 9px; padding: 9px 13px; min-height: 44px; }
@@ -35,7 +35,7 @@
   :focus-visible { outline: 3px solid #FFD36E; outline-offset: 2px; }
   .wrap { max-width: 1600px; margin: 0 auto; }
   header.top { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
-  .brand a { color: var(--dim); text-decoration: none; font-weight: 600; display: inline-block; padding: 8px 0; }
+  .brand a { color: var(--dim); text-decoration: none; font-weight: 600; display: inline-flex; align-items: center; min-height: 44px; padding: 8px 0; }
   .brand h1 { font: 700 clamp(1.6rem, 3.4vw, 2.3rem)/1.1 "IBM Plex Sans Condensed", sans-serif; }
   .brand h1 span { color: var(--acc); }
   .brand .sub { color: var(--dim); max-width: 75ch; }
@@ -84,6 +84,7 @@
   table.t td .mini { min-height: 44px; padding: 6px 10px; font-size: .95rem; }
   .scrollx { overflow-x: auto; max-width: 100%; }
   pre.last { margin-top: 8px; background: #05080C; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font: 500 1rem/1.4 "IBM Plex Mono", monospace; white-space: pre-wrap; word-break: break-word; max-height: 340px; overflow: auto; color: #D7E3EF; }
+  @media (max-width: 800px) { pre.last { max-height: 560px; } }   /* so "Quorate: Yes" shows without scrolling inside the box */
   pre.last .e { color: #FF8A95; }
   .bar { height: 14px; background: #1B2430; border-radius: 7px; overflow: hidden; }
   .bar i { display: block; height: 100%; background: var(--info); }
@@ -102,7 +103,7 @@
   .pill.on { background: #12301F; color: #8FE6B5; } .pill.bad { background: #3A1419; color: #FFB3BC; } .pill.warn { background: #3A2A0A; color: #FFD58A; }
 
   /* shell */
-  #out { background: #05080C; border: 1px solid var(--line); border-radius: 10px; padding: 12px; height: 52vh; min-height: 320px; overflow: auto; white-space: pre-wrap; word-break: break-word; font: 500 .92rem/1.45 "IBM Plex Mono", monospace; color: #D7E3EF; }
+  #out { background: #05080C; border: 1px solid var(--line); border-radius: 10px; padding: 12px; height: 52vh; min-height: 320px; overflow: auto; white-space: pre-wrap; word-break: break-word; font: 500 .95rem/1.45 "IBM Plex Mono", monospace; color: #D7E3EF; }
   #out .p { color: #FFB27A; } #out .e { color: #FF8A95; } #out .n { color: var(--faint); } #out .h { color: var(--ok); } #out .g { color: #9DCBFF; }
   .cmdrow { display: flex; gap: 8px; margin-top: 8px; }
   .cmdrow .pr { font: 600 .95rem "IBM Plex Mono", monospace; color: #FFB27A; align-self: center; white-space: nowrap; }
@@ -133,17 +134,17 @@
   ol.steps li.done .st::before { content: "✓ "; color: var(--ok); }
   ol.steps li.later { opacity: .55; }
   ol.steps li.now { border-color: var(--acc); }
-  .why { color: var(--dim); font-size: .94rem; margin-top: 4px; }
+  .why { color: var(--dim); font-size: .95rem; margin-top: 4px; }
   .hintbox { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
   .hintbox .cmd { font: 600 .95rem "IBM Plex Mono", monospace; color: #FFD2B0; background: #0C131B; border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; word-break: break-all; }
   .choice { display: grid; gap: 6px; margin-top: 8px; }
   .choice button { text-align: left; font-weight: 500; }
-  .choice .fb { font-size: .94rem; padding: 6px 10px; border-radius: 8px; }
+  .choice .fb { font-size: .95rem; padding: 6px 10px; border-radius: 8px; }
   .choice .fb.no { background: #2A1215; color: #FFC2C9; } .choice .fb.yes { background: #0F2A1C; color: #A6F0C6; }
   .win { margin-top: 12px; padding: 12px; border-radius: 10px; background: #0F2A1C; border: 1px solid #1F5A3A; }
   .say { margin-top: 6px; color: #D6F5E4; }
   #mList { display: grid; gap: 4px; padding: 0 14px; }
-  #mList button { display: flex; gap: 10px; align-items: center; text-align: left; font-weight: 500; min-height: 40px; }
+  #mList button { display: flex; gap: 10px; align-items: center; text-align: left; font-weight: 500; min-height: 44px; }
   #mList button.cur { border-color: var(--acc); }
   #mList .n { font-family: "IBM Plex Mono", monospace; color: var(--dim); width: 26px; }
   #mList .ck { margin-left: auto; color: var(--ok); }
@@ -151,8 +152,7 @@
   #mList .cl.int { background: #3A2412; color: #FFC79C; } #mList .cl.ext { background: #2A1A40; color: #DDBEFF; }
   .muted { color: var(--faint); }
   .ref table.t td:first-child { color: #FFD2B0; font-weight: 600; }
-  .notes li { margin: 10px 0 0 22px; }
-  .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: #22303F; border: 1px solid #4C6580; padding: 10px 16px; border-radius: 10px; z-index: 50; }
+  .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: #22303F; border: 1px solid #4C6580; padding: 10px 16px; border-radius: 10px; z-index: 50; width: max-content; max-width: min(640px, calc(100vw - 24px)); }
 </style>
 </head>
 <body>
@@ -666,8 +666,8 @@ function check(x) {
   }
 }
 function finish(m) { if (!done.has(m.id)) { done.add(m.id); store.set('virt-done', [...done]); } track('solved'); print(`<span class="h">✓ Mission complete: ${esc(m.title)}</span>`); }
-function gui(cmd) { const r = execute(cmd, true); if (r && r.err) toast(r.err.split('\n')[0]); else if (r && r.note) toast(r.note); }
-function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 3500); }
+function gui(cmd) { const r = execute(cmd, true); if (r && r.err) toast(r.err.split('\n')[0]); else if (r && r.note) toast(r.note); else if (typeof r === 'string' && r.startsWith('(WARNING')) toast(r.replace(/^\(WARNING: |\)$/g, (m) => m === ')' ? '' : '⚠ '), 12000); }
+function toast(t, ms = 3500) { document.querySelectorAll('.toast').forEach((x) => x.remove()); const d = document.createElement('div'); d.className = 'toast'; d.setAttribute('role', 'status'); d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), ms); }
 
 // ---------- missions ----------
 const isC = (x, re) => !x.err && re.test(x.line);
