@@ -108,6 +108,7 @@
   .big p { color: var(--dim); margin-top: 4px; }
   .racks { display: flex; flex-wrap: wrap; gap: 10px; }
   .rack { background: #0B1118; border: 1px solid var(--line); border-radius: 10px; padding: 6px 6px 8px; flex: 1 1 84px; min-width: 76px; max-width: 170px; }
+  .racks:not(.small) .rack { min-width: var(--rackmin, 76px); flex-basis: var(--rackmin, 84px); max-width: max(170px, var(--rackmin, 0px)); }
   .rack h4 { font: 600 .95rem "IBM Plex Mono", monospace; color: var(--dim); text-align: center; }
   .racks.small .rack { flex-basis: 70px; min-width: 62px; }
   .slab { display: flex; align-items: center; gap: 6px; width: 100%; height: var(--slab, 44px); min-height: 0; margin-top: 4px; padding: 0 8px; border-radius: 6px; border: 1px solid #0006; font: 600 .95rem "IBM Plex Mono", monospace; color: #E8FFF2; background: #1F6B4A; transition: background-color .35s, color .35s; overflow: hidden; white-space: nowrap; }
@@ -119,7 +120,7 @@
   .slab.sel { outline: 3px solid #FFD36E; outline-offset: 1px; }
   .racks.small .slab { --slab: 22px; padding: 0 5px; font-size: 0; cursor: default; }
   .racks.small .slab.l2 { border-width: 2px; }
-  @media (max-width: 600px) { .racks:not(.small) .rack { flex: 1 1 28%; max-width: none; } .racks:not(.small) .slab { padding: 0 5px; gap: 0; justify-content: center; } .racks:not(.small) .slab i { display: none; } }
+  @media (max-width: 600px) { .racks:not(.small) .rack { flex: 1 1 max(28%, var(--rackmin, 0px)); max-width: none; } .racks:not(.small) .slab { padding: 0 5px; gap: 0; justify-content: center; } .racks:not(.small) .slab i { display: none; } }
   input[type=range] { height: 44px; }
   .racks.small .slab i { width: 6px; height: 6px; }
   @keyframes blink { 50% { opacity: .2; } }
@@ -580,8 +581,14 @@ function glance(anim) {
   $('bigSub').innerHTML = `<b>${G.ok} of ${G.L.length}</b> node${G.L.length > 1 ? 's' : ''} ${G.ok === 1 ? 'matches' : 'match'} the baseline on every part` + (G.red ? `.<br><b style="color:var(--bad)">${G.red} with a must-fix.</b>` : '.');
   countUp('ring', G.pct, go ? 1300 : 0);
   const R = $('racks');
-  const sn = G.L.map(x => shortName(x.n.host)), dupe = new Set(sn.filter((v, i) => sn.indexOf(v) !== i));
-  const lab = (x, i) => (x.level === 2 ? '!' : x.level ? '~' : '') + (dupe.has(sn[i]) ? String(x.n.host).slice(innerWidth < 600 ? -5 : -8) : sn[i]);
+  // Short, unique labels: the last number ("gpu-node-07" -> 07); if those repeat, every number ("r10-n01" -> 10-01); else the shortest unique tail.
+  const H = G.L.map(x => String(x.n.host)), uniq = a => new Set(a).size === a.length;
+  let sn = H.map(shortName);
+  if (!uniq(sn)) sn = H.map(h => (h.match(/\d+/g) || [h]).join('-'));
+  if (!uniq(sn)) { let k = 4; while (k < 40 && !uniq(H.map(h => h.slice(-k)))) k++; sn = H.map(h => h.slice(-k)); }
+  const lab = (x, i) => (x.level === 2 ? '!' : x.level ? '~' : '') + sn[i];
+  const longest = Math.max(...sn.map(v => v.length)) + 1;
+  R.style.setProperty('--rackmin', Math.ceil(longest * 10.6 + 46) + 'px');   // racks wide enough for the longest label; rows wrap
   R.innerHTML = rackHTML(G.L.map((x, i) => ({ level: x.level, label: lab(x, i), title: `${x.n.host}: ${x.level === 2 ? 'must-fix' : x.level ? x.b.length + ' part(s) off the baseline' : 'on the baseline'}` })), 'button');
   $('racksHint').textContent = 'Grouped 8 to a rack in name order (the page can\'t see your real racks). Green: on the baseline. Amber with stripes and ~: drift. Red with a bright border and !: must-fix. Tap a node for its details.';
   $('nodeInfo').hidden = true;
