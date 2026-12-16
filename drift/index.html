@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Firmware Drift Lab · AugieLab</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="description" content="Find firmware and driver drift across a GPU fleet: a read-only collector script, a browser-only checker with a golden baseline, what each firmware part does, and a rollout simulator.">
+<meta property="og:title" content="Firmware Drift Lab">
+<meta property="og:description" content="Which GPU nodes drifted from the fleet's firmware baseline, and why it matters. Paste one line per node; nothing leaves your browser.">
+<meta property="og:url" content="https://augielab.dev/drift/">
+<meta name="theme-color" content="#0A0E13">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+  :root { --bg: #0A0E13; --panel: #111821; --panel2: #16202B; --line: #24313F; --ink: #E8EEF5; --dim: #A9B7C7; --ok: #34D58A; --warn: #FFB224; --bad: #FF5263; --info: #5AB8FF; --mix: #C9A2FF; --acc: #FFB224; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { background: var(--bg); font-size: 18px; -webkit-text-size-adjust: 100%; }
+  body { color: var(--ink); font-family: "IBM Plex Sans", system-ui, sans-serif; line-height: 1.5; padding: 12px 14px 100px; }
+  [hidden] { display: none !important; }
+  code, .mono { font-family: "IBM Plex Mono", ui-monospace, monospace; }
+  button, textarea, select { font: 600 1rem "IBM Plex Sans", sans-serif; color: var(--ink); background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; min-height: 44px; }
+  button { cursor: pointer; }
+  button:hover { border-color: #3C5168; background: #1B2735; }
+  button.go { background: #3A2A06; border-color: var(--acc); color: #FFE2A6; }
+  :focus-visible { outline: 3px solid #FFD36E; outline-offset: 2px; }
+  a { color: #9DCBFF; }
+  .wrap { max-width: 1400px; margin: 0 auto; }
+  header a.home { color: var(--dim); text-decoration: none; font-weight: 600; display: inline-block; padding: 8px 0; }
+  h1 { font: 700 clamp(1.8rem, 4vw, 2.6rem)/1.1 "IBM Plex Sans Condensed", sans-serif; }
+  h1 span { color: var(--acc); }
+  .sub { color: var(--dim); max-width: 85ch; margin-top: 6px; }
+  h2 { font: 700 1.35rem "IBM Plex Sans Condensed", sans-serif; }
+  h3 { font: 700 1.15rem "IBM Plex Sans Condensed", sans-serif; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-top: 14px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .muted, .hint { color: var(--dim); }
+  .hint { margin-top: 6px; font-size: 1rem; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+  .tabs button[aria-selected="true"] { background: #3A2A06; border-color: var(--acc); color: #FFE2A6; }
+  textarea { width: 100%; min-height: 140px; font: 500 .9rem/1.4 "IBM Plex Mono", monospace; resize: vertical; margin-top: 8px; }
+  pre.code { background: #0B1118; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font: 500 .95rem/1.45 "IBM Plex Mono", monospace; white-space: pre-wrap; word-break: break-word; margin-top: 8px; }
+  .steps { display: grid; gap: 14px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  @media (max-width: 900px) { .steps { grid-template-columns: minmax(0, 1fr); } }
+  .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+  @media (max-width: 700px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .tile { background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+  .tile b { display: block; font: 700 1.8rem "IBM Plex Sans Condensed", sans-serif; }
+  .tile.bad b { color: var(--bad); } .tile.warn b { color: var(--warn); } .tile.ok b { color: var(--ok); }
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 10px; color: var(--dim); }
+  .sw { display: inline-block; width: 18px; height: 18px; border-radius: 4px; vertical-align: -3px; margin-right: 6px; border: 2px solid transparent; }
+  .gridwrap { overflow: auto; margin-top: 10px; border: 1px solid var(--line); border-radius: 12px; max-height: 70vh; }
+  table.fleet { border-collapse: separate; border-spacing: 0; font: 500 .9rem "IBM Plex Mono", monospace; min-width: 100%; }
+  table.fleet th, table.fleet td { padding: 8px 10px; border-bottom: 1px solid var(--line); border-right: 1px solid #1B2633; white-space: nowrap; text-align: left; }
+  table.fleet thead th { position: sticky; top: 0; background: #16202B; z-index: 2; font-family: "IBM Plex Sans", sans-serif; font-weight: 700; }
+  table.fleet th.host { position: sticky; left: 0; background: #131C26; z-index: 1; }
+  table.fleet thead th.host { z-index: 3; }
+  td.drift { background: #3A2A06; color: #FFE2A6; }
+  td.rule { background: #3A0F16; color: #FFC2C9; font-weight: 700; }
+  td.mixed { background: #2A1F45; color: #E3D3FF; }
+  td.na { color: #6E7E90; }
+  .findings { list-style: none; display: grid; gap: 10px; margin-top: 10px; }
+  .findings li { background: var(--panel2); border: 1px solid var(--line); border-left: 6px solid var(--warn); border-radius: 10px; padding: 10px 12px; }
+  .findings li.rule { border-left-color: var(--bad); } .findings li.mixed { border-left-color: var(--mix); } .findings li.ok { border-left-color: var(--ok); } .findings li.note { border-left-color: var(--info); }
+  .findings b { color: var(--ink); }
+  .findings li, .part dd, .explain { overflow-wrap: anywhere; }
+  .card { min-width: 0; }
+  table.base { border-collapse: collapse; width: 100%; margin-top: 10px; }
+  table.base td, table.base th { padding: 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+  table.base select { max-width: 60vw; font: 500 .9rem "IBM Plex Mono", monospace; }
+  .parts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+  @media (max-width: 1100px) { .parts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 700px) { .parts { grid-template-columns: minmax(0, 1fr); } }
+  .part { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
+  .part .tag { font: 700 .85rem "IBM Plex Mono", monospace; padding: 2px 8px; border-radius: 6px; background: #1B2735; color: var(--dim); }
+  .part .tag.board { background: #2A1F45; color: #D8C6FF; } .part .tag.gpu { background: #10261F; color: #9FF0C8; } .part .tag.io { background: #102742; color: #9DCBFF; } .part .tag.sw { background: #2B2410; color: #FFD58A; }
+  .part dl { margin-top: 8px; } .part dt { font-weight: 700; color: var(--dim); margin-top: 8px; font-size: .95rem; } .part dd { margin-left: 0; }
+  .part code { font-size: .92rem; background: #0B1118; padding: 1px 5px; border-radius: 4px; }
+  .order { list-style: none; display: grid; gap: 8px; margin-top: 10px; }
+  .order button { width: 100%; text-align: left; }
+  .order li.done button { background: #10261F; border-color: var(--ok); }
+  .order li.wrong button { background: #3A0F16; border-color: var(--bad); }
+  .explain { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-top: 10px; }
+  .fleetmap { display: grid; grid-template-columns: repeat(16, 1fr); gap: 4px; margin-top: 12px; }
+  @media (max-width: 700px) { .fleetmap { grid-template-columns: repeat(8, 1fr); } }
+  .n { aspect-ratio: 1; border-radius: 4px; background: #2A3746; }
+  .n.up { background: #1F6B4A; } .n.canary { background: #5AB8FF; } .n.down { background: var(--bad); } .n.wait { background: #2A3746; } .n.held { background: #5A4A1A; }
+  label { font-weight: 600; }
+  input[type=range] { width: 100%; accent-color: var(--acc); }
+  .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: #1B2735; border: 1px solid var(--acc); padding: 10px 16px; border-radius: 10px; font-weight: 600; z-index: 9; }
+  .warnbox { border-left: 6px solid var(--warn); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a class="home" href="/">← AugieLab</a><a class="home" href="/about/" style="margin-left:1.1em">About Mark</a>
+    <h1>Firmware <span>Drift</span> Lab</h1>
+    <p class="sub">In a big GPU fleet, nodes slowly end up on different BIOS, BMC, GPU, network and driver versions: a repair here, a part swap there, an update that only reached half the racks. That's <b>firmware drift</b>, and it causes the flaky, hard-to-explain problems that hit many nodes at once. Find it, learn what each part does, and practice rolling out a fix.</p>
+  </header>
+
+  <div class="tabs" role="tablist">
+    <button role="tab" id="t-check" aria-selected="true" data-tab="check">🔎 Check a fleet</button>
+    <button role="tab" id="t-learn" aria-selected="false" data-tab="learn">📚 Learn the parts</button>
+    <button role="tab" id="t-roll" aria-selected="false" data-tab="roll">🚦 Plan a rollout</button>
+  </div>
+
+  <!-- ===================== CHECK ===================== -->
+  <section id="p-check" role="tabpanel">
+    <div class="steps">
+      <div class="card">
+        <h2>1 · Collect, on each node</h2>
+        <p class="hint">A small <b>read-only</b> script prints one line of versions: BIOS, BMC, CPU microcode, kernel, GPU driver, each GPU's VBIOS, Fabric Manager, InfiniBand and NIC firmware, NVMe firmware. It changes nothing.</p>
+        <div class="row" style="margin-top:10px"><button id="copyScript" class="go">Copy the script</button><a href="/drift/fwinv.sh" download>Download fwinv.sh</a></div>
+        <p class="hint">One node:</p>
+        <pre class="code">sudo bash fwinv.sh</pre>
+        <p class="hint">A whole fleet, one line per node:</p>
+        <pre class="code">for h in $(cat hosts.txt); do ssh "$h" 'sudo bash -s' &lt; fwinv.sh; done &gt; fleet.jsonl</pre>
+        <p class="hint">Read the script before you run it on someone else's machine. Inside a VM, BIOS and BMC show "n/a": those belong to the host.</p>
+      </div>
+      <div class="card">
+        <h2>2 · Paste the lines here</h2>
+        <p class="hint">Or <button id="sample" style="min-height:36px;padding:4px 10px">load a sample 16-node fleet</button> with some drift built in.</p>
+        <textarea id="paste" placeholder='{"host":"gpu-node-01","bios":"2.1","bmc":"1.10", ... }'></textarea>
+        <div class="row" style="margin-top:8px"><button id="analyze" class="go">Find the drift</button><button id="clear">Clear</button></div>
+        <p class="hint" id="parseHint">🔒 Runs only in your browser. Nothing is uploaded or saved.</p>
+      </div>
+    </div>
+
+    <div id="results" hidden>
+      <div class="tiles">
+        <div class="tile" id="tNodes"><span class="muted">Nodes</span><b>0</b></div>
+        <div class="tile" id="tDrift"><span class="muted">Nodes with drift</span><b>0</b></div>
+        <div class="tile" id="tRule"><span class="muted">Must-fix mismatches</span><b>0</b></div>
+        <div class="tile" id="tParts"><span class="muted">Parts that differ</span><b>0</b></div>
+      </div>
+
+      <div class="card">
+        <h2>What it found</h2>
+        <ul class="findings" id="findings"></ul>
+        <div class="row" style="margin-top:12px"><button id="copyReport" class="go">Copy the report (for a ticket)</button><button id="dlCsv">Download CSV</button></div>
+      </div>
+
+      <div class="card">
+        <h2>The fleet</h2>
+        <div class="legend">
+          <span><i class="sw" style="background:#3A2A06"></i>differs from the baseline</span>
+          <span><i class="sw" style="background:#3A0F16"></i>must-fix mismatch</span>
+          <span><i class="sw" style="background:#2A1F45"></i>mixed inside one node</span>
+          <span><i class="sw" style="background:transparent;border-color:#6E7E90"></i>n/a = not on this node</span>
+        </div>
+        <div class="gridwrap"><table class="fleet" id="fleet"></table></div>
+      </div>
+
+      <div class="card">
+        <h2>The baseline</h2>
+        <p class="hint">By default each part's baseline is the version most nodes have. If you know the approved ("golden") version, pick it here: the grid updates.</p>
+        <div style="overflow-x:auto"><table class="base" id="base"></table></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== LEARN ===================== -->
+  <section id="p-learn" role="tabpanel" hidden>
+    <div class="card">
+      <h2>Why drift happens, and why it hurts</h2>
+      <ul style="margin:8px 0 0 1.2em">
+        <li><b>Repairs:</b> a replacement GPU, board or NIC arrives with whatever firmware the factory loaded.</li>
+        <li><b>Half-finished rollouts:</b> an update ran, a few nodes were down or busy, and nobody went back.</li>
+        <li><b>Hand fixes:</b> someone updated one node to fix one ticket.</li>
+        <li><b>Mixed batches:</b> nodes bought months apart shipped with different versions.</li>
+      </ul>
+      <p style="margin-top:10px">The parts are designed and tested as a <b>set</b>: a vendor validates one combination (often shipped as a single <b>firmware bundle</b>). Off that set, problems are rare and strange: only some nodes, only under load, only after a reboot. The cure is a <b>golden baseline</b> (the approved set), an <b>inventory</b> you can compare against it, and <b>rollouts</b> that bring every node back to it.</p>
+      <p class="hint">Illustrative and vendor-neutral. Real versions, update tools and order come from the server and GPU vendors' release notes: when they disagree with this page, they win.</p>
+    </div>
+    <div class="parts" id="parts"></div>
+  </section>
+
+  <!-- ===================== ROLLOUT ===================== -->
+  <section id="p-roll" role="tabpanel" hidden>
+    <div class="steps">
+      <div class="card">
+        <h2>Put the update steps in order</h2>
+        <p class="hint">One node, getting back to the golden baseline. Tap the step that comes <b>next</b>.</p>
+        <ol class="order" id="order"></ol>
+        <div class="explain" id="orderMsg">Start with the first thing you'd do.</div>
+        <div class="row" style="margin-top:10px"><button id="orderReset">Shuffle and start over</button></div>
+      </div>
+      <div class="card">
+        <h2>Roll it out to 64 nodes</h2>
+        <p class="hint">This update has a hidden flaw that only shows on real nodes. A <b>canary</b> (a few nodes first) and <b>waves</b> keep a bad update from taking down the fleet.</p>
+        <label for="canary">Canary nodes: <b id="canaryV">2</b></label>
+        <input type="range" id="canary" min="0" max="8" value="2">
+        <label for="wave">Wave size: <b id="waveV">16</b> nodes</label>
+        <input type="range" id="wave" min="4" max="64" step="4" value="16">
+        <label class="row" style="margin-top:6px"><input type="checkbox" id="flaw" checked style="width:22px;height:22px"> The update has a flaw (untick for a clean update)</label>
+        <div class="row" style="margin-top:10px"><button id="run" class="go">Run the rollout</button></div>
+        <div class="fleetmap" id="map" aria-label="64 nodes"></div>
+        <div class="legend"><span><i class="sw" style="background:#5AB8FF"></i>canary</span><span><i class="sw" style="background:#1F6B4A"></i>updated, healthy</span><span><i class="sw" style="background:var(--bad)"></i>updated, broken</span><span><i class="sw" style="background:#5A4A1A"></i>held back</span></div>
+        <div class="explain" id="rollMsg">Pick a canary size and a wave size, then run it.</div>
+      </div>
+    </div>
+  </section>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const track = k => { try { window.labTrack && window.labTrack(k); } catch (e) {} };
+function toast(m) { const t = $('toast'); t.textContent = m; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 1800); }
+async function copy(text, what) { try { await navigator.clipboard.writeText(text); toast(what + ' copied'); } catch (e) { toast('Copy failed: select and copy by hand'); } }
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+// ---------- the parts (columns + Learn cards) ----------
+const PARTS = [
+  { k: 'bios', n: 'BIOS / UEFI', tag: 'board', what: 'The system firmware. It runs the power-on self test: CPU setup, memory training, finding every PCIe device (GPUs, NICs, drives), then hands off to the boot loader.',
+    read: 'In-band: <code>sudo dmidecode -s bios-version</code>. Out-of-band: Redfish <code>/redfish/v1/UpdateService/FirmwareInventory</code>.',
+    drift: 'Different memory training and PCIe settings: odd ECC counts, a GPU or NIC at a lower PCIe speed, boot hangs after a part swap.',
+    update: 'Through the BMC (or the vendor tool), then a reboot. Settings can reset to defaults, so re-apply the fleet\'s BIOS profile.' },
+  { k: 'bmc', n: 'BMC firmware', tag: 'board', what: 'The small computer on the board that is on even when the server is off: power control, sensors, event log, remote console, and the Redfish/IPMI interface.',
+    read: 'In-band: <code>sudo ipmitool mc info</code> (Firmware Revision). Out-of-band: Redfish Manager or FirmwareInventory.',
+    drift: 'Redfish calls that work on some nodes and fail on others, wrong sensor readings, fan curves that differ, automation that breaks on "only those racks".',
+    update: 'Usually <b>first</b>: the BMC is what installs most of the other firmware. Updating it does not reboot the host.' },
+  { k: 'cpld', n: 'CPLD', tag: 'board', what: 'Small programmable chips that handle power sequencing and resets: which rail comes up first, when the CPU leaves reset, front-panel buttons.',
+    read: 'Usually not visible from the OS. Out-of-band: Redfish FirmwareInventory, or the vendor\'s BMC tool.',
+    drift: 'Rare but nasty: nodes that won\'t power on, power-cycle on their own, or fail to come back after a reboot.',
+    update: 'Through the BMC. Often needs a full <b>AC power cycle</b> (power removed, not just a reboot) to take effect.' },
+  { k: 'vr', n: 'Voltage regulator (VR) firmware', tag: 'board', what: 'The regulators that turn 12 V or 54 V into the exact rail voltages the CPU, memory and GPUs need, and report current and temperature.',
+    read: 'Out-of-band only on most boards: Redfish FirmwareInventory, or the vendor bundle\'s report.',
+    drift: 'Instability only under heavy load, unexpected power throttling, or one node that crashes in burn-in while its neighbors pass.',
+    update: 'Part of the board or GPU-baseboard bundle, through the BMC, usually with an AC power cycle.' },
+  { k: 'psu', n: 'Power supply firmware', tag: 'board', what: 'The PSUs\' own controllers: load sharing, redundancy, reporting to the BMC.',
+    read: 'Out-of-band: Redfish PowerSubsystem / FirmwareInventory; <code>sudo ipmitool sdr type "Power Supply"</code> for status.',
+    drift: 'PSUs that don\'t share load evenly, redundancy alarms, or a node that drops when one PSU is pulled.',
+    update: 'Through the BMC; often one PSU at a time so the node stays powered.' },
+  { k: 'microcode', n: 'CPU microcode', tag: 'board', what: 'Fixes for the CPU itself, loaded at boot by the BIOS or the OS.',
+    read: '<code>grep -m1 microcode /proc/cpuinfo</code>',
+    drift: 'Different security fixes and errata per node; sometimes small performance differences.',
+    update: 'Comes with a BIOS update or the OS microcode package; takes effect at reboot.' },
+  { k: 'vbios', n: 'GPU VBIOS', tag: 'gpu', what: 'Each GPU\'s own firmware: clocks, power limits, memory settings for that GPU model.',
+    read: '<code>nvidia-smi --query-gpu=index,vbios_version --format=csv</code>',
+    drift: 'Two GPUs in the <b>same node</b> on different VBIOS is a red flag (usually a replaced GPU). Different power or clock behavior, odd results in multi-GPU jobs.',
+    update: 'With the GPU-baseboard bundle (8-GPU boxes) or the vendor\'s GPU tool, then a reset or reboot.' },
+  { k: 'inforom', n: 'GPU InfoROM', tag: 'gpu', what: 'A small store on each GPU that keeps its ECC counts, retired or remapped memory, and settings.',
+    read: '<code>nvidia-smi -q | grep -A4 -i inforom</code>',
+    drift: 'Usually follows the VBIOS. A mismatch hints at a GPU that missed an update.',
+    update: 'Comes with the VBIOS bundle.' },
+  { k: 'nvswitch', n: 'Baseboard / NVSwitch firmware', tag: 'gpu', what: 'On 8-GPU NVLink boxes, the baseboard that holds the GPUs and the NVSwitch chips that connect them, with their own firmware (and often their own controller).',
+    read: 'Out-of-band: the baseboard\'s Redfish FirmwareInventory, through the host BMC.',
+    drift: 'NVLink errors, Fabric Manager failing to start, GPUs that can\'t talk to each other at full speed.',
+    update: 'As one baseboard bundle (GPU VBIOS + NVSwitch + baseboard parts together), then an AC power cycle.' },
+  { k: 'driver', n: 'NVIDIA driver', tag: 'sw', what: 'The kernel driver and libraries that let programs use the GPUs.',
+    read: '<code>nvidia-smi</code> (top line) or <code>cat /proc/driver/nvidia/version</code>',
+    drift: 'Jobs that work on some nodes and not others, CUDA version errors, "driver/library version mismatch" after an update without a reboot.',
+    update: 'Package update, then reload or reboot. Update <b>together</b> with Fabric Manager.' },
+  { k: 'fm', n: 'Fabric Manager', tag: 'sw', what: 'The service that sets up NVLink/NVSwitch routing on 8-GPU boxes. Its version must be the <b>same</b> as the driver\'s.',
+    read: '<code>nv-fabricmanager --version</code> and <code>systemctl status nvidia-fabricmanager</code>',
+    drift: '<b>Must-fix:</b> a version different from the driver and Fabric Manager won\'t start, so CUDA fails to initialize on the whole node.',
+    update: 'Always the same version as the driver, in the same change.' },
+  { k: 'hca_fw', n: 'InfiniBand / NIC firmware', tag: 'io', what: 'Firmware on the network adapters (for example ConnectX) that carry the GPU-to-GPU traffic between nodes.',
+    read: '<code>cat /sys/class/infiniband/*/fw_ver</code>; Ethernet: <code>ethtool -i &lt;nic&gt;</code>',
+    drift: 'Link flaps, lower speeds, NCCL jobs that are slow only when certain nodes are in them.',
+    update: 'Vendor firmware tool, then a reset or reboot. Each network driver release supports a range of firmware: keep them as a pair.' },
+  { k: 'ofed', n: 'Network driver stack', tag: 'sw', what: 'The RDMA / InfiniBand driver and tools on the host (for example OFED or DOCA).',
+    read: '<code>ofed_info -s</code> (when installed) or <code>modinfo mlx5_core | grep ^version</code>',
+    drift: 'A driver that doesn\'t support the adapter\'s firmware: warnings, missing features, odd performance.',
+    update: 'Package update matched to the adapter firmware.' },
+  { k: 'nvme_fw', n: 'NVMe drive firmware', tag: 'io', what: 'Firmware inside each SSD.',
+    read: '<code>cat /sys/class/nvme/nvme*/firmware_rev</code> or <code>sudo nvme list</code>',
+    drift: 'Drive timeouts or resets under load, known bugs fixed in later versions.',
+    update: 'Vendor tool or <code>nvme fw-download</code> / <code>fw-commit</code>; some need a reboot.' },
+  { k: 'retimer', n: 'PCIe retimers and switches', tag: 'io', what: 'Chips that clean up the PCIe signal over long board traces and risers, between the CPU and the GPUs or NICs.',
+    read: 'Out-of-band (FirmwareInventory). From the OS you see the effect: <code>sudo lspci -vv | grep LnkSta</code>',
+    drift: 'A GPU or NIC that trains at a lower PCIe speed or width, or AER errors in <code>dmesg</code>.',
+    update: 'Part of the board or baseboard bundle, through the BMC.' },
+  { k: 'kernel', n: 'OS kernel', tag: 'sw', what: 'Not firmware, but part of the set: the driver is built for a kernel.',
+    read: '<code>uname -r</code>',
+    drift: 'A node on a newer kernel without the matching driver module (DKMS didn\'t build): nvidia-smi can\'t talk to the driver.',
+    update: 'Pin the kernel with the driver, or make sure the driver rebuilds for each kernel.' },
+];
+const SHOW = ['bios', 'bios_date', 'bmc', 'microcode', 'kernel', 'os', 'driver', 'fm', 'vbios', 'inforom', 'gpus', 'gpu', 'hca_fw', 'hca', 'ofed', 'nic_fw', 'nvme_fw', 'model', 'cpu', 'virt'];
+const LABEL = { bios: 'BIOS', bios_date: 'BIOS date', bmc: 'BMC', microcode: 'Microcode', kernel: 'Kernel', os: 'OS', driver: 'Driver', fm: 'Fabric Mgr', vbios: 'GPU VBIOS', inforom: 'InfoROM', gpus: 'GPUs', gpu: 'GPU model', hca_fw: 'IB/HCA FW', hca: 'HCA', ofed: 'Net driver', nic_fw: 'NIC FW', nvme_fw: 'NVMe FW', model: 'Server', cpu: 'CPU', virt: 'Virt' };
+const MULTI = new Set(['vbios', 'inforom', 'driver', 'hca_fw', 'nic_fw', 'nvme_fw', 'gpu']);   // a comma = several values inside one node
+const SKIP = v => v === 'needs sudo' || v === '' || v == null;
+
+// ---------- parse ----------
+function parse(text) {
+  const nodes = [], bad = [];
+  text.split(/\r?\n/).forEach((line, i) => {
+    const t = line.trim(); if (!t) return;
+    const a = t.indexOf('{'), b = t.lastIndexOf('}');   // tolerate "host: {json}" prefixes from pdsh/clush
+    if (a < 0 || b < a) { bad.push(i + 1); return; }
+    try { const o = JSON.parse(t.slice(a, b + 1)); if (o && typeof o === 'object' && o.host) nodes.push(o); else bad.push(i + 1); } catch (e) { bad.push(i + 1); }
+  });
+  // duplicate hosts: keep the last line for each
+  const byHost = new Map(); nodes.forEach(n => byHost.set(String(n.host), n));
+  return { nodes: [...byHost.values()].sort((x, y) => String(x.host).localeCompare(String(y.host), undefined, { numeric: true })), bad, dups: nodes.length - byHost.size };
+}
+
+let FLEET = [], COLS = [], GOLD = {};
+function counts(k) { const m = new Map(); FLEET.forEach(n => { const v = n[k]; if (SKIP(v)) return; m.set(String(v), (m.get(String(v)) || 0) + 1); }); return [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])); }
+function baseline(k) { if (GOLD[k] != null) return GOLD[k]; const c = counts(k); return c.length ? c[0][0] : null; }
+function cellState(n, k) {
+  const v = n[k]; if (SKIP(v)) return 'skip';
+  if (k === 'fm' && v !== 'n/a' && !String(n.driver || '').split(',').includes(v)) return 'rule';
+  if (k === 'gpus' && baseline('gpus') != null && String(v) !== baseline('gpus')) return 'rule';
+  if (MULTI.has(k) && String(v).includes(',')) return 'mixed';
+  const b = baseline(k); if (b != null && String(v) !== b) return 'drift';
+  return v === 'n/a' ? 'na' : 'ok';
+}
+
+function analyze() {
+  const { nodes, bad, dups } = parse($('paste').value);
+  if (!nodes.length) { $('results').hidden = true; $('parseHint').textContent = 'No node lines found. Each line should be the JSON that fwinv.sh prints.'; return; }
+  FLEET = nodes; GOLD = {};
+  COLS = SHOW.filter(k => FLEET.some(n => !SKIP(n[k]) && n[k] !== 'n/a'));
+  $('parseHint').textContent = `🔒 Read ${nodes.length} node${nodes.length > 1 ? 's' : ''}` + (bad.length ? `; skipped line${bad.length > 1 ? 's' : ''} ${bad.slice(0, 8).join(', ')}${bad.length > 8 ? '…' : ''} (not fwinv.sh output)` : '') + (dups ? `; ${dups} duplicate host line${dups > 1 ? 's' : ''} (kept the last)` : '') + '. Nothing was uploaded.';
+  track('check'); render();
+}
+
+function findings() {
+  const F = [];
+  const fmBad = FLEET.filter(n => cellState(n, 'fm') === 'rule');
+  if (fmBad.length) F.push({ c: 'rule', t: `<b>Fabric Manager ≠ driver on ${fmBad.length} node${fmBad.length > 1 ? 's' : ''}</b> (${fmBad.map(n => esc(n.host)).join(', ')}). They must be the same version, or Fabric Manager won't start and CUDA fails on 8-GPU NVLink boxes. Update both together.` });
+  const gBad = FLEET.filter(n => cellState(n, 'gpus') === 'rule');
+  if (gBad.length) F.push({ c: 'rule', t: `<b>GPU count differs on ${gBad.map(n => `${esc(n.host)} (${esc(n.gpus)})`).join(', ')}</b> (fleet: ${esc(baseline('gpus'))}). That's not drift but a missing GPU: check <code>nvidia-smi -L</code>, <code>lspci</code> and <code>dmesg</code> for Xid 79.` });
+  ['vbios', 'inforom', 'driver', 'hca_fw', 'nvme_fw', 'nic_fw'].forEach(k => {
+    const m = FLEET.filter(n => cellState(n, k) === 'mixed');
+    if (m.length) F.push({ c: 'mixed', t: `<b>${LABEL[k]} mixed inside ${m.length} node${m.length > 1 ? 's' : ''}</b> (${m.map(n => esc(n.host)).join(', ')}): parts in the same box on different versions, often a replaced part that never got the fleet's update.` });
+  });
+  COLS.forEach(k => {
+    if (['fm', 'gpus'].includes(k)) return;
+    if (k === 'bios_date' && COLS.includes('bios') && FLEET.every(n => (cellState(n, 'bios') === 'drift') === (cellState(n, 'bios_date') === 'drift'))) return;
+    const d = FLEET.filter(n => cellState(n, k) === 'drift'); if (!d.length) return;
+    const vals = [...new Set(d.map(n => String(n[k])))];
+    const p = PARTS.find(x => x.k === k);
+    F.push({ c: 'drift', t: `<b>${LABEL[k]}: ${d.length} node${d.length > 1 ? 's' : ''} off the baseline</b> <code>${esc(baseline(k))}</code> → ${vals.map(v => `<code>${esc(v)}</code>`).join(', ')} on ${d.map(n => esc(n.host)).join(', ')}.` + (p ? ` <span class="muted">${p.drift.replace(/<b>Must-fix:<\/b> /, '')}</span>` : '') });
+  });
+  const sudo = FLEET.filter(n => SHOW.some(k => n[k] === 'needs sudo'));
+  if (sudo.length) F.push({ c: 'note', t: `${sudo.length} node${sudo.length > 1 ? 's were' : ' was'} collected without sudo, so BIOS and BMC are missing there. Re-run with <code>sudo</code>.` });
+  if (FLEET.some(n => n.virt && n.virt !== 'none')) F.push({ c: 'note', t: 'Some nodes are VMs: BIOS, BMC, CPLD and baseboard firmware belong to the host. Check those out-of-band (Redfish FirmwareInventory) on the hosts.' });
+  F.push({ c: 'note', t: 'Not visible from the OS: CPLD, voltage regulators, PSUs, NVSwitch/baseboard and PCIe retimers. Compare those out-of-band with Redfish <code>/redfish/v1/UpdateService/FirmwareInventory</code> (see the Learn tab).' });
+  if (!F.some(f => f.c !== 'note')) F.unshift({ c: 'ok', t: '<b>No drift found:</b> every node matches the baseline on every part the script can see.' });
+  return F;
+}
+
+function render() {
+  $('results').hidden = false;
+  const st = FLEET.map(n => COLS.map(k => cellState(n, k)));
+  const drifted = st.filter(r => r.some(s => s === 'drift' || s === 'rule' || s === 'mixed')).length;
+  const rules = st.filter(r => r.some(s => s === 'rule')).length;
+  const partsDiff = COLS.filter((k, j) => st.some(r => ['drift', 'rule', 'mixed'].includes(r[j]))).length;
+  const tile = (id, v, cls) => { $(id).querySelector('b').textContent = v; $(id).className = 'tile ' + cls; };
+  tile('tNodes', FLEET.length, ''); tile('tDrift', drifted, drifted ? 'warn' : 'ok'); tile('tRule', rules, rules ? 'bad' : 'ok'); tile('tParts', partsDiff, partsDiff ? 'warn' : 'ok');
+  $('findings').innerHTML = findings().map(f => `<li class="${f.c}">${f.t}</li>`).join('');
+  $('fleet').innerHTML = `<thead><tr><th class="host">Node</th>${COLS.map(k => `<th>${LABEL[k]}</th>`).join('')}</tr></thead><tbody>` +
+    FLEET.map((n, i) => `<tr><th class="host">${esc(n.host)}</th>${COLS.map((k, j) => { const s = st[i][j]; const v = n[k]; return `<td class="${s === 'skip' || s === 'na' ? 'na' : s === 'ok' ? '' : s}" title="${esc(LABEL[k])}: ${esc(v ?? '')}">${esc(v ?? '')}</td>`; }).join('')}</tr>`).join('') + '</tbody>';
+  $('base').innerHTML = '<tr><th>Part</th><th>Baseline</th><th>Seen</th></tr>' + COLS.map(k => {
+    const c = counts(k), b = baseline(k);
+    return `<tr><td><b>${LABEL[k]}</b></td><td><select data-gold="${k}" aria-label="Baseline for ${LABEL[k]}"><option value="">most common${c.length ? ` (${esc(c[0][0])})` : ''}</option>${c.map(([v]) => `<option value="${esc(v)}" ${GOLD[k] === v ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></td><td class="mono">${c.map(([v, x]) => `${esc(v)} × ${x}`).join('<br>')}</td></tr>`;
+  }).join('');
+}
+
+function report() {
+  const L = [`Firmware drift check: ${FLEET.length} nodes (augielab.dev/drift)`, ''];
+  findings().forEach(f => L.push('- ' + f.t.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"')));
+  L.push('', 'Baseline used:'); COLS.forEach(k => L.push(`  ${LABEL[k]}: ${baseline(k) ?? '-'}${GOLD[k] != null ? ' (golden, set by hand)' : ' (most common)'}`));
+  return L.join('\n');
+}
+function csv() {
+  const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  return [['host', ...COLS.map(k => LABEL[k])].map(q).join(','), ...FLEET.map(n => [n.host, ...COLS.map(k => n[k])].map(q).join(','))].join('\n');
+}
+
+// ---------- sample fleet ----------
+function sample() {
+  const base = { virt: 'none', model: 'GPU-SERVER-8X', bios: '2.4', bios_date: '06/10/2026', bmc: '1.32', cpu: 'Xeon (sample)', microcode: '0x2b000620', os: 'ubuntu 22.04', kernel: '5.15.0-126-generic', gpu: 'NVIDIA H100 80GB HBM3', gpus: '8', driver: '570.172.08', vbios: '96.00.A5.00.01', inforom: 'G520.0200.00.05', fm: '570.172.08', hca: 'MT4129', hca_fw: '28.43.2026', ofed: 'OFED-24.10-2.1.8', nic_fw: '22.41.1000', nvme_fw: 'GDC7302Q', collected: '2026-12-15T20:00Z' };
+  const tweak = {
+    2: { nvme_fw: 'GDC5902Q' },
+    4: { vbios: '96.00.74.00.0F,96.00.A5.00.01' },
+    7: { bios: '2.1', bios_date: '01/22/2026', microcode: '0x2b000590' },
+    9: { kernel: '5.15.0-130-generic' },
+    11: { fm: '565.57.01' },
+    12: { gpus: '7' },
+    13: { hca_fw: '28.42.1000' }, 14: { hca_fw: '28.42.1000' },
+    16: { driver: '565.57.01', fm: '565.57.01', bmc: '1.21' },
+  };
+  return Array.from({ length: 16 }, (_, i) => JSON.stringify({ host: `gpu-node-${String(i + 1).padStart(2, '0')}`, ...base, ...(tweak[i + 1] || {}) })).join('\n');
+}
+
+// ---------- learn ----------
+$('parts').innerHTML = PARTS.map(p => `<article class="part"><div class="row" style="justify-content:space-between"><h3>${p.n}</h3><span class="tag ${p.tag}">${{ board: 'board', gpu: 'GPU', io: 'I/O', sw: 'software' }[p.tag]}</span></div><p style="margin-top:6px">${p.what}</p><dl><dt>How to read it</dt><dd>${p.read}</dd><dt>When it drifts</dt><dd>${p.drift}</dd><dt>Updating it</dt><dd>${p.update}</dd></dl></article>`).join('');
+
+// ---------- rollout: order quiz ----------
+const ORDER = [
+  ['Check the target versions against the vendor\'s validated bundle and release notes', 'Start from the approved set. The release notes say which versions go together and any order the vendor requires.'],
+  ['Drain the node: move or finish the customer\'s work', 'Never update under a running job. Drain it in the scheduler, or move the customer, first.'],
+  ['Save the "before" inventory and logs (fwinv.sh, BMC event log)', 'You need a before picture to prove the change worked, and to roll back if it didn\'t.'],
+  ['Update the BMC', 'Usually first: the BMC installs most of the other firmware, and a newer BMC knows the newer bundles.'],
+  ['Update BIOS / UEFI, CPLD and voltage regulators (board bundle)', 'The board firmware next, through the BMC. CPLD and VR changes usually take effect only after an AC power cycle.'],
+  ['Update the GPU baseboard bundle (VBIOS, NVSwitch) and the NIC firmware', 'The device firmware, as bundles, so every GPU in the box ends up on the same version.'],
+  ['AC power cycle, then boot', 'Remove power fully so CPLD, VR and baseboard firmware load. A plain reboot isn\'t always enough.'],
+  ['Update the driver and Fabric Manager together, matched to the new firmware', 'Same version for both. Then reload or reboot so the new driver is the one running.'],
+  ['Verify: inventory matches golden, health checks and a burn-in pass', 'Run fwinv.sh again and compare, then a GPU diagnostic and a short NCCL or load test.'],
+  ['Return the node to service and log the change', 'Undrain, note the versions in the ticket or change record, and move to the next node or wave.'],
+];
+let orderNext = 0, orderShuf = [];
+function orderStart() { orderNext = 0; orderShuf = ORDER.map((x, i) => i).sort(() => Math.random() - .5); orderRender(); $('orderMsg').textContent = 'Start with the first thing you\'d do.'; }
+function orderRender() {
+  $('order').innerHTML = orderShuf.map(i => `<li class="${i < orderNext ? 'done' : ''}"><button data-step="${i}" ${i < orderNext ? 'disabled' : ''}>${i < orderNext ? `<b>${i + 1}.</b> ` : ''}${ORDER[i][0]}</button></li>`).join('');
+}
+function orderPick(i, btn) {
+  if (i === orderNext) {
+    $('orderMsg').innerHTML = `✅ <b>Step ${i + 1}.</b> ${ORDER[i][1]}`; orderNext++; orderRender();
+    if (orderNext === ORDER.length) { orderShuf = ORDER.map((x, i) => i); orderRender(); $('orderMsg').innerHTML += '<br><br>🎉 <b>All 10 in order.</b> Real bundles can change the details: the vendor\'s notes win.'; track('order'); }
+  } else {
+    btn.closest('li').classList.add('wrong'); setTimeout(() => btn.closest('li') && btn.closest('li').classList.remove('wrong'), 700);
+    $('orderMsg').innerHTML = `Not yet. That's step ${i + 1}. What has to happen before it? <span class="muted">(Hint: ${ORDER[orderNext][1].split('.')[0].toLowerCase()}.)</span>`;
+  }
+}
+
+// ---------- rollout: canary + waves ----------
+let rolling = false;
+function mapInit() { $('map').innerHTML = Array.from({ length: 64 }, () => '<div class="n wait"></div>').join(''); }
+async function rollout() {
+  if (rolling) return; rolling = true; track('rollout'); mapInit();
+  const cells = [...$('map').children], canary = +$('canary').value, wave = +$('wave').value, flaw = $('flaw').checked;
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  let i = 0, broken = 0;
+  const hit = idx => flaw && (idx % 3 === 1);   // the flaw shows on about 1 in 3 nodes
+  if (canary) {
+    $('rollMsg').textContent = `Canary: updating ${canary} node${canary > 1 ? 's' : ''} and watching them…`;
+    for (; i < canary; i++) cells[i].className = 'n canary'; await sleep(900);
+    for (let j = 0; j < canary; j++) { const b = hit(j); cells[j].className = 'n ' + (b ? 'down' : 'up'); broken += b; }
+    await sleep(500);
+    if (broken) { for (let j = i; j < 64; j++) cells[j].className = 'n held'; $('rollMsg').innerHTML = `🛑 <b>The canary caught it.</b> ${broken} of ${canary} canary node${canary > 1 ? 's' : ''} broke, so the rollout stopped. <b>${64 - i} nodes</b> never got the bad update. Fix the bundle, roll the canary back, try again.`; rolling = false; return; }
+  }
+  while (i < 64) {
+    const end = Math.min(64, i + wave); $('rollMsg').textContent = `Wave: nodes ${i + 1}–${end}…`;
+    let wb = 0; for (let j = i; j < end; j++) { const b = hit(j); cells[j].className = 'n ' + (b ? 'down' : 'up'); wb += b; }
+    broken += wb; i = end; await sleep(650);
+    if (wb) { for (let j = i; j < 64; j++) cells[j].className = 'n held'; break; }
+  }
+  if (!flaw) $('rollMsg').innerHTML = `✅ <b>Clean update:</b> all 64 nodes done in ${canary ? 'a canary and ' : ''}${Math.ceil((64 - canary) / wave)} wave${Math.ceil((64 - canary) / wave) > 1 ? 's' : ''}. Bigger waves finish sooner; smaller ones risk less when something is wrong.`;
+  else if (!canary) $('rollMsg').innerHTML = `💥 <b>No canary:</b> the first wave of ${Math.min(wave, 64)} went out and <b>${broken} node${broken > 1 ? 's' : ''} broke</b> before anyone noticed. ${64 - i > 0 ? `The other ${64 - i} were held.` : 'That was the whole fleet.'} A couple of canary nodes would have caught this with almost no harm.`;
+  else $('rollMsg').innerHTML = `The canary passed by luck, then <b>${broken} node${broken > 1 ? 's' : ''} broke</b> in the first wave. A bigger canary, or watching it longer under real load, catches more.`;
+  rolling = false;
+}
+
+// ---------- wiring ----------
+function showTab(t) {
+  ['check', 'learn', 'roll'].forEach(x => { $('p-' + x).hidden = x !== t; $('t-' + x).setAttribute('aria-selected', x === t ? 'true' : 'false'); });
+  try { history.replaceState(null, '', '#' + t); } catch (e) {}
+  if (t === 'learn') track('learn');
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.tab) return showTab(b.dataset.tab);
+  if (b.dataset.step != null) return orderPick(+b.dataset.step, b);
+  switch (b.id) {
+    case 'copyScript': track('script'); fetch('/drift/fwinv.sh').then(r => r.ok ? r.text() : Promise.reject()).then(t => copy(t, 'Script')).catch(() => toast('Use the Download link instead')); break;
+    case 'sample': $('paste').value = sample(); track('sample'); analyze(); break;
+    case 'analyze': analyze(); break;
+    case 'clear': $('paste').value = ''; FLEET = []; $('results').hidden = true; $('parseHint').textContent = '🔒 Runs only in your browser. Nothing is uploaded or saved.'; break;
+    case 'copyReport': track('report'); copy(report(), 'Report'); break;
+    case 'dlCsv': { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv()], { type: 'text/csv' })); a.download = 'firmware-drift.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); track('csv'); break; }
+    case 'orderReset': orderStart(); break;
+    case 'run': rollout(); break;
+  }
+});
+document.addEventListener('change', e => { const s = e.target.closest('select[data-gold]'); if (!s) return; if (s.value === '') delete GOLD[s.dataset.gold]; else GOLD[s.dataset.gold] = s.value; render(); });
+$('canary').addEventListener('input', () => $('canaryV').textContent = $('canary').value);
+$('wave').addEventListener('input', () => $('waveV').textContent = $('wave').value);
+mapInit(); orderStart();
+const h = location.hash.slice(1); if (['check', 'learn', 'roll'].includes(h)) showTab(h);
+window.__drift = { parse, sample, findings: () => findings(), report: () => report(), cellState, load: t => { $('paste').value = t; analyze(); } };
+</script>
+<script src="/lab/track.js" defer></script>
+</body>
+</html>

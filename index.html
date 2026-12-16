@@ -527,6 +527,13 @@
       <span class="state">Live</span>
     </a>
 
+    <a class="unit live" href="/drift/">
+      <span class="led" aria-hidden="true"></span>
+      <span class="tape">Firmware Drift Lab</span>
+      <span class="desc">Which GPU nodes drifted from the fleet's firmware? A read-only script per node, a browser-only checker with a golden baseline, what every firmware part does, and a rollout simulator.</span>
+      <span class="state">Live</span>
+    </a>
+
     <a class="unit live" href="/gpumem/">
       <span class="led" aria-hidden="true"></span>
       <span class="tape">GPU memory calculator</span>
@@ -930,6 +937,9 @@
     { s: 0, href: '/triage/', name: 'Log triage buddy', tags: ['GPU clusters'],
       why: 'Paste scary logs from a GPU server; get a plain answer.',
       text: 'It knows about 70 failure signatures: GPU Xid codes, memory (ECC) errors, NVLink and NVSwitch faults, InfiniBand, NCCL, and BMC hardware events. It tells you what is probably wrong, which commands to run next, a ready-to-send customer reply and a ticket note. Everything runs right in your browser, so the logs never leave your computer, and a Redact button scrubs host names and IP addresses. Try one of the 12 built-in sample logs.' },
+    { s: 0, href: '/drift/', name: 'Firmware Drift Lab', tags: ['GPU clusters'],
+      why: 'Find the GPU nodes whose firmware drifted from the rest.',
+      text: 'In a big GPU fleet, nodes slowly end up on different BIOS, BMC, GPU VBIOS, network and driver versions, and that causes strange problems on only some nodes. A small read-only script prints one line of versions per node; paste the lines in and it finds the baseline, lights up every node that drifted, flags must-fix pairs like Fabric Manager not matching the driver, and writes a report for the ticket. Nothing leaves your browser. A Learn tab explains each firmware part (BIOS, BMC, CPLD, voltage regulators, VBIOS, NVSwitch, NIC, NVMe), and a Plan tab lets you order the update steps and roll an update out with a canary and waves.' },
     { s: 0, href: '/gpumem/', name: 'GPU memory calculator', tags: ['GPU clusters'],
       why: 'Will this AI model fit on that GPU?',
       text: 'Pick a model like Llama 70B or DeepSeek, how precisely to store it, how long the conversations are and how many people use it at once. It adds up the model itself, the KV cache (the model\'s short-term memory, which most calculators forget) and the headroom, then shows which GPUs can hold it and how many you\'d need. It also covers fine-tuning and full training, and uses each model\'s real design.' },
