@@ -117,6 +117,7 @@
   .slab i { width: 8px; height: 8px; border-radius: 50%; background: #8DFFC8; flex: none; }
   .slab.l1, .slab.l1:hover { background: repeating-linear-gradient(135deg, #8A5A00 0 8px, #6E4800 8px 16px); color: #FFF1D0; } .slab.l1 i { background: #FFD36E; }
   .slab.l2, .slab.l2:hover { background: #8E1B2A; color: #FFE0E4; border: 3px solid #FF8A96; } .slab.l2 i { background: #FF8A96; animation: blink 1s steps(2) infinite; }
+  .slab.l3, .slab.l3:hover { background: #2B3947; color: #E8EEF5; } .slab.l3 i { background: #9FB3C8; }
   .slab.pend, .slab.pend:hover { background: #1B2633; color: #1B2633; } .slab.pend i { background: #2A3746; animation: none; }
   .slab.sel { outline: 3px solid #FFD36E; outline-offset: 1px; }
   .racks.small .slab { --slab: 22px; padding: 0 5px; font-size: 0; cursor: default; }
@@ -462,16 +463,26 @@ function parse(text) {
 // - Numbered twins (PSU 1 / PSU 2, NVSwitch 0-3) become one part only when most nodes run all of them on one version.
 //   Then a node with two versions stands out. Twins that normally differ stay separate parts.
 const oobName = s => String(s ?? '').replace(/[<>&"'`\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
-const SPARE = /^(previous|available)-/i;   // a copy that isn't running (rollback or download slot)
+// Copies that aren't the running firmware (backup, golden, staged, pending, rollback). Shown as a note, never as drift.
+const SPARE = /(^|[^a-z])(previous|available|backup|golden|staging|staged|pending|rollback|standby)(?![a-z])/i, NOTSPARE = /battery|\bbbu\b/i;
+const isSpare = x => x.state === 'StandbySpare' || ((SPARE.test(x.id) || SPARE.test(x.name)) && !NOTSPARE.test(x.id + ' ' + x.name));
+const noMac = s => String(s ?? '').replace(/(\s*-\s*)?\b(?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2}\b/gi, '');   // a MAC address would give every node its own part
+const noVer = (id, v) => v.length >= 4 ? id.split(v).join('') : id;                                        // some Ids contain the version
+const tidy = s => s.replace(/[\s_.-]+(?=\]|$)/g, '').trim();
 function oobBuild(fleet) {
   const N = fleet.filter(n => n._oob); fleet.forEach(n => { Object.keys(n).forEach(k => { if (k.startsWith('oob:')) delete n[k]; }); n._mix = new Set(); n._twin = {}; });
-  OOBSAME = []; OOBDIFF = []; OOBFEW = [];
+  OOBSAME = []; OOBDIFF = []; OOBFEW = []; OOBSPARE = new Map();
   if (!N.length) return [];
-  const items = N.map(n => n._oob.map(x => ({ id: String(x.id ?? ''), name: oobName(x.name), v: oobName(x.version) })).filter(x => (x.name || x.id) && !SPARE.test(x.id)));
+  const every = N.map(n => n._oob.map(x => ({ id: noMac(x.id), name: oobName(noMac(x.name)), v: oobName(x.version), state: x.state })).filter(x => x.name || x.id));
+  const items = every.map(a => a.filter(x => !isSpare(x)));
+  OOBSPARE = new Map(); every.forEach((a, i) => a.filter(isSpare).forEach(x => { const id = tidy(oobName(noVer(x.id, x.v))), k = x.name && x.name !== id && !SPARE.test(x.name) ? `${x.name} [${id}]` : id || x.name;
+    const m = OOBSPARE.get(k) || new Map(); m.set(x.v || 'not reported', [...(m.get(x.v || 'not reported') || []), N[i]]); OOBSPARE.set(k, m); }));
+  // a BMC that calls everything by one Name ("Software Inventory"): that Name says nothing, so use the Id alone
+  const blank = new Set(); items.forEach(a => { if (a.length > 1 && new Set(a.map(x => x.name)).size === 1) blank.add(a[0].name); });
   const twice = new Set(); items.forEach(a => { const s = new Set(); a.forEach(x => { if (s.has(x.name)) twice.add(x.name); s.add(x.name); }); });
   const maps = items.map(a => { const m = new Map(); a.forEach(x => {
-    const id = oobName(x.v ? x.id.split(x.v).join('') : x.id);   // some Ids contain the version: leave that out, or every version would be its own part
-    const key = !x.name ? id : twice.has(x.name) ? `${x.name} [${id}]` : x.name; m.set(key, x.v || 'not reported'); }); return m; });
+    const id = tidy(oobName(noVer(x.id, x.v)));   // without the version, or every version would be its own part
+    const key = !x.name || (blank.has(x.name) && id) ? id : twice.has(x.name) ? `${x.name} [${id}]` : x.name; m.set(key, x.v || 'not reported'); }); return m; });
   // numbered twins: the same name apart from one number
   const fam = new Map(); new Set(maps.flatMap(m => [...m.keys()])).forEach(k => { const g = k.replace(/\d+(?!.*\d)/, '#'); if (g !== k) fam.set(g, [...(fam.get(g) || []), k]); });
   const joined = new Map();
@@ -486,7 +497,7 @@ function oobBuild(fleet) {
   N.forEach((n, i) => { const m = maps[i]; m.forEach((v, k) => { if (!inFam.has(k)) { n['oob:' + k] = v; cols.add('oob:' + k); } });
     joined.forEach((ks, g) => { const usual = usualOf.get(g), have = ks.filter(k => m.has(k)); if (!have.length) return;
       const vs = [...new Set(have.map(k => m.get(k)))].sort();
-      const key = 'oob:' + g.replace('#', '').replace(/\s+/g, ' ').replace(/[\s_-]+$/, '').trim() + ` ×${usual}`; cols.add(key);
+      const key = 'oob:' + tidy(g.replace('#', '').replace(/\s+/g, ' ')) + ` ×${usual}`; cols.add(key);
       n[key] = vs.join('; ') + (have.length < usual && !n._part ? ` (${have.length} of ${usual} listed)` : '');
       n._twin[key] = have.map(k => [k, m.get(k)]);
       if (vs.length > 1) n._mix.add(key); }); });
@@ -502,11 +513,11 @@ function oobBuild(fleet) {
   });
   return [...cols].sort((x, y) => x.localeCompare(y, undefined, { numeric: true }));
 }
-let OOBSAME = [], OOBDIFF = [], OOBFEW = [];
+let OOBSAME = [], OOBDIFF = [], OOBFEW = [], OOBSPARE = new Map();
 // Only for the plain-English line: which explanation fits a BMC's part name. First match wins; no match gets the last line.
 const OOBKIND = [
   [/erot|root of trust/i, { n: 'security chip (root of trust)', drift: 'This chip checks that the other firmware is signed. A mismatch can make a later update fail or be refused.', chk: 'the vendor\'s bundle notes for the version that goes with the rest' }],
-  [/cpld/i, 'cpld'], [/retimer|pcie ?sw|pcie ?switch/i, 'retimer'], [/nvswitch|nvlink|hgx|baseboard|gpu ?tray/i, 'nvswitch'], [/psu|power ?supply/i, 'psu'],
+  [/cpld/i, 'cpld'], [/retimer|pcie ?sw|pcie ?switch/i, 'retimer'], [/nvswitch|nvlink|baseboard|gpu ?tray/i, 'nvswitch'], [/\bv?bios\b.*gpu|\bgpu\b|\bvbios\b/i, 'vbios'], [/hgx/i, 'nvswitch'], [/psu|power ?supply/i, 'psu'],
   [/\bvrm?\d*\b|voltage|regulator/i, 'vr'], [/bmc|idrac|\bilo\b|xcc/i, 'bmc'], [/bios|uefi/i, 'bios'], [/nvme|ssd|disk|drive/i, 'nvme_fw'], [/\bnic\b|connectx|ethernet|infiniband/i, 'hca_fw'],
 ];
 const oobKind = k => { const h = OOBKIND.find(([re]) => re.test(k.slice(4).replace(/_/g, ' '))); return h ? (typeof h[1] === 'string' ? PARTS.find(p => p.k === h[1]) : h[1]) : { drift: 'This page doesn\'t know what this part does. It only sees that the version differs from the other nodes.', chk: 'the server vendor\'s firmware notes for this name' }; };
@@ -526,19 +537,22 @@ function placeOf(n) {
   return hit.length ? hit : types;
 }
 function counts(k) { const m = new Map(); FLEET.forEach(n => { const v = n[k]; if (SKIP(v)) return; m.set(String(v), (m.get(String(v)) || 0) + 1); }); return [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])); }
-function tied(k) { if (GOLD[k] != null) return false; const c = counts(k); return c.length > 1 && c[0][1] === c[1][1]; }
+function tied(k) { if (GOLD[k] != null || k === 'fm_state') return false; const c = counts(k); return c.length > 1 && c[0][1] === c[1][1]; }
 function baseline(k) { if (GOLD[k] != null) return GOLD[k]; if (tied(k)) return null; const c = counts(k); return c.length ? c[0][0] : null; }
 const GPUKEYS = new Set(['driver', 'vbios', 'inforom', 'gpus', 'gpu', 'fm', 'fm_state']);
 const SMIFAIL = n => n.driver === 'nvidia-smi failed';
-const oneGpu = () => baseline('gpus') === '1';
+// One GPU per box means no NVSwitch, so Fabric Manager isn't needed there. Judged per node, and only when one GPU is also
+// normal for the fleet: a node that dropped from 8 GPUs to 1 still needs it. Only "inactive" is normal; "failed" is not.
+const fmOptional = n => String(n.gpus) === '1' && baseline('gpus') === '1';
 function cellState(n, k) {
   const v = n[k];
   if (isO(k)) { if (SKIP(v)) return 'skip'; if (n._mix.has(k)) return 'mixed'; if (tied(k)) return 'tie'; const b = baseline(k); return b != null && String(v) !== b ? 'drift' : 'ok'; }
   if (!n._os) return 'skip';   // only a BMC line for this node
   if (SMIFAIL(n) && GPUKEYS.has(k)) return 'fault';
-  // One GPU per box means no NVSwitch, so Fabric Manager may be off, missing or any version (seen on a real 1-GPU cloud instance).
-  if (k === 'fm_state' && oneGpu()) return 'skip';
-  if (k === 'fm' && !oneGpu()) {
+  if (k === 'fm_state' && v === 'active') return 'ok';
+  if (k === 'fm_state' && fmOptional(n) && v === 'inactive') return 'skip';
+  if (k === 'fm' && fmOptional(n) && NOFM(v)) return v === 'n/a' ? 'na' : 'skip';
+  if (k === 'fm' && !fmOptional(n)) {
     const peers = FLEET.some(o => o !== n && !NOFM(o.fm));
     if (NOFM(v)) return peers && v !== 'needs sudo' ? 'rule' : (v === 'n/a' ? 'na' : 'skip');
     if (OLDFM(v) && !split(n.driver || '').includes(String(v))) return 'rule';
@@ -588,11 +602,11 @@ function findings() {
   if (fmUnk.length) F.push({ c: 'rule', t: `<b>Fabric Manager installed but its version can't be read on ${hosts(fmUnk)}.</b> Check <code>nv-fabricmanager --version</code> and the package (<code>dpkg -l | grep fabricmanager</code>): the install may be broken.` });
   const fmBad = FLEET.filter(n => cellState(n, 'fm') === 'rule' && !NOFM(n.fm));
   if (fmBad.length) F.push({ c: 'rule', t: `<b>Fabric Manager ≠ driver on ${fmBad.length} ${s(fmBad, 'node', 'nodes')}</b> (${hosts(fmBad)}). On these releases the two are meant to be the same version. With a mismatch Fabric Manager can fail to start, and then CUDA fails. Check <code>systemctl status nvidia-fabricmanager</code>, and update both together.` });
-  if (!oneGpu() && FLEET.some(n => !NOFM(n.fm) && !OLDFM(n.fm))) F.push({ c: 'note', t: 'Some Fabric Manager versions use their own numbering (not the driver\'s), so they can\'t be matched to the driver here. Check the release notes for the pair, and that the service is running.' });
+  if (FLEET.some(n => !fmOptional(n) && !NOFM(n.fm) && !OLDFM(n.fm))) F.push({ c: 'note', t: 'Some Fabric Manager versions use their own numbering (not the driver\'s), so they can\'t be matched to the driver here. Check the release notes for the pair, and that the service is running.' });
   const fmOff = FLEET.filter(n => cellState(n, 'fm_state') === 'rule');
-  const fmInst = FLEET.filter(n => !SMIFAIL(n) && !NOFM(n.fm) && !SKIP(n.fm_state) && n.fm_state !== 'n/a');
-  if (oneGpu() && fmInst.some(n => n.fm_state !== 'active')) F.push({ c: 'note', t: 'Fabric Manager is installed but not running. That is normal here: these nodes have one GPU each, and Fabric Manager is only for boxes with NVSwitch.' });
-  else if (fmInst.length && !fmInst.some(n => n.fm_state === 'active')) F.push({ c: 'drift', t: `<b>Fabric Manager is installed but running on no node</b> (${[...new Set(fmInst.map(n => esc(n.fm_state)))].join(', ')} on ${hosts(fmInst)}). On NVSwitch boxes that can stop CUDA: check <code>systemctl status nvidia-fabricmanager</code>. On boxes without NVSwitch it isn't needed.` });
+  const fmInst = FLEET.filter(n => cellState(n, 'fm_state') === 'drift'), fmIdle = FLEET.filter(n => fmOptional(n) && !NOFM(n.fm) && n.fm_state === 'inactive');
+  if (fmIdle.length) F.push({ c: 'note', t: `Fabric Manager is installed but off on ${hosts(fmIdle)}. That is normal if ${fmIdle.length > 1 ? 'these boxes are' : 'this box is'} meant to have one GPU: it is only needed with NVSwitch. If ${fmIdle.length > 1 ? 'they' : 'it'} should have more, look for the missing GPUs first (<code>lspci | grep -i nvidia</code>).` });
+  if (fmInst.length) F.push({ c: 'drift', t: `<b>Fabric Manager is installed but not running</b> (${[...new Set(fmInst.map(n => esc(n.fm_state)))].join(', ')} on ${hosts(fmInst)}). On NVSwitch boxes that can stop CUDA: check <code>systemctl status nvidia-fabricmanager</code>. On boxes without NVSwitch it isn't needed.` });
   if (fmOff.length) F.push({ c: 'rule', t: `<b>Fabric Manager not running on ${hosts(fmOff)}</b> (${[...new Set(fmOff.map(n => esc(n.fm_state)))].join(', ')}). Check <code>systemctl status nvidia-fabricmanager</code> and <code>journalctl -u nvidia-fabricmanager</code>.` });
   const flt = FLEET.filter(n => !SMIFAIL(n) && ['vbios', 'inforom', 'driver'].some(k => cellState(n, k) === 'fault'));
   if (flt.length) F.push({ c: 'rule', t: `<b>A GPU isn't answering on ${hosts(flt)}</b>: nvidia-smi shows an error instead of a version. That points to a GPU fault, not drift: check <code>nvidia-smi -q</code> and <code>dmesg</code> for Xid errors (79 = fell off the bus).` });
@@ -625,6 +639,8 @@ function findings() {
   OOBDIFF.forEach(([k, c]) => F.push({ c: 'note', t: `<b>${LABEL[k]}: the OS and the BMC don't agree on which nodes differ</b>, so both are shown (<b>${LABEL[k]}</b> from the OS and <b>${L_(c)}</b> <span class="oobtag">BMC</span>). One thing to check: an update that is installed but waiting for a reboot or power cycle.` }));
   const withB = FLEET.filter(n => n._oob), only = withB.filter(n => n._os && COLS.some(k => isO(k) && ['drift', 'mixed'].includes(cellState(n, k))) && !COLS.some(k => !isO(k) && k !== 'model' && ['drift', 'rule', 'fault', 'mixed'].includes(cellState(n, k))));
   if (only.length) F.push({ c: 'note', t: `<b>The OS alone would have missed ${hosts(only)}.</b> ${only.length > 1 ? 'They look' : 'It looks'} clean from inside the OS: only the BMC shows the difference.` });
+  if (OOBSPARE.size) { const dif = [...OOBSPARE].filter(([, m]) => m.size > 1);
+    F.push({ c: 'note', t: `${OOBSPARE.size} spare cop${OOBSPARE.size > 1 ? 'ies' : 'y'} (backup, golden, staged, pending or previous firmware) ${OOBSPARE.size > 1 ? 'are' : 'is'} left out, because ${OOBSPARE.size > 1 ? 'they aren\'t' : 'it isn\'t'} what is running.` + (dif.length ? ` These differ between nodes: ${dif.slice(0, 6).map(([k, m]) => `<b>${k}</b> (${[...m].sort((a, b) => b[1].length - a[1].length).slice(0, 4).map(([v, ns]) => `<code>${esc(v)}</code> × ${ns.length}`).join(', ')})`).join('; ')}${dif.length > 6 ? '; …' : ''}. A pending or staged one can be an update waiting for a reboot.` : ' They are the same on every node.') }); }
   if (OOBFEW.length) F.push({ c: 'note', t: `${OOBFEW.length} BMC part name${OOBFEW.length > 1 ? 's appear' : ' appears'} on only some nodes (${OOBFEW.slice(0, 6).map(k => `<code>${L_(k)}</code>`).join(', ')}${OOBFEW.length > 6 ? ', …' : ''}), compared only among those. Another vendor or BMC version may use a different name for the same part.` });
   if (FLEET.some(n => COLS.some(k => isO(k) && /not listed$|listed\)$/.test(n[k] ?? '')))) F.push({ c: 'note', t: 'A part a BMC doesn\'t list can be missing hardware, an older BMC that doesn\'t report it, or a node that was powered off when it was read.' });
   const part = withB.filter(n => n._part); if (part.length) F.push({ c: 'note', t: `Only some entries could be read from the BMC of ${hosts(part)}, so its missing parts are left blank, not counted. Run fwinv-redfish.sh again there.` });
@@ -636,7 +652,7 @@ function findings() {
   if (sudo.length) F.push({ c: 'note', t: `${sudo.length} ${s(sudo, 'node was', 'nodes were')} collected without sudo, so BIOS and BMC are missing there. Re-run with <code>sudo</code>.` });
   if (FLEET.some(n => n.virt && !['none', 'unknown', 'noneunknown'].includes(n.virt))) F.push({ c: 'note', t: (FLEET.length === 1 ? 'This node is a VM' : 'Some nodes are VMs') + ': the BIOS shown is the VM\'s own, and the real BIOS, BMC, CPLD and baseboard firmware belong to the host. Check those out-of-band (Redfish FirmwareInventory) on the hosts.' });
   if (!withB.length) F.push({ c: 'note', t: 'Not visible from the OS: CPLD, voltage regulators, PSUs, NVSwitch/baseboard and PCIe retimers. Compare those out-of-band with <code>fwinv-redfish.sh</code> (box 1, "parts the OS can\'t see").' });
-  if (FLEET.length === 1 && !F.some(f => f.c !== 'note')) F.unshift({ c: 'ok', t: '<b>One node, so nothing to compare it with yet.</b> This is its inventory. Paste more nodes, or pick golden versions in the Baseline box below, and the page checks against those.' });
+  if (FLEET.length === 1 && !Object.keys(GOLD).length && !F.some(f => f.c !== 'note')) F.unshift({ c: 'note', t: '<b>One node, so nothing to compare it with yet.</b> This is its inventory. Paste more nodes, or pick golden versions in the Baseline box below, and the page checks against those.' });
   else if (!F.some(f => f.c !== 'note')) F.unshift({ c: 'ok', t: '<b>No drift found:</b> every node matches the baseline on every part these scripts can see.' });
   return F;
 }
@@ -649,7 +665,8 @@ function render() {
   const diffIdx = COLS.map((k, j) => st.some(r => BADS.includes(r[j])));
   const partsDiff = diffIdx.filter(Boolean).length;
   const tile = (id, v, cls) => { $(id).querySelector('b').textContent = v; $(id).className = 'tile ' + cls; };
-  tile('tNodes', FLEET.length, ''); tile('tDrift', drifted, drifted ? 'warn' : 'ok'); tile('tRule', rules, rules ? 'bad' : 'ok'); tile('tParts', partsDiff, partsDiff ? 'warn' : 'ok');
+  tile('tNodes', FLEET.length, ''); const G0 = glanceStats(), none = G0.alone || G0.open;   // no score yet: no green numbers either
+  tile('tDrift', none ? '–' : drifted, none ? '' : drifted ? 'warn' : 'ok'); tile('tRule', rules, rules ? 'bad' : none ? '' : 'ok'); tile('tParts', G0.alone ? '–' : partsDiff, G0.alone ? '' : partsDiff ? 'warn' : 'ok');
   $('findings').innerHTML = findings().map(f => `<li class="${f.c}">${f.t}</li>`).join('');
   const show = COLS.map((k, j) => j).filter(j => !ONLYDIFF || !partsDiff || diffIdx[j]);
   $('onlyDiffNote').textContent = ONLYDIFF && partsDiff ? `Showing ${show.length} of ${COLS.length} parts.` : `Showing all ${COLS.length} parts.`;
@@ -663,11 +680,12 @@ function render() {
   }).join('');
 }
 
-const plain = t => t.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"');
+const plain = t => t.replace(/<span class="oobtag">BMC<\/span>/g, '[BMC]').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"');
 function report() {
   const when = FLEET.flatMap(n => [n.collected, n._at]).filter(Boolean).sort();
   const G = glanceStats();
   const L = [`Firmware drift check: ${FLEET.length} node${FLEET.length > 1 ? 's' : ''}${models().length > 1 ? ` of type ${MODEL}` : ''} (augielab.dev/drift)`,
+    G.alone ? 'Score: none, this is one node with nothing to compare it with' : G.open ? `Score: none yet, ${G.ties} part${G.ties > 1 ? 's are' : ' is'} split with no clear baseline; the other parts all match` :
     `On the baseline: ${G.pct}% (${G.ok} of ${G.L.length} nodes match on every part${G.ties ? ` that has a baseline; ${G.ties} split part${G.ties > 1 ? 's' : ''} not counted` : ''}${G.red ? `; ${G.red} with a must-fix` : ''})`,
     `Report made ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC` + (when.length ? `; data collected ${when[0]}${when[0] !== when[when.length - 1] ? ' to ' + when[when.length - 1] : ''}` : ''), ''];
   findings().forEach(f => L.push('- ' + plain(f.t)));
@@ -683,17 +701,22 @@ function csv() {
 // ---------- the fleet at a glance: big number, rack map, part bars ----------
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let ANIM = false, animT = [];
-function ringDraw(id, pct, split) {
+function ringDraw(id, pct, word) {
+  if (word) {   // nothing to score: a grey ring and words, never a green number
+    $(id).setAttribute('aria-label', word);
+    $(id).innerHTML = `<circle cx="100" cy="100" r="80" fill="none" stroke="#3A4756" stroke-width="18"/>` + word.split('|').map((t, i, a) => `<text x="100" y="${107 + (i - (a.length - 1) / 2) * 24}" text-anchor="middle" fill="#C9D5E2" font-size="21" font-weight="700" font-family="IBM Plex Sans Condensed, sans-serif">${t}</text>`).join('');
+    $(id).setAttribute('aria-label', word.replace(/\|/g, ' ')); return;
+  }
   $(id).setAttribute('aria-label', `${pct}% on the baseline`);
-  const c = split && pct >= 95 ? '#5AB8FF' : pct >= 95 ? '#34D58A' : pct >= 80 ? '#FFB224' : '#FF5263', C = 2 * Math.PI * 80;
+  const c = pct >= 95 ? '#34D58A' : pct >= 80 ? '#FFB224' : '#FF5263', C = 2 * Math.PI * 80;
   $(id).innerHTML = `<circle cx="100" cy="100" r="80" fill="none" stroke="#1B2633" stroke-width="18"/>` +
     `<circle cx="100" cy="100" r="80" fill="none" stroke="${c}" stroke-width="18" stroke-linecap="round" stroke-dasharray="${(C * pct / 100).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 100 100)"/>` +
     `<text x="100" y="116" text-anchor="middle" fill="#E8EEF5" font-size="44" font-weight="700" font-family="IBM Plex Sans Condensed, sans-serif">${pct}%</text>`;
 }
-function countUp(id, to, ms, split) {
-  if (REDUCED || ms <= 0) return ringDraw(id, to, split);
+function countUp(id, to, ms, word) {
+  if (word || REDUCED || ms <= 0) return ringDraw(id, to, word);
   const t0 = performance.now();
-  const step = t => { const f = Math.max(0, Math.min(1, (t - t0) / ms)); ringDraw(id, Math.round(to * (1 - Math.pow(1 - f, 3)) + (1 - f) * 0), split); if (f < 1) requestAnimationFrame(step); };
+  const step = t => { const f = Math.max(0, Math.min(1, (t - t0) / ms)); ringDraw(id, Math.round(to * (1 - Math.pow(1 - f, 3)) + (1 - f) * 0)); if (f < 1) requestAnimationFrame(step); };
   requestAnimationFrame(step);
 }
 const shortName = h => { const m = String(h).match(/(\d+)\D*$/); return m ? m[1] : String(h).slice(-4); };
@@ -712,24 +735,30 @@ function nodeBad(n) { return COLS.map(k => [k, cellState(n, k)]).filter(([, x]) 
 function glanceStats() {
   const L = FLEET.map(n => { const b = nodeBad(n); return { n, b, off: b.filter(([, x]) => x !== 'tie').length, level: b.some(([, x]) => x === 'rule' || x === 'fault') ? 2 : b.some(([, x]) => x !== 'tie') ? 1 : 0 }; });
   const ok = L.filter(x => !x.level).length;
-  return { L, ok, ties: COLS.filter(tied).length, red: L.filter(x => x.level === 2).length, pct: L.length ? Math.round(100 * ok / L.length) : 0 };
+  // alone: one node and no golden version picked. open: nothing is off except parts that are split, so there is no fair score yet.
+  const ties = COLS.filter(tied).length, alone = FLEET.length === 1 && !Object.keys(GOLD).length && ok === 1, open = !alone && ties > 0 && ok === L.length;
+  if (alone || open) L.forEach(x => x.level = 3);
+  return { L, ok, ties, alone, open, red: L.filter(x => x.level === 2).length, pct: L.length ? Math.round(100 * ok / L.length) : 0 };
 }
 function glance(anim) {
   animT.forEach(clearTimeout); animT = [];
   const G = glanceStats(), go = anim && !REDUCED;
-  $('bigSub').innerHTML = `<b>${G.ok} of ${G.L.length}</b> node${G.L.length > 1 ? 's' : ''} ${G.ok === 1 ? 'matches' : 'match'} the baseline on every part${G.ties ? ' that has one' : ''}` + (G.red ? `.<br><b style="color:var(--bad)">${G.red} with a must-fix.</b>` : '.') + (G.ties ? `<br><b style="color:var(--info)">${G.ties} part${G.ties > 1 ? 's are' : ' is'} split</b> with no clear baseline, so ${G.ties > 1 ? 'they aren\'t' : 'it isn\'t'} counted yet.` : '');
-  countUp('ring', G.pct, go ? 1300 : 0, G.ties > 0);
+  const split = `<b style="color:var(--info)">${G.ties} part${G.ties > 1 ? 's are' : ' is'} split</b> with no clear baseline`;
+  if (G.alone) $('bigSub').innerHTML = '<b>1 node read.</b> That\'s its inventory, not a health check: there is nothing to compare it with yet.';
+  else if (G.open) $('bigSub').innerHTML = `${split}. Pick the golden version${G.ties > 1 ? 's' : ''} in the Baseline box below, and the nodes are scored. The other parts all match.`;
+  else $('bigSub').innerHTML = `<b>${G.ok} of ${G.L.length}</b> node${G.L.length > 1 ? 's' : ''} ${G.ok === 1 || G.L.length === 1 ? 'matches' : 'match'} the baseline on every part${G.ties ? ' that has one' : ''}` + (G.red ? `.<br><b style="color:var(--bad)">${G.red} with a must-fix.</b>` : '.') + (G.ties ? `<br>${split}, so ${G.ties > 1 ? 'they aren\'t' : 'it isn\'t'} counted yet.` : '');
+  countUp('ring', G.pct, go ? 1300 : 0, G.alone ? 'nothing to|compare yet' : G.open ? 'not counted|yet' : '');
   const R = $('racks');
   // Short, unique labels: the last number ("gpu-node-07" -> 07); if those repeat, every number ("r10-n01" -> 10-01); else the shortest unique tail.
   const H = G.L.map(x => String(x.n.host)), uniq = a => new Set(a).size === a.length;
   let sn = H.map(shortName);
   if (!uniq(sn)) sn = H.map(h => (h.match(/\d+/g) || [h]).join('-'));
   if (!uniq(sn)) { let k = 4; while (k < 40 && !uniq(H.map(h => h.slice(-k)))) k++; sn = H.map(h => h.slice(-k)); }
-  const lab = (x, i) => (x.level === 2 ? '!' : x.level ? '~' : '') + sn[i];
+  const lab = (x, i) => ({ 2: '!', 1: '~', 3: '?' }[x.level] || '') + sn[i];
   const longest = Math.max(...sn.map(v => v.length)) + 1;
   R.style.setProperty('--rackmin', Math.ceil(longest * 10.6 + 46) + 'px');   // racks wide enough for the longest label; rows wrap
-  R.innerHTML = rackHTML(G.L.map((x, i) => ({ level: x.level, label: lab(x, i), title: `${x.n.host}: ${x.level === 2 ? 'must-fix' : x.level ? x.off + (x.off > 1 ? ' parts' : ' part') + ' off the baseline' : 'on the baseline'}` })), 'button');
-  $('racksHint').textContent = 'Grouped 8 to a rack in name order (the page can\'t see your real racks). Green: on the baseline. Amber with stripes and ~: drift. Red with a bright border and !: must-fix.' + (G.ties ? ' A split part colors no node until you pick its golden version.' : '') + ' Tap a node for its details.';
+  R.innerHTML = rackHTML(G.L.map((x, i) => ({ level: x.level, label: lab(x, i), title: `${x.n.host}: ${x.level === 2 ? 'must-fix' : x.level === 3 ? 'not scored yet' : x.level ? x.off + (x.off > 1 ? ' parts' : ' part') + ' off the baseline' : 'on the baseline'}` })), 'button');
+  $('racksHint').textContent = G.alone || G.open ? 'Grey with ?: not scored yet. Tap a node for its details.' : 'Grouped 8 to a rack in name order (the page can\'t see your real racks). Green: on the baseline. Amber with stripes and ~: drift. Red with a bright border and !: must-fix.' + (G.ties ? ' A split part colors no node until you pick its golden version.' : '') + ' Tap a node for its details.';
   $('nodeInfo').hidden = true;
   if (go) {
     const slabs = [...R.querySelectorAll('.slab')], cls = slabs.map(b => b.className), gap = Math.min(70, 1200 / slabs.length);
@@ -743,7 +772,7 @@ function glance(anim) {
     const c = counts(k), tot = c.reduce((a, [, x]) => a + x, 0) || 1, b = baseline(k);
     const lv = x => x === 'rule' || x === 'fault' ? 2 : x === 'tie' ? 3 : BADS.includes(x) ? 1 : 0;
     const grp = new Map();
-    FLEET.forEach(n => { const v = n[k]; if (SKIP(v)) return; const z = lv(cellState(n, k)), key = String(v) + '\u0000' + z; const g = grp.get(key) || { v: verText(k, v), raw: String(v), s: z, w: z && z !== 3 ? STATEWORD[cellState(n, k)] : '', x: 0 }; g.x++; grp.set(key, g); });
+    FLEET.forEach(n => { const v = n[k]; if (SKIP(v)) return; const z = lv(cellState(n, k)), key = String(v) + '\u0000' + z; const g = grp.get(key) || { v: verText(k, v), raw: String(v), s: z, w: z ? STATEWORD[cellState(n, k)] : String(v) === b ? 'baseline' : '', x: 0 }; g.x++; grp.set(key, g); });
     const segs = [...grp.values()].sort((p, q) => (q.raw === b && !q.s) - (p.raw === b && !p.s) || p.s - q.s || q.x - p.x);
     const tx = z => `${z.v} × ${z.x}${z.w ? ` (${z.w})` : ''}`;   // say what each piece is, so one version can appear twice (a must-fix node and a drifted node)
     return `<div class="pbar"><b>${L_(k)}${isO(k) ? ' <span class="oobtag">BMC</span>' : ''}</b><div><div class="bar" role="img" aria-label="${esc(L_(k))}: ${esc(segs.map(tx).join(', '))}">${segs.map(z => `<span class="s${z.s}" style="width:${(100 * z.x / tot).toFixed(2)}%" title="${esc(tx(z))}"></span>`).join('')}</div><div class="vals">${segs.map(z => esc(tx(z))).join(' · ')}</div></div></div>`;
@@ -755,7 +784,7 @@ function nodeInfo(i) {
   document.querySelectorAll('#racks .slab').forEach((b, j) => b.classList.toggle('sel', j === i));
   const all = nodeBad(n), bad = all.filter(([, x]) => x !== 'tie'), tie = all.filter(([, x]) => x === 'tie'), word = { drift: 'off the baseline', rule: 'must-fix', fault: 'GPU fault', mixed: 'two versions inside this node', tie: 'the fleet is split, no clear baseline' };
   $('nodeInfo').hidden = false;
-  $('nodeInfo').innerHTML = `<b>${esc(n.host)}</b>: ` + (bad.length ? `${bad.length} part${bad.length > 1 ? 's' : ''} to look at<ul style="margin:6px 0 0 1.2em">${bad.map(([k, x]) => `<li><b>${L_(k)}</b>${isO(k) ? ' <span class="oobtag">BMC</span>' : ''} <code>${esc(cellText(n, k))}</code>${baseline(k) != null && String(n[k]) !== baseline(k) ? ` (baseline <code>${esc(verText(k, baseline(k)))}</code>)` : ''}: ${word[x]}${x === 'mixed' && isO(k) ? ` (${esc(twinOff(n, k))})` : ''}</li>`).join('')}</ul>` : 'on the baseline for every part that has one.') + (tie.length ? `<p style="margin-top:6px">Not counted: ${tie.map(([k]) => `<b>${L_(k)}</b> <code>${esc(cellText(n, k))}</code>`).join(', ')} (${word.tie}).</p>` : '');
+  $('nodeInfo').innerHTML = `<b>${esc(n.host)}</b>: ` + (bad.length ? `${bad.length} part${bad.length > 1 ? 's' : ''} to look at<ul style="margin:6px 0 0 1.2em">${bad.map(([k, x]) => `<li><b>${L_(k)}</b>${isO(k) ? ' <span class="oobtag">BMC</span>' : ''} <code>${esc(cellText(n, k))}</code>${baseline(k) != null && String(n[k]) !== baseline(k) ? ` (baseline <code>${esc(verText(k, baseline(k)))}</code>)` : ''}: ${word[x]}${x === 'mixed' && isO(k) ? ` (${esc(twinOff(n, k))})` : ''}</li>`).join('')}</ul>` : (FLEET.length === 1 && !Object.keys(GOLD).length ? 'nothing to compare it with yet. Its versions are in the table below.' : 'on the baseline for every part that has one.')) + (tie.length ? `<p style="margin-top:6px">Not counted: ${tie.map(([k]) => `<b>${L_(k)}</b> <code>${esc(cellText(n, k))}</code>`).join(', ')} (${word.tie}).</p>` : '');
   $('nodeInfo').scrollIntoView({ block: 'nearest', behavior: REDUCED ? 'auto' : 'smooth' });
   track('rack');
 }
