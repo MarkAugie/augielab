@@ -369,8 +369,9 @@
       : '<span>📱 <b>Phone alerts off.</b> To turn on: install the free ntfy app, subscribe to a private channel name, and add it in Cloudflare as a Secret named <b>NTFY_TOPIC</b> (then Retry deployment).</span>';
     if ($('lTest')) $('lTest').onclick = async () => {
       $('lTest').disabled = true; $('lTest').textContent = 'Sending…';
-      let ok = false; try { ok = (await (await fetch('/api/lambda', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + key }, body: '{"test":true}' })).json()).ok; } catch (e) {}
-      $('lTest').textContent = ok ? 'Sent ✓ check your phone' : 'Didn’t send. Check the channel name';
+      let d = {}; try { d = await (await fetch('/api/lambda', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + key }, body: '{"test":true}' })).json(); } catch (e) {}
+      $('lTest').textContent = d.ok ? 'Sent ✓ check your phone' : d.status === 429 ? 'ntfy is at its limit (429)' + (d.token ? '. Try later' : '. Needs an ntfy token') : d.status ? `ntfy refused it (${d.status})` : d.error === 'ntfy' ? 'ntfy didn’t answer' : 'Didn’t send';
+      if (!d.ok) setTimeout(() => { $('lTest').disabled = false; $('lTest').textContent = 'Send a test alert'; }, 15000);
     };
     $('lRecent').innerHTML = d.recent.length ? '<p class="label" style="margin-top:14px">Recently finished:</p>' + d.recent.filter(x => x.kind === 'inst').slice(0, 5).map(x =>
       `<div class="label">${esc2(x.name)} · ${esc2(x.type)} · ${dur(x.last_seen - x.first_seen)} · about ${usd(x.cost)}</div>`).join('') : '';

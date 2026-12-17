@@ -116,16 +116,26 @@ async function check(env, DB) {
 }
 
 // ---------- phone alerts (ntfy.sh) ----------
-async function notify(env, title, body, priority = 4, tags = 'warning') {
-  if (!env.NTFY_TOPIC) return false;
-  try {
-    const r = await fetch('https://ntfy.sh/' + encodeURIComponent(String(env.NTFY_TOPIC).trim()), {
-      method: 'POST', body,
-      headers: { Title: title, Priority: String(priority), Tags: tags, Click: env.ALERT_LINK || 'https://augielab.dev/stats/' },
-    });
-    return r.ok;
-  } catch (e) { return false; }
+// ntfy.sh limits how many messages one address may send, and Cloudflare's addresses are shared with other people's sites,
+// so without an account it can refuse with 429. Optional secret NTFY_TOKEN = an access token from a free ntfy.sh account:
+// then the limit is counted for that account. An alert that isn't accepted is tried again at the next check.
+// Returns ntfy's HTTP status (200 = accepted, 0 = no answer).
+async function send(env, title, body, priority = 4, tags = 'warning') {
+  if (!env.NTFY_TOPIC) return 0;
+  const post = async token => {
+    try {
+      const r = await fetch('https://ntfy.sh/' + encodeURIComponent(String(env.NTFY_TOPIC).trim()), {
+        method: 'POST', body,
+        headers: { Title: title, Priority: String(priority), Tags: tags, Click: env.ALERT_LINK || 'https://augielab.dev/stats/', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
+      });
+      return r.status;
+    } catch (e) { return 0; }
+  };
+  const token = String(env.NTFY_TOKEN || '').trim(), first = await post(token);
+  if (token && (first === 401 || first === 403) && await post('') === 200) return 200;   // a bad token must not stop an alert
+  return first;
 }
+const notify = async (...a) => (await send(...a)) === 200;
 // Send each alert once: remember it in lambda_meta under its key.
 async function once(DB, key, send) {
   if (await meta(DB, key)) return;
@@ -240,8 +250,8 @@ export async function onRequestPost({ request, env }) {
   const body = await request.json().catch(() => null);
   if (!body || typeof body !== 'object') return json({ ok: false, error: 'bad' }, 400);
   if (body.test === true) {
-    const sent = await notify(env, 'Test alert from GPU Credit Watch', 'If you can read this on your phone, alerts work.', 3, 'white_check_mark');
-    return json({ ok: sent, error: sent ? undefined : (env.NTFY_TOPIC ? 'ntfy' : 'nontfy') });
+    const status = await send(env, 'Test alert from GPU Credit Watch', 'If you can read this on your phone, alerts work.', 3, 'white_check_mark');
+    return json({ ok: status === 200, status, token: !!env.NTFY_TOKEN, error: status === 200 ? undefined : (env.NTFY_TOPIC ? 'ntfy' : 'nontfy') });
   }
   const raw = body.balance;
   const bal = typeof raw === 'number' ? raw : (typeof raw === 'string' && raw.trim() !== '' ? Number(raw) : NaN);
