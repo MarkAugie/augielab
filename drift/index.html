@@ -464,25 +464,38 @@ function parse(text) {
 //   Then a node with two versions stands out. Twins that normally differ stay separate parts.
 const oobName = s => String(s ?? '').replace(/[<>&"'`\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
 // Copies that aren't the running firmware (backup, golden, staged, pending, rollback). Shown as a note, never as drift.
-const SPARE = /(^|[^a-z])(previous|available|backup|golden|staging|staged|pending|rollback|standby)(?![a-z])/i, NOTSPARE = /battery|\bbbu\b/i;
-const isSpare = x => x.state === 'StandbySpare' || ((SPARE.test(x.id) || SPARE.test(x.name)) && !NOTSPARE.test(x.id + ' ' + x.name));
-const noMac = s => String(s ?? '').replace(/(\s*-\s*)?\b(?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2}\b/gi, '');   // a MAC address would give every node its own part
+// The word alone isn't proof ("Backup Power Module" is a real part), so an entry is a spare copy only when
+//   its BMC says so (State: StandbySpare), or the same BMC also lists that part without the word (Backup_BMC next to BMC).
+const SPAREWORD = /(^|[^a-z])(previous|available|backup|golden|staging|staged|pending|rollback|standby)(?![a-z])/i;
+const bare = t => t.toLowerCase().replace(new RegExp(SPAREWORD.source, 'gi'), '$1').replace(/(^|[^a-z])(installed|primary|active|current)(?![a-z])/g, '$1').replace(/[^a-z0-9]/g, '');
+function spareTest(list) {
+  const run = list.filter(x => !SPAREWORD.test(x.id) && !SPAREWORD.test(x.name)), set = f => new Set(run.map(f).filter(Boolean));
+  const ids = set(x => bare(noVer(x.id, x.v))), names = set(x => bare(x.name));
+  return x => { if (x.state === 'StandbySpare') return true;
+    const inId = SPAREWORD.test(x.id), inName = SPAREWORD.test(x.name);
+    return (inId && ids.has(bare(noVer(x.id, x.v)))) || (inName && names.has(bare(x.name))) || (/^(previous|available)-/i.test(x.id) && names.has(bare(x.name))); };
+}
+// A MAC address or serial number would give every node its own part. MACs come as d0:94:66:aa:00:12, d094.66aa.0012 or d09466aa0012.
+const MAC = /(\s*-\s*)?\b(?:(?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2}|(?=[0-9a-f.]*[a-f])(?:[0-9a-f]{4}\.){2}[0-9a-f]{4}|(?=[0-9]*[a-f])(?=[a-f]*[0-9])[0-9a-f]{12})\b/gi;
+const noMac = s => String(s ?? '').replace(/_/g, ' _ ').replace(MAC, '').replace(/ _ /g, '_').replace(/[\s(,-]*\b(?:s\/?n|serial(?: number| no\.?)?)\s*[:#=]?\s*(?=\S*\d)[a-z0-9-]{5,}\)?/gi, '');
 const noVer = (id, v) => v.length >= 4 ? id.split(v).join('') : id;                                        // some Ids contain the version
-const tidy = s => s.replace(/[\s_.-]+(?=\]|$)/g, '').trim();
+const tidy = s => s.replace(/\[[\s_.-]*\]/g, '').replace(/[\s_.-]+(?=\]|$)/g, '').trim();
 function oobBuild(fleet) {
   const N = fleet.filter(n => n._oob); fleet.forEach(n => { Object.keys(n).forEach(k => { if (k.startsWith('oob:')) delete n[k]; }); n._mix = new Set(); n._twin = {}; });
   OOBSAME = []; OOBDIFF = []; OOBFEW = []; OOBSPARE = new Map();
   if (!N.length) return [];
   const every = N.map(n => n._oob.map(x => ({ id: noMac(x.id), name: oobName(noMac(x.name)), v: oobName(x.version), state: x.state })).filter(x => x.name || x.id));
-  const items = every.map(a => a.filter(x => !isSpare(x)));
-  OOBSPARE = new Map(); every.forEach((a, i) => a.filter(isSpare).forEach(x => { const id = tidy(oobName(noVer(x.id, x.v))), k = x.name && x.name !== id && !SPARE.test(x.name) ? `${x.name} [${id}]` : id || x.name;
+  const spare = every.map(a => { const f = spareTest(a); return a.filter(f); }), items = every.map((a, i) => a.filter(x => !spare[i].includes(x)));
+  OOBSPARE = new Map(); spare.forEach((a, i) => a.forEach(x => { const id = tidy(oobName(noVer(x.id, x.v))), k = x.name && x.name !== id && !SPAREWORD.test(x.name) ? `${x.name} [${id}]` : id || x.name;
     const m = OOBSPARE.get(k) || new Map(); m.set(x.v || 'not reported', [...(m.get(x.v || 'not reported') || []), N[i]]); OOBSPARE.set(k, m); }));
   // a BMC that calls everything by one Name ("Software Inventory"): that Name says nothing, so use the Id alone
   const blank = new Set(); items.forEach(a => { if (a.length > 1 && new Set(a.map(x => x.name)).size === 1) blank.add(a[0].name); });
   const twice = new Set(); items.forEach(a => { const s = new Set(); a.forEach(x => { if (s.has(x.name)) twice.add(x.name); s.add(x.name); }); });
   const maps = items.map(a => { const m = new Map(); a.forEach(x => {
     const id = tidy(oobName(noVer(x.id, x.v)));   // without the version, or every version would be its own part
-    const key = !x.name || (blank.has(x.name) && id) ? id : twice.has(x.name) ? `${x.name} [${id}]` : x.name; m.set(key, x.v || 'not reported'); }); return m; });
+    const key = !x.name || (blank.has(x.name) && id) ? id : twice.has(x.name) ? `${x.name} [${id}]` : x.name;
+    let k = key; for (let c = 2; m.has(k); c++) k = `${key} (${c})`;   // two entries that only differed by a MAC address or version
+    m.set(k, x.v || 'not reported'); }); return m; });
   // numbered twins: the same name apart from one number
   const fam = new Map(); new Set(maps.flatMap(m => [...m.keys()])).forEach(k => { const g = k.replace(/\d+(?!.*\d)/, '#'); if (g !== k) fam.set(g, [...(fam.get(g) || []), k]); });
   const joined = new Map();
@@ -550,6 +563,7 @@ function cellState(n, k) {
   if (!n._os) return 'skip';   // only a BMC line for this node
   if (SMIFAIL(n) && GPUKEYS.has(k)) return 'fault';
   if (k === 'fm_state' && v === 'active') return 'ok';
+  if (k === 'fm_state' && (v === 'n/a' || n.fm === 'n/a')) return 'na';   // not installed: the Fabric Manager line covers it
   if (k === 'fm_state' && fmOptional(n) && v === 'inactive') return 'skip';
   if (k === 'fm' && fmOptional(n) && NOFM(v)) return v === 'n/a' ? 'na' : 'skip';
   if (k === 'fm' && !fmOptional(n)) {
@@ -640,7 +654,7 @@ function findings() {
   const withB = FLEET.filter(n => n._oob), only = withB.filter(n => n._os && COLS.some(k => isO(k) && ['drift', 'mixed'].includes(cellState(n, k))) && !COLS.some(k => !isO(k) && k !== 'model' && ['drift', 'rule', 'fault', 'mixed'].includes(cellState(n, k))));
   if (only.length) F.push({ c: 'note', t: `<b>The OS alone would have missed ${hosts(only)}.</b> ${only.length > 1 ? 'They look' : 'It looks'} clean from inside the OS: only the BMC shows the difference.` });
   if (OOBSPARE.size) { const dif = [...OOBSPARE].filter(([, m]) => m.size > 1);
-    F.push({ c: 'note', t: `${OOBSPARE.size} spare cop${OOBSPARE.size > 1 ? 'ies' : 'y'} (backup, golden, staged, pending or previous firmware) ${OOBSPARE.size > 1 ? 'are' : 'is'} left out, because ${OOBSPARE.size > 1 ? 'they aren\'t' : 'it isn\'t'} what is running.` + (dif.length ? ` These differ between nodes: ${dif.slice(0, 6).map(([k, m]) => `<b>${k}</b> (${[...m].sort((a, b) => b[1].length - a[1].length).slice(0, 4).map(([v, ns]) => `<code>${esc(v)}</code> × ${ns.length}`).join(', ')})`).join('; ')}${dif.length > 6 ? '; …' : ''}. A pending or staged one can be an update waiting for a reboot.` : ' They are the same on every node.') }); }
+    F.push({ c: 'note', t: `${OOBSPARE.size} spare cop${OOBSPARE.size > 1 ? 'ies' : 'y'} (backup, golden, staged, pending or previous firmware) ${OOBSPARE.size > 1 ? 'are' : 'is'} left out, because ${OOBSPARE.size > 1 ? 'they aren\'t' : 'it isn\'t'} what is running.` + (dif.length ? ` These differ between nodes: ${dif.slice(0, 6).map(([k, m]) => `<b>${k}</b> (${[...m].sort((a, b) => b[1].length - a[1].length).slice(0, 4).map(([v, ns]) => `<code>${esc(v)}</code> × ${ns.length}`).join(', ')})`).join('; ')}${dif.length > 6 ? '; …' : ''}. A pending or staged one can be an update waiting for a reboot.` : (OOBSPARE.size > 1 ? ' They are' : ' It is') + ' the same on every node.') }); }
   if (OOBFEW.length) F.push({ c: 'note', t: `${OOBFEW.length} BMC part name${OOBFEW.length > 1 ? 's appear' : ' appears'} on only some nodes (${OOBFEW.slice(0, 6).map(k => `<code>${L_(k)}</code>`).join(', ')}${OOBFEW.length > 6 ? ', …' : ''}), compared only among those. Another vendor or BMC version may use a different name for the same part.` });
   if (FLEET.some(n => COLS.some(k => isO(k) && /not listed$|listed\)$/.test(n[k] ?? '')))) F.push({ c: 'note', t: 'A part a BMC doesn\'t list can be missing hardware, an older BMC that doesn\'t report it, or a node that was powered off when it was read.' });
   const part = withB.filter(n => n._part); if (part.length) F.push({ c: 'note', t: `Only some entries could be read from the BMC of ${hosts(part)}, so its missing parts are left blank, not counted. Run fwinv-redfish.sh again there.` });
@@ -701,22 +715,22 @@ function csv() {
 // ---------- the fleet at a glance: big number, rack map, part bars ----------
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let ANIM = false, animT = [];
-function ringDraw(id, pct, word) {
+function ringDraw(id, pct, word, split) {   // split: some part has no baseline yet, so never a plain green
   if (word) {   // nothing to score: a grey ring and words, never a green number
     $(id).setAttribute('aria-label', word);
     $(id).innerHTML = `<circle cx="100" cy="100" r="80" fill="none" stroke="#3A4756" stroke-width="18"/>` + word.split('|').map((t, i, a) => `<text x="100" y="${107 + (i - (a.length - 1) / 2) * 24}" text-anchor="middle" fill="#C9D5E2" font-size="21" font-weight="700" font-family="IBM Plex Sans Condensed, sans-serif">${t}</text>`).join('');
     $(id).setAttribute('aria-label', word.replace(/\|/g, ' ')); return;
   }
   $(id).setAttribute('aria-label', `${pct}% on the baseline`);
-  const c = pct >= 95 ? '#34D58A' : pct >= 80 ? '#FFB224' : '#FF5263', C = 2 * Math.PI * 80;
+  const c = split && pct >= 95 ? '#5AB8FF' : pct >= 95 ? '#34D58A' : pct >= 80 ? '#FFB224' : '#FF5263', C = 2 * Math.PI * 80;
   $(id).innerHTML = `<circle cx="100" cy="100" r="80" fill="none" stroke="#1B2633" stroke-width="18"/>` +
     `<circle cx="100" cy="100" r="80" fill="none" stroke="${c}" stroke-width="18" stroke-linecap="round" stroke-dasharray="${(C * pct / 100).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 100 100)"/>` +
     `<text x="100" y="116" text-anchor="middle" fill="#E8EEF5" font-size="44" font-weight="700" font-family="IBM Plex Sans Condensed, sans-serif">${pct}%</text>`;
 }
-function countUp(id, to, ms, word) {
-  if (word || REDUCED || ms <= 0) return ringDraw(id, to, word);
+function countUp(id, to, ms, word, split) {
+  if (word || REDUCED || ms <= 0) return ringDraw(id, to, word, split);
   const t0 = performance.now();
-  const step = t => { const f = Math.max(0, Math.min(1, (t - t0) / ms)); ringDraw(id, Math.round(to * (1 - Math.pow(1 - f, 3)) + (1 - f) * 0)); if (f < 1) requestAnimationFrame(step); };
+  const step = t => { const f = Math.max(0, Math.min(1, (t - t0) / ms)); ringDraw(id, Math.round(to * (1 - Math.pow(1 - f, 3)) + (1 - f) * 0), '', split); if (f < 1) requestAnimationFrame(step); };
   requestAnimationFrame(step);
 }
 const shortName = h => { const m = String(h).match(/(\d+)\D*$/); return m ? m[1] : String(h).slice(-4); };
@@ -747,7 +761,7 @@ function glance(anim) {
   if (G.alone) $('bigSub').innerHTML = '<b>1 node read.</b> That\'s its inventory, not a health check: there is nothing to compare it with yet.';
   else if (G.open) $('bigSub').innerHTML = `${split}. Pick the golden version${G.ties > 1 ? 's' : ''} in the Baseline box below, and the nodes are scored. The other parts all match.`;
   else $('bigSub').innerHTML = `<b>${G.ok} of ${G.L.length}</b> node${G.L.length > 1 ? 's' : ''} ${G.ok === 1 || G.L.length === 1 ? 'matches' : 'match'} the baseline on every part${G.ties ? ' that has one' : ''}` + (G.red ? `.<br><b style="color:var(--bad)">${G.red} with a must-fix.</b>` : '.') + (G.ties ? `<br>${split}, so ${G.ties > 1 ? 'they aren\'t' : 'it isn\'t'} counted yet.` : '');
-  countUp('ring', G.pct, go ? 1300 : 0, G.alone ? 'nothing to|compare yet' : G.open ? 'not counted|yet' : '');
+  countUp('ring', G.pct, go ? 1300 : 0, G.alone ? 'nothing to|compare yet' : G.open ? 'not counted|yet' : '', G.ties > 0);
   const R = $('racks');
   // Short, unique labels: the last number ("gpu-node-07" -> 07); if those repeat, every number ("r10-n01" -> 10-01); else the shortest unique tail.
   const H = G.L.map(x => String(x.n.host)), uniq = a => new Set(a).size === a.length;
