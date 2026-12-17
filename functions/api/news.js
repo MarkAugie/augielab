@@ -261,7 +261,11 @@ async function tables(DB) {
 }
 // plain text only: no tags, links or markdown emphasis (but keep "C#" and snake_case words)
 const clean = t => String(t || '').replace(/[<>]/g, ' ').replace(/https?:\/\/\S+|www\.\S+/gi, '').replace(/\*\*|__|`/g, '').replace(/^#+\s*/gm, '').replace(/[ \t]+/g, ' ').trim();
-const topicOf = (s, saved) => (saved[s.id] && saved[s.id].t) || s.topic;
+// Claude picks the topic, but a story goes to Oregon only if an Oregon outlet ran it or its words are clearly about Oregon.
+// Otherwise it stays in its feed's own topic (an Al Jazeera story about the Oscars once landed in the Oregon panel).
+const ORE_SRC = new Set(FEEDS.filter(f => f.topic === 'ore').map(f => f.name));
+const isOregon = s => s.topic === 'ore' || s.outlets.some(o => ORE_SRC.has(o.src) || isLocal(`${o.title} ${o.desc || ''}`));
+export const topicOf = (s, saved) => { const t = saved[s.id] && saved[s.id].t; return !t || (t === 'ore' && !isOregon(s)) ? s.topic : t; };
 const live = (stories, saved) => stories.filter(s => !(saved[s.id] && saved[s.id].dup));
 const rank = (list, saved) => list.map(s => ({ s, v: scoreOf({ ...s, topic: topicOf(s, saved) }, saved[s.id] && saved[s.id].imp) })).sort((a, b) => b.v - a.v).map(x => x.s);
 
