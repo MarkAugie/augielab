@@ -29,7 +29,7 @@ function group(rows, cols, top) {
   return top ? out.sort((a, b) => b.n - a.n).slice(0, top) : out;
 }
 export function summarize(hits, t, since) {
-  const isFam = r => r.page.toLowerCase().startsWith('fam:');
+  const isFam = r => String(r.page || '').toLowerCase().startsWith('fam:');
   const lab = hits.filter(r => !isFam(r)), view = r => r.kind === 'view', labV = lab.filter(view), famV = hits.filter(r => isFam(r) && view(r));
   return {
     totals: group(lab, ['page', 'kind']), todayRows: group(lab.filter(r => r.day === t), ['page', 'kind']),
@@ -46,12 +46,14 @@ export async function onRequestGet({ request, env }) {
   if (await tooManyFails(env, request)) return json({ ok: false, error: 'locked' }, 429);
   if (!sameKey(key.trim(), String(env.STATS_KEY).trim())) { if (key.trim()) await countFail(env, request); return json({ ok: false, error: 'key' }, 401); }   // ignores stray spaces; a request with no password isn't a wrong try
   try { return json(await build(DB, url.searchParams.get('fresh') === '1')); }
-  catch (e) { return json({ ok: false, error: /daily row|limit/i.test(String(e && e.message)) ? 'limit' : 'db' }, 503); }
+  catch (e) { return json({ ok: false, error: /daily\b.*\brow|\brow.*\bdaily/i.test(String(e && e.message)) ? 'limit' : 'db' }, 503); }
 }
+
+export const cacheTable = DB => DB.prepare('CREATE TABLE IF NOT EXISTS stats_cache (k TEXT PRIMARY KEY, made INTEGER, body TEXT)').run();
 
 async function build(DB, fresh) {
   const t = today(), q = (sql, ...args) => DB.prepare(sql).bind(...args).all().then(r => r.results);
-  await DB.prepare('CREATE TABLE IF NOT EXISTS stats_cache (k TEXT PRIMARY KEY, made INTEGER, body TEXT)').run();
+  await cacheTable(DB);
   const old = await DB.prepare("SELECT made, body FROM stats_cache WHERE k = 'stats'").first();
   if (old && Date.now() - old.made < (fresh ? KEEP_FRESH : KEEP)) { try { const d = JSON.parse(old.body); if (d.today === t) return d; } catch (e) {} }
   await ensureTable(DB);
@@ -67,7 +69,8 @@ async function build(DB, fresh) {
   let nets = [];
   try {
     await DB.prepare('CREATE TABLE IF NOT EXISTS nets (day TEXT, page TEXT, org TEXT, n INTEGER, PRIMARY KEY (day, page, org))').run();
-    nets = await q(`SELECT day, page, org, n FROM nets WHERE day >= ?1 ORDER BY day DESC`, since);
+    // one row per page and network, with its last day: the page shows nothing finer, and it keeps the saved copy small
+    nets = await q(`SELECT MAX(day) AS day, page, org, SUM(n) AS n FROM nets WHERE day >= ?1 GROUP BY page, org ORDER BY 1 DESC`, since);
   } catch (e) {}
   const out = { ok: true, made: Date.now(), today: t, since, nets, ...sums, api };
   try { await DB.prepare("INSERT INTO stats_cache (k, made, body) VALUES ('stats', ?1, ?2) ON CONFLICT (k) DO UPDATE SET made = excluded.made, body = excluded.body").bind(out.made, JSON.stringify(out)).run(); } catch (e) {}
