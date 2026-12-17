@@ -142,7 +142,7 @@
         <input id="lBal" type="number" min="0" step="0.01" inputmode="decimal" placeholder="200.00">
         <button class="primary">Set balance</button>
       </form>
-      <p class="label" style="margin-top:12px">An estimate: Lambda doesn't let programs read the credit balance, so this adds up each healthy instance's hourly price for the time it's seen running (checked every minute while this page is open, and every 5 minutes by the Pi). Lambda's Billing page (cloud.lambda.com → Settings → Billing → Credits) is the official number, but it's updated weekly, so re-enter it right after a billing cycle. Prices are before sales tax. Filesystems bill too, even with nothing running. Only GET requests go to Lambda; this can't start or stop anything.</p>
+      <p class="label" style="margin-top:12px">An estimate: Lambda doesn't let programs read the credit balance, so this adds up each healthy instance's hourly price for the time it's seen running (checked every minute while this page is on screen, and every 5 minutes by the Pi). Lambda's Billing page (cloud.lambda.com → Settings → Billing → Credits) is the official number, but it's updated weekly, so re-enter it right after a billing cycle. Prices are before sales tax. Filesystems bill too, even with nothing running. Only GET requests go to Lambda; this can't start or stop anything.</p>
     </section>
 
     <section class="card">
@@ -260,14 +260,20 @@
   let regionName = cc => cc; try { const dn = new Intl.DisplayNames(['en'], { type: 'region' }); regionName = cc => { try { return dn.of(cc); } catch (e) { return cc; } }; } catch (e) {}
 
   const LOCKED_MSG = 'Too many wrong passwords from this network today. Try again after midnight (Pacific), or from another network (a phone on cellular).';
-  async function load() {
+  // The database allows 5 million row reads a day for free, and starts over at midnight UTC.
+  const limitMsg = () => { const d = new Date(); d.setUTCHours(24, 0, 0, 0); return `The free database limit for today is used up. Stats come back at ${d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.`; };
+  const EVERY = 10 * 60e3; let lastLoad = 0;   // how often the numbers refresh by themselves, only while this page is on screen
+  async function load(fresh) {
+    lastLoad = Date.now();
     $('loginMsg').textContent = '';
     if (!key) { $('login').hidden = false; $('dash').hidden = true; return; }
     let res, data;
-    try { res = await fetch('/api/stats?key=' + encodeURIComponent(key), { cache: 'no-store' }); data = await res.json(); } catch (e) { data = { ok: false, error: 'net' }; }
+    try { res = await fetch('/api/stats?key=' + encodeURIComponent(key) + (fresh === true ? '&fresh=1' : ''), { cache: 'no-store' }); data = await res.json(); } catch (e) { data = { ok: false, error: 'net' }; }
+    // a refresh that fails for a passing reason keeps the numbers already on screen
+    if (!data.ok && !$('dash').hidden && !['key', 'locked'].includes(data.error)) { $('updated').textContent = data.error === 'limit' ? limitMsg() : 'Couldn’t refresh just now. These are the last numbers.'; return; }
     if (!data.ok) {
       $('login').hidden = false; $('dash').hidden = true;
-      $('loginMsg').textContent = data.error === 'key' ? "That password didn't match." : data.error === 'locked' ? LOCKED_MSG : data.error === 'setup' ? 'Stats storage isn’t connected yet in Cloudflare.' : 'Couldn’t reach the stats service. Try again in a moment.';
+      $('loginMsg').textContent = data.error === 'key' ? "That password didn't match." : data.error === 'locked' ? LOCKED_MSG : data.error === 'limit' ? limitMsg() : data.error === 'setup' ? 'Stats storage isn’t connected yet in Cloudflare.' : 'Couldn’t reach the stats service. Try again in a moment.';
       if (data.error === 'key') { key = ''; try { localStorage.removeItem('lab-stats-key'); } catch (e) {} }
       return;
     }
@@ -420,7 +426,7 @@
     chart(d);
     $('countries').innerHTML = d.countries.length ? d.countries.map(c => `<tr><td>${flag(c.country)} ${regionName(c.country)}</td><td>${fmt(c.n)}</td></tr>`).join('') : '<tr><td class="muted">No visits yet.</td><td></td></tr>';
     $('refs').innerHTML = d.refs.length ? d.refs.map(r => `<tr><td>${r.ref.replace(/[<>&]/g, '')}</td><td>${fmt(r.n)}</td></tr>`).join('') : '<tr><td class="muted">None yet. Visitors so far typed the address or used a bookmark.</td><td></td></tr>';
-    $('updated').textContent = 'Updated ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    $('updated').textContent = 'Updated ' + new Date(d.made || Date.now()).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   }
 
   const FAMNAMES = { 'fam:/': 'Home page', 'fam:tree': 'Family tree', 'fam:person': 'Person pages', 'fam:album': 'Photo album', 'fam:esmond': 'Around Esmond', 'fam:trail': 'The trail west', 'fam:about': 'About', 'fam:a': 'The Aughenbaugh A', 'fam:museum': 'Museum' };
@@ -466,8 +472,11 @@
   $('ignore').onclick = () => { try { const off = localStorage.getItem('lab-notrack') === '1'; off ? localStorage.removeItem('lab-notrack') : localStorage.setItem('lab-notrack', '1'); } catch (e) {} paintIgnore(); };
   $('loginForm').onsubmit = e => { e.preventDefault(); key = $('key').value.trim(); load(); };
   $('logout').onclick = () => { key = ''; try { localStorage.removeItem('lab-stats-key'); } catch (e) {} load(); };
-  $('refresh').onclick = load;
-  setInterval(() => { if (!$('dash').hidden) load(); }, 60000);
+  $('refresh').onclick = () => load(true);
+  // Hidden tabs do nothing. On screen: the Lambda box every minute (a small read), the stats every 10 minutes.
+  const auto = () => { if (document.hidden || $('dash').hidden) return; if (Date.now() - lastLoad >= EVERY) load(); else loadLambda(); };
+  setInterval(auto, 60000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) auto(); });
   paintIgnore(); load();
 })();
 </script>
