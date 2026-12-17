@@ -12,8 +12,10 @@
 // Phone alerts (optional): NTFY_TOPIC secret = a private ntfy.sh channel name. Alerts go out once each, from any check
 // (page open, or the 5-minute tick): an instance running ALERT_HOURS (default 4), anything still running after NIGHT_HOUR
 // (default 22 = 10 PM, in TZ, default America/Los_Angeles) for at least an hour, and credits under $60 and under $20.
+// The tick also sends one if the database itself stops answering (see dbDown).
 import { tooManyFails, countFail } from './drill.js';
 import { dbOf } from './hit.js';
+import { keep, kept, unkeep } from './keep.js';
 
 const API = 'https://cloud.lambda.com/api/v1';
 const MIN_GAP = 30e3;                          // don't ask Lambda more than every 30 seconds
@@ -130,6 +132,23 @@ async function once(DB, key, send) {
   await setMeta(DB, key, Date.now());
   if (!(await send())) await DB.prepare('DELETE FROM lambda_meta WHERE k = ?1').bind(key).run();   // try again next check
 }
+// The database itself stopped answering. The other alerts are remembered in it, so this one keeps its notes in the cache.
+// Two ticks in a row must fail, so one hiccup doesn't buzz the phone. Reminds every 6 hours, and says when it's back.
+const isDbError = e => !(e && e.code) && /\bD1\b|D1_|daily row|database/i.test(String(e && e.message || e));
+async function dbDown(env, origin, e) {
+  const now = Date.now(), m = (await kept('dbdown', origin)) || { since: now, told: 0 };
+  if (now - m.since >= 4 * 60e3 && now - m.told >= 6 * 3600e3) {
+    const limit = /daily\b.*\brow|\brow.*\bdaily/i.test(String(e && e.message || e));
+    if (await notify(env, 'AugieLab database stopped', (limit ? 'The daily D1 limit is used up. It starts over at midnight UTC (4 PM Pacific, 5 PM in summer).' : 'D1 is not answering.')
+      + ' Visit counts, stats, new AI summaries and the Lambda alerts are off until it is back. Pages still open.', 5, 'rotating_light')) m.told = now;
+  }
+  await keep('dbdown', origin, m);
+}
+async function dbUp(env, origin) {
+  const m = await kept('dbdown', origin); if (!m) return;
+  await unkeep('dbdown', origin);
+  if (m.told) await notify(env, 'AugieLab database is back', `It was down for about ${Math.max(1, Math.round((Date.now() - m.since) / 60e3))} minutes.`, 3, 'white_check_mark');
+}
 // Local date and hour in the configured time zone (falls back to Los Angeles if TZ isn't valid).
 function tzOf(env) { const tz = env.TZ || 'America/Los_Angeles'; try { new Intl.DateTimeFormat('en-US', { timeZone: tz }); return { tz, bad: false }; } catch (e) { return { tz: 'America/Los_Angeles', bad: true }; } }
 function localNow(env, shiftMs = 0) {
@@ -199,11 +218,15 @@ export async function onRequestGet({ request, env }) {
     return json({ ok: false, error: 'key' }, 401);
   }
   if (!DB) return json({ ok: false, error: 'setup', missing: ['DB'] });
-  await tables(DB);
-  if (!(await meta(DB, 'since'))) await setMeta(DB, 'since', Date.now());
+  try {
+    await tables(DB);
+    if (!(await meta(DB, 'since'))) await setMeta(DB, 'since', Date.now());
+  } catch (e) { if (tick) await dbDown(env, request.url, e); return json({ ok: false, error: 'db' }, 503); }
+  if (tick && !env.LAMBDA_API_KEY) await dbUp(env, request.url);
   if (!env.LAMBDA_API_KEY) return json({ ok: false, error: 'nolambdakey' });
   let err = null;
-  try { const c = await check(env, DB); if (c && c.checked) await alerts(env, DB); } catch (e) { err = e.code || 'lambda'; }
+  try { const c = await check(env, DB); if (c && c.checked) await alerts(env, DB); if (tick) await dbUp(env, request.url); }
+  catch (e) { err = e.code || 'lambda'; if (tick) await (isDbError(e) ? dbDown(env, request.url, e) : dbUp(env, request.url)); }
   if (!ok) return json({ ok: !err, error: err || undefined });              // the tick ping learns nothing else
   return json({ ok: true, error: err || undefined, ...(await summary(DB, env)) });
 }

@@ -41,6 +41,7 @@ const KEV_URL = 'https://www.cisa.gov/sites/default/files/feeds/known_exploited_
 const NVD_URL = 'https://services.nvd.nist.gov/rest/json/cves/2.0';
 const EPSS_URL = 'https://api.first.org/data/v1/epss';
 const RADAR = 'https://api.cloudflare.com/client/v4/radar';
+import { keep, kept } from './keep.js';
 import { dbOf, today } from './hit.js';
 import { recordUse } from './read-tiles.js';
 
@@ -304,27 +305,30 @@ async function makeBrief(env, queue, hash) {
 }
 
 // Read the stored briefing, start a new one in the background if it's due, and apply it to the queue.
-async function applyBrief(env, queue) {
+async function applyBrief(env, queue, origin) {
   const DB = dbOf(env);
   const cap = parseInt(env.THREATCON_DAILY_CAP ?? '100', 10);
   if (!env.ANTHROPIC_API_KEY || !DB) return { status: 'setup' };
   if (cap === 0) return { status: 'off' };
   const hash = await briefHash(queue);
-  let row = null, err = null, lock = null, used = null;
+  let row = null, err = null, lock = null, used = null, down = false;
   try {
     const rows = (await DB.prepare(`SELECT k, hash, made, body, busy FROM threatcon_brief`).all()).results || [];
     row = rows.find(r => r.k === 'latest') || null; err = rows.find(r => r.k === 'error') || null; lock = rows.find(r => r.k === 'lock') || null;
     used = await DB.prepare(`SELECT n FROM threatcon_use WHERE day = ?1`).bind(today()).first().catch(() => null);
   } catch (e) {
     if (/no such table/i.test(String(e.message || e))) return { status: 'pending', due: true };   // first run: tables don't exist yet
-    return { status: 'error', reason: 'temporarily unavailable', due: false };
+    const last = await kept('threatcon', origin);        // the database isn't answering: the last good briefing, or none
+    if (!last) return { status: 'off' };
+    row = last; down = true;
   }
+  if (row && !down) await keep('threatcon', origin, row);
   const locked = lock && lock.busy && Date.now() - +lock.busy < 180e3;
   const capped = used && used.n >= cap;
   const age = row ? Date.now() - Date.parse(row.made) : Infinity;
   const errAge = err ? Date.now() - Date.parse(err.made) : Infinity;
   // "due": the page should ask for a new briefing (it calls /api/threatcon?brief=1, which waits for Claude)
-  const due = (!row || (row.hash !== hash && age > BRIEF_EVERY)) && errAge > 3 * 60e3 && !locked && !capped;
+  const due = (!row || (row.hash !== hash && age > BRIEF_EVERY)) && errAge > 3 * 60e3 && !locked && !capped && !down;
   // visitors see a short reason; the full error stays in the database for Mark
   const lastErr = err && errAge < age ? 'temporarily unavailable' : null;
   if (!row) return capped ? { status: 'error', reason: 'paused until tomorrow (daily limit)', due: false }
@@ -346,7 +350,7 @@ async function applyBrief(env, queue) {
       if (!keep.dupOf) { q.dupOf = a.dup; (keep.related = keep.related || []).push({ src: q.src, title: q.title, url: q.url }); }
     }
   }
-  return { status: 'ok', text: b.brief, made: row.made, model: b.model, stale: row.hash !== hash, due, lastErr };
+  return { status: 'ok', text: b.brief, made: row.made, model: b.model, stale: row.hash !== hash && !down, due, lastErr };
 }
 const OFFICIAL = new Set(['kev', 'cve', 'gov', 'pinned']);
 const briefHash = queue => sha(queue.slice(0, BRIEF_N).map(q => q.id).sort().join('|'));
@@ -360,7 +364,7 @@ export async function onRequestGet({ request, env }) {
 
   // The page calls ?brief=1 when a briefing is due. This request waits for Claude (no background time limit).
   if (new URL(request.url).searchParams.get('brief') === '1') {
-    const st = await applyBrief(env, structuredClone(raw.queue));
+    const st = await applyBrief(env, structuredClone(raw.queue), origin);
     if (!st.due) return json({ ok: true, made: false });
     const r = await makeBrief(env, raw.queue, await briefHash(raw.queue));
     if (r === 'made') { try { await caches.default.delete(FINAL(origin)); } catch (e) {} }   // so the reload shows it
@@ -373,7 +377,7 @@ export async function onRequestGet({ request, env }) {
 
   const queue = structuredClone(raw.queue);
   let brief = { status: 'off' };
-  try { brief = await applyBrief(env, queue); } catch (e) { brief = { status: 'error', reason: 'temporarily unavailable' }; }
+  try { brief = await applyBrief(env, queue, origin); } catch (e) { brief = { status: 'error', reason: 'temporarily unavailable' }; }
   const shown = queue.filter(q => !q.dupOf);
   shown.sort((a, b) => a.p - b.p || (b.time || '').localeCompare(a.time || ''));
   const ticker = shown.filter(q => q.p <= 2 && age(q.time) < 3 * D).slice(0, 12);

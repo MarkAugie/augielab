@@ -16,6 +16,7 @@
 
 import { dbOf, today } from './hit.js';
 import { recordUse } from './read-tiles.js';
+import { keep, kept } from './keep.js';
 
 const UA = 'AugieLab-Newscon/1.0 (+https://augielab.dev/news/)';
 const H = 3600e3;
@@ -422,12 +423,16 @@ async function handle({ request, env }) {
       st = await loadSaved(DB, candidateIds(raw.stories));
       const b = st.meta.latest, err = st.meta.error;
       const due = isDue(env, raw, st);
-      if (b) { const x = JSON.parse(b.body); brief = { status: 'ok', text: x.text, model: x.model, made: b.made, due }; }
+      if (b) { const x = JSON.parse(b.body); brief = { status: 'ok', text: x.text, model: x.model, made: b.made, due }; await keep('news', origin, { saved: st.saved, brief: { ...brief, due: false } }); }
       else if (st.used >= capOf(env)) brief = { status: 'error', reason: 'paused until tomorrow (daily limit)', due: false };
       else if (err && Date.now() - Date.parse(err.made) < 30 * 60e3) brief = { status: 'error', reason: 'temporarily unavailable', due };
       else brief = { status: 'pending', due };
     } catch (e) {
-      brief = /no such table/i.test(String(e && e.message || e)) ? { status: 'pending', due: true } : { status: 'error', reason: 'temporarily unavailable', due: false };
+      if (/no such table/i.test(String(e && e.message || e))) brief = { status: 'pending', due: true };
+      else {   // the database isn't answering: the last good summaries, or just the headlines
+        const last = await kept('news', origin);
+        if (last) { st.saved = last.saved; brief = last.brief; } else brief = { status: 'off' };
+      }
     }
   }
   const saved = st.saved;

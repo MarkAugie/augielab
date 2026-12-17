@@ -15,6 +15,7 @@
 // Settings (optional): HOT_MODEL (default claude-opus-5-5), HOT_DAILY_CAP (default 16 picks/day; 0 = off).
 // Uses the existing ANTHROPIC_API_KEY and the stats database.
 
+import { keep, kept } from './keep.js';
 import { dbOf, today } from './hit.js';
 import { recordUse } from './read-tiles.js';
 
@@ -153,14 +154,16 @@ export async function onRequestGet(ctx) {
   const { request, env } = ctx;
   try {
     const DB = dbOf(env);
-    let row = null, err = null;
+    let row = null, err = null, down = false;
     if (DB) { try { await tables(DB);
       row = await DB.prepare(`SELECT made, body FROM hot_pick WHERE k = 'latest'`).first();
-      err = await DB.prepare(`SELECT made, body FROM hot_pick WHERE k = 'error'`).first(); } catch (e) {} }
+      err = await DB.prepare(`SELECT made, body FROM hot_pick WHERE k = 'error'`).first();
+      if (row) await keep('hot', request.url, row);
+    } catch (e) { down = true; row = await kept('hot', request.url); } }   // the database isn't answering: the last good picks
     const fresh = row && Date.now() - Date.parse(row.made) < EVERY;
     // after a failed try, wait 15 minutes, so an outage can't use up the day's tries
     const resting = err && (!row || err.made > row.made) && Date.now() - Date.parse(err.made) < 15 * 60e3;
-    const due = !fresh && !resting && !!DB && !!env.ANTHROPIC_API_KEY && capOf(env) !== 0;
+    const due = !down && !fresh && !resting && !!DB && !!env.ANTHROPIC_API_KEY && capOf(env) !== 0;
     // The refresh runs in its own request (?refresh=1), sent by the home page in the background when "due" is true.
     // Running it after this reply (waitUntil) doesn't work: Cloudflare stops that work after ~30 s, and reading
     // both feeds plus a Claude Opus answer can take longer. The lock and the daily cap still guard it.
