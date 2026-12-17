@@ -465,19 +465,22 @@ function parse(text) {
 const oobName = s => String(s ?? '').replace(/[<>&"'`\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
 // Copies that aren't the running firmware (backup, golden, staged, pending, rollback). Shown as a note, never as drift.
 // The word alone isn't proof ("Backup Power Module" is a real part), so an entry is a spare copy only when
-//   its BMC says so (State: StandbySpare), or the same BMC also lists that part without the word (Backup_BMC next to BMC).
-const SPAREWORD = /(^|[^a-z])(previous|available|backup|golden|staging|staged|pending|rollback|standby)(?![a-z])/i;
+//   its BMC says so (State: StandbySpare), or its Id starts or ends with the word and the same BMC also lists that Id without it
+//   (Backup_BMC next to BMC). The Name is not enough: "Backup Power Module" can sit next to a "Power Module", and both run.
+// StandbySpare on a power supply or fan can mean the part itself is idling in reserve. It still runs its firmware, so it counts.
+const SPARES = 'previous|available|backup|golden|staging|staged|pending|rollback|standby', SPAREWORD = new RegExp(`(^|[^a-z])(${SPARES})(?![a-z])`, 'i');
 const bare = t => t.toLowerCase().replace(new RegExp(SPAREWORD.source, 'gi'), '$1').replace(/(^|[^a-z])(installed|primary|active|current)(?![a-z])/g, '$1').replace(/[^a-z0-9]/g, '');
+const SPAREEDGE = new RegExp(`^(?:${SPARES})(?![a-z])|[^a-z](?:${SPARES})$`, 'i');
 function spareTest(list) {
   const run = list.filter(x => !SPAREWORD.test(x.id) && !SPAREWORD.test(x.name)), set = f => new Set(run.map(f).filter(Boolean));
   const ids = set(x => bare(noVer(x.id, x.v))), names = set(x => bare(x.name));
-  return x => { if (x.state === 'StandbySpare') return true;
-    const inId = SPAREWORD.test(x.id), inName = SPAREWORD.test(x.name);
-    return (inId && ids.has(bare(noVer(x.id, x.v)))) || (inName && names.has(bare(x.name))) || (/^(previous|available)-/i.test(x.id) && names.has(bare(x.name))); };
+  return x => (x.state === 'StandbySpare' && !/psu|power|fan|pump/i.test(`${x.id} ${x.name}`))
+    || (SPAREEDGE.test(x.id) && ids.has(bare(noVer(x.id, x.v)))) || (/^(previous|available)-/i.test(x.id) && names.has(bare(x.name)));
 }
 // A MAC address or serial number would give every node its own part. MACs come as d0:94:66:aa:00:12, d094.66aa.0012 or d09466aa0012.
 const MAC = /(\s*-\s*)?\b(?:(?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2}|(?=[0-9a-f.]*[a-f])(?:[0-9a-f]{4}\.){2}[0-9a-f]{4}|(?=[0-9]*[a-f])(?=[a-f]*[0-9])[0-9a-f]{12})\b/gi;
-const noMac = s => String(s ?? '').replace(/_/g, ' _ ').replace(MAC, '').replace(/ _ /g, '_').replace(/[\s(,-]*\b(?:s\/?n|serial(?: number| no\.?)?)\s*[:#=]?\s*(?=\S*\d)[a-z0-9-]{5,}\)?/gi, '');
+// "SN" or "serial" alone counts only with : # or = after it, so SN640 and SNMPv3Agent stay whole.
+const noMac = s => String(s ?? '').replace(/_/g, ' _ ').replace(MAC, '').replace(/ _ /g, '_').replace(/[\s(,-]*\b(?:s\/n|serial (?:number|no\b\.?)|(?:sn|serial)(?=\s*[:#=]))\s*[:#=]?\s*(?=\S*\d)[a-z0-9-]{5,}\)?/gi, '');
 const noVer = (id, v) => v.length >= 4 ? id.split(v).join('') : id;                                        // some Ids contain the version
 const tidy = s => s.replace(/\[[\s_.-]*\]/g, '').replace(/[\s_.-]+(?=\]|$)/g, '').trim();
 function oobBuild(fleet) {
@@ -491,11 +494,13 @@ function oobBuild(fleet) {
   // a BMC that calls everything by one Name ("Software Inventory"): that Name says nothing, so use the Id alone
   const blank = new Set(); items.forEach(a => { if (a.length > 1 && new Set(a.map(x => x.name)).size === 1) blank.add(a[0].name); });
   const twice = new Set(); items.forEach(a => { const s = new Set(); a.forEach(x => { if (s.has(x.name)) twice.add(x.name); s.add(x.name); }); });
-  const maps = items.map(a => { const m = new Map(); a.forEach(x => {
+  const maps = items.map(a => { const m = new Map(), by = new Map(); a.forEach(x => {
     const id = tidy(oobName(noVer(x.id, x.v)));   // without the version, or every version would be its own part
     const key = !x.name || (blank.has(x.name) && id) ? id : twice.has(x.name) ? `${x.name} [${id}]` : x.name;
-    let k = key; for (let c = 2; m.has(k); c++) k = `${key} (${c})`;   // two entries that only differed by a MAC address or version
-    m.set(k, x.v || 'not reported'); }); return m; });
+    by.set(key, [...(by.get(key) || []), x.v || 'not reported']); });
+    // entries that only differed by a MAC address or version: numbered in version order, because BMCs list them in any order
+    by.forEach((vs, key) => vs.sort((p, q) => p.localeCompare(q, 'en', { numeric: true })).forEach((v, i) => {
+      let c = i + 1, k = i ? `${key} (${c})` : key; while (m.has(k)) k = `${key} (${++c})`; m.set(k, v); })); return m; });
   // numbered twins: the same name apart from one number
   const fam = new Map(); new Set(maps.flatMap(m => [...m.keys()])).forEach(k => { const g = k.replace(/\d+(?!.*\d)/, '#'); if (g !== k) fam.set(g, [...(fam.get(g) || []), k]); });
   const joined = new Map();
