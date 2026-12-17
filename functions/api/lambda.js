@@ -142,7 +142,7 @@ async function dbDown(env, origin, e) {
     if (await notify(env, 'AugieLab database stopped', (limit ? 'The daily D1 limit is used up. It starts over at midnight UTC (4 PM Pacific, 5 PM in summer).' : 'D1 is not answering.')
       + ' Visit counts, stats, new AI summaries and the Lambda alerts are off until it is back. Pages still open.', 5, 'rotating_light')) m.told = now;
   }
-  await keep('dbdown', origin, m);
+  await keep('dbdown', origin, m, 1800);   // 30 minutes, saved again by each failed tick: a note left in another Cloudflare city must not outlive its outage
 }
 async function dbUp(env, origin) {
   const m = await kept('dbdown', origin); if (!m) return;
