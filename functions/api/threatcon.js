@@ -1,5 +1,5 @@
 // Threatcon: one JSON feed for the security wall at /threatcon/.
-//   GET /api/threatcon  ->  { ok, generated, ticker[], queue[], kev[], cves[], news[], advisories[], radar{}, feeds[] }
+//   GET /api/threatcon  ->  { ok, generated, ticker[], queue[], kev[], cves[], news[], money[], advisories[], radar{}, feeds[] }
 //
 // Pulls public sources, ranks them P1..P4 and caches each source on its own schedule so the upstream
 // sites are asked only every few minutes no matter how many people have the page open.
@@ -8,6 +8,10 @@
 //   CISA Known Exploited Vulnerabilities (JSON), CISA advisories (RSS), NVD CVE API 2.0 (critical CVEs, last 72 h),
 //   FIRST EPSS (exploit-likelihood scores), security news RSS feeds (headline + link only), Cloudflare Radar
 //   (attack origins/targets, outages, attack volume; uses the RADAR_TOKEN secret, Radar Read only).
+//   Money panel: Google News searches for bank/card/brokerage/payment-app fraud and breaches, DataBreaches.net,
+//   and ransomware.live (ransomware gangs' own leak-site claims against financial companies: claims, not confirmed).
+//   Stories that name a company on the WATCH list (big banks, card companies, brokerages, payment apps, stores
+//   that keep cards on file, credit bureaus, phone carriers) are marked in gold.
 // Optional secret: NVD_API_KEY (higher NVD rate limit).
 //
 // Claude briefing (needs ANTHROPIC_API_KEY and the stats database): every ~20 minutes, and only when the list has
@@ -36,6 +40,16 @@ const NEWS = [
   { name: 'Krebs on Security', url: 'https://krebsonsecurity.com/feed/' },
   { name: 'Dark Reading', url: 'https://www.darkreading.com/rss.xml' },
 ];
+// Money panel sources. Google News search feeds return "Headline - Outlet" with the outlet in <source>.
+const GNEWS = q => `https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=en-US&gl=US&ceid=US:en`;
+const MONEY_FEEDS = [
+  { name: 'Bank & card news', url: GNEWS('("credit card" OR "debit card" OR bank OR "credit union") (breach OR fraud OR skimmer OR "check your statements" OR compromised OR hacked) when:3d') },
+  { name: 'Brokerage & app news', url: GNEWS('(Fidelity OR Schwab OR Vanguard OR Robinhood OR PayPal OR Venmo OR Zelle OR "Cash App") (breach OR hacked OR fraud OR scam OR "account takeover") when:3d') },
+  { name: 'Bureau & phone news', url: GNEWS('(Equifax OR Experian OR TransUnion OR "SIM swap" OR T-Mobile OR Verizon OR AT&T) (breach OR hacked OR "customer data") when:7d') },
+  { name: 'Oregon money news', url: GNEWS('(fraud OR scam OR skimmer OR breach) (card OR bank OR "credit union") Oregon when:7d') },
+  { name: 'DataBreaches.net', url: 'https://databreaches.net/feed/', all: true },
+];
+const RW_URL = 'https://api.ransomware.live/v2/recentvictims';
 const CISA_RSS = 'https://www.cisa.gov/cybersecurity-advisories/all.xml';
 const KEV_URL = 'https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json';
 const NVD_URL = 'https://services.nvd.nist.gov/rest/json/cves/2.0';
@@ -90,7 +104,8 @@ function parseFeed(xml, limit = 25) {
     if (!/^https?:\/\//.test(link)) { const g = decode(tag(b, 'guid')); if (/^https?:\/\//.test(g)) link = g; }
     const when = decode(tag(b, 'pubDate') || tag(b, 'published') || tag(b, 'updated') || tag(b, 'dc:date'));
     const t = Date.parse(when);
-    if (title && /^https?:\/\//.test(link)) out.push({ title: title.slice(0, 260), url: link, time: isFinite(t) ? new Date(t).toISOString() : null });
+    const outlet = decode(tag(b, 'source'));
+    if (title && /^https?:\/\//.test(link)) out.push({ title: title.slice(0, 260), url: link, time: isFinite(t) ? new Date(t).toISOString() : null, ...(outlet ? { outlet: outlet.slice(0, 60) } : {}) });
   }
   return out;
 }
@@ -206,6 +221,77 @@ const age = t => t ? Date.now() - Date.parse(t) : Infinity;
 const words = s => new Set(s.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(' ').filter(w => w.length > 3));
 function similar(a, b) { const A = words(a), B = words(b); let n = 0; A.forEach(w => B.has(w) && n++); return n / Math.max(1, Math.min(A.size, B.size)); }
 
+// ---------- money: who to watch ----------
+// Names that are also ordinary words (Chase, Target, Discover, Ally, Citi/city, Vanguard) need a second word or a capital.
+export const WATCH = [
+  ['Chase', /\b(JPMorgan|J\.P\. Morgan|Chase (Bank|customers?|cards?|Sapphire|Freedom|app|accounts?|Visa))\b/i],
+  ['Bank of America', /\b(Bank of America|BofA)\b/i],
+  ['Wells Fargo', /\bWells Fargo\b/i],
+  ['Citi', /\b(Citi(bank|group|corp)?|CITI(BANK)?)\b/],
+  ['Capital One', /\bCapital One\b/i],
+  ['U.S. Bank', /\b(U\.S\. Bank|US Bank|U\.S\. Bancorp)\b(?!s)/],
+  ['PNC', /\bPNC\b/],
+  ['Truist', /\bTruist\b/i],
+  ['TD Bank', /\bTD Bank\b/i],
+  ['Goldman Sachs', /\b(Goldman Sachs|Apple Card)\b/i],
+  ['Ally', /\bAlly (Bank|Financial)\b/i],
+  ['USAA', /\bUSAA\b/],
+  ['Navy Federal', /\bNavy Federal\b/i],
+  ['American Express', /\b(American Express|Amex)\b/i],
+  ['Discover', /\bDiscover (card|cards|Financial|Bank|customers?)\b/i],
+  ['Synchrony', /\bSynchrony\b/i],
+  ['Visa', /\bVisa\b/],
+  ['Mastercard', /\bMaster[Cc]ard\b/],
+  ['Fidelity', /\bFidelity\b/],
+  ['Schwab', /\bSchwab\b/i],
+  ['Vanguard', /\bVanguard\b(?! (of|in) )/],
+  ['Merrill', /\bMerrill\b/],
+  ['E*Trade', /\bE\*?TRADE\b/i],
+  ['Robinhood', /\bRobinhood\b/i],
+  ['PayPal', /\bPayPal\b/i],
+  ['Venmo', /\bVenmo\b/i],
+  ['Zelle', /\bZelle\b/i],
+  ['Cash App', /\bCash App\b/i],
+  ['Costco', /\bCostco\b/i],
+  ['Amazon', /\bAmazon\b(?! Web Services| AWS)/],
+  ['Walmart', /\bWalmart\b/i],
+  ['Target', /\bTarget (Corp\w*|customers?|shoppers?|stores?|Circle|RedCard|gift cards?)\b/i],
+  ['Equifax', /\bEquifax\b/i],
+  ['Experian', /\bExperian\b/i],
+  ['TransUnion', /\bTransUnion\b/i],
+  ['T-Mobile', /\bT-Mobile\b/i],
+  ['AT&T', /\bAT&T\b/],
+  ['Verizon', /\bVerizon\b(?! (DBIR|Data Breach Investigations))/],
+];
+// travel/immigration visas aren't Visa the card company
+const NOT_VISA = /\b(H-1B|H1B|student|travel|work|tourist|golden|immigra\w*|asylum|green card|visa[- ]free|visa (rules?|applications?|holders?|ban|policy|waiver|interview|fees?))\b/i;
+export function watchOf(text) {
+  const t = String(text || '');
+  return WATCH.filter(([n, re]) => re.test(t) && !(n === 'Visa' && NOT_VISA.test(t)) && !(n === 'Amazon' && /\bAWS\b/.test(t))).map(([n]) => n);
+}
+export const MONEY_RE = /\b(banks?|banking|credit unions?|credit cards?|debit cards?|card (fraud|data|details|numbers?|skimm\w*|thie\w+)|skimm(er|ers|ing)|brokerages?|investment (firm|account)s?|401\(?k\)?|retirement accounts?|payment (app|card|processor)s?|wire fraud|account takeovers?|ATMs?|financial (institutions?|services|firms?|data)|fintech|mortgage|check your (statements?|accounts?)|fraudulent (charges?|transactions?|purchases?)|tap[- ]to[- ]pay|identity theft|SIM[- ]swap\w*)\b/i;
+// harm words: a watched name plus one of these is a P2 ("today")
+const HARM_RE = /\b(breach(ed|es)?|hack(ed|ers?)?|stolen|exposed|leak(ed|s)?|compromised|check your (statements?|accounts?)|fraudulent (charges?|transactions?|purchases?)|skimm(er|ers|ing)|customer data)\b/i;
+const NEG_HARM = /\b(no|not|denies|denied|without)\s+(\w+\s+){0,3}(breach|hack|compromise|stolen|exposed)/i;
+export function moneyPriority(text, watch, claim) {
+  if (!watch.length) return 4;
+  if (claim) return 3;                                         // ransomware gang's claim: not confirmed
+  return HARM_RE.test(text) && !NEG_HARM.test(text) ? 2 : 3;
+}
+// ransomware.live: keep US financial companies and anyone on the watch list, last 7 days
+function moneyClaims(list) {
+  return (Array.isArray(list) ? list : []).map(v => {
+    const who = String(v.victim || v.domain || '').trim();
+    const watch = watchOf(who);
+    const fin = /financ|bank|insur/i.test(String(v.activity || ''));
+    if (!who || !(watch.length || (fin && String(v.country || '').toUpperCase() === 'US'))) return null;
+    const t = Date.parse(v.discovered || v.attackdate);
+    const url = /^https:\/\/www\.ransomware\.live\//.test(v.url || '') ? v.url : 'https://www.ransomware.live/';
+    return { who: who.slice(0, 120), group: String(v.group || '').slice(0, 40), country: String(v.country || '').slice(0, 3), watch,
+      time: isFinite(t) ? new Date(t).toISOString() : null, url };
+  }).filter(Boolean);
+}
+
 // ---------- Claude briefing ----------
 const BRIEF_EVERY = 20 * 60e3, BRIEF_N = 50;
 async function sha(text) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)); return [...new Uint8Array(b)].slice(0, 8).map(x => x.toString(16).padStart(2, '0')).join(''); }
@@ -219,7 +305,8 @@ Answer by calling the briefing tool once, with:
 - brief: 2 or 3 plain sentences, at most 60 words, on what matters most right now and what kind of systems are affected. No hype.
 - items: one entry per input item you can summarize. "i" is the item's id. "s" is one plain-English line of at most 22 words: what it is and who is affected, using the details when given. Give an action (patch, disable, check) only if the item itself states or clearly implies one. Use only facts in the item; don't guess products, versions, numbers or names that aren't there. No web addresses.
 - p: your priority. Change the given priority by at most one level, and only with a clear reason in the text.
-- dup: if the item reports the same event as an earlier item in the list, the earlier item's id (prefer keeping official CISA/NVD items); otherwise null.`;
+- dup: if the item reports the same event as an earlier item in the list, the earlier item's id (prefer keeping official CISA/NVD items); otherwise null.
+- money: you also get up to 15 consumer money stories inside <money> (bank, card, brokerage, payment-app and store breaches or fraud; "WATCH" names a big company the readers may bank with; "dark web claim" items are a ransomware gang's own unconfirmed claim). In one or two plain sentences, at most 45 words, say what ordinary people should know or check, naming the companies. Call claims unconfirmed. If nothing there matters, return an empty string.`;
 
 const BRIEF_TOOL = {
   name: 'briefing',
@@ -228,6 +315,7 @@ const BRIEF_TOOL = {
     type: 'object',
     properties: {
       brief: { type: 'string', description: '2 or 3 plain sentences, at most 60 words.' },
+      money: { type: 'string', description: 'one or two plain sentences, at most 45 words, or an empty string' },
       items: { type: 'array', items: { type: 'object', properties: {
         i: { type: 'string', description: 'item id, like i3' },
         p: { type: 'integer', enum: [1, 2, 3, 4] },
@@ -239,7 +327,7 @@ const BRIEF_TOOL = {
   },
 };
 
-async function makeBrief(env, queue, hash) {
+async function makeBrief(env, queue, hash, money = []) {
   const DB = dbOf(env);
   const cap = parseInt(env.THREATCON_DAILY_CAP ?? '100', 10);
   if (!DB || !env.ANTHROPIC_API_KEY || cap === 0) return 'off';
@@ -257,12 +345,13 @@ async function makeBrief(env, queue, hash) {
     const top = queue.slice(0, BRIEF_N);
     const clean = t => String(t || '').replace(/[<>]/g, ' ').replace(/\s+/g, ' ').trim();
     const lines = top.map((q, n) => `i${n + 1} | P${q.p} | ${q.kind} | ${clean(q.src)} | ${q.time ? Math.round((now - Date.parse(q.time)) / 3600e3) + 'h ago' : '?'} | ${clean(q.title).slice(0, 300)}${q.desc && !q.title.includes(q.desc.slice(0, 40)) ? ' | details: ' + clean(q.desc).slice(0, 300) : ''}`);
+    const mlines = money.slice(0, 15).map((m, n) => `m${n + 1} | ${m.watch && m.watch.length ? 'WATCH: ' + m.watch.join(', ') : 'other'} | ${clean(m.src)} | ${m.time ? Math.round((now - Date.parse(m.time)) / 3600e3) + 'h ago' : '?'} | ${clean(m.title).slice(0, 260)}`);
     const model = env.THREATCON_MODEL || 'claude-haiku-5-5';
     const r = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
       headers: { 'x-api-key': String(env.ANTHROPIC_API_KEY).trim(), 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
       // a forced tool call makes Claude return well-formed JSON that matches the schema
-      body: JSON.stringify({ model, max_tokens: 6000, system: BRIEF_SYSTEM, tools: [BRIEF_TOOL], tool_choice: { type: 'tool', name: 'briefing' }, messages: [{ role: 'user', content: `<items>\n${lines.join('\n')}\n</items>` }] }),
+      body: JSON.stringify({ model, max_tokens: 6000, system: BRIEF_SYSTEM, tools: [BRIEF_TOOL], tool_choice: { type: 'tool', name: 'briefing' }, messages: [{ role: 'user', content: `<items>\n${lines.join('\n')}\n</items>\n<money>\n${mlines.join('\n') || '(none)'}\n</money>` }] }),
       signal: AbortSignal.timeout(60000),
     });
     const data = await r.json().catch(() => null);
@@ -284,7 +373,8 @@ async function makeBrief(env, queue, hash) {
             dup: d >= 0 && d < n && top[d] ? top[d].id : null,
           };
         }
-        body = { ok: true, brief: typeof out.brief === 'string' ? out.brief.replace(/https?:\/\/\S+|www\.\S+/gi, '').replace(/[<>*_`#]/g, '').trim().slice(0, 600) : '', items, model: data.model || model };
+        const tidy = (t, n) => typeof t === 'string' ? t.replace(/https?:\/\/\S+|www\.\S+/gi, '').replace(/[<>*_`#]/g, '').trim().slice(0, n) : '';
+        body = { ok: true, brief: tidy(out.brief, 600), money: tidy(out.money, 400), items, model: data.model || model };
       }
     }
     // keep the last good briefing if this one failed
@@ -305,12 +395,12 @@ async function makeBrief(env, queue, hash) {
 }
 
 // Read the stored briefing, start a new one in the background if it's due, and apply it to the queue.
-async function applyBrief(env, queue, origin) {
+async function applyBrief(env, queue, origin, money = []) {
   const DB = dbOf(env);
   const cap = parseInt(env.THREATCON_DAILY_CAP ?? '100', 10);
   if (!env.ANTHROPIC_API_KEY || !DB) return { status: 'setup' };
   if (cap === 0) return { status: 'off' };
-  const hash = await briefHash(queue);
+  const hash = await briefHash(queue, money);
   let row = null, err = null, lock = null, used = null, down = false;
   try {
     const rows = (await DB.prepare(`SELECT k, hash, made, body, busy FROM threatcon_brief`).all()).results || [];
@@ -342,31 +432,32 @@ async function applyBrief(env, queue, origin) {
       let p = Math.max(q.p - 1, Math.min(q.p + 1, a.p));                      // at most one level
       if (OFFICIAL.has(q.kind) && p > q.p) p = q.p;                          // never lower official items
       if (p === 1 && !(q.kind === 'kev' || P1_WORDS.test(q.title + ' ' + (q.desc || '')))) p = 2;   // P1 needs exploited/emergency wording
+      if (q.kind === 'claim' && p < 3) p = 3;                              // a gang's unconfirmed claim never reaches the ticker
       if (p !== q.p) { q.rp = q.p; q.p = p; }
     }
-    // only news stories can be folded into another item; official entries always stay visible
-    if (a.dup && q.kind === 'news' && byId.has(a.dup) && a.dup !== q.id) {
+    // only news and money stories can be folded into another item; official entries and dark web claims always stay visible
+    if (a.dup && (q.kind === 'news' || q.kind === 'money') && byId.has(a.dup) && a.dup !== q.id) {
       const keep = byId.get(a.dup);
       if (!keep.dupOf) { q.dupOf = a.dup; (keep.related = keep.related || []).push({ src: q.src, title: q.title, url: q.url }); }
     }
   }
-  return { status: 'ok', text: b.brief, made: row.made, model: b.model, stale: row.hash !== hash && !down, due, lastErr };
+  return { status: 'ok', text: b.brief, money: b.money || '', made: row.made, model: b.model, stale: row.hash !== hash && !down, due, lastErr };
 }
 const OFFICIAL = new Set(['kev', 'cve', 'gov', 'pinned']);
-const briefHash = queue => sha(queue.slice(0, BRIEF_N).map(q => q.id).sort().join('|'));
+const briefHash = (queue, money = []) => sha([...queue.slice(0, BRIEF_N).map(q => q.id).sort(), ...money.slice(0, 15).map(m => m.id).sort()].join('|'));
 
 export async function onRequestGet({ request, env }) {
   const origin = request.url;
-  const main = new Request(new URL('/__threatcon/raw-v4', origin).toString());
+  const main = new Request(new URL('/__threatcon/raw-v5', origin).toString());
   const hit = await caches.default.match(main);
   const raw = hit ? await hit.json() : await buildRaw(env, origin);
   if (!hit) { try { await caches.default.put(main, new Response(JSON.stringify(raw), { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=90' } })); } catch (e) {} }
 
   // The page calls ?brief=1 when a briefing is due. This request waits for Claude (no background time limit).
   if (new URL(request.url).searchParams.get('brief') === '1') {
-    const st = await applyBrief(env, structuredClone(raw.queue), origin);
+    const st = await applyBrief(env, structuredClone(raw.queue), origin, raw.money || []);
     if (!st.due) return json({ ok: true, made: false });
-    const r = await makeBrief(env, raw.queue, await briefHash(raw.queue));
+    const r = await makeBrief(env, raw.queue, await briefHash(raw.queue, raw.money || []), raw.money || []);
     if (r === 'made') { try { await caches.default.delete(FINAL(origin)); } catch (e) {} }   // so the reload shows it
     return json({ ok: true, made: r === 'made' });
   }
@@ -377,15 +468,20 @@ export async function onRequestGet({ request, env }) {
 
   const queue = structuredClone(raw.queue);
   let brief = { status: 'off' };
-  try { brief = await applyBrief(env, queue, origin); } catch (e) { brief = { status: 'error', reason: 'temporarily unavailable' }; }
+  try { brief = await applyBrief(env, queue, origin, raw.money || []); } catch (e) { brief = { status: 'error', reason: 'temporarily unavailable' }; }
   const shown = queue.filter(q => !q.dupOf);
   shown.sort((a, b) => a.p - b.p || (b.time || '').localeCompare(a.time || ''));
   const ticker = shown.filter(q => q.p <= 2 && age(q.time) < 3 * D).slice(0, 12);
-  const out = JSON.stringify({ ok: true, generated: raw.generated, checked: new Date().toISOString(), brief, ticker, queue: shown.slice(0, 120), kev: raw.kev, cves: raw.cves, advisories: raw.advisories, news: raw.news, radar: raw.radar, feeds: raw.feeds });
+  const out = JSON.stringify({ ok: true, generated: raw.generated, checked: new Date().toISOString(), brief, ticker, queue: shown.slice(0, 120), money: moneyOut(raw.money, queue), kev: raw.kev, cves: raw.cves, advisories: raw.advisories, news: raw.news, radar: raw.radar, feeds: raw.feeds });
   try { await caches.default.put(FINAL(origin), new Response(out, { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=30' } })); } catch (e) {}
   return new Response(out, { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
 }
-const FINAL = origin => new Request(new URL('/__threatcon/final-v1', origin).toString());
+// the money list with the same priority and Claude line the queue shows
+// (a story Claude folded into another one is left out here too; the kept one lists it as related)
+const moneyOut = (list, queue) => { const by = new Map(queue.map(q => [q.id, q])); return (list || []).filter(m => !(by.get(m.id) || {}).dupOf).map(m => { const q = by.get(m.id);
+  return q ? { ...m, p: q.p, ...(q.ai ? { ai: q.ai } : {}), ...(q.rp ? { rp: q.rp } : {}), ...(q.related ? { related: q.related } : {}) } : m; })
+  .sort((a, b) => (b.watch.length ? 1 : 0) - (a.watch.length ? 1 : 0) || a.p - b.p || (b.time || '').localeCompare(a.time || '')); };
+const FINAL = origin => new Request(new URL('/__threatcon/final-v2', origin).toString());
 
 async function buildRaw(env, origin) {
 
@@ -395,6 +491,10 @@ async function buildRaw(env, origin) {
     cached('cisa', 10 * 60, origin, () => get(CISA_RSS, { text: true }).then(x => parseFeed(x, 30))),
     env.RADAR_TOKEN ? cached('radar2', 15 * 60, origin, () => loadRadar(env)) : Promise.resolve({ ok: false, error: 'no RADAR_TOKEN' }),
     ...NEWS.map(f => cached('news:' + f.name, 15 * 60, origin, () => get(f.url, { text: true }).then(x => parseFeed(x, 20)))),
+  ]);
+  const [rw, ...moneyF] = await Promise.all([
+    cached('rwlive', 30 * 60, origin, () => get(RW_URL, { accept: 'application/json', timeout: 12000 }).then(moneyClaims)),
+    ...MONEY_FEEDS.map(f => cached('money:' + f.name, 15 * 60, origin, () => get(f.url, { text: true }).then(x => parseFeed(x, 40)))),
   ]);
 
   const kevList = kev.ok ? kev.data : [];
@@ -449,6 +549,41 @@ async function buildRaw(env, origin) {
     const p = P1_WORDS.test(s.title) ? 2 : P2_WORDS.test(s.title) || s.also.length >= 2 ? 3 : 4;
     push({ id: 'news-' + s.url, p, kind: 'news', src: s.src + (s.also.length ? ` +${s.also.length}` : ''), also: s.also, time: s.time, title: s.title, url: s.url });
   });
+  // money: IT news stories about banks/cards are flagged; money feeds add consumer stories the IT feeds miss
+  const money = [];
+  const qById = new Map(queue.map(q => [q.id, q]));
+  stories.slice(0, 60).forEach(s => {
+    const w = watchOf(s.title);
+    if (!w.length && !MONEY_RE.test(s.title)) return;
+    const q = qById.get('news-' + s.url);
+    const mp = moneyPriority(s.title, w, false);
+    if (q && mp < q.p) q.p = mp;
+    if (q) { q.money = true; if (w.length) q.watch = w; }
+    money.push({ id: 'news-' + s.url, p: q ? q.p : mp, kind: 'news', src: s.src, time: s.time, title: s.title, url: s.url, watch: w });
+  });
+  const mAll = [];
+  moneyF.forEach((m, i) => { if (m.ok) m.data.forEach(x => {
+    const outlet = x.outlet || '';
+    const title = outlet && x.title.endsWith(' - ' + outlet) ? x.title.slice(0, -(outlet.length + 3)) : x.title;
+    mAll.push({ ...x, title, src: outlet || MONEY_FEEDS[i].name });
+  }); });
+  mAll.sort((a, b) => (b.time || '').localeCompare(a.time || ''));
+  for (const m of mAll) {
+    if (age(m.time) > 7 * D) continue;
+    const w = watchOf(m.title);
+    if (!w.length && !MONEY_RE.test(m.title)) continue;
+    if (money.some(x => similar(x.title, m.title) >= 0.6) || stories.some(s => similar(s.title, m.title) >= 0.6)) continue;
+    money.push({ id: 'money-' + m.url, p: moneyPriority(m.title, w, false), kind: 'money', src: m.src, time: m.time, title: m.title, url: m.url, watch: w });
+  }
+  (rw.ok ? rw.data : []).forEach(c => {
+    if (age(c.time) > 7 * D) return;
+    money.push({ id: 'claim-' + c.url + c.who, p: moneyPriority(c.who, c.watch, true), kind: 'claim', src: 'ransomware.live', time: c.time, url: c.url, watch: c.watch,
+      title: `Dark web claim (not confirmed): the ${c.group || 'unknown'} ransomware gang lists ${c.who}${c.country ? ` (${c.country})` : ''} on its leak site.` });
+  });
+  // watched names first, then newest
+  money.sort((a, b) => (b.watch.length ? 1 : 0) - (a.watch.length ? 1 : 0) || a.p - b.p || (b.time || '').localeCompare(a.time || ''));
+  money.filter(m => m.kind !== 'news').slice(0, 40).forEach(m => push({ id: m.id, p: m.p, kind: m.kind, src: m.src, time: m.time, title: m.title, url: m.url, money: true, watch: m.watch }));
+
   // internet outages from Radar
   const rd = radarR.ok ? radarR.data : null;
   if (rd) rd.outages.forEach(o => {
@@ -467,8 +602,10 @@ async function buildRaw(env, origin) {
     { name: 'CISA advisories', ok: cisa.ok, fetched: cisa.fetched, n: advisories.length, error: cisa.error },
     { name: 'Cloudflare Radar', ok: radarR.ok, fetched: radarR.fetched, n: rd ? rd.origins.length + rd.outages.length : 0, error: radarR.error || (rd && rd.partial.length ? 'partial: ' + rd.partial[0] : undefined) },
     ...news.map((n, i) => ({ name: NEWS[i].name, ok: n.ok, fetched: n.fetched, n: n.ok ? n.data.length : 0, error: n.error })),
+    ...moneyF.map((n, i) => ({ name: MONEY_FEEDS[i].name, ok: n.ok, fetched: n.fetched, n: n.ok ? n.data.length : 0, error: n.error, money: true })),
+    { name: 'ransomware.live', ok: rw.ok, fetched: rw.fetched, n: rw.ok ? rw.data.length : 0, error: rw.error, money: true },
   ];
 
   return { generated: new Date().toISOString(), queue: queue.slice(0, 150), kev: kevList.slice(0, 30), cves: cveList.slice(0, 50),
-    advisories: advisories.slice(0, 20), news: stories.slice(0, 50), radar: rd, feeds };
+    advisories: advisories.slice(0, 20), news: stories.slice(0, 50), money: money.slice(0, 50), radar: rd, feeds };
 }
