@@ -8,7 +8,7 @@
 //   CISA Known Exploited Vulnerabilities (JSON), CISA advisories (RSS), NVD CVE API 2.0 (critical CVEs, last 72 h),
 //   FIRST EPSS (exploit-likelihood scores), security news RSS feeds (headline + link only), Cloudflare Radar
 //   (attack origins/targets, outages, attack volume; uses the RADAR_TOKEN secret, Radar Read only).
-//   Money panel: Google News searches for bank/card/brokerage/payment-app fraud and breaches, DataBreaches.net,
+//   Money panel: a Bing News search, general and Oregon news outlets (fraud/breach stories about money only), DataBreaches.net,
 //   and ransomware.live (ransomware gangs' own leak-site claims against financial companies: claims, not confirmed).
 //   Stories that name a company on the WATCH list (big banks, card companies, brokerages, payment apps, stores
 //   that keep cards on file, credit bureaus, phone carriers) are marked in gold.
@@ -40,15 +40,23 @@ const NEWS = [
   { name: 'Krebs on Security', url: 'https://krebsonsecurity.com/feed/' },
   { name: 'Dark Reading', url: 'https://www.darkreading.com/rss.xml' },
 ];
-// Money panel sources. Google News search feeds return "Headline - Outlet" with the outlet in <source>.
-const GNEWS = q => `https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=en-US&gl=US&ceid=US:en`;
+// Money panel sources. Google News refuses Cloudflare's servers (HTTP 503), so these are outlets that answer
+// (the same ones Newscon uses) plus one Bing News search. "strict" feeds are general news: a story counts only if it
+// is about money (or names a watched company) AND mentions fraud, a scam or a breach.
+const BING = q => `https://www.bing.com/news/search?q=${encodeURIComponent(q)}&format=rss&setlang=en-US&cc=US`;
 const MONEY_FEEDS = [
-  { name: 'Bank & card news', url: GNEWS('("credit card" OR "debit card" OR bank OR "credit union") (breach OR fraud OR skimmer OR "check your statements" OR compromised OR hacked) when:3d') },
-  { name: 'Brokerage & app news', url: GNEWS('(Fidelity OR Schwab OR Vanguard OR Robinhood OR PayPal OR Venmo OR Zelle OR "Cash App") (breach OR hacked OR fraud OR scam OR "account takeover") when:3d') },
-  { name: 'Bureau & phone news', url: GNEWS('(Equifax OR Experian OR TransUnion OR "SIM swap" OR T-Mobile OR Verizon OR AT&T) (breach OR hacked OR "customer data") when:7d') },
-  { name: 'Oregon money news', url: GNEWS('(fraud OR scam OR skimmer OR breach) (card OR bank OR "credit union") Oregon when:7d') },
-  { name: 'DataBreaches.net', url: 'https://databreaches.net/feed/', all: true },
+  { name: 'Bing: bank & card fraud', url: BING('bank OR "credit card" OR "credit union" breach OR fraud OR skimmer'), strict: true },
+  { name: 'KOIN', url: 'https://www.koin.com/feed/', strict: true },
+  { name: 'OPB', url: 'https://www.opb.org/arc/outboundfeeds/rss/?outputType=xml', strict: true },
+  { name: 'OregonLive', url: 'https://www.oregonlive.com/arc/outboundfeeds/rss/?outputType=xml', strict: true },
+  { name: 'CBS News', url: 'https://www.cbsnews.com/latest/rss/us', strict: true },
+  { name: 'ABC News', url: 'https://feeds.abcnews.com/abcnews/usheadlines', strict: true },
+  { name: 'NPR Business', url: 'https://feeds.npr.org/1006/rss.xml', strict: true },
+  { name: 'CNBC', url: 'https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=100003114', strict: true },
+  { name: 'DataBreaches.net', url: 'https://databreaches.net/feed/' },
 ];
+// for "strict" feeds: some kind of trouble has to be in the headline or summary
+const TROUBLE_RE = /\b(fraud\w*|scam\w*|phish\w*|skimm\w*|breach\w*|hack\w*|stolen|theft|thie\w+|exposed|leak\w*|compromised|ransomware|cyber\w*|check your (statements?|accounts?))\b/i;
 const RW_URL = 'https://api.ransomware.live/v2/recentvictims';
 const CISA_RSS = 'https://www.cisa.gov/cybersecurity-advisories/all.xml';
 const KEV_URL = 'https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json';
@@ -104,8 +112,9 @@ function parseFeed(xml, limit = 25) {
     if (!/^https?:\/\//.test(link)) { const g = decode(tag(b, 'guid')); if (/^https?:\/\//.test(g)) link = g; }
     const when = decode(tag(b, 'pubDate') || tag(b, 'published') || tag(b, 'updated') || tag(b, 'dc:date'));
     const t = Date.parse(when);
-    const outlet = decode(tag(b, 'source'));
-    if (title && /^https?:\/\//.test(link)) out.push({ title: title.slice(0, 260), url: link, time: isFinite(t) ? new Date(t).toISOString() : null, ...(outlet ? { outlet: outlet.slice(0, 60) } : {}) });
+    const outlet = decode(tag(b, 'source') || tag(b, 'News:Source'));
+    const desc = decode(tag(b, 'description')).slice(0, 300);
+    if (title && /^https?:\/\//.test(link)) out.push({ title: title.slice(0, 260), url: link, time: isFinite(t) ? new Date(t).toISOString() : null, ...(outlet ? { outlet: outlet.slice(0, 60) } : {}), ...(desc ? { desc } : {}) });
   }
   return out;
 }
@@ -565,13 +574,14 @@ async function buildRaw(env, origin) {
   moneyF.forEach((m, i) => { if (m.ok) m.data.forEach(x => {
     const outlet = x.outlet || '';
     const title = outlet && x.title.endsWith(' - ' + outlet) ? x.title.slice(0, -(outlet.length + 3)) : x.title;
-    mAll.push({ ...x, title, src: outlet || MONEY_FEEDS[i].name });
+    mAll.push({ ...x, title, src: outlet || MONEY_FEEDS[i].name, strict: !!MONEY_FEEDS[i].strict });
   }); });
   mAll.sort((a, b) => (b.time || '').localeCompare(a.time || ''));
   for (const m of mAll) {
     if (age(m.time) > 7 * D) continue;
     const w = watchOf(m.title);
     if (!w.length && !MONEY_RE.test(m.title)) continue;
+    if (m.strict && !TROUBLE_RE.test(m.title + ' ' + (m.desc || ''))) continue;
     if (money.some(x => similar(x.title, m.title) >= 0.6) || stories.some(s => similar(s.title, m.title) >= 0.6)) continue;
     money.push({ id: 'money-' + m.url, p: moneyPriority(m.title, w, false), kind: 'money', src: m.src, time: m.time, title: m.title, url: m.url, watch: w });
   }
@@ -602,7 +612,17 @@ async function buildRaw(env, origin) {
     { name: 'CISA advisories', ok: cisa.ok, fetched: cisa.fetched, n: advisories.length, error: cisa.error },
     { name: 'Cloudflare Radar', ok: radarR.ok, fetched: radarR.fetched, n: rd ? rd.origins.length + rd.outages.length : 0, error: radarR.error || (rd && rd.partial.length ? 'partial: ' + rd.partial[0] : undefined) },
     ...news.map((n, i) => ({ name: NEWS[i].name, ok: n.ok, fetched: n.fetched, n: n.ok ? n.data.length : 0, error: n.error })),
-    ...moneyF.map((n, i) => ({ name: MONEY_FEEDS[i].name, ok: n.ok, fetched: n.fetched, n: n.ok ? n.data.length : 0, error: n.error, money: true })),
+    // the general outlets share one dot: green if any answered, the tooltip names any that didn't
+    ...(() => {
+      const one = (n, i) => ({ name: MONEY_FEEDS[i].name, ok: n.ok, fetched: n.fetched, n: n.ok ? n.data.length : 0, error: n.error, money: true });
+      const out = moneyF.map(one).filter((f, i) => !MONEY_FEEDS[i].strict || MONEY_FEEDS[i].url.includes('bing.com'));
+      const gen = moneyF.map(one).filter((f, i) => MONEY_FEEDS[i].strict && !MONEY_FEEDS[i].url.includes('bing.com'));
+      const bad = gen.filter(f => !f.ok);
+      if (gen.length) out.splice(1, 0, { name: `Money news (${gen.length - bad.length}/${gen.length} outlets)`, ok: bad.length < gen.length, money: true,
+        fetched: (gen.find(f => f.ok) || gen[0]).fetched, n: gen.reduce((a, f) => a + f.n, 0),
+        error: bad.length ? 'no answer: ' + bad.map(f => `${f.name} (${f.error})`).join(', ').slice(0, 200) : undefined });
+      return out;
+    })(),
     { name: 'ransomware.live', ok: rw.ok, fetched: rw.fetched, n: rw.ok ? rw.data.length : 0, error: rw.error, money: true },
   ];
 
