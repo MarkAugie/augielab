@@ -503,7 +503,8 @@ async function buildRaw(env, origin) {
   ]);
   const [rw, ...moneyF] = await Promise.all([
     cached('rwlive', 30 * 60, origin, () => get(RW_URL, { accept: 'application/json', timeout: 12000 }).then(moneyClaims)),
-    ...MONEY_FEEDS.map(f => cached('money:' + f.name, 15 * 60, origin, () => get(f.url, { text: true }).then(x => parseFeed(x, 40)))),
+    // an answer with no stories (a block page, a changed format) counts as a failure, so its dot turns red
+    ...MONEY_FEEDS.map(f => cached('money:' + f.name, 15 * 60, origin, () => get(f.url, { text: true }).then(x => { const r = parseFeed(x, 40); if (!r.length) throw new Error('no stories in the answer'); return r; }))),
   ]);
 
   const kevList = kev.ok ? kev.data : [];
