@@ -357,6 +357,22 @@ check(M.kindOf({ title: 'Costco says member accounts are safe after outage' }), 
   const r2 = await panel2(denialItems, failing, { DB: r.DB });
   check(r2.dot && r2.dot.ok, true, 'panel: a failure more than an hour old is not red'); }
 
+// ---- 8. review round 3 (cb69a51)
+for (const [t, want] of [['Jury duty scam: Zelle customers report money stolen in Portland', 'story'], ['Chase customer Sue Miller says her account was hacked', 'story'],
+  ['Costco shoppers find $1,000 fine wine sold out after card glitch', 'story'], ['Customers sue Costco over data breach', 'lawsuit'],
+  ['AT&T agrees to $177 million settlement, denies data breach wrongdoing', 'lawsuit']])
+  check(M.kindOf({ title: t }), want, 'kind (no label): ' + t);
+check(M.moneyPriority('Jury duty scam: Zelle customers report money stolen in Portland', ['Zelle'], false), 2, 'priority (no label): a jury duty scam with stolen money is still P2');
+{ const topics = ['pharmacy pricing', 'gasoline pumps', 'membership renewals', 'bakery labels', 'tire warranties', 'optical exams', 'hearing aids', 'rotisserie chickens', 'executive rewards', 'travel bookings', 'warehouse overtime', 'parking garage'];
+  const items = topics.map((x, n) => it(`Costco settles ${x} lawsuit`, 'Outlet ' + (n + 1), n + 1));
+  store.clear(); globalThis.fetch = off;
+  const DB = fakeDb(items);
+  const j = await (await M.onRequestGet({ request: new Request('https://x.test/api/threatcon'), env: { PI_FEED_KEY: 'k', DB }, waitUntil: () => {} })).json();
+  const rows = (j.money || []).filter(m => /Costco/.test(m.title));
+  check(rows.map(m => [m.related.length, m.relatedN]), [[8, 11]], 'panel: 12 lawsuit stories are one row; the list is cut to 8 but the count says 11'); }
+{ const r = await panel2([it('Costco sued over member fee overcharges', 'Some Blog', 1), it('Costco faces class action over pharmacy prices', 'KOIN', 6)], off);
+  check(r.money.filter(x => /Costco/.test(x)), ['P3 KOIN: Costco faces class action over pharmacy prices [+1]'], 'panel: a known copy 5 hours older than the newest is the row shown'); }
+
 rmSync(tmp, { recursive: true, force: true });
 console.log(`\n${pass} pass, ${fail} fail, ${open} known open`);
 process.exit(fail ? 1 : 0);

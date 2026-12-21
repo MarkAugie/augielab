@@ -272,7 +272,7 @@ let aiOf = new Map();
 function row(it, extraMeta = '') {
   const nw = isNew(it.id);
   const ai = it.ai || aiOf.get(it.id);
-  const rel = it.related && it.related.length ? `<span class="rel">+${it.related.length} related</span>` : '';
+  const rel = it.related && it.related.length ? `<span class="rel">+${Math.max(it.relatedN || 0, it.related.length)} related</span>` : '';   // relatedN: the full count (the list itself is cut to 8)
   const relList = it.related && it.related.length ? `<ul class="rl">${it.related.slice(0, 3).map(r => `<li>${esc(r.src)}: ${esc(String(r.title || '').slice(0, 110))}</li>`).join('')}</ul>` : '';
   return `<a class="row${nw ? ' fresh' : ''}" href="${esc(safeUrl(it.url))}" target="_blank" rel="noopener" data-open>
     <span class="badge b${it.p}">${P[it.p]}</span>

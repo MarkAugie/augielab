@@ -288,12 +288,14 @@ const denial = t => { t = String(t); const n = NEG_HARM.exec(t); if (!n) return 
   return !HARM_RE.test(t.slice(0, n.index).replace(/[^.?!]*\?/g, ' ').replace(/\bcustomer data\b/gi, ' ').split(/[,;:.?!()|]| but | and | [-–—] /).slice(0, -1).join(' ')); };
 // claims, rumours, lawsuits, settlements and fines are a different story from the breach itself
 // (an attorney general's warning about the breach is the same story)
-const splits = t => CLAIMISH.test(String(t).replace(/\battorneys? general\b/gi, ' ')) || /\b(suits?|sues?|suing)\b/i.test(t);
+const splits = t => CLAIMISH.test(String(t).replace(/\battorneys? general\b/gi, ' ')) || /\b(suits?|sues|suing)\b/i.test(t) || /\bsue\b/.test(t);
 // what kind of story a headline is: Claude's label, or the word rules' guess when there is none
 // (breach and other count as one kind: "Chase warns customers after breach" and "Chase breach" can be one event)
 // (lawsuit words win over claim words: "Chase settles lawsuit over alleged data breach" is a lawsuit)
-const LAWSUIT_WORDS = /\b(settl(e|es|ed|ing|ements?)|class[- ]action|lawsuits?|sue|sued|sues|suing|suits?|litigation|verdict|jury|fined|fines|penalt(y|ies)|(to )?pay(s|ing)? \$|secures? \$|slapped)\b|\$[\d.,]+\s*(million|billion|[mb])?\s+fine\b|\bfine (of|over|for)\b/i;
-export const kindOf = x => { const l = LABELS.includes(x.label) ? x.label : denial(x.title) ? 'denial' : LAWSUIT_WORDS.test(x.title) ? 'lawsuit' : splits(x.title) ? 'claim' : 'story';
+// ("jury duty" is a scam, "Sue" with a capital is a name, "$1,000 fine wine" is wine)
+const LAWSUIT_RE = /\b(settl(e|es|ed|ing|ements?)|class[- ]action|lawsuits?|sued|sues|suing|suits?|litigation|verdict|jury(?! duty)|fined|fines|penalt(y|ies)|(to )?pay(s|ing)? \$|secures? \$|slapped)\b|\$[\d.,]+\s*(million|billion|[mb])?\s+fine\b(?! wine)|\bfine (of|over|for)\b/i;
+const LAWSUIT_WORDS = { test: t => LAWSUIT_RE.test(t) || /\bsue\b/.test(t) };
+export const kindOf = x => { const l = LABELS.includes(x.label) ? x.label : LAWSUIT_WORDS.test(x.title) ? 'lawsuit' : denial(x.title) ? 'denial' : splits(x.title) ? 'claim' : 'story';
   return l === 'breach' || l === 'other' ? 'story' : l; };
 export const sameEvent = (h, m) => {
   if (kindOf(h) !== kindOf(m)) return false;
@@ -349,7 +351,7 @@ export async function labelTitles(env, titles, wait) {
   // visitors see only the short error ("error 400"); the full text stays in the database for Mark
   // (a failure more than an hour old, with no call since, means no new headlines came: not red any more)
   if (last) { const bad = last.label !== 'ok', old = Date.now() - Date.parse(last.made) > 3600e3;
-    out.status = { ok: !bad || old, made: last.made, error: bad ? (String(last.label).match(/^error: \S+/) || ['error'])[0].replace(':', '') + (old ? ' (over an hour ago)' : '') : undefined }; }
+    out.status = { ok: !bad || old, made: last.made, error: bad ? 'error' + ((String(last.label).match(/^error: (\d{3})\b/) || [])[1] ? ' ' + String(last.label).match(/^error: (\d{3})\b/)[1] : '') : undefined }; }
   const missing = want.filter(k => !tried.has(k)).slice(0, 40);
   if (!missing.length || !env.ANTHROPIC_API_KEY || cap === 0) return out;
   if (last && last.label !== 'ok' && Date.now() - Date.parse(last.made) < 15 * 60e3) return out;   // failed less than 15 min ago
@@ -656,7 +658,7 @@ async function applyBrief(env, queue, origin, money = []) {
     // only news and money stories can be folded into another item; official entries and dark web claims always stay visible
     if (a.dup && (q.kind === 'news' || q.kind === 'money') && byId.has(a.dup) && byId.get(a.dup).kind !== 'claim' && a.dup !== q.id) {
       const keep = byId.get(a.dup);
-      if (!keep.dupOf) { q.dupOf = a.dup; (keep.related = keep.related || []).push({ src: q.src, title: q.title, url: q.url }); }
+      if (!keep.dupOf) { q.dupOf = a.dup; (keep.related = keep.related || []).push({ src: q.src, title: q.title, url: q.url }); if (keep.relatedN) keep.relatedN++; }
     }
   }
   return { status: 'ok', text: b.brief, money: b.money || '', made: row.made, model: b.model, stale: row.hash !== hash && !down, due, lastErr };
@@ -699,7 +701,7 @@ export async function onRequestGet(ctx) {
 // the money list with the same priority and Claude line the queue shows
 // (a story Claude folded into another one is left out here too; the kept one lists it as related)
 const moneyOut = (list, queue) => { const by = new Map(queue.map(q => [q.id, q])); return (list || []).filter(m => !(by.get(m.id) || {}).dupOf).map(m => { const q = by.get(m.id);
-  return q ? { ...m, p: q.p, ...(q.ai ? { ai: q.ai } : {}), ...(q.rp ? { rp: q.rp } : {}), ...(q.related ? { related: q.related } : {}) } : m; })
+  return q ? { ...m, p: q.p, ...(q.ai ? { ai: q.ai } : {}), ...(q.rp ? { rp: q.rp } : {}), ...(q.related ? { related: q.related, relatedN: q.relatedN || q.related.length } : {}) } : m; })
   .sort((a, b) => (b.watch.length ? 1 : 0) - (a.watch.length ? 1 : 0) || a.p - b.p || (b.time || '').localeCompare(a.time || '')); };
 const FINAL = origin => new Request(new URL('/__threatcon/final-v2', origin).toString());
 
@@ -873,7 +875,7 @@ async function buildRaw(env, origin, wait) {
   money.filter(m => m.kind === 'news').forEach(m => { const q = qById.get(m.id); if (q) q.p = Math.min(q.np, shownIds.has(m.id) ? shownIds.get(m.id).p : 4); });
   money.length = 0; money.push(...shownMoney);
   money.forEach(m => { delete m.outlets; });
-  money.filter(m => m.kind !== 'news').slice(0, 40).forEach(m => push({ id: m.id, p: m.p, kind: m.kind, src: m.src, time: m.time, title: m.title, url: m.url, money: true, watch: m.watch, ...(m.related ? { related: m.related.slice(0, 8) } : {}) }));
+  money.filter(m => m.kind !== 'news').slice(0, 40).forEach(m => push({ id: m.id, p: m.p, kind: m.kind, src: m.src, time: m.time, title: m.title, url: m.url, money: true, watch: m.watch, ...(m.related ? { related: m.related.slice(0, 8), relatedN: m.related.length } : {}) }));
 
   // internet outages from Radar
   const rd = radarR.ok ? radarR.data : null;
