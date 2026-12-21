@@ -66,7 +66,10 @@ export const PI_FEEDS = [
   { name: 'bureaus', url: GNEWS('(Equifax OR Experian OR TransUnion OR "SIM swap" OR T-Mobile OR Verizon OR AT&T) (breach OR hacked OR "customer data") when:7d') },
   { name: 'oregon', url: GNEWS('(fraud OR scam OR skimmer OR breach OR "check your statements") (card OR bank OR "credit union" OR Costco) Oregon when:7d') },
 ];
+// outlets whose word is enough for P2 on its own (others need a second outlet with the same story)
+const KNOWN_OUTLET = /\b(KGW|KOIN|KPTV|KATU|OPB|OregonLive|Oregonian|MyNorthwest|KIRO|KING ?5|Associated Press|AP News|Reuters|CBS|ABC|NBC|CNN|NPR|PBS|CNBC|Bloomberg|Wall Street Journal|WSJ|New York Times|Washington Post|USA Today|Los Angeles Times|The Guardian|BBC|Fox Business|Krebs|DataBreaches|The Record|SecurityWeek|BleepingComputer|Dark Reading|The Hacker News|TechCrunch|The Verge|Ars Technica|Yahoo)\b/i;
 const PI_STALE = 50 * 60e3;          // older than this: the Pi's dot turns red
+const PI_KEEP = 3 * 3600e3;          // a search's stories are still used for 3 hours, so a short Pi outage doesn't empty the panel
 const RW_URL = 'https://api.ransomware.live/v2/recentvictims';
 const CISA_RSS = 'https://www.cisa.gov/cybersecurity-advisories/all.xml';
 const KEV_URL = 'https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json';
@@ -114,7 +117,9 @@ function tag(block, name) {
 }
 export function parseFeed(xml, limit = 25) {
   const out = [];
-  const blocks = xml.match(/<item[\s>][\s\S]*?<\/item>/gi) || xml.match(/<entry[\s>][\s\S]*?<\/entry>/gi) || [];
+  // split, not a lazy regex: an unclosed <item> would make the regex slow down with the square of the size
+  const cut = (name) => xml.split(new RegExp(`<${name}[\\s>]`, 'i')).slice(1, limit + 1).map(b => b.split(new RegExp(`</${name}>`, 'i'))[0]);
+  let blocks = cut('item'); if (!blocks.length) blocks = cut('entry');
   for (const b of blocks.slice(0, limit)) {
     const title = decode(tag(b, 'title'));
     let link = decode(tag(b, 'link'));
@@ -242,8 +247,11 @@ function similar(a, b) { const A = words(a), B = words(b); let n = 0; A.forEach(
 
 // ---------- money: who to watch ----------
 // Names that are also ordinary words (Chase, Target, Discover, Ally, Citi/city, Vanguard) need a second word or a capital.
+// any-case letters for the word after a name ("Target customers" and "Target Customers")
+const ci = w => w.replace(/[a-z]/gi, c => `[${c.toLowerCase()}${c.toUpperCase()}]`);
+const after = list => '(' + list.map(w => w.endsWith('*') ? ci(w.slice(0, -1)) + '\\w*' : ci(w.replace(/\?$/, '')) + (w.endsWith('?') ? 's?' : '')).join('|') + ')';
 export const WATCH = [
-  ['Chase', /\b(JPMorgan(Chase)?|JP ?Morgan|J\.P\. Morgan|Chase (Bank|customers?|cards?|Sapphire|Freedom|app|accounts?|Visa|confirms|says|warns|data|breach|outage|debit|credit))\b/],
+  ['Chase', new RegExp('\\b(JPMorgan(Chase)?|JP ?Morgan|J\\.P\\. Morgan|Chase ' + after(['bank', 'customer?', 'card?', 'sapphire', 'freedom', 'app', 'account?', 'visa', 'confirms', 'says', 'warns', 'data', 'breach', 'outage', 'debit', 'credit']) + ')\\b')],
   ['Bank of America', /\b(Bank of America|BofA|BoA)\b/],
   ['Wells Fargo', /\bWells Fargo\b/i],
   ['Citi', /\b(Citi(bank|group|corp)?|CITI(BANK)?)\b/],
@@ -257,7 +265,7 @@ export const WATCH = [
   ['USAA', /\bUSAA\b/],
   ['Navy Federal', /\bNavy Federal\b/i],
   ['American Express', /\b(American Express|Amex)\b/i],
-  ['Discover', /(?<!(\b\w+s|\bto|\bpolice|\bwho|\bthat|\bwill|\bcould|\bmay) )\bDiscover (card|cards|Financial|Bank|customers?)\b/],
+  ['Discover', new RegExp('\\bDiscover ' + after(['card?', 'financial', 'bank', 'customer?']) + '\\b')],
   ['Synchrony', /\bSynchrony\b/i],
   ['Visa', /\bVisa\b/],
   ['Mastercard', /\bMaster[Cc]ard\b/],
@@ -274,7 +282,7 @@ export const WATCH = [
   ['Costco', /\bCostco\b/i],
   ['Amazon', /(?<!the )\bAmazon\b(?! (Web Services|AWS|S3|EC2|Bedrock|rainforest|River|basin|region))/],
   ['Walmart', /\bWalmart\b/i],
-  ['Target', /(?<!(\b(?!says\b)\w+s|\bto|\bpolice|\bwho|\bthat|\bwill|\bcould|\bmay) )\bTarget (Corp\w*|customers?|shoppers?|stores?|Circle|RedCard|gift cards?)\b/],
+  ['Target', new RegExp('\\bTarget ' + after(['corp*', 'customer?', 'shopper?', 'store?', 'circle', 'redcard', 'gift card?']) + '\\b')],
   ['Equifax', /\bEquifax\b/i],
   ['Experian', /\bExperian\b/i],
   ['TransUnion', /\bTransUnion\b/i],
@@ -284,13 +292,18 @@ export const WATCH = [
 ];
 // travel/immigration visas aren't Visa the card company
 const NOT_VISA = /\b(H-1B|H1B|student|travel\w*|tourist|golden|immigra\w*|asylum|green card|consulate|embassy|visa[- ]free|visa (rules?|applications?|holders?|ban|policy|waiver|interview|fees?|restrictions?|processing|overstays?|delays?|fraud|lottery|bulletin|program|appointments?))\b/i;
+// In Title Case every word has a capital, so "Hackers Target Customers" could be the verb: then a plural word,
+// "to", "police", "who"... right before Target/Discover means it's the verb, not the company.
+const isTitle = t => { const w = String(t).split(/\s+/).filter(x => /^[A-Za-z]{4,}/.test(x)); return w.length >= 3 && w.filter(x => /^[A-Z]/.test(x)).length >= 0.8 * w.length; };
+const VERB_BEFORE = /(\b(?!says\b)\w+s|\bto|\bpolice|\bwho|\bthat|\bwill|\bcould|\bmay) (Target|Discover)\b/i;
 export function watchOf(text) {
-  const t = String(text || '');
+  let t = String(text || '');
+  if (isTitle(t)) t = t.replace(new RegExp(VERB_BEFORE.source, 'gi'), (m, a) => a + ' ·');   // drop the verb use of the name
   // venue names (Citi Field, PNC Park, AT&T Stadium, Citi Bike) aren't the company
   return WATCH.filter(([n, re]) => re.test(t) && !new RegExp('(?:' + re.source + ') (Field|Park|Stadium|Arena|Center|Bike)\\b', re.flags).test(t) && !(n === 'Visa' && NOT_VISA.test(t)) && !(n === 'Amazon' && /\bAWS\b/.test(t))).map(([n]) => n);
 }
 // phrases that look like money or trouble but aren't (food banks, the West Bank, Cyber Monday)
-export const unbank = t => String(t || '').replace(/\b(food|blood|river|power|West|Outer|sperm|memory|data)\s+banks?\b/gi, ' ').replace(/\bbanks of the\b|\bburst its banks\b|\bbreach(es|ed)? (its|their) banks\b/gi, ' ').replace(/\bCyber Monday\b/gi, ' ');
+export const unbank = t => String(t || '').replace(/\b(food|blood|river|power|Outer|sperm|memory|data)\s+banks?\b/gi, ' ').replace(/(?<!\bFirst )\bWest Bank\b/g, ' ').replace(/\bbanks of the\b|\bburst its banks\b|\bbreach(es|ed)? (its|their) banks\b/gi, ' ').replace(/\bCyber Monday\b/gi, ' ');
 export const MONEY_RE = /\b(banks?|banking|credit unions?|credit cards?|debit cards?|card (fraud|data|details|numbers?|skimm\w*|thie\w+)|skimm(er|ers|ing)|brokerages?|investment (firm|account)s?|401\(?k\)?|retirement accounts?|payment (app|card|processor)s?|EBT|gift cards?|check (fraud|washing)|Social Security numbers?|IRS|account takeovers?|ATMs?|financial (institutions?|services|firms?|data)|fintech|mortgage|check your (statements?|accounts?)|fraudulent (charges?|transactions?|purchases?)|tap[- ]to[- ]pay|identity theft|SIM[- ]swap\w*)\b/i;
 // harm words: a watched name plus one of these is a P2 ("today")
 const HARM_RE = /\b(breach(ed|es)?|hack(ed|ers?)?|stolen|exposed|leak(ed|s)?|compromised|check your (statements?|accounts?)|fraudulent (charges?|transactions?|purchases?)|skimm(er|ers|ing)|customer data)\b/i;
@@ -303,8 +316,8 @@ export function moneyPriority(text, watch, claim) {
   // a claim, a rumour or a settlement of old news is never "today"
   return HARM_RE.test(text) && !NEG_HARM.test(text) && !CLAIMISH.test(text) ? 2 : 3;
 }
-const bareName = x => String(x).toLowerCase().replace(/\.(com|net|org)$/, '').replace(/[,.*]/g, ' ')
-  .replace(/\b(inc|corp(oration)?|co|company|llc|ltd|plc|group|holdings|wholesale|financial|bank|n a|na|the)\b/g, ' ').replace(/\s+/g, ' ').trim();
+const bareName = x => String(x).toLowerCase().replace(/\.(com|net|org)$/, '').replace(/[,.*&]/g, ' ').replace(/\b(citigroup|citibank)\b/, 'citi').replace(/\bu s\b/, 'us')
+  .replace(/\b(inc|corp(oration)?|co|company|llc|ltd|plc|group|holdings|wholesale|financial|bank|n a|na|the|charles|jpmorgan|investments?|lynch|credit union|communications|markets|services)\b/g, ' ').replace(/\s+us$/, '').replace(/\s+/g, ' ').trim();
 // what the Pi last posted (one small read; a missing table just means it hasn't posted yet)
 async function loadPi(env) {
   const DB = dbOf(env);
@@ -315,8 +328,8 @@ async function loadPi(env) {
   let fresh = 0, made = null;
   for (const f of PI_FEEDS) {
     const r = rows.find(x => x.name === f.name);
-    if (!r || now - Date.parse(r.made) > PI_STALE) continue;
-    fresh++; if (!made || r.made > made) made = r.made;
+    if (!r || now - Date.parse(r.made) > PI_KEEP) continue;
+    if (now - Date.parse(r.made) <= PI_STALE) { fresh++; if (!made || r.made > made) made = r.made; }
     try { (JSON.parse(r.body) || []).forEach(x => items.push(x)); } catch (e) {}
   }
   const newest = rows.map(r => r.made).sort().pop();
@@ -375,7 +388,7 @@ const BRIEF_TOOL = {
 };
 
 // phone numbers never pass through from a feed into Claude's text (scam numbers)
-const PHONE_RE = /(\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}\b/g;
+const PHONE_RE = /(?<![\d-])(\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}(?![\d-])/g;
 async function makeBrief(env, queue, hash, money = []) {
   const DB = dbOf(env);
   const cap = parseInt(env.THREATCON_DAILY_CAP ?? '100', 10);
@@ -481,7 +494,8 @@ async function applyBrief(env, queue, origin, money = []) {
       let p = Math.max(q.p - 1, Math.min(q.p + 1, a.p));                      // at most one level
       if (OFFICIAL.has(q.kind) && p > q.p) p = q.p;                          // never lower official items
       if (p === 1 && !(q.kind === 'kev' || P1_WORDS.test(q.title + ' ' + (q.desc || '')))) p = 2;   // P1 needs exploited/emergency wording
-      if (q.kind === 'claim' && p < 3) p = 3;                              // a gang's unconfirmed claim never reaches the ticker
+      if (q.kind === 'claim' && p < 3) p = 3;
+      if ((q.kind === 'money' || q.money) && p < 2) p = 2;                  // a money story is never P1 (no beep, no desktop alert)                              // a gang's unconfirmed claim never reaches the ticker
       if (p !== q.p) { q.rp = q.p; q.p = p; }
     }
     // only news and money stories can be folded into another item; official entries and dark web claims always stay visible
@@ -617,12 +631,12 @@ async function buildRaw(env, origin) {
   moneyF.forEach((m, i) => { if (m.ok) m.data.forEach(x => {
     const outlet = x.outlet || '';
     const title = outlet && x.title.endsWith(' - ' + outlet) ? x.title.slice(0, -(outlet.length + 3)) : x.title;
-    mAll.push({ ...x, title, src: outlet || MONEY_FEEDS[i].name, strict: !!MONEY_FEEDS[i].strict });
+    mAll.push({ ...x, title: title.replace(PHONE_RE, '').replace(/\s{2,}/g, ' ').trim(), src: outlet || MONEY_FEEDS[i].name, strict: !!MONEY_FEEDS[i].strict, known: true });
   }); });
-  if (pi && pi.ok) pi.items.forEach(x => {
+  if (pi) pi.items.forEach(x => {
     const outlet = x.outlet || '';
     const title = outlet && x.title.endsWith(' - ' + outlet) ? x.title.slice(0, -(outlet.length + 3)) : x.title;
-    mAll.push({ ...x, title, src: outlet || 'Google News', strict: false });
+    mAll.push({ ...x, title: title.replace(PHONE_RE, '').replace(/\s{2,}/g, ' ').trim(), src: outlet || 'Google News', strict: false, known: KNOWN_OUTLET.test(outlet) });
   });
   mAll.sort((a, b) => (b.time || '').localeCompare(a.time || ''));
   for (const m of mAll) {
@@ -630,8 +644,10 @@ async function buildRaw(env, origin) {
     const w = watchOf(m.title);
     if (!w.length && !MONEY_RE.test(unbank(m.title))) continue;
     if (m.strict && !TROUBLE_RE.test(unbank(m.title + ' ' + (m.desc || '')))) continue;
-    if (money.some(x => similar(x.title, m.title) >= 0.6) || stories.some(s => similar(s.title, m.title) >= 0.6)) continue;
-    money.push({ id: 'money-' + m.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 120), p: moneyPriority(m.title, w, false), kind: 'money', src: m.src, time: m.time, title: m.title, url: m.url, watch: w });
+    // the same story from another outlet, but never two stories about different companies
+    const sameCo = ws => ws.join('|') === w.join('|');
+    if (money.some(x => sameCo(x.watch) && similar(x.title, m.title) >= 0.6) || stories.some(s => sameCo(watchOf(s.title)) && similar(s.title, m.title) >= 0.6)) continue;
+    money.push({ known: m.known, id: 'money-' + m.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 120), p: moneyPriority(m.title, w, false), kind: 'money', src: m.src, time: m.time, title: m.title, url: m.url, watch: w });
   }
   (rw.ok ? rw.data : []).forEach(c => {
     if (age(c.time) > 7 * D) return;
@@ -655,6 +671,8 @@ async function buildRaw(env, origin) {
   const shownIds = new Map(shownMoney.map(m => [m.id, m]));
   money.filter(m => m.kind === 'news').forEach(m => { const q = qById.get(m.id); if (q) q.p = Math.min(q.np, shownIds.has(m.id) ? shownIds.get(m.id).p : 4); });
   money.length = 0; money.push(...shownMoney);
+  // one unknown site alone can't put a story on the ticker: P2 needs a known outlet or a second outlet with the story
+  money.forEach(m => { if (m.p === 2 && m.kind === 'money' && !m.known && !(m.related && m.related.length)) m.p = 3; });
   money.filter(m => m.kind !== 'news').slice(0, 40).forEach(m => push({ id: m.id, p: m.p, kind: m.kind, src: m.src, time: m.time, title: m.title, url: m.url, money: true, watch: m.watch, ...(m.related ? { related: m.related.slice(0, 8) } : {}) }));
 
   // internet outages from Radar
