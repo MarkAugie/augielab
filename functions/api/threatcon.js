@@ -71,12 +71,12 @@ export const KNOWN_OUTLET = { test: o => {
   const n = String(o || '').trim().replace(/\.(com|net|org)$/i, '').replace(/^(abc|nbc|cbs|fox)(?=\s?\d)/i, x => x.toUpperCase());
   if (/\(\.gov\)$|\.gov$/i.test(n)) return true;                                                  // government sources first
   if (WHOLE_OUTLET.test(n)) return true;                                                           // listed whole names before the refused words
-  if (/\b(blog|fan|alerts?|loans?|crypto|deals?|coupons?|tips|money|finance|cash|credit|reviews?|bonds?|savings|guide|insurance|quotes?|plumbing|lawyers?|repair)\b/i.test(n)) return false;   // sales and fan sites
+  if (/\b(blog|fan|alerts?|loans?|crypto|deals?|coupons?|tips|money|finance|cash|credit|reviews?|bonds?|savings|guide|insurance|quotes?|plumbing|lawyers?|repair|sponsored|shopping|scams?)\b/i.test(n)) return false;   // sales and fan sites
   return /^(The )?(ABC|CBS|NBC|CNN|NPR|PBS|BBC)( News)?$/i.test(n)                               // short names only as the whole name
     || /^(CNN|Fox) Business$|^Fox News$/i.test(n)
     || /^(ABC|NBC|CBS|FOX) ?\d{1,2}( News)?( [A-Z][\w.-]*){0,3}$/.test(n)                          // ABC7 Los Angeles, NBC 5 Dallas-Fort Worth, FOX 12 Oregon
     || /^NBC Bay Area$/.test(n)
-    || /^(KGW|KOIN|KPTV|KATU|KIRO|KOMO|KING ?5|KXL|KUOW|KTVZ|KEZI|KOBI|WSB-TV|WFAA|KHOU|KTLA|WABC-TV|WNBC|WCBS)( ?\d{1,2})?( News)?( [A-Z0-9][\w.-]*){0,3}( - [A-Z][\w ]+)?$/.test(n)
+    || /^((KGW|KOIN|KPTV|KATU|KIRO|KOMO|KXL|KUOW|KTVZ|KEZI|KOBI|WSB-TV|WFAA|KHOU|KTLA|WABC-TV|WNBC|WCBS)( ?\d{1,2})?|KING ?5)( News)?( [A-Z0-9][\w.-]*){0,3}( - [A-Z][\w ]+)?$/.test(n)
     || /\(\.gov\)$/i.test(n);
 } };
 const WHOLE_OUTLET = /^(The )?(Associated Press|AP News|Reuters|CNBC|Bloomberg|Financial Times|Consumer Reports|Wall Street Journal|WSJ|New York Times|Washington Post|USA Today|Los Angeles Times|Seattle Times|Statesman Journal|Oregonian|OregonLive|OPB|MyNorthwest|Portland Business Journal|Portland Tribune|Willamette Week|Oregon Capital Chronicle|Salem Reporter|Columbian|Guardian|Krebs on Security|DataBreaches|Record|Record from Recorded Future News|SecurityWeek|BleepingComputer|Dark Reading|Hacker News|CyberScoop|SC Media|Register|TechCrunch|Verge|Ars Technica)$/i;
@@ -260,23 +260,36 @@ const words = s => new Set(s.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(' '
 function similar(a, b) { const A = words(a), B = words(b); let n = 0; A.forEach(w => B.has(w) && n++); return n / Math.max(1, Math.min(A.size, B.size)); }
 
 // Same event? Compare titles without the bank names and stock breach words, which make any two bank stories look alike.
-const GENERIC = /^(bank|banks|customers?|data|breach(ed|es)?|exposed|confirms?|hack(ed|ers)?|accounts?|says|after|with|from|their|about|warn(s|ed|ing)?|found|alerts?|reports?|reported)$/;
+const GENERIC = /^(bank|banks|customers?|data|breach(ed|es)?|expos(ed|es|ing|ure)|confirms?|hack(ed|ers)?|accounts?|says|after|with|from|their|about|warn(s|ed|ing)?|found|alerts?|reports?|reported)$/;
 const core = (t, names) => { let x = String(t).toLowerCase(); names.forEach(n => { x = x.split(n.toLowerCase()).join(' '); }); return new Set(x.replace(/[^a-z0-9 ]/g, ' ').split(' ').filter(w => w.length > 3 && !GENERIC.test(w))); };
-// places: "skimmers at Portland Costco" and "skimmers at Salem Costco" are two events
-const PLACE_RE = new RegExp('\\b(' + ['Portland', 'Salem', 'Eugene', 'Gresham', 'Hillsboro', 'Beaverton', 'Bend', 'Medford', 'Corvallis', 'Albany', 'Tigard', 'Lake Oswego', 'Keizer', 'Springfield', 'Vancouver', 'Seattle', 'Tacoma', 'Spokane', 'Bellevue', 'Boise',
-  'Alabama', 'Alaska', 'Arizona', 'Arkansas', 'California', 'Colorado', 'Connecticut', 'Delaware', 'Florida', 'Georgia', 'Hawaii', 'Idaho', 'Illinois', 'Indiana', 'Iowa', 'Kansas', 'Kentucky', 'Louisiana', 'Maine', 'Maryland', 'Massachusetts', 'Michigan', 'Minnesota', 'Mississippi', 'Missouri', 'Montana', 'Nebraska', 'Nevada', 'New Hampshire', 'New Jersey', 'New Mexico', 'New York', 'North Carolina', 'North Dakota', 'Ohio', 'Oklahoma', 'Oregon', 'Pennsylvania', 'Rhode Island', 'South Carolina', 'South Dakota', 'Tennessee', 'Texas', 'Utah', 'Vermont', 'Virginia', 'Washington', 'West Virginia', 'Wisconsin', 'Wyoming',
-  'Los Angeles', 'San Francisco', 'San Diego', 'Chicago', 'Houston', 'Dallas', 'Phoenix', 'Denver', 'Atlanta', 'Miami', 'Boston', 'Philadelphia', 'Las Vegas', 'Sacramento', 'Canada', 'UK', 'Australia'].join('|') + ')\\b', 'g');
-const places = t => new Set(String(t).match(PLACE_RE) || []);
+// places: "skimmers at Portland Costco" and "skimmers at Salem Costco" are two events,
+// but "Portland" and "Oregon" are one place (a city counts as its own state too)
+const CITY_STATE = { Portland: 'Oregon', Salem: 'Oregon', Eugene: 'Oregon', Gresham: 'Oregon', Hillsboro: 'Oregon', Beaverton: 'Oregon', Bend: 'Oregon', Medford: 'Oregon', Corvallis: 'Oregon', Albany: 'Oregon', Tigard: 'Oregon', 'Lake Oswego': 'Oregon', Keizer: 'Oregon', Springfield: 'Oregon',
+  Vancouver: 'Washington', Seattle: 'Washington', Tacoma: 'Washington', Spokane: 'Washington', Bellevue: 'Washington', Boise: 'Idaho', 'Los Angeles': 'California', 'San Francisco': 'California', 'San Diego': 'California', Sacramento: 'California',
+  Chicago: 'Illinois', Houston: 'Texas', Dallas: 'Texas', Phoenix: 'Arizona', Denver: 'Colorado', Atlanta: 'Georgia', Miami: 'Florida', Boston: 'Massachusetts', Philadelphia: 'Pennsylvania', 'Las Vegas': 'Nevada' };
+const STATES = ['Alabama', 'Alaska', 'Arizona', 'Arkansas', 'California', 'Colorado', 'Connecticut', 'Delaware', 'Florida', 'Georgia', 'Hawaii', 'Idaho', 'Illinois', 'Indiana', 'Iowa', 'Kansas', 'Kentucky', 'Louisiana', 'Maine', 'Maryland', 'Massachusetts', 'Michigan', 'Minnesota', 'Mississippi', 'Missouri', 'Montana', 'Nebraska', 'Nevada', 'New Hampshire', 'New Jersey', 'New Mexico', 'New York', 'North Carolina', 'North Dakota', 'Ohio', 'Oklahoma', 'Oregon', 'Pennsylvania', 'Rhode Island', 'South Carolina', 'South Dakota', 'Tennessee', 'Texas', 'Utah', 'Vermont', 'Virginia', 'Washington', 'West Virginia', 'Wisconsin', 'Wyoming', 'Canada', 'UK', 'Australia'];
+const PLACE_RE = new RegExp('\\b(' + [...Object.keys(CITY_STATE).filter(c => c !== 'Bend'), ...STATES].join('|') + ')\\b', 'gi');   // any case ("PORTLAND")
+const nameOf = x => [...Object.keys(CITY_STATE), ...STATES].find(n => n.toLowerCase() === x.toLowerCase());
+const places = t => { const c = new Set(), st = new Set();
+  // "Washington Post" and "New York Times" are papers, not places; "Bend" only with its capital (not the verb)
+  const found = [...(String(t).replace(/\b(Washington Post|New York Times|New York Post)\b/gi, ' ').match(PLACE_RE) || []).map(nameOf), ...(/\bBend\b/.test(t) ? ['Bend'] : [])];
+  found.forEach(n => { if (CITY_STATE[n]) { c.add(n); st.add(CITY_STATE[n]); } else st.add(n); });
+  return { c, st }; };
+const apart = (P, Q) => P.size && Q.size && [...P].some(x => !Q.has(x)) && [...Q].some(x => !P.has(x));
+// a denial only when "no/not/denies" comes before the first harm word ("Chase confirms no data breach"),
+// not "Chase data breach exposes 2 million customers, no passwords stolen"
+const denial = t => { const n = NEG_HARM.exec(t), h = HARM_RE.exec(t); return !!n && (!h || n.index <= h.index); };
+// lawsuits, settlements and fines over a breach are a different story from the breach (narrower than CLAIMISH)
+const LAWSUIT_RE = /\b(settl(e|es|ed|ing|ements?)|class[- ]action|lawsuits?|sued|fined|fines|penalt(y|ies)|(to )?pay(s|ing)? \$|secures? \$|slapped)\b/i;
 export const sameEvent = (h, m) => {
-  // a denial ("Chase confirms no data breach") or a lawsuit/settlement is never the same story as the breach itself
-  if (NEG_HARM.test(h.title) !== NEG_HARM.test(m.title) || CLAIMISH.test(h.title) !== CLAIMISH.test(m.title)) return false;
-  // each names a place the other doesn't: two events
+  if (denial(h.title) !== denial(m.title) || LAWSUIT_RE.test(h.title) !== LAWSUIT_RE.test(m.title)) return false;
+  // each names a city the other doesn't, or a state the other doesn't: two events
   const P = places(h.title), Q = places(m.title);
-  if ([...P].some(x => !Q.has(x)) && [...Q].some(x => !P.has(x))) return false;
+  if (apart(P.c, Q.c) || apart(P.st, Q.st)) return false;
   const all = [...h.watch, ...m.watch], A = core(h.title, all), B = core(m.title, all); let n = 0; A.forEach(w => B.has(w) && n++);
   // headlines made only of bank names and stock words ("Chase confirms data breach") leave nothing to compare: fall back to the whole title
   // (divided by the longer title, so a short headline isn't "the same" as any longer one that contains it)
-  if (!A.size || !B.size) { const X = words(h.title), Y = words(m.title); let k = 0; X.forEach(w => Y.has(w) && k++); return k / Math.max(1, X.size, Y.size) >= 0.8; }
+  if (!A.size || !B.size) { const fill = w => !/^(about|after|with|from|their|says|over|amid)$/.test(w), X = new Set([...words(h.title)].filter(fill)), Y = new Set([...words(m.title)].filter(fill)); let k = 0; X.forEach(w => Y.has(w) && k++); return k / Math.max(1, X.size, Y.size) >= 0.6; }
   return n >= 1 && n / Math.min(A.size, B.size) >= 0.6; };
 const newer = (a, b) => (b || '') > (a || '') ? b : a;
 
@@ -724,7 +737,7 @@ async function buildRaw(env, origin) {
     // the same event told with a different set of names ("Chase, Wells Fargo and BofA…" / "Chase confirms…")
     // only a story that names no bank the head doesn't already name can fold into it
     const head = [...perName.values()].map(x => x.head).find(h => h.p === 2 && h.watch.join('|') !== k && m.watch.every(n => h.watch.includes(n)) && sameEvent(h, m));
-    if (head) { (head.related = head.related || []).push({ src: m.src, title: m.title, url: m.url }); if (m.known && m.p === 2) head.time = newer(head.time, m.time); continue; }
+    if (head) { (head.related = head.related || []).push({ src: m.src, title: m.title, url: m.url }); if (head.kind !== 'news' && m.known && m.p === 2) head.time = newer(head.time, m.time); continue; }
     const g = perName.get(k);
     if (!g) { perName.set(k, { head: m, n: 1 }); shownMoney.push(m); continue; }
     if (g.n < 3) { g.n++; if (m.p < 3) m.p = 3; shownMoney.push(m); continue; }
