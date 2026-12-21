@@ -70,15 +70,16 @@ export const PI_FEEDS = [
 export const KNOWN_OUTLET = { test: o => {
   const n = String(o || '').trim().replace(/\.(com|net|org)$/i, '').replace(/^(abc|nbc|cbs|fox)(?=\s?\d)/i, x => x.toUpperCase());
   if (/\(\.gov\)$|\.gov$/i.test(n)) return true;                                                  // government sources first
-  if (/\b(blog|fan|alerts?|loans?|crypto|deals?|coupons?|tips|money|finance|cash|bonds?|savings|guide|insurance|quotes?|plumbing|lawyers?|repair)\b/i.test(n)) return false;   // sales and fan sites
+  if (WHOLE_OUTLET.test(n)) return true;                                                           // listed whole names before the refused words
+  if (/\b(blog|fan|alerts?|loans?|crypto|deals?|coupons?|tips|money|finance|cash|credit|reviews?|bonds?|savings|guide|insurance|quotes?|plumbing|lawyers?|repair|sponsored|shops?|shopping|sales?|stores?|offers?|promo(tion)?s?|partners?|scams?)\b/i.test(n)) return false;   // sales and fan sites
   return /^(The )?(ABC|CBS|NBC|CNN|NPR|PBS|BBC)( News)?$/i.test(n)                               // short names only as the whole name
     || /^(CNN|Fox) Business$|^Fox News$/i.test(n)
     || /^(ABC|NBC|CBS|FOX) ?\d{1,2}( News)?( [A-Z][\w.-]*){0,3}$/.test(n)                          // ABC7 Los Angeles, NBC 5 Dallas-Fort Worth, FOX 12 Oregon
     || /^NBC Bay Area$/.test(n)
-    || /^(KGW|KOIN|KPTV|KATU|KIRO|KOMO|KING|KXL|KUOW|KTVZ|KEZI|KOBI|WSB-TV|WFAA|KHOU|KTLA|WABC-TV|WNBC|WCBS)( ?\d{1,2})?( News)?( [A-Z0-9][\w.-]*){0,3}( - [A-Z][\w ]+)?$/.test(n)
-    || /\(\.gov\)$/i.test(n)
-    || /^(The )?(Associated Press|AP News|Reuters|CNBC|Bloomberg|Financial Times|Consumer Reports|Wall Street Journal|WSJ|New York Times|Washington Post|USA Today|Los Angeles Times|Seattle Times|Statesman Journal|Oregonian|OregonLive|OPB|MyNorthwest|Portland Business Journal|Portland Tribune|Willamette Week|Oregon Capital Chronicle|Salem Reporter|Columbian|Guardian|Krebs on Security|DataBreaches|Record|Record from Recorded Future News|SecurityWeek|BleepingComputer|Dark Reading|Hacker News|CyberScoop|SC Media|Register|TechCrunch|Verge|Ars Technica)$/i.test(n);
+    || /^((KGW|KOIN|KPTV|KATU|KIRO|KOMO|KXL|KUOW|KTVZ|KEZI|KOBI|WSB-TV|WFAA|KHOU|KTLA|WABC-TV|WNBC|WCBS)( ?\d{1,2})?|KING ?5)(?! \d{1,2}( |$))( News)?( [A-Z0-9][\w.-]*){0,3}( - [A-Z][\w ]+)?$/.test(n)
+    || /\(\.gov\)$/i.test(n);
 } };
+const WHOLE_OUTLET = /^(The )?(Associated Press|AP News|Reuters|CNBC|Bloomberg|Financial Times|Consumer Reports|Wall Street Journal|WSJ|New York Times|Washington Post|USA Today|Los Angeles Times|Seattle Times|Statesman Journal|Oregonian|OregonLive|OPB|MyNorthwest|Portland Business Journal|Portland Tribune|Willamette Week|Oregon Capital Chronicle|Salem Reporter|Columbian|Guardian|Krebs on Security|DataBreaches|Record|Record from Recorded Future News|SecurityWeek|BleepingComputer|Dark Reading|Hacker News|CyberScoop|SC Media|Register|TechCrunch|Verge|Ars Technica)$/i;
 // the same outlet under two spellings ("Money Tips Blog", "The Money Tips Blog", "moneytipsblog.com") is one outlet
 const outletKey = o => String(o || '').toLowerCase().trim().replace(/^the\s+/, '').replace(/\.(com|net|org)$/, '').replace(/[^a-z0-9]/g, '');
 const PI_STALE = 50 * 60e3;          // older than this: the Pi's dot turns red
@@ -259,11 +260,44 @@ const words = s => new Set(s.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(' '
 function similar(a, b) { const A = words(a), B = words(b); let n = 0; A.forEach(w => B.has(w) && n++); return n / Math.max(1, Math.min(A.size, B.size)); }
 
 // Same event? Compare titles without the bank names and stock breach words, which make any two bank stories look alike.
-const GENERIC = /^(bank|banks|customers?|data|breach(ed|es)?|exposed|confirms?|hack(ed|ers)?|accounts?|says|after|with|from|their|about|warn(s|ed|ing)?|found|alerts?|reports?|reported)$/;
+const GENERIC = /^(bank|banks|customers?|data|breach(ed|es)?|expos(ed|es|ing|ure)|confirms?|hack(ed|ers)?|accounts?|says|after|with|from|their|about|warn(s|ed|ing)?|found|alerts?|reports?|reported)$/;
 const core = (t, names) => { let x = String(t).toLowerCase(); names.forEach(n => { x = x.split(n.toLowerCase()).join(' '); }); return new Set(x.replace(/[^a-z0-9 ]/g, ' ').split(' ').filter(w => w.length > 3 && !GENERIC.test(w))); };
-export const sameEvent = (h, m) => { const all = [...h.watch, ...m.watch], A = core(h.title, all), B = core(m.title, all); let n = 0; A.forEach(w => B.has(w) && n++);
+// places: "skimmers at Portland Costco" and "skimmers at Salem Costco" are two events,
+// but "Portland" and "Oregon" are one place (a city counts as its own state too)
+const CITY_STATE = { Portland: 'Oregon', Salem: 'Oregon', Eugene: 'Oregon', Gresham: 'Oregon', Hillsboro: 'Oregon', Beaverton: 'Oregon', Bend: 'Oregon', Medford: 'Oregon', Corvallis: 'Oregon', Albany: 'Oregon', Tigard: 'Oregon', 'Lake Oswego': 'Oregon', Keizer: 'Oregon', Springfield: 'Oregon',
+  Vancouver: 'Washington', Seattle: 'Washington', Tacoma: 'Washington', Spokane: 'Washington', Bellevue: 'Washington', Boise: 'Idaho', 'Los Angeles': 'California', 'San Francisco': 'California', 'San Diego': 'California', Sacramento: 'California',
+  Chicago: 'Illinois', Houston: 'Texas', Dallas: 'Texas', Phoenix: 'Arizona', Denver: 'Colorado', Atlanta: 'Georgia', Miami: 'Florida', Boston: 'Massachusetts', Philadelphia: 'Pennsylvania', 'Las Vegas': 'Nevada' };
+const STATES = ['Alabama', 'Alaska', 'Arizona', 'Arkansas', 'California', 'Colorado', 'Connecticut', 'Delaware', 'Florida', 'Georgia', 'Hawaii', 'Idaho', 'Illinois', 'Indiana', 'Iowa', 'Kansas', 'Kentucky', 'Louisiana', 'Maine', 'Maryland', 'Massachusetts', 'Michigan', 'Minnesota', 'Mississippi', 'Missouri', 'Montana', 'Nebraska', 'Nevada', 'New Hampshire', 'New Jersey', 'New Mexico', 'New York', 'North Carolina', 'North Dakota', 'Ohio', 'Oklahoma', 'Oregon', 'Pennsylvania', 'Rhode Island', 'South Carolina', 'South Dakota', 'Tennessee', 'Texas', 'Utah', 'Vermont', 'Virginia', 'Washington', 'West Virginia', 'Wisconsin', 'Wyoming', 'Canada', 'UK', 'Australia'];
+const PLACE_RE = new RegExp('\\b(' + [...Object.keys(CITY_STATE).filter(c => c !== 'Bend'), ...STATES].join('|') + ')\\b', 'gi');   // any case ("PORTLAND")
+const nameOf = x => [...Object.keys(CITY_STATE), ...STATES].find(n => n.toLowerCase() === x.toLowerCase());
+export const places = t => { const c = new Set(), st = new Set();
+  // "Washington Post" and "New York Times" are papers, not places (capitals needed, so "Portland post office" keeps Portland);
+  // "Bend" only with its capital, and not the verb ("Bend the rules", "Banks Bend To Pressure") or South/North Bend
+  const found = [...(String(t).replace(/\b(Washington|New York|Seattle|Los Angeles|Chicago|Boston|Denver|Miami|Houston|Dallas|Philadelphia|Sacramento|Portland|Salem|Las Vegas|San Francisco|San Diego) (Post|Times|Examiner|Tribune|Globe|Herald|Chronicle|Inquirer|Bee|Reporter|Business Journal|Morning News|Review-Journal|Union-Tribune|Press Herald)\b(?! Office\b)/g, ' ').replace(/\bWashington,? D\.?C\.?|\bGeorge Washington\b/gi, ' ').match(PLACE_RE) || []).map(nameOf),
+    ...(/(?<!\b(South|North|Won't|Will|Can't|[Tt]o) )\bBend\b(?! ([Tt]he|[Tt]heir|[Tt]o|[Oo]ver|[Uu]nder|[Ii]t|[Oo]r|[Oo]n|[Aa]s|[Rr]ules)\b)/.test(t) ? ['Bend'] : [])];
+  found.forEach(n => { if (CITY_STATE[n]) { c.add(n); st.add(CITY_STATE[n]); } else st.add(n); });
+  if (/\bWashington,? D\.?C\b/i.test(t)) st.add('D.C.');                       // its own place, not Washington state
+  return { c, st }; };
+const apart = (P, Q) => P.size && Q.size && [...P].some(x => !Q.has(x)) && [...Q].some(x => !P.has(x));
+// a denial: "no/not/denies ... breach" with no harm word in an earlier clause, and the headline doesn't confirm a breach
+// ("Chase confirms no data breach" is one; "Chase data breach exposes 2 million — no passwords stolen" is not)
+const denial = t => { t = String(t); const n = NEG_HARM.exec(t); if (!n) return false;
+  if (/\bconfirm(s|ed)?\b(?:(?!\b(?:no|not|never)\b|n't)[^,;:])*\b(breach|hack)/i.test(t)) return false;
+  if (/\bden(y|ies|ied)\b/i.test(t)) return true;
+  // ("customer data and accounts were not compromised" and "Is Chase hacked? No breach" are still denials)
+  return !HARM_RE.test(t.slice(0, n.index).replace(/[^.?!]*\?/g, ' ').replace(/\bcustomer data\b/gi, ' ').split(/[,;:.?!()|]| but | and | [-–—] /).slice(0, -1).join(' ')); };
+// claims, rumours, lawsuits, settlements and fines are a different story from the breach itself
+// (an attorney general's warning about the breach is the same story)
+const splits = t => CLAIMISH.test(String(t).replace(/\battorneys? general\b/gi, ' ')) || /\b(suits?|sues?|suing)\b/i.test(t);
+export const sameEvent = (h, m) => {
+  if (denial(h.title) !== denial(m.title) || splits(h.title) !== splits(m.title)) return false;
+  // each names a city the other doesn't, or a state the other doesn't: two events
+  const P = places(h.title), Q = places(m.title);
+  if (apart(P.c, Q.c) || apart(P.st, Q.st)) return false;
+  const all = [...h.watch, ...m.watch], A = core(h.title, all), B = core(m.title, all); let n = 0; A.forEach(w => B.has(w) && n++);
   // headlines made only of bank names and stock words ("Chase confirms data breach") leave nothing to compare: fall back to the whole title
-  if (!A.size || !B.size) return similar(h.title, m.title) >= 0.8;
+  // (divided by the longer title, so a short headline isn't "the same" as any longer one that contains it)
+  if (!A.size || !B.size) { const fill = w => !/^(about|after|with|from|their|says|over|amid)$/.test(w), X = new Set([...words(h.title)].filter(fill)), Y = new Set([...words(m.title)].filter(fill)); let k = 0; X.forEach(w => Y.has(w) && k++); return k / Math.max(1, X.size, Y.size) >= 0.6; }
   return n >= 1 && n / Math.min(A.size, B.size) >= 0.6; };
 const newer = (a, b) => (b || '') > (a || '') ? b : a;
 
@@ -333,14 +367,14 @@ export const unbank = t => String(t || '').replace(/\b(food|blood|river|power|Ou
 export const MONEY_RE = /\b(banks?|banking|credit unions?|credit cards?|debit cards?|card (fraud|data|details|numbers?|skimm\w*|thie\w+)|skimm(er|ers|ing)|brokerages?|investment (firm|account)s?|401\(?k\)?|retirement accounts?|payment (app|card|processor)s?|EBT|gift cards?|check (fraud|washing)|Social Security numbers?|IRS|account takeovers?|ATMs?|financial (institutions?|services|firms?|data)|fintech|mortgage|check your (statements?|accounts?)|fraudulent (charges?|transactions?|purchases?)|tap[- ]to[- ]pay|identity theft|SIM[- ]swap\w*)\b/i;
 // harm words: a watched name plus one of these is a P2 ("today")
 const HARM_RE = /\b(breach(ed|es)?|hack(ed|ers?)?|stolen|exposed|leak(ed|s)?|compromised|check your (statements?|accounts?)|fraudulent (charges?|transactions?|purchases?)|skimm(er|ers|ing)|customer data)\b/i;
-const NEG_HARM = /\b(no|not|denies|denied|without)\s+(\w+\s+){0,3}(breach|hack|compromise|stolen|exposed)/i;
+const NEG_HARM = /\b(no|not|denies|denied|without)\s+(\w+\s+){0,3}(breach|hack|compromise|stolen|expos)/i;
 // old news: settlements, fines and penalties over a past breach are worth knowing, not "today"
 const CLAIMISH = /\b(claims?|claimed|alleged(ly)?|purported(ly)?|unverified|unconfirmed|rumou?rs?|leak site|dark web|settl(e|es|ed|ing|ements?)|class[- ]action|lawsuits?|sued|fined|fines|penalt(y|ies)|attorneys? general|(to )?pay(s|ing)? \$|secures? \$|slapped)\b/i;
 export function moneyPriority(text, watch, claim) {
   if (!watch.length) return 4;
   if (claim) return 3;                                         // ransomware gang's claim: not confirmed
   // a claim, a rumour or a settlement of old news is never "today"
-  return HARM_RE.test(text) && !NEG_HARM.test(text) && !CLAIMISH.test(text) ? 2 : 3;
+  return HARM_RE.test(text) && !denial(text) && !CLAIMISH.test(text) ? 2 : 3;
 }
 const bareName = x => String(x).toLowerCase().replace(/\.(com|net|org)$/, '').replace(/[,.*&]/g, ' ').replace(/\b(citigroup|citibank)\b/, 'citi').replace(/\bu s\b/, 'us')
   .replace(/\b(inc|corp(oration)?|co|company|llc|ltd|plc|group|holdings|wholesale|financial|bank|n a|na|the|charles|jpmorgan|investments?|lynch|credit union|communications|markets|services)\b/g, ' ').replace(/\s+us$/, '').replace(/\s+/g, ' ').trim();
@@ -683,7 +717,9 @@ async function buildRaw(env, origin) {
       const key = outletKey(m.outletName);
       const other = !twin.itNews && key && twin.outlets && !twin.outlets.has(key) && moneyPriority(m.title, w, false) === 2;
       // only a newer report that is itself a breach-level story from a known outlet keeps the story fresh
-      if (!twin.itNews && m.known && moneyPriority(m.title, w, false) === 2) twin.time = newer(twin.time, m.time);
+      // (the sort above already puts those first, so this mostly guards the order; an IT-news copy keeps its own time,
+      // since the ticker shows that one)
+      if (!twin.itNews && twin.kind !== 'news' && m.known && moneyPriority(m.title, w, false) === 2) twin.time = newer(twin.time, m.time);
       if (other) { twin.outlets.add(key); twin.known = twin.known || m.known; twin.also = (twin.also || 0) + 1; (twin.related = twin.related || []).push({ src: m.src, title: m.title, url: m.url }); }
       continue;
     }
@@ -709,7 +745,7 @@ async function buildRaw(env, origin) {
     // the same event told with a different set of names ("Chase, Wells Fargo and BofA…" / "Chase confirms…")
     // only a story that names no bank the head doesn't already name can fold into it
     const head = [...perName.values()].map(x => x.head).find(h => h.p === 2 && h.watch.join('|') !== k && m.watch.every(n => h.watch.includes(n)) && sameEvent(h, m));
-    if (head) { (head.related = head.related || []).push({ src: m.src, title: m.title, url: m.url }); if (m.known && m.p === 2) head.time = newer(head.time, m.time); continue; }
+    if (head) { (head.related = head.related || []).push({ src: m.src, title: m.title, url: m.url }); if (head.kind !== 'news' && m.known && m.p === 2) head.time = newer(head.time, m.time); continue; }
     const g = perName.get(k);
     if (!g) { perName.set(k, { head: m, n: 1 }); shownMoney.push(m); continue; }
     if (g.n < 3) { g.n++; if (m.p < 3) m.p = 3; shownMoney.push(m); continue; }
