@@ -87,7 +87,7 @@ const WHOLE_OUTLET = /^(The )?(Associated Press|AP News|Reuters|CNBC|Bloomberg|F
 // ordinary US outlets that aren't on the list above (their word alone isn't enough for P2, but their stories are
 // local US news, not foreign): call letters (KDRV, WISN 12 News, kgw.com), portals, Oregon papers, trade press
 export const US_OUTLET = { test: o => { const n = String(o || '').trim();
-  return !/^(WION|News ?18|News ?24|KBS|KUNA|WAM|KTN)\b/i.test(n) && (/^(The )?[KW][A-Z]{2,3}\b/.test(n) || /^[kw][a-z]{2,3}\.(com|tv)$/.test(n)
+  return !/^(The )?(WION|News18|News24|KBS|KUNA|WAM|KTN|KBC|KCNA|WDR|WTO|KYC)\b/i.test(n) && !/\b(Australia|Sydney|India|Kenya|1st)\b/i.test(n) && (/^(The )?[KW][A-Z]{2,3}\b/.test(n) || /^[kw][a-z]{2,3}\.(com|tv)$/.test(n)
     || /^(Yahoo|Yahoo News|Yahoo Finance|Forbes|Fortune|Newsweek|Axios|NPR|PBS|Patch|Fox Business|Business Insider|Investopedia|Bankrate|NerdWallet|CNET|ConsumerAffairs|Consumer Affairs|American Banker|Banking Dive|Payments Dive|Credit Union Times|CU Today|Help Net Security|Bleeping ?Computer|TechCrunch|The Verge|PhillyVoice|The Bulletin|The Register-Guard|Register-Guard|Mail Tribune|East Oregonian|Central Oregon Daily( News)?|Statesman Journal|Portland Tribune|Willamette Week|The Oregonian|Oregon Capital Chronicle|KLCC|KOBI.*|News ?\d+.*|\d+ News.*|NBC ?\d+.*|ABC ?\d+.*|CBS ?\d+.*|FOX ?\d+.*)$/i.test(n)); } };
 const outletKey = o => String(o || '').toLowerCase().trim().replace(/^the\s+/, '').replace(/\.(com|net|org)$/, '').replace(/[^a-z0-9]/g, '');
 const PI_STALE = 50 * 60e3;          // older than this: the Pi's dot turns red
@@ -406,26 +406,33 @@ export async function labelTitles(env, titles, wait) {
 
 // a bank named in a headline that isn't on the watch list ("Evolve Bank & Trust", "Bank of Maharashtra",
 // "Jackson Credit Union"), in lower case, for grouping its stories into one row; null when none
-const BANK_STOP = /^(target|targets|warns?|says?|alleges?|sues|hits?|faces|reports?|urges?|confirms?|denies|loses|pays|agrees|settles|fines?|at|your|my|our|the|a|an|of|in|for|to|by|on|with|and|after|big|major|us|u\.s\.|police|fbi|ftc|cfpb|scammers?|hackers?|fake|data|breach|customers?|lawsuit|investigation|failed|failing|another|local)$/i;
+const BANK_STOP = /^(new|every|secretary|regulators?|target|targets|warns?|says?|alleges?|sues|hits?|faces|reports?|urges?|confirms?|denies|loses|pays|agrees|settles|fines?|at|your|my|our|the|a|an|of|in|for|to|by|on|with|and|after|big|major|us|u\.s\.|police|fbi|ftc|cfpb|scammers?|hackers?|fake|data|breach|customers?|lawsuit|investigation|failed|failing|another|local)$/i;
 const BANK_SOFT = /^(community|national|federal|regional|central|reserve|world|savings|first|trust|&|and|of)$/i;
 export const bankName = t => {
-  const s = unbank(t);
+  // "New York" and friends are one word here, so "New" alone can be a stop word ("New Bank Scam Hits Oregon")
+  const s = unbank(t).replace(/\bNew (York|Jersey|Mexico|Hampshire|England)\b/g, 'New_$1');
   const of = s.match(/\bBank of (?:the )?([A-Z][\w'-]*(?: [A-Z][\w'-]*)?)/);
-  if (of && !BANK_STOP.test(of[1].split(' ')[0])) { const [a, b] = of[1].split(' '); return 'bank of ' + (b && !BANK_STOP.test(b) ? a + ' ' + b : a).toLowerCase(); }
+  // "Bank of Hawaii Card Fraud" is Bank of Hawaii: a second word only after North, South, San...
+  if (of && !BANK_STOP.test(of[1].split(' ')[0])) { const [a, b] = of[1].split(' '); return ('bank of ' + (b && /^(North|South|East|West|San|Santa|St\.?|Los|Las|Hong|Rhode)$/.test(a) ? a + ' ' + b : a)).toLowerCase().replace(/_/g, ' '); }
   for (const m of s.matchAll(/\b((?:[A-Z][\w'&.-]*\s+){1,3})(Bank|Credit Union|Bancorp)\b/g)) {
     // the name is the capitalised words right before "Bank", up to the first ordinary word ("FBI Warns Bank" has none)
     const words = m[1].trim().split(/\s+/), name = [];
     for (let i = words.length - 1; i >= 0 && !BANK_STOP.test(words[i]); i--) name.unshift(words[i]);
     // "OnPoint Community Credit Union" and "OnPoint Credit Union" are one bank; "First National Bank" names no bank
     const key = name.filter(w => !BANK_SOFT.test(w));
-    if (key.length) return (key.join(' ') + ' ' + m[2]).toLowerCase();
+    // "State Bank" alone names no bank ("Scam Hits State Bank Customers")
+    if (key.length && !key.every(w => /^state$/i.test(w))) return (key.join(' ') + ' ' + m[2]).toLowerCase().replace(/_/g, ' ');
   }
   return null;
 };
 
+// a story names a US place (places() also knows Canada, the UK and Australia, and Vancouver)
+const FOREIGN_RE = /\b(Canada|Canadian|B\.C\.|British Columbia|Ontario|UK|U\.K\.|Britain|British|(?<!New )England|Scotland|London|Ireland|Irish|Dublin|Australia|Australian|Sydney|Melbourne|India|Indian|Tbilisi|Bank of Georgia|NatWest)\b/;
+export const usPlace = t => { if (FOREIGN_RE.test(t)) return false; const pl = places(t); return pl.c.size > 0 || [...pl.st].some(x => !/^(Canada|UK|Australia)$/.test(x)); };
+
 // ---------- money: who to watch ----------
 // Amazon counts only next to one of these (not "Prime Video", "data center" or "orders")
-const AMAZON_MONEY = "accounts?|cards?|credit|Prime accounts?|gift cards?|refunds?|payments?|passwords?|logins?|phish\\w*|scam\\w*|fraud\\w*|fake|stolen (cards?|data|accounts?|info\\w*)|(data|info\\w*|records|details) (was |were )?leak\\w*|texts?|impersonat\\w*|settle\\w*|lawsuits?|FTC|breach\\w*|hack\\w*|charges?";
+const AMAZON_MONEY = "accounts?|cards?|credit|Prime accounts?|gift cards?|refunds?|payments?|passwords?|logins?|phish\\w*|scam\\w*|fraud\\w*|fake (texts?|emails?|calls?|messages?)|(data|info\\w*|records|details|numbers|accounts?|cards?) (was |were )?(stolen|leak\\w*|exposed)|stolen (customer |user )?(cards?|data|accounts?|info\\w*|records|details)|steal\\w* (money|cash|cards?|data|accounts?|info\\w*)|texts?|impersonat\\w*|settle\\w*|lawsuits?|FTC|breach\\w*|hack\\w*|charges?";
 // Names that are also ordinary words (Chase, Target, Discover, Ally, Citi/city, Vanguard) need a second word or a capital.
 // any-case letters for the word after a name ("Target customers" and "Target Customers")
 const ci = w => w.replace(/[a-z]/gi, c => `[${c.toLowerCase()}${c.toUpperCase()}]`);
@@ -461,7 +468,7 @@ export const WATCH = [
   ['Cash App', /\bCash App\b/i],
   ['Costco', /\bCostco\b/i],
   // Amazon only with a money word: "Porch pirate dressed as Amazon driver steals gifts" is not about anyone's account
-  ['Amazon', new RegExp(`(?<!the )\\bAmazon\\b(?! (Web Services|AWS|S3|EC2|Bedrock|rainforest|River|basin|region))(?=.*\\b(${AMAZON_MONEY})\\b)|\\b(${AMAZON_MONEY})\\b.*(?<!the )\\bAmazon\\b(?! (Web Services|AWS|S3|EC2|Bedrock|rainforest|River|basin|region))`, 'i')],
+  ['Amazon', new RegExp(`(?<!the )\\bAmazon\\b(?! (Web Services|AWS|S3|EC2|Bedrock|rainforest|River|basin|region))(?=.*\\b(${AMAZON_MONEY})\\b)|\\b(${AMAZON_MONEY})\\b.*(?<!the )\\bAmazon\\b(?! (Web Services|AWS|S3|EC2|Bedrock|rainforest|River|basin|region))|\\bstolen Amazon (customer |user )?(cards?|data|accounts?|info\\w*|records|details)\\b`, 'i')],
   ['Walmart', /\bWalmart\b/i],
   ['Target', new RegExp('\\bTarget ' + after(['corp*', 'customer?', 'shopper?', 'store?', 'circle', 'redcard', 'gift card?']) + '\\b')],
   ['Equifax', /\bEquifax\b/i],
@@ -844,7 +851,7 @@ async function buildRaw(env, origin, wait) {
     if (!w.length && !MONEY_RE.test(unbank(m.title))) continue;
     // a story that names no watched company needs a known outlet, an ordinary US outlet or a US place: about 15 of 50
     // rows were foreign stories about banks nobody here uses (Bank of Maharashtra, six rows)
-    if (!w.length && !m.known && !US_OUTLET.test(m.outletName) && !(pl => pl.c.size || pl.st.size)(places(m.title))) continue;
+    if (!w.length && !m.known && !US_OUTLET.test(m.outletName) && !usPlace(m.title)) continue;
     if (m.strict && !TROUBLE_RE.test(unbank(m.title + ' ' + (m.desc || '')))) continue;
     // the same story from another outlet, but never two stories about different companies
     const sameCo = ws => ws.join('|') === w.join('|');

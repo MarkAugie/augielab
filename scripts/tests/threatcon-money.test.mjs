@@ -467,6 +467,30 @@ check(['Oregon Community Credit Union warns members of card fraud', 'Oregon Stat
 { const r = await panel2([it('Oregon Community Credit Union warns members of card fraud', 'KEZI', 2), it('Oregon State Credit Union data breach exposes member accounts', 'KLCC', 3)], off);
   check(r.money.length, 2, 'panel: two different Oregon credit unions are two rows'); }
 
+// ---- 12. review round 3 of branch B
+// Must 1: Amazon data theft, both word orders
+check(['Amazon customer data stolen, company confirms', 'Amazon says customer details were stolen', 'Stolen Amazon customer records sold online', 'Amazon confirms employee data stolen',
+  'Amazon phone calls steal money from Oregon seniors', 'Amazon workers fake injuries, lawsuit says', 'Fake Amazon texts steal bank details'].map(t => M.watchOf(t).join()),
+  ['Amazon', 'Amazon', 'Amazon', 'Amazon', 'Amazon', 'Amazon', 'Amazon'], 'watch: Amazon data theft in either word order; phone calls that steal money');
+{ const r = await panel2([it('Amazon customer data stolen, company confirms', 'KEZI', 2)], off);
+  check(r.money.length, 1, 'panel: "Amazon customer data stolen" is a row'); }
+// Must 2 + Should 4: "New" and "State" alone are no bank; "Bank of Hawaii Card Fraud" is Bank of Hawaii
+check(['New Bank Scam Hits Oregon Seniors, Police Warn', 'Scam Hits State Bank Customers In Ohio With Fake Texts', 'First State Bank data breach exposes accounts in Texas', 'State Bank Regulators Fine Lender Over Card Fraud',
+  'Every State Bank Regulator Warns', 'Secretary of State Bank Fraud Warning', 'Bank of Hawaii Card Fraud Hits Hundreds Of Customers', 'Bank of Hawaii card fraud hits hundreds of customers',
+  'Bank of New York Mellon card fraud', 'Bank of Commerce New Scam', 'New York Community Bank breach', 'Oregon State Credit Union data breach'].map(t => M.bankName(t)),
+  [null, null, null, null, null, null, 'bank of hawaii', 'bank of hawaii', 'bank of new york', 'bank of commerce', 'new york bank', 'oregon state credit union'], 'bankName: New/State alone are no bank; one word after "Bank of"');
+{ const r = await panel2([it('New Bank Scam Hits Oregon Seniors, Police Warn', 'KEZI', 2), it('New Bank Text Scam Drains Accounts In Texas, FBI Says', 'KHOU', 3)], off);
+  check(r.money.length, 2, 'panel: two "New Bank Scam" stories in different states stay two rows'); }
+{ const r = await panel2([it('Bank of Hawaii Card Fraud Hits Hundreds Of Customers', 'KEZI', 2), it('Bank of Hawaii card fraud hits hundreds of customers', 'KLCC', 3)], off);
+  check(r.money.length, 1, 'panel: one Bank of Hawaii story in two cases is one row'); }
+// Should 3: foreign places don't count as US places
+check(['NatWest bank customers in UK hit by card fraud wave', 'Commonwealth Bank fraud: Australia customers lose millions to card scam', 'Card skimmers found at Vancouver gas stations, police in Canada warn', 'Bank of Georgia hit by card fraud in Tbilisi',
+  'Card skimmers found at Medford gas stations', 'Credit card skimmers found at Texas grocery stores', 'Skimmers found at New England gas pumps, Maine police say'].map(t => M.usPlace(t)),
+  [false, false, false, false, true, true, true], 'usPlace: UK, Australia, Canada and Tbilisi are not US places');
+// Should 5: more foreign outlets
+check(['News 9 Australia', '9 News Australia', '7 News Sydney', 'ABC 10 Sydney', 'News 1st', 'KBC', 'KCNA', 'WDR', 'WTO News', 'The KYC Journal', 'News 18 Houston', 'News18'].map(o => M.US_OUTLET.test(o)),
+  [false, false, false, false, false, false, false, false, false, false, true, false], 'US_OUTLET: Australian, Kenyan, Korean, German outlets are not US');
+
 rmSync(tmp, { recursive: true, force: true });
 console.log(`\n${pass} pass, ${fail} fail, ${open} known open`);
 process.exit(fail ? 1 : 0);
