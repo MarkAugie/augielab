@@ -414,6 +414,40 @@ check([M.watchOf('Porch pirate dressed as Amazon driver steals several gifts'), 
   const bing = [...src.matchAll(/BING\('([^']*)'\)/g)].map(m => m[1]);
   check([bing.length >= 1, bing.filter(q => /\bOR\b|"/.test(q))], [true, []], 'Bing searches: no OR, no quotes'); }
 
+// ---- 10. review round 1 of branch B
+// Must 1: US local stories from outlets not on the P2 list are kept; foreign ones still go
+{ const r = await panel2([it('Card skimmers found at Medford gas stations, police say check your statements', 'KDRV', 2),
+    it('Skimmer found on ATM at Bend credit union, police warn', 'The Bulletin', 3),
+    it('Credit card skimmers found at Eugene grocery store', 'The Register-Guard', 3),
+    it('Sheriff warns of debit card thieves at gas pumps', 'WISN 12 News', 4),
+    it('Bank of Maharashtra cyberattack: 1,113 fraudulent transactions', 'The Economic Times', 2)], off);
+  check(r.money.map(x => x.replace(/^P\d [^:]+: /, '')).sort(), ['Card skimmers found at Medford gas stations, police say check your statements', 'Credit card skimmers found at Eugene grocery store', 'Sheriff warns of debit card thieves at gas pumps', 'Skimmer found on ATM at Bend credit union, police warn'],
+    'panel: US local skimmer stories stay (KDRV, The Bulletin, Register-Guard, WISN); the foreign one goes'); }
+check(['MSN', 'Yahoo Finance', 'Bleeping Computer', 'kgw.com', 'News 5 Cleveland WEWS', 'KOBI-TV NBC5 / KOTI-TV NBC2', 'WION', 'The Economic Times', 'Times of India'].map(o => M.US_OUTLET.test(o)),
+  [true, true, true, true, true, true, false, false, false], 'US_OUTLET: ordinary US outlets yes, foreign no');
+// Should 2: Amazon scam words; not Prime Video or a data center
+check(['Amazon scams surge before Christmas', 'Fake Amazon texts steal bank details', 'Amazon fraud warning from Oregon DOJ', 'Scammers pose as Amazon in new wave of calls',
+  'Amazon to pay $2.5 billion in FTC settlement', 'Amazon confirms employee info leaked', 'Amazon Prime Video adds new shows', 'Amazon data center planned for Boardman'].map(t => M.watchOf(t).join()),
+  ['Amazon', 'Amazon', 'Amazon', 'Amazon', 'Amazon', 'Amazon', '', ''], 'watch: Amazon with scam words, not Prime Video or a data center');
+// Should 3: bankName only for a real name
+check(['Scammers Target Bank Customers With Fake Fraud Texts in Texas', 'FBI Warns Bank Customers About Texts', 'Your Bank Account Could Be At Risk', 'Data Breach At Bank Exposes Customers',
+  'West Bank bank fraud ring arrested', 'Oregon Food Bank warns of scam', 'First National Bank customers hit by fraud', 'Lawsuit Alleges Jackson Credit Union Fraud',
+  'OnPoint Community Credit Union warns members', 'OnPoint Credit Union card fraud', 'Evolve Bank & Trust breach settlement'].map(t => M.bankName(t)),
+  [null, null, null, null, null, null, null, 'jackson credit union', 'onpoint credit union', 'onpoint credit union', 'evolve bank'], 'bankName: no name from ordinary words; one key per bank');
+{ const r = await panel2([it('Scammers Target Bank Customers With Fake Fraud Texts in Texas', 'KGW', 2), it('Scammers Target Bank Accounts of Oregon Seniors Through Phone Calls', 'KOIN', 3)], off);
+  check(r.money.length, 2, 'panel: two different "Scammers Target Bank" stories stay two rows'); }
+// Should 4: one article found three times is not related to itself
+{ const base = it('Chase data breach exposes 2 million customers', 'KGW', 2);
+  const r = await panel2(['', '&tid=2', '&tid=3'].map(x => ({ ...base, url: base.url + x })), off);
+  check(r.money, ['P2 KGW: Chase data breach exposes 2 million customers'], 'panel: the same KGW article under three links is one row, no related'); }
+// nice: a new scam about a settlement doesn't fold into the settlement row
+{ const items = [it('Cash App owner Block agrees to $964 million settlement', 'KGW', 3), it('Scammers send fake Cash App settlement emails to steal bank logins', 'KOIN', 1)];
+  const L = { 'cash app owner block agrees to $964 million settlement': 'lawsuit' };
+  const fake = async (url, init) => { const b = JSON.parse(init.body); const lines = b.messages[0].content.split('\n').filter(l => /^\d+ \| /.test(l));
+    return new Response(JSON.stringify({ model: 'x', stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify({ labels: lines.map(l => { const [i, ...t] = l.split(' | '); return { i: +i, label: L[t.join(' | ').toLowerCase()] || 'other' }; }) }) }] }), { status: 200 }); };
+  const r0 = await panel2(items, fake); const r = await panel2(items, fake, { DB: r0.DB });
+  check(r.money.filter(x => /Cash App/.test(x)).length, 2, 'panel: a fake-settlement scam is its own row, not folded into the settlement'); }
+
 rmSync(tmp, { recursive: true, force: true });
 console.log(`\n${pass} pass, ${fail} fail, ${open} known open`);
 process.exit(fail ? 1 : 0);

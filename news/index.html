@@ -42,6 +42,9 @@
   .bar button[aria-pressed=true] { background: #FFF; color: var(--barink); }
   .bar.bottom { background: #221E16; color: var(--dim); font-weight: 500; flex-wrap: wrap; white-space: normal; gap: 6px 14px; }
   .bar.bottom .tab { color: var(--bar); }
+  /* the "What's happening?" button sits in this bar's left end (16 px in, about 200 px wide, 6 px up): no text under it
+     (on phones the button sits at the page end) */
+  @media (min-width: 821px) { .bar.bottom { padding-left: 240px; min-height: 60px; } }
   .bar.bottom button { background: transparent; color: var(--dim); border: 1px solid var(--line); min-height: 44px; }
   #upd.stale { color: #3A2500; background: #FFB224; border-radius: 4px; padding: 2px 8px; }
 
@@ -199,7 +202,7 @@
   @media (prefers-reduced-motion: reduce) { .ticker .track { animation: none; padding-left: 12px; } }
 </style>
 </head>
-<body data-explain-nopad data-explain-bottom="96" data-explain-autohide data-explain-inline>
+<body data-explain-nopad data-explain-bottom="6" data-explain-autohide data-explain-inline>
 <div class="bar top">
   <span class="ttl">NEWSCON</span>
   <a class="lab hideS" href="/" title="See what else is at AugieLab.dev"><img src="/favicon.svg" alt="" width="30" height="30"><span><span class="pre">No ads. Compliments of </span><b>AugieLab.dev</b></span></a>
