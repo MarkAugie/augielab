@@ -41,11 +41,14 @@ const NEWS = [
   { name: 'Dark Reading', url: 'https://www.darkreading.com/rss.xml' },
 ];
 // Money panel sources. Google News refuses Cloudflare's servers (HTTP 503), so these are outlets that answer
-// (the same ones Newscon uses) plus one Bing News search. "strict" feeds are general news: a story counts only if it
+// (the same ones Newscon uses) plus three Bing News searches (plain words: since about 2026-12, a search with OR
+// gets an empty answer from Bing, so each search is a simple phrase). "strict" feeds are general news: a story counts only if it
 // is about money (or names a watched company) AND mentions fraud, a scam or a breach.
 const BING = q => `https://www.bing.com/news/search?q=${encodeURIComponent(q)}&format=rss&setlang=en-US&cc=US`;
 const MONEY_FEEDS = [
-  { name: 'Bing: bank & card fraud', url: BING('bank OR "credit card" OR "credit union" breach OR fraud OR skimmer'), strict: true },
+  { name: 'Bing: bank data breach', url: BING('bank data breach'), strict: true },
+  { name: 'Bing: card skimmer', url: BING('card skimmer'), strict: true },
+  { name: 'Bing: credit union fraud', url: BING('credit union fraud'), strict: true },
   { name: 'KOIN', url: 'https://www.koin.com/feed/', strict: true },
   { name: 'OPB', url: 'https://www.opb.org/arc/outboundfeeds/rss/?outputType=xml', strict: true },
   { name: 'OregonLive', url: 'https://www.oregonlive.com/arc/outboundfeeds/rss/?outputType=xml', strict: true },
@@ -396,6 +399,11 @@ export async function labelTitles(env, titles, wait) {
   return out;
 }
 
+// a bank named in a headline that isn't on the watch list ("Evolve Bank & Trust", "Bank of Maharashtra",
+// "Jackson Credit Union"), in lower case, for grouping its stories into one row; null when none
+export const bankName = t => { const m = String(t || '').match(/\b(Bank of (?:the )?[A-Z][\w'-]*(?: [A-Z][\w'-]*)?|(?:[A-Z][\w'&.-]*\s){1,3}(?:Bank|Credit Union|Bancorp))\b/);
+  return m ? m[1].toLowerCase().replace(/\s+/g, ' ').trim() : null; };
+
 // ---------- money: who to watch ----------
 // Names that are also ordinary words (Chase, Target, Discover, Ally, Citi/city, Vanguard) need a second word or a capital.
 // any-case letters for the word after a name ("Target customers" and "Target Customers")
@@ -431,7 +439,8 @@ export const WATCH = [
   ['Zelle', /\bZelle\b/i],
   ['Cash App', /\bCash App\b/i],
   ['Costco', /\bCostco\b/i],
-  ['Amazon', /(?<!the )\bAmazon\b(?! (Web Services|AWS|S3|EC2|Bedrock|rainforest|River|basin|region))/],
+  // Amazon only with a money word: "Porch pirate dressed as Amazon driver steals gifts" is not about anyone's account
+  ['Amazon', /(?<!the )\bAmazon\b(?! (Web Services|AWS|S3|EC2|Bedrock|rainforest|River|basin|region))(?=.*\b(accounts?|cards?|credit|Prime|gift cards?|refunds?|payments?|passwords?|logins?|phishing|scam|data|breach|hack(ed|ers?)?|charges?|orders?|customers?)\b)|\b(accounts?|cards?|credit|Prime|gift cards?|refunds?|payments?|passwords?|logins?|phishing|scam|data|breach|hack(ed|ers?)?|charges?|orders?|customers?)\b.*(?<!the )\bAmazon\b(?! (Web Services|AWS|S3|EC2|Bedrock|rainforest|River|basin|region))/i],
   ['Walmart', /\bWalmart\b/i],
   ['Target', new RegExp('\\bTarget ' + after(['corp*', 'customer?', 'shopper?', 'store?', 'circle', 'redcard', 'gift card?']) + '\\b')],
   ['Equifax', /\bEquifax\b/i],
@@ -652,7 +661,8 @@ async function applyBrief(env, queue, origin, money = []) {
       if (OFFICIAL.has(q.kind) && p > q.p) p = q.p;                          // never lower official items
       if (p === 1 && !(q.kind === 'kev' || P1_WORDS.test(q.title + ' ' + (q.desc || '')))) p = 2;   // P1 needs exploited/emergency wording
       if (q.kind === 'claim' && p < 3) p = 3;
-      if ((q.kind === 'money' || q.money) && p < 2) p = 2;                  // a money story is never P1 (no beep, no desktop alert)                              // a gang's unconfirmed claim never reaches the ticker
+      if ((q.kind === 'money' || q.money) && p < 2) p = 2;
+      if ((q.kind === 'money' || q.money) && q.watch && q.watch.length && p > 3) p = Math.max(3, q.p);   // a watched company's row stays P3 or higher                  // a money story is never P1 (no beep, no desktop alert)                              // a gang's unconfirmed claim never reaches the ticker
       if (p !== q.p) { q.rp = q.p; q.p = p; }
     }
     // only news and money stories can be folded into another item; official entries and dark web claims always stay visible
@@ -786,7 +796,8 @@ async function buildRaw(env, origin, wait) {
     mAll.push({ ...x, outletName: outlet, title: title.replace(PHONE_RE, '').replace(/\s{2,}/g, ' ').trim(), src: outlet || 'Google News', strict: false, known: KNOWN_OUTLET.test(outlet) });
   });
   // Claude's labels for every headline that names a watched company (others never reach the ticker anyway)
-  const labelMap = await labelTitles(env, [...stories.slice(0, 60).map(s => s.title), ...mAll.filter(m => age(m.time) <= 7 * D).map(m => m.title)].filter(t => watchOf(t).length), wait);
+  const watchedTitles = [...stories.slice(0, 60).map(s => s.title), ...mAll.filter(m => age(m.time) <= 7 * D).map(m => m.title)].filter(t => watchOf(t).length);
+  const labelMap = await labelTitles(env, watchedTitles, wait);
   const lab = t => labelMap.get(labelKey(t));
   const mp2 = (t, w) => moneyPriority(t, w, false, lab(t));
   const money = [];
@@ -808,6 +819,9 @@ async function buildRaw(env, origin, wait) {
     if (age(m.time) > 7 * D) continue;
     const w = watchOf(m.title);
     if (!w.length && !MONEY_RE.test(unbank(m.title))) continue;
+    // a story that names no watched company needs a known (US) outlet: about 15 of 50 rows were foreign stories
+    // about banks nobody here uses (Bank of Maharashtra, six rows)
+    if (!w.length && !m.known) continue;
     if (m.strict && !TROUBLE_RE.test(unbank(m.title + ' ' + (m.desc || '')))) continue;
     // the same story from another outlet, but never two stories about different companies
     const sameCo = ws => ws.join('|') === w.join('|');
@@ -823,7 +837,10 @@ async function buildRaw(env, origin, wait) {
       // (the sort above already puts those first, so this mostly guards the order; an IT-news copy keeps its own time,
       // since the ticker shows that one)
       if (!twin.itNews && twin.kind !== 'news' && m.known && mp2(m.title, w) === 2) twin.time = newer(twin.time, m.time);
-      if (other) { twin.outlets.add(key); twin.known = twin.known || m.known; twin.also = (twin.also || 0) + 1; (twin.related = twin.related || []).push({ src: m.src, title: m.title, url: m.url }); }
+      if (other) { twin.outlets.add(key); twin.known = twin.known || m.known; twin.also = (twin.also || 0) + 1; }
+      // every other outlet's copy is listed under the kept one (before, only breach-level copies were, so a settlement
+      // told by 20 outlets could say "+18 related"); the same link found by two searches is listed once
+      if (!twin.itNews && m.url !== twin.url && !(twin.related || []).some(r => r.url === m.url)) (twin.related = twin.related || []).push({ src: m.src, title: m.title, url: m.url });
       continue;
     }
     money.push({ known: m.known, outlets: new Set([outletKey(m.outletName)].filter(Boolean)), id: 'money-' + m.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 120), p: mp2(m.title, w), kind: 'money', src: m.src, time: m.time, title: m.title, url: m.url, watch: w, label: lab(m.title) });
@@ -848,7 +865,12 @@ async function buildRaw(env, origin, wait) {
   // (the AT&T $59 million settlement told by three outlets three ways was three rows). The row shown is the newest,
   // or a known outlet's copy if it is less than a day older than the newest.
   const lawGroups = new Map();
-  money.forEach(m => { const k = m.watch.join('|'); if (k && m.kind !== 'claim' && kindOf(m) === 'lawsuit') (lawGroups.get(k) || lawGroups.set(k, []).get(k)).push(m); });
+  // (a story Claude calls "other" joins it when it mentions the settlement: "How Do 3 ETFs Change Your Block Risk After
+  // The Cash App Settlement?"; stories about a bank nobody watches are grouped by its name: Evolve Bank was two rows)
+  const groupOf = m => { if (m.kind === 'claim') return null; const k = m.watch.join('|');
+    if (k) return kindOf(m) === 'lawsuit' || (m.label === 'other' && LAWSUIT_WORDS.test(m.title)) ? k : null;
+    const b = bankName(m.title); return b ? 'bank:' + b : null; };
+  money.forEach(m => { const k = groupOf(m); if (k) (lawGroups.get(k) || lawGroups.set(k, []).get(k)).push(m); });
   const lawFolded = new Set();
   lawGroups.forEach(list => {
     if (list.length < 2) return;
@@ -875,7 +897,7 @@ async function buildRaw(env, origin, wait) {
   money.filter(m => m.kind === 'news').forEach(m => { const q = qById.get(m.id); if (q) q.p = Math.min(q.np, shownIds.has(m.id) ? shownIds.get(m.id).p : 4); });
   money.length = 0; money.push(...shownMoney);
   money.forEach(m => { delete m.outlets; });
-  money.filter(m => m.kind !== 'news').slice(0, 40).forEach(m => push({ id: m.id, p: m.p, kind: m.kind, src: m.src, time: m.time, title: m.title, url: m.url, money: true, watch: m.watch, ...(m.related ? { related: m.related.slice(0, 8), relatedN: m.related.length } : {}) }));
+  money.filter(m => m.kind !== 'news').slice(0, 40).forEach(m => push({ id: m.id, p: m.p, kind: m.kind, src: m.src, time: m.time, title: m.title, url: m.url, money: true, watch: m.watch, ...(m.related ? { related: m.related.slice(0, 30), relatedN: m.related.length } : {}) }));
 
   // internet outages from Radar
   const rd = radarR.ok ? radarR.data : null;
@@ -898,12 +920,14 @@ async function buildRaw(env, origin, wait) {
     // the general outlets share one dot: green if any answered, the tooltip names any that didn't
     ...(() => {
       const one = (n, i) => ({ name: MONEY_FEEDS[i].name, ok: n.ok, fetched: n.fetched, n: n.ok ? n.data.length : 0, error: n.error, money: true });
-      const out = moneyF.map(one).filter((f, i) => !MONEY_FEEDS[i].strict || MONEY_FEEDS[i].url.includes('bing.com'));
-      const gen = moneyF.map(one).filter((f, i) => MONEY_FEEDS[i].strict && !MONEY_FEEDS[i].url.includes('bing.com'));
-      const bad = gen.filter(f => !f.ok);
-      if (gen.length) out.splice(1, 0, { name: `Money news (${gen.length - bad.length}/${gen.length} outlets)`, ok: bad.length * 2 < gen.length, money: true,
-        fetched: (gen.find(f => f.ok) || gen[0]).fetched, n: gen.reduce((a, f) => a + f.n, 0),
-        error: bad.length ? 'no answer: ' + bad.map(f => `${f.name} (${f.error})`).join(', ').slice(0, 200) : undefined });
+      const bing = (f, i) => MONEY_FEEDS[i].url.includes('bing.com');
+      const out = moneyF.map(one).filter((f, i) => !MONEY_FEEDS[i].strict && !bing(f, i));
+      // a group of feeds shares one dot: green if at least half answered
+      const group = (list, label) => { const bad = list.filter(f => !f.ok); if (list.length) out.push({ name: `${label} (${list.length - bad.length}/${list.length})`, ok: bad.length * 2 < list.length, money: true,
+        fetched: (list.find(f => f.ok) || list[0]).fetched, n: list.reduce((a, f) => a + f.n, 0),
+        error: bad.length ? 'no answer: ' + bad.map(f => `${f.name} (${f.error})`).join(', ').slice(0, 200) : undefined }); };
+      group(moneyF.map(one).filter(bing), 'Bing News');
+      group(moneyF.map(one).filter((f, i) => MONEY_FEEDS[i].strict && !bing(f, i)), 'Money news outlets');
       return out;
     })(),
     ...(pi ? [{ name: `Google News via Pi (${pi.fresh}/${PI_FEEDS.length})`, ok: pi.ok, fetched: pi.made, n: pi.items.length, error: pi.error, money: true }] : []),
@@ -911,7 +935,9 @@ async function buildRaw(env, origin, wait) {
     // Claude's headline labels: red when the last call failed (the word rules decide meanwhile)
     ...(env.ANTHROPIC_API_KEY && capOf(env.THREATCON_LABEL_CAP, 200) > 0 ? [{ name: 'Headline labels', money: true, n: labelMap.size,
       ok: !labelMap.status || labelMap.status.ok, fetched: labelMap.status ? labelMap.status.made : undefined,
-      error: labelMap.status && !labelMap.status.ok ? labelMap.status.error : undefined }] : []),
+      // grey, not green, while watched headlines have no labels yet (Claude's first answer arrives on a later build)
+      error: labelMap.status && !labelMap.status.ok ? labelMap.status.error : undefined,
+      ...(watchedTitles.length && !labelMap.size && (!labelMap.status || labelMap.status.ok) ? { wait: true, error: 'waiting for labels' } : {}) }] : []),
   ];
 
   return { generated: new Date().toISOString(), queue: queue.slice(0, 150), kev: kevList.slice(0, 30), cves: cveList.slice(0, 50),

@@ -31,7 +31,7 @@
   .bar .ttl { font: 700 1.15rem "IBM Plex Sans Condensed", sans-serif; letter-spacing: .14em; }
   .bar .sp { flex: 1; }
   .bar .clk { font-variant-numeric: tabular-nums; }
-  .bar button, .bar a.btn { background: #03170B; color: var(--bar); border: 0; border-radius: 4px; padding: 6px 10px; min-height: 40px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; font-weight: 600; }
+  .bar button, .bar a.btn { background: #03170B; color: var(--bar); border: 0; border-radius: 4px; padding: 6px 10px; min-height: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; font-weight: 600; }
   .bar button[aria-pressed=true] { background: #FFF; color: #03170B; }
   .bar.bottom { background: #13202C; color: var(--dim); font-weight: 500; flex-wrap: wrap; white-space: normal; gap: 6px 14px; }
   .bar.bottom .tab { color: var(--bar); }
@@ -39,6 +39,10 @@
   .feed i { width: 10px; height: 10px; border-radius: 50%; background: var(--ok); display: inline-block; }
   .feed.bad i { background: var(--p1); }
   .feed.bad { color: #FFB3BC; }
+  .feed.wait i { background: var(--p4); }
+  .bar.bottom button.feed { background: none; color: inherit; font: inherit; font-weight: 500; padding: 0 4px; margin-right: 10px; min-height: 0; border-radius: 4px; }
+  .bar.bottom button.feed:focus-visible, .bar.bottom button.feed[aria-expanded=true] { outline: 2px solid var(--p3); }
+  #feedinfo { flex-basis: 100%; color: var(--ink); padding: 4px 2px; }
 
   /* ticker */
   .ticker { position: relative; overflow: hidden; border-bottom: 1px solid var(--line); background: #0A0F15; height: 52px; display: flex; align-items: center; }
@@ -53,7 +57,7 @@
 
   /* grid of panes */
   #grid { flex: 1; display: grid; gap: 8px; padding: 8px; min-height: 0;
-    grid-template-columns: 1.3fr 1fr 1fr; grid-template-rows: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-columns: 1.3fr 1fr 1fr; grid-template-rows: minmax(0, .85fr) minmax(0, .8fr) minmax(0, 1.35fr);
     grid-template-areas: "q kev cve" "q map news" "money map news"; }
   .pane { grid-area: var(--a); display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--pane); border: 1px solid var(--line); border-radius: 6px; }
   .ph { display: flex; align-items: baseline; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
@@ -73,6 +77,12 @@
   .pin { color: #05080B; background: #C9B6FF; border-radius: 3px; padding: 0 6px; font-weight: 700; }
   .rl { grid-column: 2; color: var(--dim); font-size: .86rem; list-style: none; }
   .rl li::before { content: "↳ "; color: var(--faint); }
+  .rld { padding: 0 12px 6px 64px; border-bottom: 1px solid #121B25; color: var(--dim); }
+  .rld summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--p3); }
+  .rld ul { list-style: none; }
+  .rld li a { display: flex; align-items: center; min-height: 44px; text-decoration: none; color: var(--ink); }
+  .rld li a:hover { text-decoration: underline; }
+  @media (max-width: 600px) { .rld { padding-left: 12px; } }
   #upd.stale { color: #3A2500; background: var(--p2); border-radius: 4px; padding: 2px 8px; }
   .cap { padding: 4px 12px 0; color: var(--dim); font-size: .85rem; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -101,7 +111,7 @@
   #map .land { fill: #142030; stroke: #0A0F15; stroke-width: .5; }
   #map .grat { fill: none; stroke: #101A25; stroke-width: .6; }
   .seg { display: inline-flex; gap: 4px; }
-  .seg button { background: #142030; color: var(--dim); border: 1px solid var(--line); border-radius: 4px; padding: 4px 10px; min-height: 36px; cursor: pointer; }
+  .seg button { background: #142030; color: var(--dim); border: 1px solid var(--line); border-radius: 4px; padding: 4px 10px; min-height: 44px; cursor: pointer; }
   .seg button[aria-pressed=true] { background: #233650; color: #fff; border-color: var(--p3); }
   .tops { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 10px; padding: 8px 12px; font-size: .95rem; align-items: center; }
   .tops .bar2 { height: 10px; border-radius: 5px; background: var(--p2); }
@@ -117,6 +127,9 @@
   .mbrief { margin: 8px 12px; padding: 8px 10px; border: 1px solid #5C4A1A; border-left: 5px solid #FFD36E; border-radius: 6px; background: rgba(255,211,110,.07); }
   .mbrief .bh { color: #FFD36E; font-size: .86rem; font-weight: 600; letter-spacing: .04em; }
   .mbrief p { margin-top: 3px; }
+  .mbrief .bh { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .mbrief p.clip { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .mbrief .more { background: none; border: 1px solid #5C4A1A; color: #FFD36E; border-radius: 4px; padding: 0 10px; min-height: 28px; cursor: pointer; font-size: 1rem; }
   .watch, .claim, .mbrief .bh { font-size: 1rem; }
   :focus-visible { outline: 3px solid #FFD36E; outline-offset: 2px; }
 
@@ -131,11 +144,12 @@
     .bar.bottom .keys { display: none; }
     .ticker { height: auto; min-height: 52px; }
     .row .t { -webkit-line-clamp: 4; }
-    .row .meta, .rl, .ph .n, .ph .src, .brief .bh, .badge, .ai { font-size: 1rem; }
+    .row .meta, .rl, .ph .n, .ph .src, .brief .bh, .badge, .ai, .cap, .spark, .tops, .note, .bar.bottom > span { font-size: 1rem !important; }
+    .bar.bottom button.feed, .mbrief .more, .ticker .lbl { min-height: 44px; }
   }
   @media (max-width: 600px) {
     .bar.top { gap: 8px; }
-    .bar.top .clk { font-size: .9rem; }
+    .bar.top .clk { font-size: 1rem; }
     .ph { flex-wrap: wrap; }
     .ph .src { flex-basis: 100%; }
   }
@@ -173,7 +187,7 @@
   <section class="pane" style="--a:news" aria-labelledby="hn" tabindex="-1" id="snews"><div class="ph"><h2 id="hn">News wire</h2><span class="n" id="nn"></span><span class="sp"></span><span class="src">headlines link to the source</span></div><div class="pb" id="pn"></div></section>
 </main>
 
-<div class="bar bottom" id="status"><span class="tab">[threatcon]</span><span class="keys">keys 0–5: jump to pane · F: full screen</span><span class="sp"></span><span id="feeds"></span><span style="font-size:.9rem;color:var(--faint)">This product uses the NVD API but is not endorsed or certified by the NVD.</span></div>
+<div class="bar bottom" id="status"><span class="tab">[threatcon]</span><span class="keys">keys 0–5: jump to pane · F: full screen</span><span class="sp"></span><span id="feeds"></span><span id="feedinfo" role="status" hidden></span><span style="font-size:.9rem;color:var(--faint)">This product uses the NVD API but is not endorsed or certified by the NVD.</span></div>
 
 <template id="explain">
   <h2>What's happening?</h2>
@@ -182,12 +196,12 @@
   <h3>Where the data comes from</h3>
   <p><b>CISA's Known Exploited Vulnerabilities list</b>: bugs the US cyber agency has confirmed attackers are using. <b>NVD</b>: new CVEs rated critical (CVSS 9.0+) in the last 72 hours. <b>EPSS</b> (FIRST.org): the estimated chance a bug is exploited in the next 30 days. <b>CISA advisories</b> and <b>security news</b> feeds (headline and link only). <b>Cloudflare Radar</b>: where application-layer attack traffic comes from and goes to, attack volume, and internet outages.</p>
   <h3>Money &amp; cards</h3>
-  <p>Stories that touch people's own money: bank, credit card, brokerage and payment-app breaches and fraud, card skimmers, and "check your statements" warnings from police. Sources: Google News searches, fetched by Mark's Raspberry Pi every 15 minutes (Google News refuses Cloudflare's servers, not a home connection); a Bing News search; Oregon and national news outlets (KOIN, OPB, OregonLive, CBS, ABC, NPR Business, CNBC), counted only when a money story mentions fraud, a scam or a breach; DataBreaches.net; the security news feeds above, and <b>ransomware.live</b>, which tracks what ransomware gangs post on their dark web leak sites. A <b>dark web claim</b> is the gang's own word, not a confirmed breach.</p>
+  <p>Stories that touch people's own money: bank, credit card, brokerage and payment-app breaches and fraud, card skimmers, and "check your statements" warnings from police. Sources: Google News searches, fetched by Mark's Raspberry Pi every 15 minutes (Google News refuses Cloudflare's servers, not a home connection); three Bing News searches; Oregon and national news outlets (KOIN, OPB, OregonLive, CBS, ABC, NPR Business, CNBC), counted only when a money story mentions fraud, a scam or a breach; DataBreaches.net; the security news feeds above, and <b>ransomware.live</b>, which tracks what ransomware gangs post on their dark web leak sites. A <b>dark web claim</b> is the gang's own word, not a confirmed breach. Claude also reads each headline that names a watched company and labels it a breach, a denial, a claim, a lawsuit or other news; only a breach can reach the ticker (if Claude is unavailable, word rules decide). Stories that name no watched company come only from known US outlets, and settlement or lawsuit stories about one company are shown as one row.</p>
   <p>A <b>gold WATCH</b> tag means the story names a big company many people use: Chase, Bank of America, Wells Fargo, Citi, Capital One, U.S. Bank, PNC, Truist, TD Bank, Goldman Sachs (Apple Card), Ally, USAA, Navy Federal, American Express, Discover, Synchrony, Visa, Mastercard, Fidelity, Schwab, Vanguard, Merrill, E*Trade, Robinhood, PayPal, Venmo, Zelle, Cash App, Costco, Amazon, Walmart, Target, the three credit bureaus (Equifax, Experian, TransUnion), and T-Mobile, AT&amp;T and Verizon (a stolen phone number can unlock bank accounts). A watched name plus breach, stolen or "check your statements" wording is P2, so it reaches the ticker; a watched name alone is P3. Claude adds one "your money" line on what to check.</p>
   <h3>How items are ranked</h3>
   <p><b>P1, act now:</b> exploited bugs that are urgent for most IT teams: used by ransomware, a 50%+ exploit chance, or CISA's fix-by date for US agencies is within 3 days. Also emergency or "actively exploited" advisories. <b>P2, today:</b> other exploited-list entries from the last 2 weeks, critical CVEs with a 10%+ exploit chance or a perfect 10 score, joint advisories, zero-day news, and pinned items like the NSA's December 2026 post-quantum advisory (marked PINNED). <b>P3, this week:</b> other critical CVEs, other advisories, national internet outages, big stories covered by several outlets. <b>P4, FYI:</b> other security news and local outages.</p>
   <h3>How fresh it is</h3>
-  <p>News and Radar data show up within minutes of being published. Official lists are slower: CISA adds exploited bugs a few times a week, and NVD can take a day or more to score a new CVE. The bar at the bottom shows each source's health; a red dot means that source didn't answer last time.</p>
+  <p>News and Radar data show up within minutes of being published. Official lists are slower: CISA adds exploited bugs a few times a week, and NVD can take a day or more to score a new CVE. The bar at the bottom shows each source's health; a red dot means that source didn't answer last time, a grey one that it is waiting for its first answer. Tap a source to see its details.</p>
   <h3>Claude briefing</h3>
   <p>About every 20 minutes, when the list has changed, Claude (Anthropic's AI) reads the top 50 items and writes a short briefing at the top of the queue, a one-line plain summary under each item, and folds news stories about the same event together ("+1 related"; official entries are never folded). It may move an item up or down one level ("was P2"), but never lowers an official entry, and moving something to P1 still needs the source to say it's exploited or an emergency. One briefing is shared by everyone who has the page open. AI summaries can be wrong, so each item links to its source.</p>
   <h3>Alerts</h3>
@@ -269,6 +283,14 @@ syncBtns();
 // ---------- rendering ----------
 const P = ['', 'P1', 'P2', 'P3', 'P4'];
 let aiOf = new Map();
+// every related story as a link, folded away under "Show all N related" (only when there are more than the 3 shown)
+const relOpen = new Set();
+document.addEventListener('toggle', e => { const d = e.target; if (d.matches && d.matches('details.rld')) d.open ? relOpen.add(d.dataset.id) : relOpen.delete(d.dataset.id); }, true);
+function relAll(it) {
+  const r = it.related || [], n = Math.max(it.relatedN || 0, r.length);
+  if (n <= 3) return '';
+  return `<details class="rld" data-id="${esc(it.id)}"${relOpen.has(it.id) ? ' open' : ''}><summary>Show all ${n} related</summary><ul>${r.map(x => `<li><a href="${esc(safeUrl(x.url))}" target="_blank" rel="noopener" data-open>${esc(x.src)}: ${esc(String(x.title || '').slice(0, 140))}</a></li>`).join('')}${n > r.length ? `<li>…and ${n - r.length} more not listed</li>` : ''}</ul></details>`;
+}
 function row(it, extraMeta = '') {
   const nw = isNew(it.id);
   const ai = it.ai || aiOf.get(it.id);
@@ -277,7 +299,7 @@ function row(it, extraMeta = '') {
   return `<a class="row${nw ? ' fresh' : ''}" href="${esc(safeUrl(it.url))}" target="_blank" rel="noopener" data-open>
     <span class="badge b${it.p}">${P[it.p]}</span>
     <span class="meta">${nw ? '<span class="new">NEW</span>' : ''}${it.kind === 'pinned' ? '<span class="pin">PINNED</span>' : ''}${it.watch && it.watch.length ? `<span class="watch">WATCH: ${esc(it.watch.join(', '))}</span>` : ''}${it.kind === 'claim' ? '<span class="claim">dark web claim</span>' : ''}<span>${esc(it.src)}</span><span title="${esc(local(it.time))}">${esc(ago(it.time))}</span>${it.rp ? `<span title="Claude moved this from P${it.rp}">was P${it.rp}</span>` : ''}${rel}${extraMeta}</span>
-    <span class="t">${esc(it.title)}</span>${ai ? `<span class="ai">${esc(ai)}</span>` : ''}${relList}</a>`;
+    <span class="t">${esc(it.title)}</span>${ai ? `<span class="ai">${esc(ai)}</span>` : ''}${relList}</a>${relAll(it)}`;
 }
 function renderTicker(items) {
   const tr = $('track');
@@ -329,17 +351,28 @@ function renderNews(list) {
   $('pn').innerHTML = list.length ? list.map(n => row({ id: 'news-' + n.url, p: pOf.get('news-' + n.url) || 4,
       src: n.src + (n.also && n.also.length ? ` + ${n.also.join(', ')}` : ''), time: n.time, url: n.url, title: n.title })).join('') : '<div class="empty">Waiting for news feeds.</div>';
 }
+let mbOpen = false;
 function renderMoney(list, b) {
   const gold = list.filter(m => m.watch && m.watch.length).length;
   $('ny').textContent = list.length ? `${gold} watched · ${list.length} stories` : '';
-  const mb = b && b.status === 'ok' && b.money ? `<div class="mbrief" role="note"><div class="bh">CLAUDE · YOUR MONEY</div><p>${esc(b.money)}</p></div>` : '';
+  const mb = b && b.status === 'ok' && b.money ? `<div class="mbrief" role="note"><div class="bh"><span>CLAUDE · YOUR MONEY</span><button type="button" class="more" id="mbMore" aria-expanded="${mbOpen}" hidden>${mbOpen ? 'less' : 'more'}</button></div><p id="mbText"${mbOpen ? '' : ' class="clip"'}>${esc(b.money)}</p></div>` : '';
   $('py').innerHTML = mb + (list.length ? list.map(m => {
     const w = m.watch && m.watch.length;
     return row(m).replace('class="row', `class="row${w ? ' gold' : ''}`);
   }).join('') : '<div class="empty">No bank, card or payment stories in the last few days, or the money feeds haven\'t answered.</div>');
+  // "more" only when the text is longer than two lines
+  const t = $('mbText'), btn = $('mbMore');
+  if (t && btn) { btn.hidden = !mbOpen && t.scrollHeight <= t.clientHeight + 1;
+    btn.onclick = () => { mbOpen = !mbOpen; t.classList.toggle('clip', !mbOpen); btn.textContent = mbOpen ? 'less' : 'more'; btn.setAttribute('aria-expanded', mbOpen); }; }
 }
+// each source is a button: hover shows its status, and a tap (phones have no hover) shows it in the line below
+let feedOpen = null;
+const feedText = f => f.wait ? `${f.name}: waiting for the first answer` : f.ok ? `${f.name}: ${f.n} items · checked ${ago(f.fetched)}${f.error ? ' · ' + f.error : ''}` : `${f.name}: error: ${f.error || 'no answer'}`;
 function renderFeeds(feeds) {
-  $('feeds').innerHTML = feeds.map(f => `<span class="feed${f.ok ? '' : ' bad'}" title="${esc(f.ok ? `${f.n} items · checked ${ago(f.fetched)}${f.error ? ' · ' + f.error : ''}` : 'Error: ' + (f.error || 'no answer'))}"><i></i>${esc(f.name)}</span>`).join('');
+  $('feeds').innerHTML = feeds.map((f, i) => `<button type="button" class="feed${f.wait ? ' wait' : f.ok ? '' : ' bad'}" data-feed="${i}" aria-expanded="${feedOpen === f.name}" aria-controls="feedinfo" title="${esc(feedText(f))}"><i></i>${esc(f.name)}</button>`).join('');
+  const f = feeds.find(x => x.name === feedOpen);
+  $('feedinfo').hidden = !f; $('feedinfo').textContent = f ? feedText(f) : '';
+  $('feeds').onclick = e => { const b = e.target.closest('[data-feed]'); if (!b) return; const g = feeds[+b.dataset.feed]; feedOpen = feedOpen === g.name ? null : g.name; renderFeeds(feeds); };
 }
 
 // ---------- map ----------

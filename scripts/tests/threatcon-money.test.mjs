@@ -232,13 +232,14 @@ check(ev('Hackers claim Chase payment processor breach', 'claim', 'Chase confirm
 check(ev('Chase settles data breach lawsuit', 'lawsuit', 'Chase data breach', 'breach'), false, 'same event with labels: lawsuit / breach');
 
 // the whole panel with a fake Claude and a small in-memory database
-function fakeDb(items) {
+function fakeDb(items, brief) {
   const labels = new Map(), use = new Map();
   const st = (sql, args = []) => ({
     bind(...a) { return st(sql, a); },
     async all() {
       if (/pi_feed/.test(sql)) return { results: [{ name: 'cards', made: ago(0.1), body: JSON.stringify(items) }] };
       if (/FROM threatcon_labels/.test(sql)) return { results: args.filter(k => labels.has(k)).map(k => ({ k, label: labels.get(k).label })) };
+      if (/FROM threatcon_brief/.test(sql)) return { results: brief ? [{ k: 'latest', hash: 'x', made: new Date().toISOString(), body: JSON.stringify(brief) }] : [] };
       return { results: [] };
     },
     async first() {
@@ -369,9 +370,49 @@ check(M.moneyPriority('Jury duty scam: Zelle customers report money stolen in Po
   const DB = fakeDb(items);
   const j = await (await M.onRequestGet({ request: new Request('https://x.test/api/threatcon'), env: { PI_FEED_KEY: 'k', DB }, waitUntil: () => {} })).json();
   const rows = (j.money || []).filter(m => /Costco/.test(m.title));
-  check(rows.map(m => [m.related.length, m.relatedN]), [[8, 11]], 'panel: 12 lawsuit stories are one row; the list is cut to 8 but the count says 11'); }
+  check(rows.map(m => [m.related.length, m.relatedN]), [[11, 11]], 'panel: 12 lawsuit stories are one row with all 11 others listed'); }
 { const r = await panel2([it('Costco sued over member fee overcharges', 'Some Blog', 1), it('Costco faces class action over pharmacy prices', 'KOIN', 6)], off);
   check(r.money.filter(x => /Costco/.test(x)), ['P3 KOIN: Costco faces class action over pharmacy prices [+1]'], 'panel: a known copy 5 hours older than the newest is the row shown'); }
+
+// ---- 9. live check after the labels merge (branch B)
+// 1. the labels dot is grey while watched headlines have no labels yet
+{ const slow = async (url, init) => { await new Promise(r => setTimeout(r, 4000)); return claudeOk(url, init); };   // slower than the 3 s wait
+  const r = await panel2(denialItems, slow);
+  check(r.dot && [r.dot.ok, r.dot.wait, r.dot.error], [true, true, 'waiting for labels'], 'panel: labels dot is "waiting" (grey) until the first labels arrive');
+  const r2 = await panel2(denialItems, claudeOk, { DB: r.DB });
+  check(r2.dot && [r2.dot.ok, !!r2.dot.wait], [true, false], 'panel: labels dot is green once labels are in'); }
+// 2. every other outlet's copy of a non-breach story is listed as related (Cash App "+18" for about 20)
+{ const items = ['KGW', 'KOIN', 'KOMO', 'Reuters', 'Some Blog'].map((o, n) => it('Cash App owner Block agrees to $964 million settlement', o, n + 1));
+  const r = await panel2(items, off);
+  check(r.money.filter(x => /Cash App/.test(x)), ['P3 KGW: Cash App owner Block agrees to $964 million settlement [+4]'], 'panel: five outlets, one settlement: one row, 4 related'); }
+// 5. a story naming no watched company needs a known outlet
+{ const r = await panel2([it('Bank of Maharashtra cyberattack: 1,113 fraudulent transactions', 'The Economic Times', 2), it('Hackers breach regional bank in Ohio, card data stolen', 'KGW', 1)], off);
+  check(r.money.map(x => x.replace(/^P\d /, '')), ['KGW: Hackers breach regional bank in Ohio, card data stolen'], 'panel: an unwatched story from an unknown (foreign) outlet is dropped'); }
+// 6. an unwatched bank's stories are one row
+check([M.bankName('Evolve Bank & Trust to pay $1.1 million in data breach settlement'), M.bankName('Bank of Maharashtra cyberattack: police suspect tampering'), M.bankName('Lawsuit alleges Jackson Credit Union fraud'), M.bankName('Hackers breach regional bank in Ohio')],
+  ['evolve bank', 'bank of maharashtra', 'jackson credit union', null], 'bankName: finds a named bank, not a generic "bank"');
+{ const r = await panel2([it('Evolve Bank to pay $1.1 million in data breach settlement', 'DataBreaches.net', 3), it('Evolve Bank customers get breach payout, card fraud fears linger', 'KGW', 1)], off);
+  check(r.money.filter(x => /Evolve/.test(x)).length, 1, 'panel: two Evolve Bank stories are one row'); }
+// 7. a watched company's "other" story that mentions the settlement joins the lawsuit row
+{ const items = [it('Cash App owner Block agrees to $964 million settlement', 'KGW', 3), it('How Do 3 ETFs Change Your Block Risk After The Cash App Settlement?', 'Yahoo Finance', 1)];
+  const L = { 'cash app owner block agrees to $964 million settlement': 'lawsuit', 'how do 3 etfs change your block risk after the cash app settlement?': 'other' };
+  const fake = async (url, init) => { const b = JSON.parse(init.body); calls.push(b); const lines = b.messages[0].content.split('\n').filter(l => /^\d+ \| /.test(l));
+    return new Response(JSON.stringify({ model: 'x', stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify({ labels: lines.map(l => { const [i, ...t] = l.split(' | '); return { i: +i, label: L[t.join(' | ').toLowerCase()] || 'other' }; }) }) }] }), { status: 200 }); };
+  const r0 = await panel2(items, fake); const r = await panel2(items, fake, { DB: r0.DB });
+  check(r.money.filter(x => /Cash App/.test(x)).length, 1, 'panel: an "other" story mentioning the Cash App settlement joins its row'); }
+// 8. Claude's briefing can't move a watched company's money row below P3 (AT&T's +26 row was P4)
+{ const title = 'AT&T agrees to $59 million settlement over customer data';
+  const id = 'money-' + title.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 120);
+  const DB = fakeDb([it(title, 'FOX 10 Phoenix', 3)], { brief: 'x', money: '', items: { [id]: { s: '', p: 4, dup: null } } });
+  const r = await panel2(null, off, { DB });
+  check(r.money.filter(x => /AT&T/.test(x)).map(x => x.slice(0, 2)), ['P3'], 'panel: the briefing leaves a watched settlement row at P3, not P4'); }
+// 9. Amazon needs a money word
+check([M.watchOf('Porch pirate dressed as Amazon driver steals several gifts'), M.watchOf('Amazon customers hit by gift card scam'), M.watchOf('Scam texts pretend to be Amazon refunds'), M.watchOf('Amazon Prime accounts hacked in phishing wave')],
+  [[], ['Amazon'], ['Amazon'], ['Amazon']], 'watch: Amazon only with a money word');
+// 10. Bing searches are plain words (Bing answers an OR search with an empty list)
+{ const src = (await import('node:fs')).readFileSync(join(api, 'threatcon.js'), 'utf8');
+  const bing = [...src.matchAll(/BING\('([^']*)'\)/g)].map(m => m[1]);
+  check([bing.length >= 1, bing.filter(q => /\bOR\b|"/.test(q))], [true, []], 'Bing searches: no OR, no quotes'); }
 
 rmSync(tmp, { recursive: true, force: true });
 console.log(`\n${pass} pass, ${fail} fail, ${open} known open`);
