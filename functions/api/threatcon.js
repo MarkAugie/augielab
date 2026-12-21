@@ -291,8 +291,9 @@ const denial = t => { t = String(t); const n = NEG_HARM.exec(t); if (!n) return 
 const splits = t => CLAIMISH.test(String(t).replace(/\battorneys? general\b/gi, ' ')) || /\b(suits?|sues?|suing)\b/i.test(t);
 // what kind of story a headline is: Claude's label, or the word rules' guess when there is none
 // (breach and other count as one kind: "Chase warns customers after breach" and "Chase breach" can be one event)
-const CLAIM_WORDS = /\b(claims?|claimed|alleged(ly)?|purported(ly)?|unverified|unconfirmed|rumou?rs?|leak site|dark web)\b/i;
-const kindOf = x => { const l = LABELS.includes(x.label) ? x.label : denial(x.title) ? 'denial' : splits(x.title) ? (CLAIM_WORDS.test(x.title) ? 'claim' : 'lawsuit') : 'story';
+// (lawsuit words win over claim words: "Chase settles lawsuit over alleged data breach" is a lawsuit)
+const LAWSUIT_WORDS = /\b(settl(e|es|ed|ing|ements?)|class[- ]action|lawsuits?|sued|sues|suing|suits?|fined|fines|penalt(y|ies)|(to )?pay(s|ing)? \$|secures? \$|slapped)\b/i;
+export const kindOf = x => { const l = LABELS.includes(x.label) ? x.label : denial(x.title) ? 'denial' : splits(x.title) ? (LAWSUIT_WORDS.test(x.title) ? 'lawsuit' : 'claim') : 'story';
   return l === 'breach' || l === 'other' ? 'story' : l; };
 export const sameEvent = (h, m) => {
   if (kindOf(h) !== kindOf(m)) return false;
@@ -311,6 +312,8 @@ const newer = (a, b) => (b || '') > (a || '') ? b : a;
 // each new headline once. Labels are kept in the database by headline, so a headline is only ever asked about once.
 // When Claude is off, over its daily cap, slow or failing, the word rules decide, as before.
 export const LABELS = ['breach', 'denial', 'claim', 'lawsuit', 'other'];
+// a daily cap from a setting: a mistyped or empty value means the default, never "no limit"
+export const capOf = (v, d) => { const n = parseInt(v ?? '', 10); return Number.isFinite(n) && n >= 0 ? n : d; };
 const LABEL_SYSTEM = `You sort news headlines about banks, cards and payment companies for a home security wall screen.
 Give each headline exactly one label:
 - breach: the headline reports that customers' data, accounts, cards or money were actually breached, hacked, leaked, stolen, exposed or skimmed, or that fraudulent charges happened. It is still a breach when the headline adds that some things were not taken ("Chase data breach exposes 2 million customers, no passwords stolen") or asks the reader a question ("Chase data breach: are you affected?").
@@ -323,27 +326,36 @@ const LABEL_SCHEMA = { type: 'object', additionalProperties: false, required: ['
   type: 'object', additionalProperties: false, required: ['i', 'label'], properties: { i: { type: 'integer' }, label: { type: 'string', enum: LABELS } } } } } };
 const labelKey = t => String(t || '').toLowerCase().replace(/\s+/g, ' ').trim().slice(0, 300);
 // returns a Map from headline to label; never throws (no label = the word rules decide)
+// out.status: the last call's result, for the "Headline labels" dot ({ ok, made, error })
+// a ' last' row keeps the last call's result: after a failure, Claude isn't asked again for 15 minutes;
+// a headline Claude left out of its answer is saved as 'skip' (the word rules decide it)
 export async function labelTitles(env, titles, wait) {
-  const out = new Map(), DB = dbOf(env);
-  const cap = parseInt(env.THREATCON_LABEL_CAP ?? '200', 10);    // Claude calls per day, up to 40 headlines each
+  const out = new Map(), DB = dbOf(env), tried = new Set();
+  out.status = null;
+  const cap = capOf(env.THREATCON_LABEL_CAP, 200);              // Claude calls per day, up to 40 headlines each
   if (!DB || !titles.length) return out;
   const orig = new Map(); titles.forEach(t => { const k = labelKey(t); if (k && !orig.has(k)) orig.set(k, String(t).replace(/\s+/g, ' ').trim().slice(0, 300)); });
   const want = [...orig.keys()];
+  let last = null;
   try {
     await DB.prepare('CREATE TABLE IF NOT EXISTS threatcon_labels (k TEXT PRIMARY KEY, label TEXT, made TEXT)').run();
     for (let n = 0; n < want.length; n += 90) {
       const part = want.slice(n, n + 90);
       const rows = (await DB.prepare(`SELECT k, label FROM threatcon_labels WHERE k IN (${part.map((_, j) => '?' + (j + 1)).join(',')})`).bind(...part).all()).results || [];
-      rows.forEach(r => { if (LABELS.includes(r.label)) out.set(r.k, r.label); });
+      rows.forEach(r => { tried.add(r.k); if (LABELS.includes(r.label)) out.set(r.k, r.label); });
     }
+    last = await DB.prepare(`SELECT label, made FROM threatcon_labels WHERE k = ' last'`).first();
   } catch (e) { return out; }
-  const missing = want.filter(k => !out.has(k)).slice(0, 40);
+  if (last) out.status = { ok: last.label === 'ok', made: last.made, error: last.label === 'ok' ? undefined : last.label };
+  const missing = want.filter(k => !tried.has(k)).slice(0, 40);
   if (!missing.length || !env.ANTHROPIC_API_KEY || cap === 0) return out;
-  // Claude may take a few seconds: wait up to 8 s, and let it finish in the background (it saves its labels for next time)
+  if (last && last.label !== 'ok' && Date.now() - Date.parse(last.made) < 15 * 60e3) return out;   // failed less than 15 min ago
+  const note = async msg => { try { await DB.prepare(`INSERT OR REPLACE INTO threatcon_labels (k, label, made) VALUES (' last', ?1, ?2)`).bind(msg, new Date().toISOString()).run(); } catch (e) {} };
+  // Claude may take a few seconds: wait up to 3 s, and let it finish in the background (it saves its labels for next time)
   const job = (async () => {
     await DB.prepare('CREATE TABLE IF NOT EXISTS threatcon_use (day TEXT PRIMARY KEY, n INTEGER)').run();
     const use = await DB.prepare(`INSERT INTO threatcon_use (day, n) VALUES (?1, 1) ON CONFLICT (day) DO UPDATE SET n = n + 1 RETURNING n`).bind('labels ' + today()).first();
-    if (!use || use.n > cap) return;
+    if (!use || use.n > cap) return;                                  // over the cap: no call, and not a failure
     const model = env.THREATCON_LABEL_MODEL || env.THREATCON_MODEL || 'claude-haiku-5-5';
     const clean = t => t.replace(/[<>]/g, ' ');
     const r = await fetch('https://api.anthropic.com/v1/messages', {
@@ -355,9 +367,11 @@ export async function labelTitles(env, titles, wait) {
     });
     const data = await r.json().catch(() => null);
     if (data && data.usage) await recordUse(env, (data.model || model) + '|Threatcon labels', data.usage);
-    if (!r.ok || !data || data.stop_reason !== 'end_turn') return;            // refusal, cut off (max_tokens) or an error: no labels
+    // an error, a refusal or a cut-off answer: no labels, and a 15-minute pause
+    if (!r.ok || !data) return note(`error: ${r.status} ${(data && data.error && data.error.message || '').slice(0, 120)}`);
+    if (data.stop_reason !== 'end_turn') return note('error: ' + data.stop_reason);
     const text = (data.content || []).filter(c => c.type === 'text').map(c => c.text).join('');
-    let got; try { got = JSON.parse(text); } catch (e) { return; }
+    let got; try { got = JSON.parse(text); } catch (e) { return note('error: unreadable answer'); }
     const now = new Date().toISOString(), save = [];
     for (const x of Array.isArray(got && got.labels) ? got.labels : []) {
       const k = missing[(x && x.i) - 1];
@@ -365,11 +379,15 @@ export async function labelTitles(env, titles, wait) {
       out.set(k, x.label);
       save.push(DB.prepare('INSERT OR REPLACE INTO threatcon_labels (k, label, made) VALUES (?1, ?2, ?3)').bind(k, x.label, now));
     }
-    save.push(DB.prepare('DELETE FROM threatcon_labels WHERE made < ?1').bind(new Date(Date.now() - 30 * 86400e3).toISOString()));
+    for (const k of missing) if (!out.has(k)) save.push(DB.prepare('INSERT OR REPLACE INTO threatcon_labels (k, label, made) VALUES (?1, ?2, ?3)').bind(k, 'skip', now));
+    // stories older than 7 days are dropped anyway, so a label isn't needed longer (and a wrong one doesn't stay)
+    save.push(DB.prepare(`DELETE FROM threatcon_labels WHERE made < ?1 AND k <> ' last'`).bind(new Date(Date.now() - 7 * 86400e3).toISOString()));
+    save.push(DB.prepare(`INSERT OR REPLACE INTO threatcon_labels (k, label, made) VALUES (' last', 'ok', ?1)`).bind(now));
     await DB.batch(save);
-  })().catch(() => {});
+    out.status = { ok: true, made: now };
+  })().catch(e => note('error: ' + String(e && e.message || e).slice(0, 120)));
   if (wait) wait(job);
-  await Promise.race([job, new Promise(r => setTimeout(r, 8000))]);
+  await Promise.race([job, new Promise(r => setTimeout(r, 3000))]);
   return out;
 }
 
@@ -525,7 +543,7 @@ const BRIEF_TOOL = {
 const PHONE_RE = /(?<![\d-])(\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}(?![\d-])/g;
 async function makeBrief(env, queue, hash, money = []) {
   const DB = dbOf(env);
-  const cap = parseInt(env.THREATCON_DAILY_CAP ?? '100', 10);
+  const cap = capOf(env.THREATCON_DAILY_CAP, 100);
   if (!DB || !env.ANTHROPIC_API_KEY || cap === 0) return 'off';
   const now = Date.now();
   try {
@@ -593,7 +611,7 @@ async function makeBrief(env, queue, hash, money = []) {
 // Read the stored briefing, start a new one in the background if it's due, and apply it to the queue.
 async function applyBrief(env, queue, origin, money = []) {
   const DB = dbOf(env);
-  const cap = parseInt(env.THREATCON_DAILY_CAP ?? '100', 10);
+  const cap = capOf(env.THREATCON_DAILY_CAP, 100);
   if (!env.ANTHROPIC_API_KEY || !DB) return { status: 'setup' };
   if (cap === 0) return { status: 'off' };
   const hash = await briefHash(queue, money);
@@ -814,14 +832,22 @@ async function buildRaw(env, origin, wait) {
   // (two unknown sites aren't enough either: content farms copy each other)
   money.forEach(m => { if (m.p === 2 && m.kind === 'money' && !m.known && !((m.also || 0) >= 2)) m.p = 3; });
   // watched names first, then priority, then real warnings before old news (settlements, fines), then newest
-  const oldNews = m => m.kind !== 'claim' && CLAIMISH.test(m.title) ? 1 : 0;
-  money.sort((a, b) => (b.watch.length ? 1 : 0) - (a.watch.length ? 1 : 0) || a.p - b.p || oldNews(a) - oldNews(b) || (b.time || '').localeCompare(a.time || ''));
+  const oldNews = m => m.kind === 'claim' ? 0 : LABELS.includes(m.label) ? (m.label === 'lawsuit' || m.label === 'claim' ? 1 : 0) : CLAIMISH.test(m.title) ? 1 : 0;
+  // (then a known outlet's copy first, so it is the one shown when others fold under it)
+  money.sort((a, b) => (b.watch.length ? 1 : 0) - (a.watch.length ? 1 : 0) || a.p - b.p || oldNews(a) - oldNews(b) || (b.known ? 1 : 0) - (a.known ? 1 : 0) || (b.time || '').localeCompare(a.time || ''));
   // the same company story from ten outlets: show at most 3 per watched name, only the first can be P2,
   // and the rest hang under the first as "+N related"
-  const perName = new Map(), shownMoney = [];
+  const perName = new Map(), shownMoney = [], lawHead = new Map();
   for (const m of money) {
     const k = m.watch.join('|');            // "Chase + Zelle" is its own group, so it can't take Chase's only P2 slot
     if (!k || m.kind === 'claim') { shownMoney.push(m); continue; }       // dark web claims are never folded away
+    // settlements, fines and lawsuits are old news: one row per watched name, the rest fold under it as related
+    // (the AT&T $59 million settlement told by three outlets three ways was three rows)
+    if (kindOf(m) === 'lawsuit') {
+      const lh = lawHead.get(k);
+      if (lh) { (lh.related = lh.related || []).push({ src: m.src, title: m.title, url: m.url }); continue; }
+      lawHead.set(k, m);
+    }
     // the same event told with a different set of names ("Chase, Wells Fargo and BofA…" / "Chase confirms…")
     // only a story that names no bank the head doesn't already name can fold into it
     const head = [...perName.values()].map(x => x.head).find(h => h.p === 2 && h.watch.join('|') !== k && m.watch.every(n => h.watch.includes(n)) && sameEvent(h, m));
@@ -869,6 +895,10 @@ async function buildRaw(env, origin, wait) {
     })(),
     ...(pi ? [{ name: `Google News via Pi (${pi.fresh}/${PI_FEEDS.length})`, ok: pi.ok, fetched: pi.made, n: pi.items.length, error: pi.error, money: true }] : []),
     { name: 'ransomware.live', ok: rw.ok, fetched: rw.fetched, n: rw.ok ? rw.data.length : 0, error: rw.error, money: true },
+    // Claude's headline labels: red when the last call failed (the word rules decide meanwhile)
+    ...(env.ANTHROPIC_API_KEY && capOf(env.THREATCON_LABEL_CAP, 200) > 0 ? [{ name: 'Headline labels', money: true, n: labelMap.size,
+      ok: !labelMap.status || labelMap.status.ok, fetched: labelMap.status ? labelMap.status.made : undefined,
+      error: labelMap.status && !labelMap.status.ok ? labelMap.status.error : undefined }] : []),
   ];
 
   return { generated: new Date().toISOString(), queue: queue.slice(0, 150), kev: kevList.slice(0, 30), cves: cveList.slice(0, 50),

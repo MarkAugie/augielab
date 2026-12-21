@@ -13,6 +13,7 @@ const api = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'functions
 const tmp = mkdtempSync(join(tmpdir(), 'tc-eval-'));
 for (const f of ['threatcon.js', 'keep.js', 'hit.js', 'read-tiles.js']) copyFileSync(join(api, f), join(tmp, f));
 writeFileSync(join(tmp, 'package.json'), '{"type":"module"}');
+process.on('exit', () => rmSync(tmp, { recursive: true, force: true }));   // the temp copy goes even if something fails
 const M = await import(pathToFileURL(join(tmp, 'threatcon.js')).href);
 
 // every headline from the 2026-12-20 review rounds, with the label a person would give it
@@ -64,7 +65,6 @@ const CASES = [
   ['Fidelity warns customers about phishing texts', 'other'],
   ['Chase app outage leaves customers unable to log in', 'other'],
 ];
-const store = new Map();
 const DB = { prepare: sql => { const st = (a = []) => ({ bind: (...b) => st(b), all: async () => ({ results: [] }), first: async () => (/threatcon_use/.test(sql) ? { n: 1 } : null), run: async () => ({}) }); return st(); },
   batch: async () => [] };
 const env = { ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY, DB, THREATCON_LABEL_MODEL: process.env.THREATCON_LABEL_MODEL };
@@ -82,4 +82,3 @@ for (const [t, want] of CASES) {
   if (g === want) right++; else console.log('WRONG', JSON.stringify(t), 'got', g, 'want', want);
 }
 console.log(`\n${right} of ${CASES.length} right (model ${env.THREATCON_LABEL_MODEL || 'default'})`);
-rmSync(tmp, { recursive: true, force: true });
