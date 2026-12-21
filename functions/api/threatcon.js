@@ -67,7 +67,13 @@ export const PI_FEEDS = [
   { name: 'oregon', url: GNEWS('(fraud OR scam OR skimmer OR breach OR "check your statements") (card OR bank OR "credit union" OR Costco) Oregon when:7d') },
 ];
 // outlets whose word is enough for P2 on its own (others need a second outlet with the same story)
-const KNOWN_OUTLET = /\b(KGW|KOIN|KPTV|KATU|OPB|OregonLive|Oregonian|MyNorthwest|KIRO|KING ?5|Associated Press|AP News|Reuters|CBS|ABC|NBC|CNN|NPR|PBS|CNBC|Bloomberg|Wall Street Journal|WSJ|New York Times|Washington Post|USA Today|Los Angeles Times|The Guardian|BBC|Fox Business|Krebs|DataBreaches|The Record|SecurityWeek|BleepingComputer|Dark Reading|The Hacker News|TechCrunch|The Verge|Ars Technica|Yahoo)\b/i;
+export const KNOWN_OUTLET = { test: o => {
+  const n = String(o || '').trim().replace(/\.(com|net|org)$/i, '');
+  return /^(The )?(ABC|CBS|NBC|CNN|NPR|PBS|AP|BBC|Fox Business)( News)?$/i.test(n)            // short names only as the whole name
+    || /^(ABC|NBC|CBS|FOX) ?\d+\b/i.test(n)                                                       // ABC7 Chicago, NBC10, CBS8, FOX 12 Oregon
+    || /^(KGW|KOIN|KPTV|KATU|KIRO|KOMO|KING ?5|WABC-TV|WNBC|WCBS)\b/i.test(n)
+    || /^(The )?(Associated Press|AP News|Reuters|CNBC|Bloomberg|Wall Street Journal|WSJ|New York Times|Washington Post|USA Today|Los Angeles Times|Seattle Times|Statesman Journal|Oregonian|OregonLive|OPB|MyNorthwest|Guardian|Krebs on Security|DataBreaches|Record|SecurityWeek|BleepingComputer|Dark Reading|Hacker News|CyberScoop|SC Media|Register|TechCrunch|Verge|Ars Technica)$/i.test(n);
+} };
 const PI_STALE = 50 * 60e3;          // older than this: the Pi's dot turns red
 const PI_KEEP = 3 * 3600e3;          // a search's stories are still used for 3 hours, so a short Pi outage doesn't empty the panel
 const RW_URL = 'https://api.ransomware.live/v2/recentvictims';
@@ -295,7 +301,7 @@ const NOT_VISA = /\b(H-1B|H1B|student|travel\w*|tourist|golden|immigra\w*|asylum
 // In Title Case every word has a capital, so "Hackers Target Customers" could be the verb: then a plural word,
 // "to", "police", "who"... right before Target/Discover means it's the verb, not the company.
 const isTitle = t => { const w = String(t).split(/\s+/).filter(x => /^[A-Za-z]{4,}/.test(x)); return w.length >= 3 && w.filter(x => /^[A-Z]/.test(x)).length >= 0.8 * w.length; };
-const VERB_BEFORE = /(\b(?!says\b)\w+s|\bto|\bpolice|\bwho|\bthat|\bwill|\bcould|\bmay) (Target|Discover)\b/i;
+const VERB_BEFORE = /(\b(?!says\b)\w+s|\bto|\bpolice|\bwho|\bthat|\bwill|\bcould|\bmay|\bnow|\balso|\bagain|\bstill|\bincreasingly) (Target|Discover)\b/i;
 export function watchOf(text) {
   let t = String(text || '');
   if (isTitle(t)) t = t.replace(new RegExp(VERB_BEFORE.source, 'gi'), (m, a) => a + ' ·');   // drop the verb use of the name
@@ -309,7 +315,7 @@ export const MONEY_RE = /\b(banks?|banking|credit unions?|credit cards?|debit ca
 const HARM_RE = /\b(breach(ed|es)?|hack(ed|ers?)?|stolen|exposed|leak(ed|s)?|compromised|check your (statements?|accounts?)|fraudulent (charges?|transactions?|purchases?)|skimm(er|ers|ing)|customer data)\b/i;
 const NEG_HARM = /\b(no|not|denies|denied|without)\s+(\w+\s+){0,3}(breach|hack|compromise|stolen|exposed)/i;
 // old news: settlements, fines and penalties over a past breach are worth knowing, not "today"
-const CLAIMISH = /\b(claims?|claimed|alleged(ly)?|purported(ly)?|unverified|unconfirmed|rumou?rs?|leak site|dark web|settl(e|es|ed|ing|ements?)|class[- ]action|lawsuits?|sued|fined?|fines|penalt(y|ies)|attorneys? general|(to )?pay(s|ing)? \$|secures? \$|slapped)\b/i;
+const CLAIMISH = /\b(claims?|claimed|alleged(ly)?|purported(ly)?|unverified|unconfirmed|rumou?rs?|leak site|dark web|settl(e|es|ed|ing|ements?)|class[- ]action|lawsuits?|sued|fined|fines|penalt(y|ies)|attorneys? general|(to )?pay(s|ing)? \$|secures? \$|slapped)\b/i;
 export function moneyPriority(text, watch, claim) {
   if (!watch.length) return 4;
   if (claim) return 3;                                         // ransomware gang's claim: not confirmed
@@ -631,7 +637,7 @@ async function buildRaw(env, origin) {
   moneyF.forEach((m, i) => { if (m.ok) m.data.forEach(x => {
     const outlet = x.outlet || '';
     const title = outlet && x.title.endsWith(' - ' + outlet) ? x.title.slice(0, -(outlet.length + 3)) : x.title;
-    mAll.push({ ...x, title: title.replace(PHONE_RE, '').replace(/\s{2,}/g, ' ').trim(), src: outlet || MONEY_FEEDS[i].name, strict: !!MONEY_FEEDS[i].strict, known: true });
+    mAll.push({ ...x, title: title.replace(PHONE_RE, '').replace(/\s{2,}/g, ' ').trim(), src: outlet || MONEY_FEEDS[i].name, strict: !!MONEY_FEEDS[i].strict, known: !MONEY_FEEDS[i].url.includes('bing.com') || KNOWN_OUTLET.test(outlet) });
   }); });
   if (pi) pi.items.forEach(x => {
     const outlet = x.outlet || '';
@@ -646,7 +652,15 @@ async function buildRaw(env, origin) {
     if (m.strict && !TROUBLE_RE.test(unbank(m.title + ' ' + (m.desc || '')))) continue;
     // the same story from another outlet, but never two stories about different companies
     const sameCo = ws => ws.join('|') === w.join('|');
-    if (money.some(x => sameCo(x.watch) && similar(x.title, m.title) >= 0.6) || stories.some(s => sameCo(watchOf(s.title)) && similar(s.title, m.title) >= 0.6)) continue;
+    // when a copy is dropped, the kept one remembers that another outlet (and maybe a known one) ran it too
+    const twin = money.find(x => sameCo(x.watch) && similar(x.title, m.title) >= 0.6)
+      || (stories.some(s => sameCo(watchOf(s.title)) && similar(s.title, m.title) >= 0.6) ? { itNews: true } : null);
+    if (twin) {
+      // only a different outlet counts as a second source (the same blog found by two searches doesn't)
+      const other = String(twin.src || '').toLowerCase() !== String(m.src || '').toLowerCase();
+      if (!twin.itNews && other) { twin.known = twin.known || m.known; twin.also = (twin.also || 0) + 1; (twin.related = twin.related || []).push({ src: m.src, title: m.title, url: m.url }); }
+      continue;
+    }
     money.push({ known: m.known, id: 'money-' + m.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 120), p: moneyPriority(m.title, w, false), kind: 'money', src: m.src, time: m.time, title: m.title, url: m.url, watch: w });
   }
   (rw.ok ? rw.data : []).forEach(c => {
@@ -654,14 +668,17 @@ async function buildRaw(env, origin) {
     money.push({ id: 'claim-' + c.url + c.who, p: moneyPriority(c.who, c.watch, true), kind: 'claim', src: 'ransomware.live', time: c.time, url: c.url, watch: c.watch,
       title: `Dark web claim (not confirmed): the ${c.group || 'unknown'} ransomware gang lists ${c.who}${c.country ? ` (${c.country})` : ''} on its leak site.` });
   });
-  // watched names first, then newest
-  money.sort((a, b) => (b.watch.length ? 1 : 0) - (a.watch.length ? 1 : 0) || a.p - b.p || (b.time || '').localeCompare(a.time || ''));
+  // one unknown site alone can't put a story on the ticker: P2 needs a known outlet or a second outlet with the same story
+  money.forEach(m => { if (m.p === 2 && m.kind === 'money' && !m.known && !m.also) m.p = 3; });
+  // watched names first, then priority, then real warnings before old news (settlements, fines), then newest
+  const oldNews = m => m.kind !== 'claim' && CLAIMISH.test(m.title) ? 1 : 0;
+  money.sort((a, b) => (b.watch.length ? 1 : 0) - (a.watch.length ? 1 : 0) || a.p - b.p || oldNews(a) - oldNews(b) || (b.time || '').localeCompare(a.time || ''));
   // the same company story from ten outlets: show at most 3 per watched name, only the first can be P2,
   // and the rest hang under the first as "+N related"
   const perName = new Map(), shownMoney = [];
   for (const m of money) {
     const k = m.watch[0];
-    if (!k) { shownMoney.push(m); continue; }
+    if (!k || m.kind === 'claim') { shownMoney.push(m); continue; }       // dark web claims are never folded away
     const g = perName.get(k);
     if (!g) { perName.set(k, { head: m, n: 1 }); shownMoney.push(m); continue; }
     if (g.n < 3) { g.n++; if (m.p < 3) m.p = 3; shownMoney.push(m); continue; }
@@ -671,8 +688,6 @@ async function buildRaw(env, origin) {
   const shownIds = new Map(shownMoney.map(m => [m.id, m]));
   money.filter(m => m.kind === 'news').forEach(m => { const q = qById.get(m.id); if (q) q.p = Math.min(q.np, shownIds.has(m.id) ? shownIds.get(m.id).p : 4); });
   money.length = 0; money.push(...shownMoney);
-  // one unknown site alone can't put a story on the ticker: P2 needs a known outlet or a second outlet with the story
-  money.forEach(m => { if (m.p === 2 && m.kind === 'money' && !m.known && !(m.related && m.related.length)) m.p = 3; });
   money.filter(m => m.kind !== 'news').slice(0, 40).forEach(m => push({ id: m.id, p: m.p, kind: m.kind, src: m.src, time: m.time, title: m.title, url: m.url, money: true, watch: m.watch, ...(m.related ? { related: m.related.slice(0, 8) } : {}) }));
 
   // internet outages from Radar

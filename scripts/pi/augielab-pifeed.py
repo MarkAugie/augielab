@@ -5,14 +5,19 @@
 # connection), fetches them, and posts them back for Threatcon's Money panel.
 # Key: ~/.augielab-feed-key (same value as the PI_FEED_KEY secret in Cloudflare). Never printed.
 # A wrong key (401) writes ~/.augielab-pifeed-stopped and the script stops trying until that file is removed,
-# so a bad key file can't use up the day's 10 wrong tries.
+# so a bad key file can't use up the day's 10 wrong tries. Each search is cut at 600,000 characters so all four
+# together stay under the server's 3 MB limit.
 import json, os, sys, time, urllib.request, urllib.error
 HOME = os.path.expanduser('~')
 STOP = os.path.join(HOME, '.augielab-pifeed-stopped')
 API = 'https://augielab.dev/api/pifeed'
 if os.path.exists(STOP):
     sys.exit('stopped: ' + open(STOP).read().strip() + '  (fix the key, then: rm ~/.augielab-pifeed-stopped)')
-KEY = open(os.path.join(HOME, '.augielab-feed-key')).read().strip()
+KEYFILE = os.path.join(HOME, '.augielab-feed-key')
+if os.stat(KEYFILE).st_mode & 0o077:              # anyone besides the owner can read it: fix, then carry on
+    os.chmod(KEYFILE, 0o600)
+    print('note: ~/.augielab-feed-key was readable by others; set to 600')
+KEY = open(KEYFILE).read().strip()
 AUTH = {'authorization': 'Bearer ' + KEY, 'user-agent': 'AugieLab-Pi/1.0'}
 UA = {'user-agent': 'Mozilla/5.0 (X11; Linux aarch64) AugieLab-Pi/1.0'}
 
@@ -37,7 +42,7 @@ for n, f in enumerate(todo):
         time.sleep(10)
     for attempt in (1, 2):
         try:
-            out.append({'name': f['name'], 'xml': get(f['url'], UA).decode('utf-8', 'replace')[:700000]})
+            out.append({'name': f['name'], 'xml': get(f['url'], UA).decode('utf-8', 'replace')[:600000]})
             break
         except urllib.error.HTTPError as e:
             if e.code == 429 and attempt == 1:
