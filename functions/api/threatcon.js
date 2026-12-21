@@ -295,7 +295,8 @@ export const MONEY_RE = /\b(banks?|banking|credit unions?|credit cards?|debit ca
 // harm words: a watched name plus one of these is a P2 ("today")
 const HARM_RE = /\b(breach(ed|es)?|hack(ed|ers?)?|stolen|exposed|leak(ed|s)?|compromised|check your (statements?|accounts?)|fraudulent (charges?|transactions?|purchases?)|skimm(er|ers|ing)|customer data)\b/i;
 const NEG_HARM = /\b(no|not|denies|denied|without)\s+(\w+\s+){0,3}(breach|hack|compromise|stolen|exposed)/i;
-const CLAIMISH = /\b(claims?|claimed|alleged(ly)?|purported(ly)?|unverified|unconfirmed|rumou?rs?|leak site|dark web|settlements?|class[- ]action|lawsuit|sued)\b/i;
+// old news: settlements, fines and penalties over a past breach are worth knowing, not "today"
+const CLAIMISH = /\b(claims?|claimed|alleged(ly)?|purported(ly)?|unverified|unconfirmed|rumou?rs?|leak site|dark web|settl(e|es|ed|ing|ements?)|class[- ]action|lawsuits?|sued|fined?|fines|penalt(y|ies)|attorneys? general|(to )?pay(s|ing)? \$|secures? \$|slapped)\b/i;
 export function moneyPriority(text, watch, claim) {
   if (!watch.length) return 4;
   if (claim) return 3;                                         // ransomware gang's claim: not confirmed
@@ -607,6 +608,7 @@ async function buildRaw(env, origin) {
     if (!w.length && !MONEY_RE.test(unbank(s.title))) return;
     const q = qById.get('news-' + s.url);
     const mp = moneyPriority(s.title, w, false);
+    if (q) q.np = q.p;                                   // its priority as plain news, before the money rules
     if (q && mp < q.p) q.p = mp;
     if (q) { q.money = true; if (w.length) q.watch = w; }
     money.push({ id: 'news-' + s.url, p: q ? q.p : mp, kind: 'news', src: s.src, time: s.time, title: s.title, url: s.url, watch: w });
@@ -638,7 +640,22 @@ async function buildRaw(env, origin) {
   });
   // watched names first, then newest
   money.sort((a, b) => (b.watch.length ? 1 : 0) - (a.watch.length ? 1 : 0) || a.p - b.p || (b.time || '').localeCompare(a.time || ''));
-  money.filter(m => m.kind !== 'news').slice(0, 40).forEach(m => push({ id: m.id, p: m.p, kind: m.kind, src: m.src, time: m.time, title: m.title, url: m.url, money: true, watch: m.watch }));
+  // the same company story from ten outlets: show at most 3 per watched name, only the first can be P2,
+  // and the rest hang under the first as "+N related"
+  const perName = new Map(), shownMoney = [];
+  for (const m of money) {
+    const k = m.watch[0];
+    if (!k) { shownMoney.push(m); continue; }
+    const g = perName.get(k);
+    if (!g) { perName.set(k, { head: m, n: 1 }); shownMoney.push(m); continue; }
+    if (g.n < 3) { g.n++; if (m.p < 3) m.p = 3; shownMoney.push(m); continue; }
+    (g.head.related = g.head.related || []).push({ src: m.src, title: m.title, url: m.url });
+  }
+  // news-wire copies follow the same cap: a folded or 2nd/3rd copy goes back to its plain-news priority (or P3)
+  const shownIds = new Map(shownMoney.map(m => [m.id, m]));
+  money.filter(m => m.kind === 'news').forEach(m => { const q = qById.get(m.id); if (q) q.p = Math.min(q.np, shownIds.has(m.id) ? shownIds.get(m.id).p : 4); });
+  money.length = 0; money.push(...shownMoney);
+  money.filter(m => m.kind !== 'news').slice(0, 40).forEach(m => push({ id: m.id, p: m.p, kind: m.kind, src: m.src, time: m.time, title: m.title, url: m.url, money: true, watch: m.watch, ...(m.related ? { related: m.related.slice(0, 8) } : {}) }));
 
   // internet outages from Radar
   const rd = radarR.ok ? radarR.data : null;
