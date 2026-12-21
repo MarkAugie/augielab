@@ -270,11 +270,11 @@ const CITY_STATE = { Portland: 'Oregon', Salem: 'Oregon', Eugene: 'Oregon', Gres
 const STATES = ['Alabama', 'Alaska', 'Arizona', 'Arkansas', 'California', 'Colorado', 'Connecticut', 'Delaware', 'Florida', 'Georgia', 'Hawaii', 'Idaho', 'Illinois', 'Indiana', 'Iowa', 'Kansas', 'Kentucky', 'Louisiana', 'Maine', 'Maryland', 'Massachusetts', 'Michigan', 'Minnesota', 'Mississippi', 'Missouri', 'Montana', 'Nebraska', 'Nevada', 'New Hampshire', 'New Jersey', 'New Mexico', 'New York', 'North Carolina', 'North Dakota', 'Ohio', 'Oklahoma', 'Oregon', 'Pennsylvania', 'Rhode Island', 'South Carolina', 'South Dakota', 'Tennessee', 'Texas', 'Utah', 'Vermont', 'Virginia', 'Washington', 'West Virginia', 'Wisconsin', 'Wyoming', 'Canada', 'UK', 'Australia'];
 const PLACE_RE = new RegExp('\\b(' + [...Object.keys(CITY_STATE).filter(c => c !== 'Bend'), ...STATES].join('|') + ')\\b', 'gi');   // any case ("PORTLAND")
 const nameOf = x => [...Object.keys(CITY_STATE), ...STATES].find(n => n.toLowerCase() === x.toLowerCase());
-const places = t => { const c = new Set(), st = new Set();
+export const places = t => { const c = new Set(), st = new Set();
   // "Washington Post" and "New York Times" are papers, not places (capitals needed, so "Portland post office" keeps Portland);
-  // "Bend" only with its capital, and not the verb ("Bend the rules", "Banks Bend To Pressure")
-  const found = [...(String(t).replace(/\b(Washington|New York|Seattle|Los Angeles|Chicago|Boston|Denver|Miami|Houston|Dallas|Philadelphia|Sacramento|Portland|Salem|Las Vegas|San Francisco|San Diego) (Post|Times|Examiner|Tribune|Globe|Herald|Chronicle|Inquirer|Bee|Reporter|Business Journal|Morning News|Review-Journal|Union-Tribune|Press Herald)\b/g, ' ').replace(/\bWashington,? D\.?C\.?|\bGeorge Washington\b/gi, ' ').match(PLACE_RE) || []).map(nameOf),
-    ...(/\bBend\b(?! ([Tt]he|[Tt]o|[Oo]ver|[Uu]nder|[Ii]t|[Oo]r)\b)/.test(t) ? ['Bend'] : [])];
+  // "Bend" only with its capital, and not the verb ("Bend the rules", "Banks Bend To Pressure") or South/North Bend
+  const found = [...(String(t).replace(/\b(Washington|New York|Seattle|Los Angeles|Chicago|Boston|Denver|Miami|Houston|Dallas|Philadelphia|Sacramento|Portland|Salem|Las Vegas|San Francisco|San Diego) (Post|Times|Examiner|Tribune|Globe|Herald|Chronicle|Inquirer|Bee|Reporter|Business Journal|Morning News|Review-Journal|Union-Tribune|Press Herald)\b(?! Office\b)/g, ' ').replace(/\bWashington,? D\.?C\.?|\bGeorge Washington\b/gi, ' ').match(PLACE_RE) || []).map(nameOf),
+    ...(/(?<!\b(South|North|Won't|Will|Can't|[Tt]o) )\bBend\b(?! ([Tt]he|[Tt]heir|[Tt]o|[Oo]ver|[Uu]nder|[Ii]t|[Oo]r|[Oo]n|[Aa]s|[Rr]ules)\b)/.test(t) ? ['Bend'] : [])];
   found.forEach(n => { if (CITY_STATE[n]) { c.add(n); st.add(CITY_STATE[n]); } else st.add(n); });
   if (/\bWashington,? D\.?C\b/i.test(t)) st.add('D.C.');                       // its own place, not Washington state
   return { c, st }; };
@@ -282,9 +282,10 @@ const apart = (P, Q) => P.size && Q.size && [...P].some(x => !Q.has(x)) && [...Q
 // a denial: "no/not/denies ... breach" with no harm word in an earlier clause, and the headline doesn't confirm a breach
 // ("Chase confirms no data breach" is one; "Chase data breach exposes 2 million — no passwords stolen" is not)
 const denial = t => { t = String(t); const n = NEG_HARM.exec(t); if (!n) return false;
-  if (/\bconfirm(s|ed)?\b[^,;:]*\b(breach|hack)/i.test(t) && !/\bconfirm(s|ed)? (no|not)\b/i.test(t)) return false;
+  if (/\bconfirm(s|ed)?\b(?:(?!\b(?:no|not|never)\b|n't)[^,;:])*\b(breach|hack)/i.test(t)) return false;
   if (/\bden(y|ies|ied)\b/i.test(t)) return true;
-  return !HARM_RE.test(t.slice(0, n.index).split(/[,;:.?!()|]| but | and | [-–—] /).slice(0, -1).join(' ')); };
+  // ("customer data and accounts were not compromised" and "Is Chase hacked? No breach" are still denials)
+  return !HARM_RE.test(t.slice(0, n.index).replace(/[^.?!]*\?/g, ' ').replace(/\bcustomer data\b/gi, ' ').split(/[,;:.?!()|]| but | and | [-–—] /).slice(0, -1).join(' ')); };
 // claims, rumours, lawsuits, settlements and fines are a different story from the breach itself
 // (an attorney general's warning about the breach is the same story)
 const splits = t => CLAIMISH.test(String(t).replace(/\battorneys? general\b/gi, ' ')) || /\b(suits?|sues?|suing)\b/i.test(t);
