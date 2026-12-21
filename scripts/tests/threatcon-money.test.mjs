@@ -423,7 +423,7 @@ check([M.watchOf('Porch pirate dressed as Amazon driver steals several gifts'), 
     it('Bank of Maharashtra cyberattack: 1,113 fraudulent transactions', 'The Economic Times', 2)], off);
   check(r.money.map(x => x.replace(/^P\d [^:]+: /, '')).sort(), ['Card skimmers found at Medford gas stations, police say check your statements', 'Credit card skimmers found at Eugene grocery store', 'Sheriff warns of debit card thieves at gas pumps', 'Skimmer found on ATM at Bend credit union, police warn'],
     'panel: US local skimmer stories stay (KDRV, The Bulletin, Register-Guard, WISN); the foreign one goes'); }
-check(['MSN', 'Yahoo Finance', 'Bleeping Computer', 'kgw.com', 'News 5 Cleveland WEWS', 'KOBI-TV NBC5 / KOTI-TV NBC2', 'WION', 'The Economic Times', 'Times of India'].map(o => M.US_OUTLET.test(o)),
+check(['Yahoo News', 'Yahoo Finance', 'Bleeping Computer', 'kgw.com', 'News 5 Cleveland WEWS', 'KOBI-TV NBC5 / KOTI-TV NBC2', 'WION', 'The Economic Times', 'Times of India'].map(o => M.US_OUTLET.test(o)),
   [true, true, true, true, true, true, false, false, false], 'US_OUTLET: ordinary US outlets yes, foreign no');
 // Should 2: Amazon scam words; not Prime Video or a data center
 check(['Amazon scams surge before Christmas', 'Fake Amazon texts steal bank details', 'Amazon fraud warning from Oregon DOJ', 'Scammers pose as Amazon in new wave of calls',
@@ -447,6 +447,25 @@ check(['Scammers Target Bank Customers With Fake Fraud Texts in Texas', 'FBI War
     return new Response(JSON.stringify({ model: 'x', stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify({ labels: lines.map(l => { const [i, ...t] = l.split(' | '); return { i: +i, label: L[t.join(' | ').toLowerCase()] || 'other' }; }) }) }] }), { status: 200 }); };
   const r0 = await panel2(items, fake); const r = await panel2(items, fake, { DB: r0.DB });
   check(r.money.filter(x => /Cash App/.test(x)).length, 2, 'panel: a fake-settlement scam is its own row, not folded into the settlement'); }
+
+// ---- 11. review round 2 of branch B
+// Must 1: an unknown outlet is kept when the story names a US place
+{ const r = await panel2([it('Card skimmers found at Medford gas stations, police say check your statements', 'Rogue Valley Times', 2), it('Credit card skimmers found at Texas grocery stores', 'Some Local Blog', 3)], off);
+  check(r.money.length, 2, 'panel: unknown outlets naming a US place (Medford, Texas) are kept'); }
+// Should 7: foreign outlets that look like US ones
+check(['News18', 'News24', 'KBS World', 'KUNA', 'WAM', 'KTN News', 'MSN', 'News 5 Cleveland WEWS', 'KDRV'].map(o => M.US_OUTLET.test(o)),
+  [false, false, false, false, false, false, false, true, true], 'US_OUTLET: News18, News24, KBS, KUNA, WAM, KTN and MSN are not US outlets');
+{ const r = await panel2([it('Bank of Maharashtra cyberattack: 1,113 fraudulent transactions', 'News18', 2), it('Woori Bank fraud: 70 billion won embezzled', 'KBS World', 2), it('HDFC Bank customers hit by phishing texts', 'MSN', 2)], off);
+  check(r.money, [], 'panel: foreign bank stories from News18, KBS World and MSN are dropped'); }
+// Should 8: Amazon news that isn't about money trouble
+check(['Amazon leak reveals new Kindle', 'Amazon Prime members get free Grubhub', 'Amazon driver charged with package theft in Medford', 'Amazon calls off drone deliveries', 'Amazon emails staff about layoffs',
+  'Fake Amazon emails ask for your password', 'Amazon customers hit by gift card scam'].map(t => M.watchOf(t).join()),
+  ['', '', '', '', '', 'Amazon', 'Amazon'], 'watch: Amazon not for a Kindle leak, Prime perks, package theft, drones or layoffs');
+// Should 9 + nice: bank names
+check(['Oregon Community Credit Union warns members of card fraud', 'Oregon State Credit Union data breach exposes member accounts', 'Bank of England Warns Of Fraud Wave', 'Bank of England fraud warning', 'New York Community Bank breach', 'Republic Bank card fraud'].map(t => M.bankName(t)),
+  ['oregon credit union', 'oregon state credit union', 'bank of england', 'bank of england', 'new york bank', 'republic bank'], 'bankName: State stays in a name; Bank of England; New York');
+{ const r = await panel2([it('Oregon Community Credit Union warns members of card fraud', 'KEZI', 2), it('Oregon State Credit Union data breach exposes member accounts', 'KLCC', 3)], off);
+  check(r.money.length, 2, 'panel: two different Oregon credit unions are two rows'); }
 
 rmSync(tmp, { recursive: true, force: true });
 console.log(`\n${pass} pass, ${fail} fail, ${open} known open`);

@@ -87,8 +87,8 @@ const WHOLE_OUTLET = /^(The )?(Associated Press|AP News|Reuters|CNBC|Bloomberg|F
 // ordinary US outlets that aren't on the list above (their word alone isn't enough for P2, but their stories are
 // local US news, not foreign): call letters (KDRV, WISN 12 News, kgw.com), portals, Oregon papers, trade press
 export const US_OUTLET = { test: o => { const n = String(o || '').trim();
-  return !/^WION\b/i.test(n) && (/^(The )?[KW][A-Z]{2,3}\b/.test(n) || /^[kw][a-z]{2,3}\.(com|tv)$/.test(n)
-    || /^(MSN|Yahoo|Yahoo News|Yahoo Finance|Forbes|Fortune|Newsweek|Axios|NPR|PBS|Patch|Fox Business|Business Insider|Investopedia|Bankrate|NerdWallet|CNET|ConsumerAffairs|Consumer Affairs|American Banker|Banking Dive|Payments Dive|Credit Union Times|CU Today|Help Net Security|Bleeping ?Computer|TechCrunch|The Verge|PhillyVoice|The Bulletin|The Register-Guard|Register-Guard|Mail Tribune|East Oregonian|Central Oregon Daily( News)?|Statesman Journal|Portland Tribune|Willamette Week|The Oregonian|Oregon Capital Chronicle|KLCC|KOBI.*|News ?\d+.*|\d+ News.*|NBC ?\d+.*|ABC ?\d+.*|CBS ?\d+.*|FOX ?\d+.*)$/i.test(n)); } };
+  return !/^(WION|News ?18|News ?24|KBS|KUNA|WAM|KTN)\b/i.test(n) && (/^(The )?[KW][A-Z]{2,3}\b/.test(n) || /^[kw][a-z]{2,3}\.(com|tv)$/.test(n)
+    || /^(Yahoo|Yahoo News|Yahoo Finance|Forbes|Fortune|Newsweek|Axios|NPR|PBS|Patch|Fox Business|Business Insider|Investopedia|Bankrate|NerdWallet|CNET|ConsumerAffairs|Consumer Affairs|American Banker|Banking Dive|Payments Dive|Credit Union Times|CU Today|Help Net Security|Bleeping ?Computer|TechCrunch|The Verge|PhillyVoice|The Bulletin|The Register-Guard|Register-Guard|Mail Tribune|East Oregonian|Central Oregon Daily( News)?|Statesman Journal|Portland Tribune|Willamette Week|The Oregonian|Oregon Capital Chronicle|KLCC|KOBI.*|News ?\d+.*|\d+ News.*|NBC ?\d+.*|ABC ?\d+.*|CBS ?\d+.*|FOX ?\d+.*)$/i.test(n)); } };
 const outletKey = o => String(o || '').toLowerCase().trim().replace(/^the\s+/, '').replace(/\.(com|net|org)$/, '').replace(/[^a-z0-9]/g, '');
 const PI_STALE = 50 * 60e3;          // older than this: the Pi's dot turns red
 const PI_KEEP = 3 * 3600e3;          // a search's stories are still used for 3 hours, so a short Pi outage doesn't empty the panel
@@ -406,12 +406,12 @@ export async function labelTitles(env, titles, wait) {
 
 // a bank named in a headline that isn't on the watch list ("Evolve Bank & Trust", "Bank of Maharashtra",
 // "Jackson Credit Union"), in lower case, for grouping its stories into one row; null when none
-const BANK_STOP = /^(target|targets|warns?|says?|alleges?|sues|hits?|faces|reports?|urges?|confirms?|denies|loses|pays|agrees|settles|fines?|at|your|my|our|the|a|an|of|in|for|to|by|on|with|and|after|new|big|major|us|u\.s\.|police|fbi|ftc|cfpb|scammers?|hackers?|fake|data|breach|customers?|lawsuit|investigation|failed|failing|another|local)$/i;
-const BANK_SOFT = /^(community|national|federal|regional|central|reserve|world|savings|first|state|trust|&|and|of)$/i;
+const BANK_STOP = /^(target|targets|warns?|says?|alleges?|sues|hits?|faces|reports?|urges?|confirms?|denies|loses|pays|agrees|settles|fines?|at|your|my|our|the|a|an|of|in|for|to|by|on|with|and|after|big|major|us|u\.s\.|police|fbi|ftc|cfpb|scammers?|hackers?|fake|data|breach|customers?|lawsuit|investigation|failed|failing|another|local)$/i;
+const BANK_SOFT = /^(community|national|federal|regional|central|reserve|world|savings|first|trust|&|and|of)$/i;
 export const bankName = t => {
   const s = unbank(t);
   const of = s.match(/\bBank of (?:the )?([A-Z][\w'-]*(?: [A-Z][\w'-]*)?)/);
-  if (of && !BANK_STOP.test(of[1].split(' ')[0])) return 'bank of ' + of[1].toLowerCase();
+  if (of && !BANK_STOP.test(of[1].split(' ')[0])) { const [a, b] = of[1].split(' '); return 'bank of ' + (b && !BANK_STOP.test(b) ? a + ' ' + b : a).toLowerCase(); }
   for (const m of s.matchAll(/\b((?:[A-Z][\w'&.-]*\s+){1,3})(Bank|Credit Union|Bancorp)\b/g)) {
     // the name is the capitalised words right before "Bank", up to the first ordinary word ("FBI Warns Bank" has none)
     const words = m[1].trim().split(/\s+/), name = [];
@@ -425,7 +425,7 @@ export const bankName = t => {
 
 // ---------- money: who to watch ----------
 // Amazon counts only next to one of these (not "Prime Video", "data center" or "orders")
-const AMAZON_MONEY = "accounts?|cards?|credit|Prime (accounts?|members?|customers?)|gift cards?|refunds?|payments?|passwords?|logins?|phish\\w*|scam\\w*|fraud\\w*|stolen|theft|leak\\w*|texts?|emails?|calls|impersonat\\w*|settle\\w*|lawsuits?|FTC|data breach|breach\\w*|hack\\w*|charges?|customers?";
+const AMAZON_MONEY = "accounts?|cards?|credit|Prime accounts?|gift cards?|refunds?|payments?|passwords?|logins?|phish\\w*|scam\\w*|fraud\\w*|fake|stolen (cards?|data|accounts?|info\\w*)|(data|info\\w*|records|details) (was |were )?leak\\w*|texts?|impersonat\\w*|settle\\w*|lawsuits?|FTC|breach\\w*|hack\\w*|charges?";
 // Names that are also ordinary words (Chase, Target, Discover, Ally, Citi/city, Vanguard) need a second word or a capital.
 // any-case letters for the word after a name ("Target customers" and "Target Customers")
 const ci = w => w.replace(/[a-z]/gi, c => `[${c.toLowerCase()}${c.toUpperCase()}]`);
@@ -844,13 +844,16 @@ async function buildRaw(env, origin, wait) {
     if (!w.length && !MONEY_RE.test(unbank(m.title))) continue;
     // a story that names no watched company needs a known outlet, an ordinary US outlet or a US place: about 15 of 50
     // rows were foreign stories about banks nobody here uses (Bank of Maharashtra, six rows)
-    if (!w.length && !m.known && !US_OUTLET.test(m.outletName) && !places(m.title).length) continue;
+    if (!w.length && !m.known && !US_OUTLET.test(m.outletName) && !(pl => pl.c.size || pl.st.size)(places(m.title))) continue;
     if (m.strict && !TROUBLE_RE.test(unbank(m.title + ' ' + (m.desc || '')))) continue;
     // the same story from another outlet, but never two stories about different companies
     const sameCo = ws => ws.join('|') === w.join('|');
     // when a copy is dropped, the kept one remembers that another outlet (and maybe a known one) ran it too
     const me = { title: m.title, watch: w, label: lab(m.title) };
-    const twin = money.find(x => sameCo(x.watch) && sameEvent(x, me))
+    // two stories naming different banks nobody watches are never one story ("Oregon Community Credit Union" and
+    // "Oregon State Credit Union" share a state and generic words)
+    const myBank = w.length ? null : bankName(m.title);
+    const twin = money.find(x => sameCo(x.watch) && !(myBank && (b => b && b !== myBank)(bankName(x.title))) && sameEvent(x, me))
       || (stories.some(s => { const sw = watchOf(s.title); return sameCo(sw) && sameEvent({ title: s.title, watch: sw, label: lab(s.title) }, me); }) ? { itNews: true } : null);
     if (twin) {
       // only a different outlet counts as a second source (the same blog found by two searches doesn't)

@@ -27,7 +27,8 @@
   .bar .tab.act { background: #021A09; color: var(--g); }
 
   #grid { display: grid; gap: 6px; padding: 6px; min-height: 0; }
-  /* on phones the "What's happening?" button (44 px up, about 45 px tall) gets an empty strip above the bottom bar */
+  /* the "What's happening?" button (44 px up, about 42 px tall) gets an empty strip above the bottom bar, so no pane text sits under it */
+  #grid { margin-bottom: 62px; }
   /* phones have no F key: the hint keeps only its AugieLab link, at the right, clear of the button */
   @media (max-width: 820px) { #grid { margin-bottom: 68px; } .hint .kb { display: none; } }
   .pane { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0;
@@ -275,8 +276,9 @@ function rotate() {
   panes.forEach(p => { if (t >= p.until) { const used = panes.map(q => q.mod); const free = names.filter(n => !used.includes(n)); mount(p, free.length ? pick(free) : pick(names)); } });
 }
 let li = 0;
+// on phones the three panes shrink to fit above the strip kept for the "What's happening?" button
 function layout() { const L = LAYOUTS[li % LAYOUTS.length]; li++;
-  if (innerWidth < 760) { grid.style.gridTemplateColumns = '1fr'; grid.style.gridTemplateRows = 'repeat(3, minmax(220px, 1fr))'; grid.style.gridTemplateAreas = '"a" "b" "c"';
+  if (innerWidth < 760) { grid.style.gridTemplateColumns = '1fr'; grid.style.gridTemplateRows = 'repeat(3, minmax(0, 1fr))'; grid.style.gridTemplateAreas = '"a" "b" "c"';
     panes.forEach((p, i) => p.el.style.display = i < 3 ? '' : 'none'); return; }
   panes.forEach(p => p.el.style.display = '');
   grid.style.gridTemplateColumns = L.cols; grid.style.gridTemplateRows = L.rows; grid.style.gridTemplateAreas = L.areas; }
