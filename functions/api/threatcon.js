@@ -69,14 +69,15 @@ export const PI_FEEDS = [
 // outlets whose word is enough for P2 on its own (others need a second outlet with the same story)
 export const KNOWN_OUTLET = { test: o => {
   const n = String(o || '').trim().replace(/\.(com|net|org)$/i, '').replace(/^(abc|nbc|cbs|fox)(?=\s?\d)/i, x => x.toUpperCase());
-  if (/\b(blog|fan|alerts?|loans?|crypto|deals?|coupons?|tips|money|finance|cash|bonds?|savings|guide|reviews?)\b/i.test(n)) return false;   // sales and fan sites
+  if (/\(\.gov\)$|\.gov$/i.test(n)) return true;                                                  // government sources first
+  if (/\b(blog|fan|alerts?|loans?|crypto|deals?|coupons?|tips|money|finance|cash|bonds?|savings|guide|reviews?|insurance|quotes?|plumbing|lawyers?|repair|credit)\b/i.test(n)) return false;   // sales and fan sites
   return /^(The )?(ABC|CBS|NBC|CNN|NPR|PBS|BBC)( News)?$/i.test(n)                               // short names only as the whole name
     || /^(CNN|Fox) Business$|^Fox News$/i.test(n)
     || /^(ABC|NBC|CBS|FOX) ?\d{1,2}( News)?( [A-Z][\w.-]*){0,3}$/.test(n)                          // ABC7 Los Angeles, NBC 5 Dallas-Fort Worth, FOX 12 Oregon
     || /^NBC Bay Area$/.test(n)
-    || /^(KGW|KOIN|KPTV|KATU|KIRO|KOMO|KING|KXL|KUOW|KTVZ|WSB-TV|WFAA|KHOU|KTLA|WABC-TV|WNBC|WCBS)( ?\d{1,2})?( News)?( [A-Z0-9][\w.-]*){0,3}( - [A-Z][\w ]+)?$/.test(n)
+    || /^(KGW|KOIN|KPTV|KATU|KIRO|KOMO|KING|KXL|KUOW|KTVZ|KEZI|KOBI|WSB-TV|WFAA|KHOU|KTLA|WABC-TV|WNBC|WCBS)( ?\d{1,2})?( News)?( [A-Z0-9][\w.-]*){0,3}( - [A-Z][\w ]+)?$/.test(n)
     || /\(\.gov\)$/i.test(n)
-    || /^(The )?(Associated Press|AP News|Reuters|CNBC|Bloomberg|Wall Street Journal|WSJ|New York Times|Washington Post|USA Today|Los Angeles Times|Seattle Times|Statesman Journal|Oregonian|OregonLive|OPB|MyNorthwest|Portland Business Journal|Guardian|Krebs on Security|DataBreaches|Record|Record from Recorded Future News|SecurityWeek|BleepingComputer|Dark Reading|Hacker News|CyberScoop|SC Media|Register|TechCrunch|Verge|Ars Technica)$/i.test(n);
+    || /^(The )?(Associated Press|AP News|Reuters|CNBC|Bloomberg|Wall Street Journal|WSJ|New York Times|Washington Post|USA Today|Los Angeles Times|Seattle Times|Statesman Journal|Oregonian|OregonLive|OPB|MyNorthwest|Portland Business Journal|Portland Tribune|Willamette Week|Oregon Capital Chronicle|Salem Reporter|Columbian|Guardian|Krebs on Security|DataBreaches|Record|Record from Recorded Future News|SecurityWeek|BleepingComputer|Dark Reading|Hacker News|CyberScoop|SC Media|Register|TechCrunch|Verge|Ars Technica)$/i.test(n);
 } };
 // the same outlet under two spellings ("Money Tips Blog", "The Money Tips Blog", "moneytipsblog.com") is one outlet
 const outletKey = o => String(o || '').toLowerCase().trim().replace(/^the\s+/, '').replace(/\.(com|net|org)$/, '').replace(/[^a-z0-9]/g, '');
@@ -257,6 +258,12 @@ const age = t => t ? Date.now() - Date.parse(t) : Infinity;
 const words = s => new Set(s.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(' ').filter(w => w.length > 3));
 function similar(a, b) { const A = words(a), B = words(b); let n = 0; A.forEach(w => B.has(w) && n++); return n / Math.max(1, Math.min(A.size, B.size)); }
 
+// Same event? Compare titles without the bank names and stock breach words, which make any two bank stories look alike.
+const GENERIC = /^(bank|banks|customers?|data|breach(ed|es)?|exposed|confirms?|hack(ed|ers)?|accounts?|says|after|with|from|their|about)$/;
+const core = (t, names) => { let x = String(t).toLowerCase(); names.forEach(n => { x = x.split(n.toLowerCase()).join(' '); }); return new Set(x.replace(/[^a-z0-9 ]/g, ' ').split(' ').filter(w => w.length > 3 && !GENERIC.test(w))); };
+export const sameEvent = (h, m) => { const all = [...h.watch, ...m.watch], A = core(h.title, all), B = core(m.title, all); let n = 0; A.forEach(w => B.has(w) && n++); return n >= 1 && n / Math.min(A.size, B.size) >= 0.5; };
+const newer = (a, b) => (b || '') > (a || '') ? b : a;
+
 // ---------- money: who to watch ----------
 // Names that are also ordinary words (Chase, Target, Discover, Ally, Citi/city, Vanguard) need a second word or a capital.
 // any-case letters for the word after a name ("Target customers" and "Target Customers")
@@ -314,7 +321,7 @@ export function watchOf(text) {
   // venue names (Citi Field, PNC Park, AT&T Stadium, Citi Bike) aren't the company
   const found = WATCH.filter(([n, re]) => re.test(t) && !new RegExp('(?:' + re.source + ') (Field|Park|Stadium|Arena|Center|Bike)\\b', re.flags).test(t) && !(n === 'Visa' && NOT_VISA.test(t)) && !(n === 'Amazon' && /\bAWS\b/.test(t))).map(([n]) => n);
   // "Chase, Wells Fargo and Bank of America…": a bare Chase in a list next to another bank is the bank
-  if (!found.includes('Chase') && found.some(n => BANKS.has(n)) && /\bChase(,| and| or| &) /.test(t)) found.push('Chase');
+  if (!found.includes('Chase') && found.some(n => BANKS.has(n)) && /(?<!Chevy )\bChase(,| and| or| &) (?=(Wells|Bank of|BofA|Citi|Capital One|U\.S\. Bank|US Bank|PNC|Truist|TD|Goldman|Ally|USAA|Navy Federal|American Express|Amex|Discover|Synchrony))/.test(t)) found.push('Chase');
   return WATCH.map(([n]) => n).filter(n => found.includes(n));
 }
 const BANKS = new Set(['Bank of America', 'Wells Fargo', 'Citi', 'Capital One', 'U.S. Bank', 'PNC', 'Truist', 'TD Bank', 'Goldman Sachs', 'Ally', 'USAA', 'Navy Federal', 'American Express', 'Discover', 'Synchrony']);
@@ -665,12 +672,14 @@ async function buildRaw(env, origin) {
     // the same story from another outlet, but never two stories about different companies
     const sameCo = ws => ws.join('|') === w.join('|');
     // when a copy is dropped, the kept one remembers that another outlet (and maybe a known one) ran it too
-    const twin = money.find(x => sameCo(x.watch) && similar(x.title, m.title) >= 0.6)
-      || (stories.some(s => sameCo(watchOf(s.title)) && similar(s.title, m.title) >= 0.6) ? { itNews: true } : null);
+    const me = { title: m.title, watch: w };
+    const twin = money.find(x => sameCo(x.watch) && sameEvent(x, me))
+      || (stories.some(s => { const sw = watchOf(s.title); return sameCo(sw) && sameEvent({ title: s.title, watch: sw }, me); }) ? { itNews: true } : null);
     if (twin) {
       // only a different outlet counts as a second source (the same blog found by two searches doesn't)
       const key = outletKey(m.outletName);
       const other = !twin.itNews && key && twin.outlets && !twin.outlets.has(key) && moneyPriority(m.title, w, false) === 2;
+      if (!twin.itNews) twin.time = newer(twin.time, m.time);          // a newer report keeps the story fresh
       if (other) { twin.outlets.add(key); twin.known = twin.known || m.known; twin.also = (twin.also || 0) + 1; (twin.related = twin.related || []).push({ src: m.src, title: m.title, url: m.url }); }
       continue;
     }
@@ -694,9 +703,9 @@ async function buildRaw(env, origin) {
     const k = m.watch.join('|');            // "Chase + Zelle" is its own group, so it can't take Chase's only P2 slot
     if (!k || m.kind === 'claim') { shownMoney.push(m); continue; }       // dark web claims are never folded away
     // the same event told with a different set of names ("Chase, Wells Fargo and BofA…" / "Chase confirms…")
-    const within = (a, b) => a.every(n => b.includes(n)) || b.every(n => a.includes(n));
-    const head = [...perName.values()].map(x => x.head).find(h => h.p === 2 && h.watch.join('|') !== k && within(h.watch, m.watch) && similar(h.title, m.title) >= 0.4);
-    if (head) { (head.related = head.related || []).push({ src: m.src, title: m.title, url: m.url }); continue; }
+    // only a story that names no bank the head doesn't already name can fold into it
+    const head = [...perName.values()].map(x => x.head).find(h => h.p === 2 && h.watch.join('|') !== k && m.watch.every(n => h.watch.includes(n)) && sameEvent(h, m));
+    if (head) { (head.related = head.related || []).push({ src: m.src, title: m.title, url: m.url }); head.time = newer(head.time, m.time); continue; }
     const g = perName.get(k);
     if (!g) { perName.set(k, { head: m, n: 1 }); shownMoney.push(m); continue; }
     if (g.n < 3) { g.n++; if (m.p < 3) m.p = 3; shownMoney.push(m); continue; }
