@@ -332,6 +332,31 @@ check(M.sameEvent({ title: 'Chase settles lawsuit over alleged data breach', wat
   await panel2(denialItems, claudeOk, { DB, THREATCON_LABEL_CAP: '5' });
   check(calls.length, 0, 'panel, over the daily cap: Claude is not called'); }
 
+// ---- 7. review round 2 (f7e1649)
+const off = async () => { throw new Error('offline'); };
+for (const t of ['Costco customers sue over data breach', 'Costco hit with $5 million fine over breach', 'Chase litigation over data breach continues', 'Chase data breach verdict: jury awards $10 million'])
+  check(M.kindOf({ title: t }), 'lawsuit', 'kind (no label): ' + t);
+for (const t of ['Costco customers sue over data breach', 'Costco members file suit over breach'])
+  check(M.moneyPriority(t, ['Costco'], false), 3, 'priority (no label), a lawsuit is never P2: ' + t);
+check(M.kindOf({ title: 'Costco says member accounts are safe after outage' }), 'story', 'kind (no label): ordinary story stays a story');
+{ const r = await panel2([it('Costco customers sue over data breach', 'KGW', 3), it('Costco settles data breach lawsuit for $2 million', 'KOIN', 2), it('Costco hit with $5 million fine over breach', 'KOMO', 1)], off);
+  check(r.money.filter(x => /Costco/.test(x)).length, 1, 'panel, Claude off: three Costco lawsuit stories are one row'); }
+{ const titles = ['Costco data breach exposes 2 million members', 'Costco app outage hits Portland members after fraud alert', 'Costco warns of phishing scam texts in Texas',
+    'Costco card fraud rises in Ohio', 'Costco settles overdraft fraud lawsuit for $5 million', 'Costco fined $2 million by regulators in Florida over fraud', 'Costco sued over fraud refunds in Nevada'];
+  store.clear(); globalThis.fetch = off;
+  const DB = fakeDb(titles.map((t, n) => it(t, 'KGW', n + 1)));
+  const j = await (await M.onRequestGet({ request: new Request('https://x.test/api/threatcon'), env: { PI_FEED_KEY: 'k', DB }, waitUntil: () => {} })).json();
+  const seen = new Set(); (j.money || []).forEach(m => { seen.add(m.title); (m.related || []).forEach(x => seen.add(x.title)); });
+  check(titles.filter(t => !seen.has(t)), [], 'panel: no Costco story disappears when the company already has 3 rows'); }
+{ const r = await panel2([it('Costco sued over new 2026 data breach of 10 million members', 'Some Blog', 1), it('Costco fined $2 million for 2019 pharmacy fraud', 'KOIN', 150)], off);
+  check(r.money.filter(x => /Costco/.test(x)), ['P3 Some Blog: Costco sued over new 2026 data breach of 10 million members [+1]'], 'panel: the lawsuit row shown is the newest, not a 6-day-old known copy'); }
+{ const r0 = await panel2(denialItems, failing);
+  const r = await panel2(denialItems, failing, { DB: r0.DB });     // the dot shows the last call's result on the next build
+  check(r.dot && [r.dot.ok, r.dot.error], [false, 'error 529'], 'panel: the red dot shows only a short error code');
+  r.DB.labels.set(' last', { label: 'error: 529 overloaded', made: new Date(Date.now() - 2 * 3600e3).toISOString() });
+  const r2 = await panel2(denialItems, failing, { DB: r.DB });
+  check(r2.dot && r2.dot.ok, true, 'panel: a failure more than an hour old is not red'); }
+
 rmSync(tmp, { recursive: true, force: true });
 console.log(`\n${pass} pass, ${fail} fail, ${open} known open`);
 process.exit(fail ? 1 : 0);

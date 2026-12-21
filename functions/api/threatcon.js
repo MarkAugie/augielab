@@ -292,8 +292,8 @@ const splits = t => CLAIMISH.test(String(t).replace(/\battorneys? general\b/gi, 
 // what kind of story a headline is: Claude's label, or the word rules' guess when there is none
 // (breach and other count as one kind: "Chase warns customers after breach" and "Chase breach" can be one event)
 // (lawsuit words win over claim words: "Chase settles lawsuit over alleged data breach" is a lawsuit)
-const LAWSUIT_WORDS = /\b(settl(e|es|ed|ing|ements?)|class[- ]action|lawsuits?|sued|sues|suing|suits?|fined|fines|penalt(y|ies)|(to )?pay(s|ing)? \$|secures? \$|slapped)\b/i;
-export const kindOf = x => { const l = LABELS.includes(x.label) ? x.label : denial(x.title) ? 'denial' : splits(x.title) ? (LAWSUIT_WORDS.test(x.title) ? 'lawsuit' : 'claim') : 'story';
+const LAWSUIT_WORDS = /\b(settl(e|es|ed|ing|ements?)|class[- ]action|lawsuits?|sue|sued|sues|suing|suits?|litigation|verdict|jury|fined|fines|penalt(y|ies)|(to )?pay(s|ing)? \$|secures? \$|slapped)\b|\$[\d.,]+\s*(million|billion|[mb])?\s+fine\b|\bfine (of|over|for)\b/i;
+export const kindOf = x => { const l = LABELS.includes(x.label) ? x.label : denial(x.title) ? 'denial' : LAWSUIT_WORDS.test(x.title) ? 'lawsuit' : splits(x.title) ? 'claim' : 'story';
   return l === 'breach' || l === 'other' ? 'story' : l; };
 export const sameEvent = (h, m) => {
   if (kindOf(h) !== kindOf(m)) return false;
@@ -346,7 +346,10 @@ export async function labelTitles(env, titles, wait) {
     }
     last = await DB.prepare(`SELECT label, made FROM threatcon_labels WHERE k = ' last'`).first();
   } catch (e) { return out; }
-  if (last) out.status = { ok: last.label === 'ok', made: last.made, error: last.label === 'ok' ? undefined : last.label };
+  // visitors see only the short error ("error 400"); the full text stays in the database for Mark
+  // (a failure more than an hour old, with no call since, means no new headlines came: not red any more)
+  if (last) { const bad = last.label !== 'ok', old = Date.now() - Date.parse(last.made) > 3600e3;
+    out.status = { ok: !bad || old, made: last.made, error: bad ? (String(last.label).match(/^error: \S+/) || ['error'])[0].replace(':', '') + (old ? ' (over an hour ago)' : '') : undefined }; }
   const missing = want.filter(k => !tried.has(k)).slice(0, 40);
   if (!missing.length || !env.ANTHROPIC_API_KEY || cap === 0) return out;
   if (last && last.label !== 'ok' && Date.now() - Date.parse(last.made) < 15 * 60e3) return out;   // failed less than 15 min ago
@@ -466,7 +469,7 @@ export function moneyPriority(text, watch, claim, label) {
   if (LABELS.includes(label)) return label === 'breach' ? 2 : 3;   // Claude read the headline (see labelTitles)
   // no label (Claude off, over its daily cap, or failing): the word rules below
   // a claim, a rumour or a settlement of old news is never "today"
-  return HARM_RE.test(text) && !denial(text) && !CLAIMISH.test(text) ? 2 : 3;
+  return HARM_RE.test(text) && !denial(text) && !CLAIMISH.test(text) && !splits(text) && !LAWSUIT_WORDS.test(text) ? 2 : 3;
 }
 const bareName = x => String(x).toLowerCase().replace(/\.(com|net|org)$/, '').replace(/[,.*&]/g, ' ').replace(/\b(citigroup|citibank)\b/, 'citi').replace(/\bu s\b/, 'us')
   .replace(/\b(inc|corp(oration)?|co|company|llc|ltd|plc|group|holdings|wholesale|financial|bank|n a|na|the|charles|jpmorgan|investments?|lynch|credit union|communications|markets|services)\b/g, ' ').replace(/\s+us$/, '').replace(/\s+/g, ' ').trim();
@@ -837,25 +840,33 @@ async function buildRaw(env, origin, wait) {
   money.sort((a, b) => (b.watch.length ? 1 : 0) - (a.watch.length ? 1 : 0) || a.p - b.p || oldNews(a) - oldNews(b) || (b.known ? 1 : 0) - (a.known ? 1 : 0) || (b.time || '').localeCompare(a.time || ''));
   // the same company story from ten outlets: show at most 3 per watched name, only the first can be P2,
   // and the rest hang under the first as "+N related"
-  const perName = new Map(), shownMoney = [], lawHead = new Map();
+  // a story folded under another keeps its own related stories with it
+  const fold = (into, m) => { (into.related = into.related || []).push({ src: m.src, title: m.title, url: m.url }, ...(m.related || [])); };
+  // settlements, fines and lawsuits are old news: one row per watched name, the rest fold under it as related
+  // (the AT&T $59 million settlement told by three outlets three ways was three rows). The row shown is the newest,
+  // or a known outlet's copy if it is less than a day older than the newest.
+  const lawGroups = new Map();
+  money.forEach(m => { const k = m.watch.join('|'); if (k && m.kind !== 'claim' && kindOf(m) === 'lawsuit') (lawGroups.get(k) || lawGroups.set(k, []).get(k)).push(m); });
+  const lawFolded = new Set();
+  lawGroups.forEach(list => {
+    if (list.length < 2) return;
+    const t = m => Date.parse(m.time || '') || 0, newest = Math.max(...list.map(t));
+    const head = list.filter(m => m.known && newest - t(m) < D).sort((a, b) => t(b) - t(a))[0] || list.slice().sort((a, b) => t(b) - t(a))[0];
+    list.filter(m => m !== head).sort((a, b) => t(b) - t(a)).forEach(m => { fold(head, m); lawFolded.add(m); });
+  });
+  const perName = new Map(), shownMoney = [];
   for (const m of money) {
+    if (lawFolded.has(m)) continue;
     const k = m.watch.join('|');            // "Chase + Zelle" is its own group, so it can't take Chase's only P2 slot
     if (!k || m.kind === 'claim') { shownMoney.push(m); continue; }       // dark web claims are never folded away
-    // settlements, fines and lawsuits are old news: one row per watched name, the rest fold under it as related
-    // (the AT&T $59 million settlement told by three outlets three ways was three rows)
-    if (kindOf(m) === 'lawsuit') {
-      const lh = lawHead.get(k);
-      if (lh) { (lh.related = lh.related || []).push({ src: m.src, title: m.title, url: m.url }); continue; }
-      lawHead.set(k, m);
-    }
     // the same event told with a different set of names ("Chase, Wells Fargo and BofA…" / "Chase confirms…")
     // only a story that names no bank the head doesn't already name can fold into it
     const head = [...perName.values()].map(x => x.head).find(h => h.p === 2 && h.watch.join('|') !== k && m.watch.every(n => h.watch.includes(n)) && sameEvent(h, m));
-    if (head) { (head.related = head.related || []).push({ src: m.src, title: m.title, url: m.url }); if (head.kind !== 'news' && m.known && m.p === 2) head.time = newer(head.time, m.time); continue; }
+    if (head) { fold(head, m); if (head.kind !== 'news' && m.known && m.p === 2) head.time = newer(head.time, m.time); continue; }
     const g = perName.get(k);
     if (!g) { perName.set(k, { head: m, n: 1 }); shownMoney.push(m); continue; }
     if (g.n < 3) { g.n++; if (m.p < 3) m.p = 3; shownMoney.push(m); continue; }
-    (g.head.related = g.head.related || []).push({ src: m.src, title: m.title, url: m.url });
+    fold(g.head, m);
   }
   // news-wire copies follow the same cap: a folded or 2nd/3rd copy goes back to its plain-news priority (or P3)
   const shownIds = new Map(shownMoney.map(m => [m.id, m]));
