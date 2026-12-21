@@ -69,11 +69,15 @@ export const PI_FEEDS = [
 // outlets whose word is enough for P2 on its own (others need a second outlet with the same story)
 export const KNOWN_OUTLET = { test: o => {
   const n = String(o || '').trim().replace(/\.(com|net|org)$/i, '');
-  return /^(The )?(ABC|CBS|NBC|CNN|NPR|PBS|AP|BBC|Fox Business)( News)?$/i.test(n)            // short names only as the whole name
-    || /^(ABC|NBC|CBS|FOX) ?\d+\b/i.test(n)                                                       // ABC7 Chicago, NBC10, CBS8, FOX 12 Oregon
-    || /^(KGW|KOIN|KPTV|KATU|KIRO|KOMO|KING ?5|WABC-TV|WNBC|WCBS)\b/i.test(n)
-    || /^(The )?(Associated Press|AP News|Reuters|CNBC|Bloomberg|Wall Street Journal|WSJ|New York Times|Washington Post|USA Today|Los Angeles Times|Seattle Times|Statesman Journal|Oregonian|OregonLive|OPB|MyNorthwest|Guardian|Krebs on Security|DataBreaches|Record|SecurityWeek|BleepingComputer|Dark Reading|Hacker News|CyberScoop|SC Media|Register|TechCrunch|Verge|Ars Technica)$/i.test(n);
+  return /^(The )?(ABC|CBS|NBC|CNN|NPR|PBS|BBC)( News| Business)?$/i.test(n)                  // short names only as the whole name
+    || /^Fox (News|Business)$/i.test(n)
+    || /^(ABC|NBC|CBS|FOX) ?\d{1,2}( [A-Z][a-z]+)?$/.test(n)                                      // ABC7 Chicago, NBC10 Philadelphia, CBS8, FOX 12 Oregon
+    || /^[KW][A-Z]{2,3}(-TV|-DT)?( \d{1,2})?( News)?$/.test(n)                                    // US station call letters, nothing after: KGW, KING 5, WABC-TV
+    || /\(\.gov\)$/i.test(n)                                                                      // government sources, "FBI (.gov)"
+    || /^(The )?(Associated Press|AP News|Reuters|CNBC|Bloomberg|Wall Street Journal|WSJ|New York Times|Washington Post|USA Today|Los Angeles Times|Seattle Times|Statesman Journal|Oregonian|OregonLive|OPB|MyNorthwest|Portland Business Journal|Guardian|Krebs on Security|DataBreaches|Record|Record from Recorded Future News|SecurityWeek|BleepingComputer|Dark Reading|Hacker News|CyberScoop|SC Media|Register|TechCrunch|Verge|Ars Technica)$/i.test(n);
 } };
+// the same outlet under two spellings ("Money Tips Blog", "The Money Tips Blog", "moneytipsblog.com") is one outlet
+const outletKey = o => String(o || '').toLowerCase().trim().replace(/^the\s+/, '').replace(/\.(com|net|org)$/, '').replace(/[^a-z0-9]/g, '');
 const PI_STALE = 50 * 60e3;          // older than this: the Pi's dot turns red
 const PI_KEEP = 3 * 3600e3;          // a search's stories are still used for 3 hours, so a short Pi outage doesn't empty the panel
 const RW_URL = 'https://api.ransomware.live/v2/recentvictims';
@@ -637,12 +641,12 @@ async function buildRaw(env, origin) {
   moneyF.forEach((m, i) => { if (m.ok) m.data.forEach(x => {
     const outlet = x.outlet || '';
     const title = outlet && x.title.endsWith(' - ' + outlet) ? x.title.slice(0, -(outlet.length + 3)) : x.title;
-    mAll.push({ ...x, title: title.replace(PHONE_RE, '').replace(/\s{2,}/g, ' ').trim(), src: outlet || MONEY_FEEDS[i].name, strict: !!MONEY_FEEDS[i].strict, known: !MONEY_FEEDS[i].url.includes('bing.com') || KNOWN_OUTLET.test(outlet) });
+    mAll.push({ ...x, outletName: outlet, title: title.replace(PHONE_RE, '').replace(/\s{2,}/g, ' ').trim(), src: outlet || MONEY_FEEDS[i].name, strict: !!MONEY_FEEDS[i].strict, known: !MONEY_FEEDS[i].url.includes('bing.com') || KNOWN_OUTLET.test(outlet) });
   }); });
   if (pi) pi.items.forEach(x => {
     const outlet = x.outlet || '';
     const title = outlet && x.title.endsWith(' - ' + outlet) ? x.title.slice(0, -(outlet.length + 3)) : x.title;
-    mAll.push({ ...x, title: title.replace(PHONE_RE, '').replace(/\s{2,}/g, ' ').trim(), src: outlet || 'Google News', strict: false, known: KNOWN_OUTLET.test(outlet) });
+    mAll.push({ ...x, outletName: outlet, title: title.replace(PHONE_RE, '').replace(/\s{2,}/g, ' ').trim(), src: outlet || 'Google News', strict: false, known: KNOWN_OUTLET.test(outlet) });
   });
   mAll.sort((a, b) => (b.time || '').localeCompare(a.time || ''));
   for (const m of mAll) {
@@ -657,11 +661,12 @@ async function buildRaw(env, origin) {
       || (stories.some(s => sameCo(watchOf(s.title)) && similar(s.title, m.title) >= 0.6) ? { itNews: true } : null);
     if (twin) {
       // only a different outlet counts as a second source (the same blog found by two searches doesn't)
-      const other = String(twin.src || '').toLowerCase() !== String(m.src || '').toLowerCase();
-      if (!twin.itNews && other) { twin.known = twin.known || m.known; twin.also = (twin.also || 0) + 1; (twin.related = twin.related || []).push({ src: m.src, title: m.title, url: m.url }); }
+      const key = outletKey(m.outletName);
+      const other = !twin.itNews && key && twin.outlets && !twin.outlets.has(key) && moneyPriority(m.title, w, false) === 2;
+      if (other) { twin.outlets.add(key); twin.known = twin.known || m.known; twin.also = (twin.also || 0) + 1; (twin.related = twin.related || []).push({ src: m.src, title: m.title, url: m.url }); }
       continue;
     }
-    money.push({ known: m.known, id: 'money-' + m.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 120), p: moneyPriority(m.title, w, false), kind: 'money', src: m.src, time: m.time, title: m.title, url: m.url, watch: w });
+    money.push({ known: m.known, outlets: new Set([outletKey(m.outletName)].filter(Boolean)), id: 'money-' + m.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 120), p: moneyPriority(m.title, w, false), kind: 'money', src: m.src, time: m.time, title: m.title, url: m.url, watch: w });
   }
   (rw.ok ? rw.data : []).forEach(c => {
     if (age(c.time) > 7 * D) return;
@@ -669,7 +674,8 @@ async function buildRaw(env, origin) {
       title: `Dark web claim (not confirmed): the ${c.group || 'unknown'} ransomware gang lists ${c.who}${c.country ? ` (${c.country})` : ''} on its leak site.` });
   });
   // one unknown site alone can't put a story on the ticker: P2 needs a known outlet or a second outlet with the same story
-  money.forEach(m => { if (m.p === 2 && m.kind === 'money' && !m.known && !m.also) m.p = 3; });
+  // (two unknown sites aren't enough either: content farms copy each other)
+  money.forEach(m => { if (m.p === 2 && m.kind === 'money' && !m.known && !((m.also || 0) >= 2)) m.p = 3; });
   // watched names first, then priority, then real warnings before old news (settlements, fines), then newest
   const oldNews = m => m.kind !== 'claim' && CLAIMISH.test(m.title) ? 1 : 0;
   money.sort((a, b) => (b.watch.length ? 1 : 0) - (a.watch.length ? 1 : 0) || a.p - b.p || oldNews(a) - oldNews(b) || (b.time || '').localeCompare(a.time || ''));
@@ -677,7 +683,7 @@ async function buildRaw(env, origin) {
   // and the rest hang under the first as "+N related"
   const perName = new Map(), shownMoney = [];
   for (const m of money) {
-    const k = m.watch[0];
+    const k = m.watch.join('|');            // "Chase + Zelle" is its own group, so it can't take Chase's only P2 slot
     if (!k || m.kind === 'claim') { shownMoney.push(m); continue; }       // dark web claims are never folded away
     const g = perName.get(k);
     if (!g) { perName.set(k, { head: m, n: 1 }); shownMoney.push(m); continue; }
@@ -688,6 +694,7 @@ async function buildRaw(env, origin) {
   const shownIds = new Map(shownMoney.map(m => [m.id, m]));
   money.filter(m => m.kind === 'news').forEach(m => { const q = qById.get(m.id); if (q) q.p = Math.min(q.np, shownIds.has(m.id) ? shownIds.get(m.id).p : 4); });
   money.length = 0; money.push(...shownMoney);
+  money.forEach(m => { delete m.outlets; });
   money.filter(m => m.kind !== 'news').slice(0, 40).forEach(m => push({ id: m.id, p: m.p, kind: m.kind, src: m.src, time: m.time, title: m.title, url: m.url, money: true, watch: m.watch, ...(m.related ? { related: m.related.slice(0, 8) } : {}) }));
 
   // internet outages from Radar
