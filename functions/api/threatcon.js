@@ -71,12 +71,12 @@ export const KNOWN_OUTLET = { test: o => {
   const n = String(o || '').trim().replace(/\.(com|net|org)$/i, '').replace(/^(abc|nbc|cbs|fox)(?=\s?\d)/i, x => x.toUpperCase());
   if (/\(\.gov\)$|\.gov$/i.test(n)) return true;                                                  // government sources first
   if (WHOLE_OUTLET.test(n)) return true;                                                           // listed whole names before the refused words
-  if (/\b(blog|fan|alerts?|loans?|crypto|deals?|coupons?|tips|money|finance|cash|credit|reviews?|bonds?|savings|guide|insurance|quotes?|plumbing|lawyers?|repair|sponsored|shopping|scams?)\b/i.test(n)) return false;   // sales and fan sites
+  if (/\b(blog|fan|alerts?|loans?|crypto|deals?|coupons?|tips|money|finance|cash|credit|reviews?|bonds?|savings|guide|insurance|quotes?|plumbing|lawyers?|repair|sponsored|shop|shopping|sale|promo(tion)?s?|partner|scams?)\b/i.test(n)) return false;   // sales and fan sites
   return /^(The )?(ABC|CBS|NBC|CNN|NPR|PBS|BBC)( News)?$/i.test(n)                               // short names only as the whole name
     || /^(CNN|Fox) Business$|^Fox News$/i.test(n)
     || /^(ABC|NBC|CBS|FOX) ?\d{1,2}( News)?( [A-Z][\w.-]*){0,3}$/.test(n)                          // ABC7 Los Angeles, NBC 5 Dallas-Fort Worth, FOX 12 Oregon
     || /^NBC Bay Area$/.test(n)
-    || /^((KGW|KOIN|KPTV|KATU|KIRO|KOMO|KXL|KUOW|KTVZ|KEZI|KOBI|WSB-TV|WFAA|KHOU|KTLA|WABC-TV|WNBC|WCBS)( ?\d{1,2})?|KING ?5)( News)?( [A-Z0-9][\w.-]*){0,3}( - [A-Z][\w ]+)?$/.test(n)
+    || /^((KGW|KOIN|KPTV|KATU|KIRO|KOMO|KXL|KUOW|KTVZ|KEZI|KOBI|WSB-TV|WFAA|KHOU|KTLA|WABC-TV|WNBC|WCBS)( ?\d{1,2})?|KING ?5)(?! \d{1,2}( |$))( News)?( [A-Z0-9][\w.-]*){0,3}( - [A-Z][\w ]+)?$/.test(n)
     || /\(\.gov\)$/i.test(n);
 } };
 const WHOLE_OUTLET = /^(The )?(Associated Press|AP News|Reuters|CNBC|Bloomberg|Financial Times|Consumer Reports|Wall Street Journal|WSJ|New York Times|Washington Post|USA Today|Los Angeles Times|Seattle Times|Statesman Journal|Oregonian|OregonLive|OPB|MyNorthwest|Portland Business Journal|Portland Tribune|Willamette Week|Oregon Capital Chronicle|Salem Reporter|Columbian|Guardian|Krebs on Security|DataBreaches|Record|Record from Recorded Future News|SecurityWeek|BleepingComputer|Dark Reading|Hacker News|CyberScoop|SC Media|Register|TechCrunch|Verge|Ars Technica)$/i;
@@ -272,17 +272,22 @@ const PLACE_RE = new RegExp('\\b(' + [...Object.keys(CITY_STATE).filter(c => c !
 const nameOf = x => [...Object.keys(CITY_STATE), ...STATES].find(n => n.toLowerCase() === x.toLowerCase());
 const places = t => { const c = new Set(), st = new Set();
   // "Washington Post" and "New York Times" are papers, not places; "Bend" only with its capital (not the verb)
-  const found = [...(String(t).replace(/\b(Washington Post|New York Times|New York Post)\b/gi, ' ').match(PLACE_RE) || []).map(nameOf), ...(/\bBend\b/.test(t) ? ['Bend'] : [])];
+  const found = [...(String(t).replace(/\b(Washington|New York|Seattle|Los Angeles|Chicago|Boston|Denver|Miami|Houston|Dallas|Philadelphia|Sacramento|Portland|Salem|Las Vegas|San Francisco|San Diego) (Post|Times|Examiner|Tribune|Globe|Herald|Chronicle|Inquirer|Bee|Reporter|Business Journal|Morning News|Review-Journal)\b|\bWashington,? D\.?C\.?|\bGeorge Washington\b/gi, ' ').match(PLACE_RE) || []).map(nameOf), ...(/(?<!^)\bBend\b(?! the\b)/.test(t) ? ['Bend'] : [])];
   found.forEach(n => { if (CITY_STATE[n]) { c.add(n); st.add(CITY_STATE[n]); } else st.add(n); });
+  if (/\bWashington,? D\.?C\b/i.test(t)) st.add('D.C.');                       // its own place, not Washington state
   return { c, st }; };
 const apart = (P, Q) => P.size && Q.size && [...P].some(x => !Q.has(x)) && [...Q].some(x => !P.has(x));
 // a denial only when "no/not/denies" comes before the first harm word ("Chase confirms no data breach"),
 // not "Chase data breach exposes 2 million customers, no passwords stolen"
-const denial = t => { const n = NEG_HARM.exec(t), h = HARM_RE.exec(t); return !!n && (!h || n.index <= h.index); };
-// lawsuits, settlements and fines over a breach are a different story from the breach (narrower than CLAIMISH)
-const LAWSUIT_RE = /\b(settl(e|es|ed|ing|ements?)|class[- ]action|lawsuits?|sued|fined|fines|penalt(y|ies)|(to )?pay(s|ing)? \$|secures? \$|slapped)\b/i;
+// (a harm word earlier in the same clause doesn't count: "Chase says customer data was not stolen" is a denial;
+// "denies" always is)
+const denial = t => { t = String(t); const n = NEG_HARM.exec(t); if (!n) return false; if (/\bden(y|ies|ied)\b/i.test(t)) return true;
+  return !HARM_RE.test(t.slice(0, n.index).split(/[,;:]| but | - /).slice(0, -1).join(' ')); };
+// claims, rumours, lawsuits, settlements and fines are a different story from the breach itself
+// (an attorney general's warning about the breach is the same story)
+const splits = t => CLAIMISH.test(String(t).replace(/\battorneys? general\b/gi, ' ')) || /\b(suits?|sues?|suing)\b/i.test(t);
 export const sameEvent = (h, m) => {
-  if (denial(h.title) !== denial(m.title) || LAWSUIT_RE.test(h.title) !== LAWSUIT_RE.test(m.title)) return false;
+  if (denial(h.title) !== denial(m.title) || splits(h.title) !== splits(m.title)) return false;
   // each names a city the other doesn't, or a state the other doesn't: two events
   const P = places(h.title), Q = places(m.title);
   if (apart(P.c, Q.c) || apart(P.st, Q.st)) return false;
@@ -359,14 +364,14 @@ export const unbank = t => String(t || '').replace(/\b(food|blood|river|power|Ou
 export const MONEY_RE = /\b(banks?|banking|credit unions?|credit cards?|debit cards?|card (fraud|data|details|numbers?|skimm\w*|thie\w+)|skimm(er|ers|ing)|brokerages?|investment (firm|account)s?|401\(?k\)?|retirement accounts?|payment (app|card|processor)s?|EBT|gift cards?|check (fraud|washing)|Social Security numbers?|IRS|account takeovers?|ATMs?|financial (institutions?|services|firms?|data)|fintech|mortgage|check your (statements?|accounts?)|fraudulent (charges?|transactions?|purchases?)|tap[- ]to[- ]pay|identity theft|SIM[- ]swap\w*)\b/i;
 // harm words: a watched name plus one of these is a P2 ("today")
 const HARM_RE = /\b(breach(ed|es)?|hack(ed|ers?)?|stolen|exposed|leak(ed|s)?|compromised|check your (statements?|accounts?)|fraudulent (charges?|transactions?|purchases?)|skimm(er|ers|ing)|customer data)\b/i;
-const NEG_HARM = /\b(no|not|denies|denied|without)\s+(\w+\s+){0,3}(breach|hack|compromise|stolen|exposed)/i;
+const NEG_HARM = /\b(no|not|denies|denied|without)\s+(\w+\s+){0,3}(breach|hack|compromise|stolen|expos)/i;
 // old news: settlements, fines and penalties over a past breach are worth knowing, not "today"
 const CLAIMISH = /\b(claims?|claimed|alleged(ly)?|purported(ly)?|unverified|unconfirmed|rumou?rs?|leak site|dark web|settl(e|es|ed|ing|ements?)|class[- ]action|lawsuits?|sued|fined|fines|penalt(y|ies)|attorneys? general|(to )?pay(s|ing)? \$|secures? \$|slapped)\b/i;
 export function moneyPriority(text, watch, claim) {
   if (!watch.length) return 4;
   if (claim) return 3;                                         // ransomware gang's claim: not confirmed
   // a claim, a rumour or a settlement of old news is never "today"
-  return HARM_RE.test(text) && !NEG_HARM.test(text) && !CLAIMISH.test(text) ? 2 : 3;
+  return HARM_RE.test(text) && !denial(text) && !CLAIMISH.test(text) ? 2 : 3;
 }
 const bareName = x => String(x).toLowerCase().replace(/\.(com|net|org)$/, '').replace(/[,.*&]/g, ' ').replace(/\b(citigroup|citibank)\b/, 'citi').replace(/\bu s\b/, 'us')
   .replace(/\b(inc|corp(oration)?|co|company|llc|ltd|plc|group|holdings|wholesale|financial|bank|n a|na|the|charles|jpmorgan|investments?|lynch|credit union|communications|markets|services)\b/g, ' ').replace(/\s+us$/, '').replace(/\s+/g, ' ').trim();
