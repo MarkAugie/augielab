@@ -208,6 +208,90 @@ const PANEL = [
 ];
 for (const [name, items, want] of PANEL) check(await panel(items), want, 'panel: ' + name);
 
+// ---- 6. Claude's labels (a fake Claude answers here; nothing is sent anywhere)
+// with a label, the label decides; these are round 6's open word-rule cases, which the labels fix
+const LABELLED = [
+  ["Chase says it wasn't hacked", 'denial', 3],
+  ['Chase confirms it was never breached', 'denial', 3],
+  ['Chase data breach: are you affected? No passwords stolen, bank says', 'breach', 2],
+  ['Chase customer data posted online, bank says no card numbers stolen', 'breach', 2],
+  ['Chase says no evidence customer data was stolen', 'denial', 3],
+  ['Hackers claim Chase payment processor breach', 'claim', 3],
+  ['Chase warns customers about text scam', 'other', 3],
+];
+for (const [t, l, want] of LABELLED) check(M.moneyPriority(t, ['Chase'], false, l), want, `priority with label ${l}: ${t}`);
+// the same headlines without a label: the word rules (known open)
+check(M.moneyPriority("Chase says it wasn't hacked", ['Chase'], false), 3, "priority, no label: Chase says it wasn't hacked", true);
+check(M.moneyPriority('Chase data breach: are you affected? No passwords stolen, bank says', ['Chase'], false), 2, 'priority, no label: question mid-headline', true);
+check(M.moneyPriority('Chase customer data posted online, bank says no card numbers stolen', ['Chase'], false), 2, 'priority, no label: customer data ..., no X stolen', true);
+const ev = (a, la, b, lb) => M.sameEvent({ title: a, watch: ['Chase'], label: la }, { title: b, watch: ['Chase'], label: lb });
+check(ev("Chase says it wasn't hacked", 'denial', 'Chase hacked', 'breach'), false, 'same event with labels: denial / breach');
+check(ev('Chase hacked', 'breach', "Chase says it wasn't hacked", 'denial'), false, 'same event with labels (reversed): breach / denial');
+check(ev('Chase confirms data breach', 'breach', 'Chase confirms data breach', 'breach'), true, 'same event with labels: breach / breach');
+check(ev('Hackers claim Chase payment processor breach', 'claim', 'Chase confirms payment processor breach', 'breach'), false, 'same event with labels: claim / breach');
+check(ev('Chase settles data breach lawsuit', 'lawsuit', 'Chase data breach', 'breach'), false, 'same event with labels: lawsuit / breach');
+
+// the whole panel with a fake Claude and a small in-memory database
+function fakeDb(items) {
+  const labels = new Map(), use = new Map();
+  const st = (sql, args = []) => ({
+    bind(...a) { return st(sql, a); },
+    async all() {
+      if (/pi_feed/.test(sql)) return { results: [{ name: 'cards', made: ago(0.1), body: JSON.stringify(items) }] };
+      if (/FROM threatcon_labels/.test(sql)) return { results: args.filter(k => labels.has(k)).map(k => ({ k, label: labels.get(k).label })) };
+      return { results: [] };
+    },
+    async first() { if (/INSERT INTO threatcon_use/.test(sql)) { const n = (use.get(args[0]) || 0) + 1; use.set(args[0], n); return { n }; } return null; },
+    async run() { if (/INSERT OR REPLACE INTO threatcon_labels/.test(sql)) labels.set(args[0], { label: args[1], made: args[2] }); return {}; },
+  });
+  return { prepare: sql => st(sql), batch: async list => { for (const x of list) await x.run(); return []; }, labels, use };
+}
+const TRUE_LABELS = { "chase bank says it wasn't hacked": 'denial', 'chase bank hacked': 'breach', 'chase confirms data breach': 'breach',
+  'chase data breach: are you affected? no passwords stolen, bank says': 'breach', 'hackers claim chase payment processor breach': 'claim' };
+let calls = [];
+const claudeOk = async (url, init) => {
+  if (!String(url).includes('api.anthropic.com')) throw new Error('offline');
+  const body = JSON.parse(init.body); calls.push(body);
+  const lines = body.messages[0].content.split('\n').filter(l => /^\d+ \| /.test(l));
+  const labels = lines.map(l => { const [i, ...t] = l.split(' | '); return { i: +i, label: TRUE_LABELS[t.join(' | ').toLowerCase()] || 'other' }; });
+  return new Response(JSON.stringify({ model: body.model, stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify({ labels }) }], usage: { input_tokens: 10, output_tokens: 10 } }), { status: 200 });
+};
+async function panel2(items, fetcher, env = {}) {
+  store.clear(); calls = [];
+  globalThis.fetch = fetcher;
+  const DB = env.DB || fakeDb(items), waits = [];
+  const j = await (await M.onRequestGet({ request: new Request('https://x.test/api/threatcon'), env: { PI_FEED_KEY: 'k', ANTHROPIC_API_KEY: 'test-key', DB, ...env }, waitUntil: p => waits.push(p) })).json();
+  await Promise.all(waits);
+  return { money: (j.money || []).map(m => `P${m.p} ${m.src}: ${m.title}${m.related ? ` [+${m.related.length}]` : ''}`), ticker: j.ticker.filter(t => t.money).map(t => t.title), DB };
+}
+const denialItems = [it('Chase Bank hacked', 'KGW', 3), it("Chase Bank says it wasn't hacked", 'Reuters', 1)];
+const want1 = { money: ['P2 KGW: Chase Bank hacked', "P3 Reuters: Chase Bank says it wasn't hacked"], ticker: ['Chase Bank hacked'] };
+{ const r = await panel2(denialItems, claudeOk);
+  check({ money: r.money, ticker: r.ticker }, want1, 'panel with labels: a "wasn\'t hacked" denial is its own row, off the ticker');
+  check(calls.length, 1, 'panel with labels: one Claude call for the new headlines');
+  const b = calls[0] || {};
+  check([!!(b.output_config && b.output_config.format && b.output_config.format.type === 'json_schema'), 'tool_choice' in b, b.model], [true, false, 'claude-haiku-5-5'], 'panel with labels: structured output, no forced tool, default model');
+  check(r.DB.labels.size, 2, 'panel with labels: both labels saved');
+  // the next build reads the saved labels and doesn't ask Claude again
+  const r2 = await panel2(denialItems, claudeOk, { DB: r.DB });
+  check([r2.money, calls.length], [want1.money, 0], 'panel with labels: saved labels reused, no second call'); }
+{ const r = await panel2([it('Chase data breach: are you affected? No passwords stolen, bank says', 'Reuters', 1)], claudeOk);
+  check(r.ticker, ['Chase data breach: are you affected? No passwords stolen, bank says'], 'panel with labels: a breach with a question in it reaches the ticker'); }
+{ const r = await panel2([it('Hackers claim Chase payment processor breach', 'Reuters', 5), it('Chase confirms data breach', 'KGW', 1)], claudeOk);
+  check(r.ticker, ['Chase confirms data breach'], 'panel with labels: a claim stays off the ticker'); }
+// Claude failing, refusing, or over the daily cap: the word rules decide (the denial is then P2: the known open case)
+const failing = async () => new Response(JSON.stringify({ error: { message: 'overloaded' } }), { status: 529 });
+const refusing = async (url, init) => new Response(JSON.stringify({ model: 'x', stop_reason: 'refusal', content: [] }), { status: 200 });
+for (const [name, f] of [['an error', failing], ['a refusal', refusing]]) {
+  const r = await panel2([it('Chase confirms data breach', 'KGW', 3), it('Chase confirms no data breach', 'Reuters', 1)], f);
+  check({ money: r.money, labels: r.DB.labels.size }, { money: ['P2 KGW: Chase confirms data breach', 'P3 Reuters: Chase confirms no data breach'], labels: 0 }, `panel, Claude gives ${name}: the word rules decide, nothing saved`);
+}
+{ const r = await panel2(denialItems, claudeOk, { THREATCON_LABEL_CAP: '0' });
+  check(calls.length, 0, 'panel, label cap 0: Claude is not called'); }
+{ const DB = fakeDb(denialItems); for (let n = 0; n < 5; n++) await DB.prepare('INSERT INTO threatcon_use (day, n) VALUES (?1, 1) RETURNING n').bind('labels ' + new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles' }).format(new Date())).first();
+  await panel2(denialItems, claudeOk, { DB, THREATCON_LABEL_CAP: '5' });
+  check(calls.length, 0, 'panel, over the daily cap: Claude is not called'); }
+
 rmSync(tmp, { recursive: true, force: true });
 console.log(`\n${pass} pass, ${fail} fail, ${open} known open`);
 process.exit(fail ? 1 : 0);
