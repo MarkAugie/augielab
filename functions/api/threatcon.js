@@ -71,7 +71,7 @@ export const KNOWN_OUTLET = { test: o => {
   const n = String(o || '').trim().replace(/\.(com|net|org)$/i, '').replace(/^(abc|nbc|cbs|fox)(?=\s?\d)/i, x => x.toUpperCase());
   if (/\(\.gov\)$|\.gov$/i.test(n)) return true;                                                  // government sources first
   if (WHOLE_OUTLET.test(n)) return true;                                                           // listed whole names before the refused words
-  if (/\b(blog|fan|alerts?|loans?|crypto|deals?|coupons?|tips|money|finance|cash|credit|reviews?|bonds?|savings|guide|insurance|quotes?|plumbing|lawyers?|repair|sponsored|shop|shopping|sale|promo(tion)?s?|partner|scams?)\b/i.test(n)) return false;   // sales and fan sites
+  if (/\b(blog|fan|alerts?|loans?|crypto|deals?|coupons?|tips|money|finance|cash|credit|reviews?|bonds?|savings|guide|insurance|quotes?|plumbing|lawyers?|repair|sponsored|shops?|shopping|sales?|stores?|offers?|promo(tion)?s?|partners?|scams?)\b/i.test(n)) return false;   // sales and fan sites
   return /^(The )?(ABC|CBS|NBC|CNN|NPR|PBS|BBC)( News)?$/i.test(n)                               // short names only as the whole name
     || /^(CNN|Fox) Business$|^Fox News$/i.test(n)
     || /^(ABC|NBC|CBS|FOX) ?\d{1,2}( News)?( [A-Z][\w.-]*){0,3}$/.test(n)                          // ABC7 Los Angeles, NBC 5 Dallas-Fort Worth, FOX 12 Oregon
@@ -271,18 +271,20 @@ const STATES = ['Alabama', 'Alaska', 'Arizona', 'Arkansas', 'California', 'Color
 const PLACE_RE = new RegExp('\\b(' + [...Object.keys(CITY_STATE).filter(c => c !== 'Bend'), ...STATES].join('|') + ')\\b', 'gi');   // any case ("PORTLAND")
 const nameOf = x => [...Object.keys(CITY_STATE), ...STATES].find(n => n.toLowerCase() === x.toLowerCase());
 const places = t => { const c = new Set(), st = new Set();
-  // "Washington Post" and "New York Times" are papers, not places; "Bend" only with its capital (not the verb)
-  const found = [...(String(t).replace(/\b(Washington|New York|Seattle|Los Angeles|Chicago|Boston|Denver|Miami|Houston|Dallas|Philadelphia|Sacramento|Portland|Salem|Las Vegas|San Francisco|San Diego) (Post|Times|Examiner|Tribune|Globe|Herald|Chronicle|Inquirer|Bee|Reporter|Business Journal|Morning News|Review-Journal)\b|\bWashington,? D\.?C\.?|\bGeorge Washington\b/gi, ' ').match(PLACE_RE) || []).map(nameOf), ...(/(?<!^)\bBend\b(?! the\b)/.test(t) ? ['Bend'] : [])];
+  // "Washington Post" and "New York Times" are papers, not places (capitals needed, so "Portland post office" keeps Portland);
+  // "Bend" only with its capital, and not the verb ("Bend the rules", "Banks Bend To Pressure")
+  const found = [...(String(t).replace(/\b(Washington|New York|Seattle|Los Angeles|Chicago|Boston|Denver|Miami|Houston|Dallas|Philadelphia|Sacramento|Portland|Salem|Las Vegas|San Francisco|San Diego) (Post|Times|Examiner|Tribune|Globe|Herald|Chronicle|Inquirer|Bee|Reporter|Business Journal|Morning News|Review-Journal|Union-Tribune|Press Herald)\b/g, ' ').replace(/\bWashington,? D\.?C\.?|\bGeorge Washington\b/gi, ' ').match(PLACE_RE) || []).map(nameOf),
+    ...(/\bBend\b(?! ([Tt]he|[Tt]o|[Oo]ver|[Uu]nder|[Ii]t|[Oo]r)\b)/.test(t) ? ['Bend'] : [])];
   found.forEach(n => { if (CITY_STATE[n]) { c.add(n); st.add(CITY_STATE[n]); } else st.add(n); });
   if (/\bWashington,? D\.?C\b/i.test(t)) st.add('D.C.');                       // its own place, not Washington state
   return { c, st }; };
 const apart = (P, Q) => P.size && Q.size && [...P].some(x => !Q.has(x)) && [...Q].some(x => !P.has(x));
-// a denial only when "no/not/denies" comes before the first harm word ("Chase confirms no data breach"),
-// not "Chase data breach exposes 2 million customers, no passwords stolen"
-// (a harm word earlier in the same clause doesn't count: "Chase says customer data was not stolen" is a denial;
-// "denies" always is)
-const denial = t => { t = String(t); const n = NEG_HARM.exec(t); if (!n) return false; if (/\bden(y|ies|ied)\b/i.test(t)) return true;
-  return !HARM_RE.test(t.slice(0, n.index).split(/[,;:]| but | - /).slice(0, -1).join(' ')); };
+// a denial: "no/not/denies ... breach" with no harm word in an earlier clause, and the headline doesn't confirm a breach
+// ("Chase confirms no data breach" is one; "Chase data breach exposes 2 million — no passwords stolen" is not)
+const denial = t => { t = String(t); const n = NEG_HARM.exec(t); if (!n) return false;
+  if (/\bconfirm(s|ed)?\b[^,;:]*\b(breach|hack)/i.test(t) && !/\bconfirm(s|ed)? (no|not)\b/i.test(t)) return false;
+  if (/\bden(y|ies|ied)\b/i.test(t)) return true;
+  return !HARM_RE.test(t.slice(0, n.index).split(/[,;:.?!()|]| but | and | [-–—] /).slice(0, -1).join(' ')); };
 // claims, rumours, lawsuits, settlements and fines are a different story from the breach itself
 // (an attorney general's warning about the breach is the same story)
 const splits = t => CLAIMISH.test(String(t).replace(/\battorneys? general\b/gi, ' ')) || /\b(suits?|sues?|suing)\b/i.test(t);
