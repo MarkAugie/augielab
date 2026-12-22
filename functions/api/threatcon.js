@@ -266,6 +266,9 @@ export const prodOf = k => { const v = String(k.vendor || '').trim(), n = String
 const flawOf = k => { const n = String(k.name || '').trim(), pr = prodOf(k), v = String(k.vendor || '');
   const cut = [pr, v].find(x => x && n.toLowerCase().startsWith(x.toLowerCase() + ' '));
   return (cut ? n.slice(cut.length).trim() : n).replace(/\s+Vulnerability$/i, '') || n; };
+// a flaw in a group whose product is not the row's label says which product it is in ("MiCollab and MiVoice: ...")
+export const flawIn = (k, label) => { const f = flawOf(k), pr = prodOf(k);
+  return label && pr.toLowerCase() !== String(label).toLowerCase() ? `${String(k.product || '').trim() || pr}: ${f}` : f; };
 export function kevGroups(list) {
   const low = x => String(x || '').toLowerCase().replace(/\s+/g, ' ').trim();
   const batches = new Map(), out = new Map();
@@ -282,7 +285,7 @@ export function kevGroups(list) {
     });
     groups.forEach((m, key) => { if (m.length < 2) return;
       const label = prodOf(m.find(k => low(k.product) === key));
-      m.forEach(k => out.set(k.cve, { id: 'kevg-' + (b + '|' + key).replace(/[^a-z0-9]+/g, '-'), label })); });
+      m.forEach(k => out.set(k.cve, { id: 'kevg-' + encodeURIComponent(b + '|' + key), label })); });
   });
   return out;
 }
@@ -295,12 +298,12 @@ export function foldKev(items) {
     if (!m || m.length < 2) { out.push(q); continue; }
     if (done.has(q.g.id)) continue;
     done.add(q.g.id);
-    const related = m.flatMap(x => x.related || []), dues = m.map(x => x.due).filter(Boolean).sort();
+    const related = m.flatMap(x => x.related || []).filter((r, i, all) => all.findIndex(y => y.url === r.url) === i), dues = m.map(x => x.due).filter(Boolean).sort();
     out.push({ id: q.g.id, p: Math.min(...m.map(x => x.p)), kind: 'kev', src: 'CISA KEV', time: m[0].time, due: dues[0],
       title: `Actively exploited: ${q.g.label}, ${m.length} separate flaws${m.some(x => x.ransomware) ? ', used by ransomware' : ''}.`,
       url: 'https://www.cisa.gov/known-exploited-vulnerabilities-catalog?search_api_fulltext=' + encodeURIComponent(q.g.label),
-      members: m.map(x => ({ id: x.id, cve: x.cve, p: x.p, flaw: x.flaw, url: x.url, ...(x.ai ? { ai: x.ai } : {}) })),
-      ...(related.length ? { related: related.slice(0, 8), relatedN: m.reduce((a, x) => a + (x.relatedN || (x.related || []).length), 0) } : {}) });
+      members: m.map(x => ({ id: x.id, cve: x.cve, p: x.p, due: x.due, flaw: x.flaw, url: x.url, ...(x.ai ? { ai: x.ai } : {}) })),
+      ...(related.length ? { related: related.slice(0, 30), relatedN: related.length + m.reduce((a, x) => a + Math.max(0, (x.relatedN || 0) - (x.related || []).length), 0) } : {}) });
   }
   return out;
 }
@@ -755,7 +758,7 @@ export async function onRequestGet(ctx) {
   const { request, env } = ctx;
   const waitUntil = p => { try { ctx.waitUntil(p); } catch (e) {} };   // lets Claude's labels finish after the answer is sent
   const origin = request.url;
-  const main = new Request(new URL('/__threatcon/raw-v6', origin).toString());
+  const main = new Request(new URL('/__threatcon/raw-v7', origin).toString());
   const hit = await caches.default.match(main);
   const raw = hit ? await hit.json() : await buildRaw(env, origin, waitUntil);
   if (!hit) { try { await caches.default.put(main, new Response(JSON.stringify(raw), { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=90' } })); } catch (e) {} }
@@ -788,7 +791,7 @@ export async function onRequestGet(ctx) {
 const moneyOut = (list, queue) => { const by = new Map(queue.map(q => [q.id, q])); return (list || []).filter(m => !(by.get(m.id) || {}).dupOf).map(m => { const q = by.get(m.id);
   return q ? { ...m, p: q.p, ...(q.ai ? { ai: q.ai } : {}), ...(q.rp ? { rp: q.rp } : {}), ...(q.related ? { related: q.related, relatedN: q.relatedN || q.related.length } : {}) } : m; })
   .sort((a, b) => (b.watch.length ? 1 : 0) - (a.watch.length ? 1 : 0) || a.p - b.p || (b.time || '').localeCompare(a.time || '')); };
-const FINAL = origin => new Request(new URL('/__threatcon/final-v3', origin).toString());
+const FINAL = origin => new Request(new URL('/__threatcon/final-v4', origin).toString());
 
 async function buildRaw(env, origin, wait) {
 
@@ -822,8 +825,9 @@ async function buildRaw(env, origin, wait) {
   // actively exploited
   const kg = kevGroups(kevList);
   kevList.forEach(k => {
-    k.p = kevPriority(k); k.flaw = flawOf(k);
+    k.p = kevPriority(k);
     if (kg.has(k.cve)) k.g = kg.get(k.cve);
+    k.flaw = flawIn(k, k.g && k.g.label);
     if (!k.p) return;
     const prod = prodOf(k);
     push({ id: 'kev-' + k.cve, p: k.p, kind: 'kev', src: 'CISA KEV', time: k.added + 'T12:00:00Z',

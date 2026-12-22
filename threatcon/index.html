@@ -112,7 +112,9 @@
   .fl { list-style: none; margin: 0 12px 10px; border-left: 3px solid var(--line); }
   .fl a { display: block; min-height: 44px; padding: 8px 12px; text-decoration: none; overflow-wrap: anywhere; }
   .fl a:hover { background: #101A25; }
-  .fl .c { color: var(--dim); margin-right: 10px; }
+  .fl .c { color: var(--dim); margin-right: 10px; white-space: nowrap; }
+  .fl .mp { color: #fff; background: var(--p1); border-radius: 3px; padding: 0 6px; margin-right: 8px; font: 700 .9rem "IBM Plex Mono", monospace; }
+  .fl .md { display: block; color: var(--dim); font-size: .9rem; }
   .fl .ai { display: block; }
   .brief { margin: 10px 12px; padding: 10px 12px; border: 1px solid #26476A; border-left: 5px solid #5AB8FF; border-radius: 6px; background: rgba(90,184,255,.07); }
   .brief .bh { display: flex; flex-wrap: wrap; gap: 4px 10px; color: #7FB8E8; font-size: .86rem; font-weight: 600; letter-spacing: .04em; }
@@ -326,12 +328,14 @@ const idsOf = q => q.members ? q.members.map(m => m.id) : [q.id];
 const openGroups = new Set();                          // "pane|group": stays open when the page refreshes
 function groupRow(it, pane, extraMeta = '') {
   const key = pane + '|' + it.id, nw = idsOf(it).some(isNew);
+  // each flaw's own fix-by date and P1 mark, only when they differ inside the group (else the row above says it once)
+  const dd = new Set(it.members.map(m => m.due).filter(Boolean)).size > 1, pd = new Set(it.members.map(m => m.p)).size > 1;
   const rel = it.related && it.related.length ? `<span class="rel">+${Math.max(it.relatedN || 0, it.related.length)} related</span>` : '';
   return `<details class="grp" data-g="${esc(key)}"${openGroups.has(key) ? ' open' : ''}><summary class="row${nw ? ' fresh' : ''}">
     <span class="badge b${it.p}">${P[it.p]}</span>
     <span class="meta">${nw ? '<span class="new">NEW</span>' : ''}<span>${esc(it.src)}</span><span title="${esc(local(it.time))}">${esc(ago(it.time))}</span>${rel}${extraMeta}</span>
     <span class="t">${esc(it.title)}</span><span class="more"><span class="show">Show all ${it.members.length} flaws</span><span class="hide">Hide the ${it.members.length} flaws</span></span>${rel ? `<ul class="rl">${it.related.slice(0, 3).map(r => `<li>${esc(r.src)}: ${esc(String(r.title || '').slice(0, 110))}</li>`).join('')}</ul>` : ''}</summary>
-    <ul class="fl">${it.members.map(m => `<li><a href="${esc(safeUrl(m.url))}" target="_blank" rel="noopener" data-open><span class="c">${isNew(m.id) ? '<span class="new">NEW</span> ' : ''}${esc(m.cve)}</span>${esc(m.flaw)}${m.ai || aiOf.get(m.id) ? `<span class="ai">${esc(m.ai || aiOf.get(m.id))}</span>` : ''}</a></li>`).join('')}</ul></details>`;
+    <ul class="fl">${it.members.map(m => `<li><a href="${esc(safeUrl(m.url))}" target="_blank" rel="noopener" data-open><span class="c">${isNew(m.id) ? '<span class="new">NEW</span> ' : ''}${esc(m.cve)}</span> ${pd && m.p === 1 ? '<span class="mp">P1</span>' : ''}${esc(m.flaw)}${dd && m.due ? `<span class="md">${dueText(m.due)}</span>` : ''}${m.ai || aiOf.get(m.id) ? `<span class="ai">${esc(m.ai || aiOf.get(m.id))}</span>` : ''}</a></li>`).join('')}</ul></details>${relAll(it)}`;
 }
 // fill a pane without losing which group had the keyboard focus
 function fill(el, html) {
@@ -377,7 +381,7 @@ function renderKEV(list) {
       done.add(k.g.id);
       const eps = same.map(x => x.epss).filter(x => x != null);
       return groupRow({ id: k.g.id, p: Math.min(...same.map(pri)), src: `${same.length} CVEs`, time: k.added + 'T12:00:00Z', title: `${k.g.label}: ${same.length} separate flaws`,
-        members: same.map(x => ({ id: 'kev-' + x.cve, cve: x.cve, flaw: x.flaw, url: 'https://nvd.nist.gov/vuln/detail/' + x.cve })) }, 'k',
+        members: same.map(x => ({ id: 'kev-' + x.cve, cve: x.cve, p: pri(x), due: x.due, flaw: x.flaw, url: 'https://nvd.nist.gov/vuln/detail/' + x.cve })) }, 'k',
         `${same.some(x => x.ransomware) ? '<span class="hot">ransomware</span>' : ''}${dueText(same.map(x => x.due).sort()[0])}${eps.length ? 'highest ' + epssBar(Math.max(...eps)) : ''}`);
     }
     // same priority as the queue (the server works it out); older entries show as P3
