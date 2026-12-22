@@ -61,24 +61,52 @@ const CASES = [
   ['Costco sued over 2019 pharmacy data breach', 'lawsuit'],
   ['Chase faces suit over payment processor breach', 'lawsuit'],
   ['Chase to pay $50 million over 2025 data breach', 'lawsuit'],
-  ['Wells Fargo warns customers about text scam', 'other'],
-  ['Fidelity warns customers about phishing texts', 'other'],
+  ['Wells Fargo warns customers about text scam', 'scam'],
+  ['Fidelity warns customers about phishing texts', 'scam'],
   ['Chase app outage leaves customers unable to log in', 'other'],
+  // 2026-12-21 Money panel cleanup: the scam label, and watched names in stories that aren't about fraud or security
+  ['Fake Amazon emails trick Oregon shoppers', 'scam'],
+  ['Harris County Sheriff’s office warns online sellers of Cash App scam', 'scam'],
+  ['Medford man charged in $96K bank fraud scheme targeting victims in NY, Florida', 'scam'],
+  ['How to Buy Bitcoin Using PayPal Funds Safely in 2027', 'other'],
+  ['Zelle’s Solana Demo Previewed Cross-Border Payments', 'other'],
+  ["Largecap banks, Robinhood, Principal Financial lead gainers: week's financials wrap", 'other'],
+  ['Vanguard Asia-Pacific boss Daniel Shrimski exits, successor named', 'other'],
+  ['Waiter served Dallas influencer $800 worth of food she never ordered, then asked her to Venmo his tip. She was stunned', 'other'],
+  ['Fidelity Vintage Account offers senior citizens easier, safer banking in retirement', 'other'],
+];
+// the place answer (scored apart from the labels)
+const PLACE_CASES = [
+  ['Skimmers found at Portland Costco gas pumps', 'us'],
+  ['Card skimmers found at gas station in Ontario, Oregon', 'us'],
+  ['Bank fraud ring busted in Dublin, Ohio', 'us'],
+  ['Wells Fargo customers report fraudulent charges', 'us'],
+  ['FCA hits Equifax with £781k fine over failure to protect customer data', 'foreign'],
+  ['Vanguard Asia-Pacific boss Daniel Shrimski exits, successor named', 'foreign'],
+  ['Bank of Maharashtra cyberattack: 1,113 fraudulent transactions', 'foreign'],
+  ['Card skimmers found in Ontario, Canada', 'foreign'],
 ];
 const DB = { prepare: sql => { const st = (a = []) => ({ bind: (...b) => st(b), all: async () => ({ results: [] }), first: async () => (/threatcon_use/.test(sql) ? { n: 1 } : null), run: async () => ({}) }); return st(); },
   batch: async () => [] };
 const env = { ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY, DB, THREATCON_LABEL_MODEL: process.env.THREATCON_LABEL_MODEL };
-const got = new Map();
-for (let n = 0; n < CASES.length; n += 40) {
-  const part = CASES.slice(n, n + 40).map(c => c[0]);
+const got = new Map(), gotPlace = new Map();
+const ALL = [...CASES.map(c => c[0]), ...PLACE_CASES.map(c => c[0]).filter(t => !CASES.some(c => c[0] === t))];
+for (let n = 0; n < ALL.length; n += 40) {
+  const part = ALL.slice(n, n + 40);
   const waits = [];
   const m = await M.labelTitles(env, part, p => waits.push(p));
   await Promise.all(waits);
   m.forEach((v, k) => got.set(k, v));
+  (m.place || new Map()).forEach((v, k) => gotPlace.set(k, v));
 }
 let right = 0;
 for (const [t, want] of CASES) {
   const g = got.get(t.toLowerCase().replace(/\s+/g, ' ').trim()) || '(none)';
   if (g === want) right++; else console.log('WRONG', JSON.stringify(t), 'got', g, 'want', want);
 }
-console.log(`\n${right} of ${CASES.length} right (model ${env.THREATCON_LABEL_MODEL || 'default'})`);
+let rightP = 0;
+for (const [t, want] of PLACE_CASES) {
+  const g = gotPlace.get(t.toLowerCase().replace(/\s+/g, ' ').trim()) || '(none)';
+  if (g === want) rightP++; else console.log('WRONG PLACE', JSON.stringify(t), 'got', g, 'want', want);
+}
+console.log(`\n${right} of ${CASES.length} labels right, ${rightP} of ${PLACE_CASES.length} places right (model ${env.THREATCON_LABEL_MODEL || 'default'})`);
