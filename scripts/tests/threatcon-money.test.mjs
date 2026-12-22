@@ -442,7 +442,8 @@ check(['Scammers Target Bank Customers With Fake Fraud Texts in Texas', 'FBI War
   check(r.money, ['P2 KGW: Chase data breach exposes 2 million customers'], 'panel: the same KGW article under three links is one row, no related'); }
 // nice: a new scam about a settlement doesn't fold into the settlement row
 { const items = [it('Cash App owner Block agrees to $964 million settlement', 'KGW', 3), it('Scammers send fake Cash App settlement emails to steal bank logins', 'KOIN', 1)];
-  const L = { 'cash app owner block agrees to $964 million settlement': 'lawsuit' };
+  // (a scam warning was "other" before the 2026-12-21 cleanup; it is "scam" now, and an "other" story makes no row)
+  const L = { 'cash app owner block agrees to $964 million settlement': 'lawsuit', 'scammers send fake cash app settlement emails to steal bank logins': 'scam' };
   const fake = async (url, init) => { const b = JSON.parse(init.body); const lines = b.messages[0].content.split('\n').filter(l => /^\d+ \| /.test(l));
     return new Response(JSON.stringify({ model: 'x', stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify({ labels: lines.map(l => { const [i, ...t] = l.split(' | '); return { i: +i, label: L[t.join(' | ').toLowerCase()] || 'other' }; }) }) }] }), { status: 200 }); };
   const r0 = await panel2(items, fake); const r = await panel2(items, fake, { DB: r0.DB });
@@ -490,6 +491,110 @@ check(['NatWest bank customers in UK hit by card fraud wave', 'Commonwealth Bank
 // Should 5: more foreign outlets
 check(['News 9 Australia', '9 News Australia', '7 News Sydney', 'ABC 10 Sydney', 'News 1st', 'KBC', 'KCNA', 'WDR', 'WTO News', 'The KYC Journal', 'News 18 Houston', 'News18'].map(o => M.US_OUTLET.test(o)),
   [false, false, false, false, false, false, false, false, false, false, true, false], 'US_OUTLET: Australian, Kenyan, Korean, German outlets are not US');
+
+// ---- 13. Money panel cleanup (2026-12-21): Claude labels every money headline, with a scam label and a place
+// a fake Claude that gives each headline the label and place listed here ('other' and no place for any other)
+const claudeWith = L => async (url, init) => {
+  if (!String(url).includes('api.anthropic.com')) throw new Error('offline');
+  const b = JSON.parse(init.body); calls.push(b);
+  const lines = b.messages[0].content.split('\n').filter(l => /^\d+ \| /.test(l));
+  return new Response(JSON.stringify({ model: 'x', stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify({ labels: lines.map(l => { const [i, ...t] = l.split(' | ');
+    const [label, place] = L[t.join(' | ').toLowerCase()] || ['other']; return { i: +i, label, ...(place ? { place } : {}) }; }) }) }] }), { status: 200 });
+};
+check([M.LABELS.includes('scam'), M.PLACES], [true, ['us', 'foreign', 'unclear']], 'labels: a scam label and a place answer');
+// item 1: a watched name alone is not a row
+const NOT_MONEY = [['How to Buy Bitcoin Using PayPal Funds Safely in 2027', 'Cointribune'], ['Zelle’s Solana Demo Previewed Cross-Border Payments', 'The Defiant'],
+  ['Largecap banks, Robinhood, Principal Financial lead gainers: week\'s financials wrap', 'TradingView'], ['Vanguard Asia-Pacific boss Daniel Shrimski exits, successor named', 'AFR'],
+  ['Waiter served Dallas influencer $800 worth of food she never ordered, then asked her to Venmo his tip. She was stunned', 'Scoop Upworthy'],
+  ['Fidelity Vintage Account offers senior citizens easier, safer banking in retirement', 'The News']];
+for (const [t] of NOT_MONEY) check([M.aboutTrouble(t), M.aboutTrouble(t, 'other')], [false, false], 'item 1, not about fraud or security: ' + t);
+check([M.aboutTrouble('Cash App owner Block agrees to $964 million settlement'), M.aboutTrouble('Schwab platform unavailable', 'scam'), M.aboutTrouble('Harris County warns of Cash App scam')],
+  [true, true, true], 'item 1: a lawsuit (no label), a non-"other" label, or a scam word with no label is enough');
+{ const items = NOT_MONEY.map(([t, o], n) => it(t, o, n + 1));
+  const r0 = await panel2(items, off);
+  const r1 = await panel2(items, claudeOk);
+  check([r0.money, r1.money], [[], []], 'item 1, panel: none of the six makes a row, with or without Claude'); }
+{ const r = await panel2([it('Harris County Sheriff’s office warns online sellers of Cash App scam', 'WTVM.com', 1), it('Zelle’s Solana Demo Previewed Cross-Border Payments', 'The Defiant', 2)],
+    claudeWith({ 'harris county sheriff’s office warns online sellers of cash app scam': ['scam', 'us'] }));
+  check(r.money, ['P3 WTVM.com: Harris County Sheriff’s office warns online sellers of Cash App scam'], 'item 1, panel: a Cash App scam warning stays, the Solana demo goes'); }
+// item 2: Fidelity Investments, not FIS, Fidelity Bank or Fidelity National
+check(['Fidelity Information Services, Inc. Stolen Credit Cards: 15,649 Recovered', 'Fidelity Bank Ghana hit by card fraud', 'Fidelity bank customers report fraud', 'Fidelity National Financial hit by cyberattack',
+  'Fidelity Investments confirms customer data breach', 'Fidelity warns customers about phishing texts'].map(t => M.watchOf(t).join()),
+  ['', '', '', '', 'Fidelity', 'Fidelity'], 'item 2: Fidelity Investments yes; FIS, Fidelity Bank, Fidelity National no');
+// item 3: one SOCRadar batch is one row with one label
+const SOC = [['Wells Fargo Bank, N.A.', '270,333', 1.00], ['TD Bank, N.A.', '22,436', 1.02], ['PNC Bank, Global Investment Servicing', '5,579', 1.03], ['U.S. Bank, N.A.', '121,605', 1.05], ['Fidelity Information Services, Inc.', '15,649', 1.06]]
+  .map(([who, n, h]) => it(`${who} Stolen Credit Cards: ${n} Recovered`, 'SOCRadar', h));
+const socClaude = async (url, init) => { const b = JSON.parse(init.body); calls.push(b); const lines = b.messages[0].content.split('\n').filter(l => /^\d+ \| /.test(l));
+  return new Response(JSON.stringify({ model: 'x', stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify({ labels: lines.map(l => { const [i, ...t] = l.split(' | ');
+    return { i: +i, label: /^stolen credit cards recovered/i.test(t.join(' | ')) ? 'breach' : 'other', place: 'us' }; }) }) }] }), { status: 200 }); };
+{ const r = await panel2(SOC, socClaude);
+  const rows = r.money.filter(x => /SOCRadar/.test(x));
+  check([rows.length, /\[\+4\]$/.test(rows[0] || '')], [1, true], 'item 3, panel: five SOCRadar pages from one batch are one row, the other 4 listed');
+  check(/Wells Fargo Bank \(270,333\), U\.S\. Bank \(121,605\), TD Bank \(22,436\), Fidelity Information Services \(15,649\), PNC Bank \(5,579\)/.test(rows[0] || ''), true, 'item 3: the row names every issuer, biggest first');
+  const sent = calls.flatMap(b => b.messages[0].content.split('\n').filter(l => /^\d+ \| /.test(l)));
+  check([sent.filter(l => /Stolen credit cards recovered for 5/.test(l)).length, sent.filter(l => /Stolen Credit Cards: [\d,]+ Recovered/.test(l)).length], [1, 0], 'item 3: Claude labels the batch once, not each page'); }
+{ const r = await panel2([...SOC.slice(0, 2), it('Capital One Stolen Credit Cards: 9,001 Recovered', 'SOCRadar', 30)], off);
+  check(r.money.filter(x => /SOCRadar/.test(x)).length, 2, 'item 3: a page a day later is its own batch'); }
+// item 4: a watched story from an unknown outlet must not be about somewhere else
+{ const r = await panel2([it('FCA hits Equifax with £781k fine over failure to protect customer data', 'mpamag.com', 1)], off);
+  check(r.money, [], 'item 4, no Claude: a UK fine on Equifax from an unknown outlet is dropped'); }
+{ const t1 = 'Equifax data breach exposes customer records', t2 = 'Experian data breach exposes customer records', t3 = 'TransUnion data breach exposes customer records';
+  const r = await panel2([it(t1, 'Some Site', 1), it(t2, 'Some Site', 2), it(t3, 'Some Site', 3)],
+    claudeWith({ [t1.toLowerCase()]: ['breach', 'foreign'], [t2.toLowerCase()]: ['breach', 'us'], [t3.toLowerCase()]: ['breach', 'unclear'] }));
+  check(r.money.map(x => x.replace(/^P\d /, '')), ['Some Site: ' + t2, 'Some Site: ' + t3], 'item 4, with Claude: "foreign" is dropped, "us" and "unclear" (no foreign word) stay'); }
+{ const t = 'FCA hits Equifax with £781k fine over failure to protect customer data';
+  const r = await panel2([it(t, 'Reuters', 1)], off);
+  check(r.money.length, 1, 'item 4: a known outlet is not held to the place rule'); }
+// item 5: fake Amazon emails and websites get a row; US towns with foreign names are kept
+check(['Fake Amazon emails trick Oregon shoppers', 'Fake Amazon website tricks holiday shoppers'].map(t => M.watchOf(t).join()), ['Amazon', 'Amazon'], 'item 5: fake Amazon emails and websites are Amazon');
+{ const r = await panel2([it('Fake Amazon emails trick Oregon shoppers', 'KGW', 1), it('Fake Amazon website tricks holiday shoppers', 'Some Blog', 2)], off);
+  check(r.money.length, 2, 'item 5, panel: fake Amazon emails and fake Amazon website are two rows'); }
+check(['Card skimmers found at gas station in Ontario, Oregon', 'Bank fraud ring busted in Dublin, Ohio', 'Melbourne, Florida credit union warns of card scam', 'London, Kentucky bank customers hit by skimmers',
+  'Card skimmers found in Ontario, Canada', 'London bank fraud wave hits customers', 'Dublin card fraud rises'].map(t => M.usPlace(t)),
+  [true, true, true, true, false, false, false], 'item 5: US towns with foreign names are US places when a US state is named');
+{ const r = await panel2([it('Card skimmers found at gas station in Ontario, Oregon', 'Argus Observer', 1), it('Bank fraud ring busted in Dublin, Ohio', 'Some Site', 2)], off);
+  check(r.money.length, 2, 'item 5, panel: Ontario, Oregon and Dublin, Ohio from unknown outlets are kept'); }
+
+// ---- 14. review of ac90d1f (Should fix 1-5, and Mark's choices: Claude's label wins, more Fidelity companies, top 5 issuers)
+// Should 1: a "scam" copy and an "other" copy of one story are one story
+check([M.kindOf({ title: 'Wells Fargo warns customers about text scam', label: 'scam' }), M.kindOf({ title: 'x', label: 'other' })], ['story', 'story'], 'Should 1: scam is the same kind of story as other');
+check(M.sameEvent({ title: 'Wells Fargo warns customers about text scam', watch: ['Wells Fargo'], label: 'scam' }, { title: 'Wells Fargo warns customers about text message scam', watch: ['Wells Fargo'], label: 'breach' }), true,
+  'Should 1: a scam copy and a breach-labelled copy of one story are one event');
+{ const a = 'Wells Fargo warns customers about text scam', b = 'Wells Fargo warns customers about text message scam';
+  const r = await panel2([it(a, 'KGW', 2), it(b, 'KOIN', 1)], claudeWith({ [a.toLowerCase()]: ['scam', 'us'], [b.toLowerCase()]: ['breach', 'us'] }));
+  check(r.money.filter(x => /Wells Fargo/.test(x)).length, 1, 'Should 1, panel: two copies of one scam warning, labelled scam and breach, are one row'); }
+// Should 2 + label wins: "fake" next to Amazon is not enough, and Claude's "other" removes a row
+check(['Amazon sells fake Christmas trees at a discount', 'Amazon Prime Video adds fake laugh track', 'Fake fur coats on sale at Amazon', 'Fake Amazon emails trick Oregon shoppers', 'Fake Amazon delivery notices steal logins', 'Amazon customers get fake emails asking for passwords'].map(t => M.watchOf(t).join()),
+  ['', '', '', 'Amazon', 'Amazon', 'Amazon'], 'Should 2: only fake Amazon messages, websites or notices are Amazon');
+check([M.aboutTrouble('Costco hacks: 10 ways to save', 'other'), M.aboutTrouble('Amazon sells fake Christmas trees', 'other'), M.aboutTrouble('Costco hacks: 10 ways to save')], [false, false, true], 'label wins: "other" beats a trouble word; no label, the word decides');
+{ const t1 = 'Costco hacks: 10 ways to save', t2 = 'Amazon sells fake Christmas trees';
+  const r = await panel2([it(t1, 'KGW', 1), it(t2, 'KOIN', 2)], claudeWith({}));
+  check(r.money, [], 'label wins, panel: "Costco hacks" and "Amazon sells fake Christmas trees" labelled other make no row'); }
+{ const t = 'Eight Financial Institutions Go Live On Lumin Digital Platform';
+  const r0 = await panel2([it(t, 'CU Today', 1)], off), r1 = await panel2([it(t, 'CU Today', 1)], claudeWith({}));
+  check([r0.money.length, r1.money.length], [1, 0], 'label wins, panel: an unwatched story Claude calls "other" makes no row (with Claude off it stays)'); }
+// Should 3 + top 5: one page found twice counts once; a big batch names 5 issuers and "and N more"
+{ const dup = { ...SOC[0], url: SOC[0].url + '&b=2' };
+  const r = await panel2([SOC[0], dup, SOC[1]], off);
+  const row = r.money.find(x => /SOCRadar/.test(x)) || '';
+  check([/for 2 card issuers: Wells Fargo Bank \(270,333\), TD Bank \(22,436\)/.test(row), (row.match(/Wells Fargo/g) || []).length], [true, 1], 'Should 3: the same SOCRadar page from two feeds is counted once'); }
+{ const many = ['Chase', 'Citibank', 'Capital One', 'Discover Bank', 'Synchrony Bank', 'Truist Bank', 'Navy Federal Credit Union'].map((x, n) => it(`${x}, N.A. Stolen Credit Cards: ${(n + 1) * 1000} Recovered`, 'SOCRadar', 1 + n / 100));
+  const r = await panel2(many, off);
+  const row = r.money.find(x => /SOCRadar/.test(x)) || '';
+  check([/for 7 card issuers: Navy Federal Credit Union \(7000\), Truist Bank \(6000\), Synchrony Bank \(5000\), Discover Bank \(4000\), Capital One \(3000\), and 2 more/.test(row), /Citibank \(|Chase \(/.test(row)], [true, false], 'top 5: a batch of 7 names the 5 biggest, then "and 2 more"'); }
+// Should 4: with a US state or city named, only a country name makes a watched story foreign
+check(['Indian River County, Florida deputies warn of Chase Bank scam', 'Chase Bank scam: British man jailed for defrauding Texas retirees', 'Wells Fargo fraud case: Irish national sentenced in New York',
+  'Amazon scam run from Indian call center steals from Oregon seniors', 'Chase Bank scam run from India steals from Oregon seniors', 'FCA hits Equifax with £781k fine', 'Vanguard UK clients hit by phishing', 'Chase customers in London hit by fraud'].map(t => M.foreignPlace(t)),
+  [false, false, false, false, true, true, true, true], 'Should 4: nationality words are not foreign next to a US place; country names, currency signs and foreign cities are');
+{ const ts = ['Indian River County, Florida deputies warn of Chase Bank scam', 'Chase Bank scam: British man jailed for defrauding Texas retirees', 'Wells Fargo fraud case: Irish national sentenced in New York', 'Amazon scam run from Indian call center steals from Oregon seniors'];
+  const r = await panel2(ts.map((t, n) => it(t, 'Some Site', n + 1)), off);
+  check(r.money.length, 4, 'Should 4, panel, Claude off: the four US stories from an unknown outlet are kept'); }
+// Should 5: twin towns with a short state name; New London
+check(['London, Ky. bank customers hit by skimmers', 'Card skimmers found in Ontario, Ore.', 'Dublin, OH credit union warns of card scam', 'Melbourne, Fla. bank fraud arrest', 'New London police warn of bank scam', 'London police warn of bank scam', 'Ontario police warn of card fraud'].map(t => M.usPlace(t)),
+  [true, true, true, true, true, false, false], 'Should 5: twin towns with a short state name are US; New London is US; London alone is not');
+// Fidelity: also not Bancorp, Southern, International, & Guaranty Life, or BANK
+check(['Fidelity BANK hit by fraud', 'Fidelity Bancorp reports data breach', 'Fidelity Southern hit by hackers', 'Fidelity International fined by FCA', 'Fidelity & Guaranty Life data breach', 'Fidelity Investments customer accounts hacked'].map(t => M.watchOf(t).join()),
+  ['', '', '', '', '', 'Fidelity'], 'Fidelity: not BANK, Bancorp, Southern, International or & Guaranty Life');
 
 rmSync(tmp, { recursive: true, force: true });
 console.log(`\n${pass} pass, ${fail} fail, ${open} known open`);
