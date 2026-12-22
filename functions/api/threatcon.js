@@ -354,7 +354,7 @@ const splits = t => CLAIMISH.test(String(t).replace(/\battorneys? general\b/gi, 
 const LAWSUIT_RE = /\b(settl(e|es|ed|ing|ements?)|class[- ]action|lawsuits?|sued|sues|suing|suits?|litigation|verdict|jury(?! duty)|fined|fines|penalt(y|ies)|(to )?pay(s|ing)? \$|secures? \$|slapped)\b|\$[\d.,]+\s*(million|billion|[mb])?\s+fine\b(?! wine)|\bfine (of|over|for)\b/i;
 const LAWSUIT_WORDS = { test: t => LAWSUIT_RE.test(t) || /\bsue\b/.test(t) };
 export const kindOf = x => { const l = LABELS.includes(x.label) ? x.label : LAWSUIT_WORDS.test(x.title) ? 'lawsuit' : denial(x.title) ? 'denial' : splits(x.title) ? 'claim' : 'story';
-  return l === 'breach' || l === 'other' ? 'story' : l; };
+  return l === 'breach' || l === 'other' || l === 'scam' ? 'story' : l; };   // a scam copy and an "other" copy are one story
 export const sameEvent = (h, m) => {
   if (kindOf(h) !== kindOf(m)) return false;
   // each names a city the other doesn't, or a state the other doesn't: two events
@@ -488,18 +488,24 @@ export const bankName = t => {
 };
 
 // a story names a US place (places() also knows Canada, the UK and Australia, and Vancouver)
-const FOREIGN_RE = /\b(Canada|Canadian|B\.C\.|British Columbia|Ontario|UK|U\.K\.|Britain|British|(?<!New )England|Scotland|London|Ireland|Irish|Dublin|Australia|Australian|Sydney|Melbourne|India|Indian|Tbilisi|Bank of Georgia|NatWest)\b/;
+const FOREIGN_RE = /\b(Canada|Canadian|B\.C\.|British Columbia|Ontario|UK|U\.K\.|Britain|British|(?<!New )England|Scotland|(?<!New )London|Ireland|Irish|Dublin|Australia|Australian|Sydney|Melbourne|India|Indian|Tbilisi|Bank of Georgia|NatWest)\b/;
 // US towns with foreign names (Ontario, Oregon; Dublin, Ohio; Melbourne, Florida; London, Kentucky) are US when a US state is named
-const TWIN_TOWN = /\b(Ontario|Dublin|Melbourne|London)\b/g;
+// (also with a short state name: "London, Ky.", "Ontario, Ore."; New London is in Connecticut)
+const TWIN_TOWN = /(?<!New )\b(Ontario|Dublin|Melbourne|London)\b/g;
+const TWIN_US = /(?<!New )\b(Ontario|Dublin|Melbourne|London),?\s+(Ore\.|Ohio|Fla\.|Ky\.|Calif\.|Ga\.|Va\.|Tex\.|OR|OH|FL|KY|CA|GA|VA|TX)(?![\w.])/g;
 const usState = pl => [...pl.st].some(x => !/^(Canada|UK|Australia)$/.test(x));
-const foreignWords = (t, pl) => FOREIGN_RE.test(usState(pl) ? String(t).replace(TWIN_TOWN, ' ') : String(t));
-export const usPlace = t => { const pl = places(t); if (foreignWords(t, pl)) return false; return pl.c.size > 0 || usState(pl); };
-// a headline that names somewhere outside the US (or its money: pounds, euros, rupees)
-export const foreignPlace = t => { const pl = places(t); return foreignWords(t, pl) || /[£€₹]/.test(String(t)) || (!usState(pl) && [...pl.st].some(x => /^(Canada|UK|Australia)$/.test(x))); };
+const usNamed = (t, pl) => new RegExp(TWIN_US.source).test(t) || /\bNew London\b/.test(t) || pl.c.size > 0 || usState(pl);
+const foreignWords = (t, pl) => FOREIGN_RE.test(usNamed(t, pl) ? String(t).replace(TWIN_US, ' ').replace(TWIN_TOWN, ' ') : String(t));
+export const usPlace = t => { const pl = places(t); if (foreignWords(t, pl)) return false; return usNamed(t, pl); };
+// a headline that names somewhere outside the US (or its money: pounds, euros, rupees). When a US state or city is named,
+// only a country name counts ("Indian River County, Florida", "Irish national sentenced in New York" stay US)
+const COUNTRY_RE = /\b(Canada|UK|U\.K\.|United Kingdom|Britain|Ireland|Australia|India)\b/;
+export const foreignPlace = t => { t = String(t); const pl = places(t); if (/[£€₹]/.test(t)) return true;
+  return usNamed(t, pl) ? COUNTRY_RE.test(t.replace(TWIN_US, ' ')) : foreignWords(t, pl) || [...pl.st].some(x => /^(Canada|UK|Australia)$/.test(x)); };
 
 // ---------- money: who to watch ----------
 // Amazon counts only next to one of these (not "Prime Video", "data center" or "orders")
-const AMAZON_MONEY = "accounts?|cards?|credit|Prime accounts?|gift cards?|refunds?|payments?|passwords?|logins?|phish\\w*|scam\\w*|fraud\\w*|fake\\w*|(data|info\\w*|records|details|numbers|accounts?|cards?) (was |were )?(stolen|leak\\w*|exposed)|stolen (customer |user )?(cards?|data|accounts?|info\\w*|records|details)|steal\\w* (money|cash|cards?|data|accounts?|info\\w*)|texts?|impersonat\\w*|settle\\w*|lawsuits?|FTC|breach\\w*|hack\\w*|charges?";
+const AMAZON_MONEY = "accounts?|cards?|credit|Prime accounts?|gift cards?|refunds?|payments?|passwords?|logins?|phish\\w*|scam\\w*|fraud\\w*|fake (texts?|e-?mails?|calls?|messages?|websites?|sites?|delivery|notices?)|(data|info\\w*|records|details|numbers|accounts?|cards?) (was |were )?(stolen|leak\\w*|exposed)|stolen (customer |user )?(cards?|data|accounts?|info\\w*|records|details)|steal\\w* (money|cash|cards?|data|accounts?|info\\w*)|texts?|impersonat\\w*|settle\\w*|lawsuits?|FTC|breach\\w*|hack\\w*|charges?";
 // Names that are also ordinary words (Chase, Target, Discover, Ally, Citi/city, Vanguard) need a second word or a capital.
 // any-case letters for the word after a name ("Target customers" and "Target Customers")
 const ci = w => w.replace(/[a-z]/gi, c => `[${c.toLowerCase()}${c.toUpperCase()}]`);
@@ -523,8 +529,8 @@ export const WATCH = [
   ['Synchrony', /\bSynchrony\b/i],
   ['Visa', /\bVisa\b/],
   ['Mastercard', /\bMaster[Cc]ard\b/],
-  // Fidelity Investments; not Fidelity National, Fidelity Information Services (FIS) or a Fidelity Bank
-  ['Fidelity', /\bFidelity\b(?! (National|Information Services|[Bb]ank)\b)/],
+  // Fidelity Investments; not Fidelity National, Information Services (FIS), Bank, Bancorp, Southern, International or & Guaranty Life
+  ['Fidelity', /\bFidelity\b(?! (National|Information Services|[Bb]ank|BANK|Bancorp|Southern|International|& Guaranty)\b)/],
   ['Schwab', /(?<!Klaus )\bSchwab\b/],
   ['Vanguard', /(?<!Riot )\bVanguard\b(?! (of|in|Panda)\b)/],
   ['Merrill', /\bMerrill\b(?! Kelly)/],
@@ -536,7 +542,7 @@ export const WATCH = [
   ['Cash App', /\bCash App\b/i],
   ['Costco', /\bCostco\b/i],
   // Amazon only with a money word: "Porch pirate dressed as Amazon driver steals gifts" is not about anyone's account
-  ['Amazon', new RegExp(`(?<!the )\\bAmazon\\b(?! (Web Services|AWS|S3|EC2|Bedrock|rainforest|River|basin|region))(?=.*\\b(${AMAZON_MONEY})\\b)|\\b(${AMAZON_MONEY})\\b.*(?<!the )\\bAmazon\\b(?! (Web Services|AWS|S3|EC2|Bedrock|rainforest|River|basin|region))|\\bstolen Amazon (customer |user )?(cards?|data|accounts?|info\\w*|records|details)\\b`, 'i')],
+  ['Amazon', new RegExp(`(?<!the )\\bAmazon\\b(?! (Web Services|AWS|S3|EC2|Bedrock|rainforest|River|basin|region))(?=.*\\b(${AMAZON_MONEY})\\b)|\\b(${AMAZON_MONEY})\\b.*(?<!the )\\bAmazon\\b(?! (Web Services|AWS|S3|EC2|Bedrock|rainforest|River|basin|region))|\\bstolen Amazon (customer |user )?(cards?|data|accounts?|info\\w*|records|details)\\b|\\bfake Amazon (texts?|e-?mails?|calls?|messages?|websites?|sites?|delivery|notices?)\\b`, 'i')],
   ['Walmart', /\bWalmart\b/i],
   ['Target', new RegExp('\\bTarget ' + after(['corp*', 'customer?', 'shopper?', 'store?', 'circle', 'redcard', 'gift card?']) + '\\b')],
   ['Equifax', /\bEquifax\b/i],
@@ -570,11 +576,12 @@ const HARM_RE = /\b(breach(ed|es)?|hack(ed|ers?)?|stolen|exposed|leak(ed|s)?|com
 const NEG_HARM = /\b(no|not|denies|denied|without)\s+(\w+\s+){0,3}(breach|hack|compromise|stolen|expos)/i;
 // old news: settlements, fines and penalties over a past breach are worth knowing, not "today"
 const CLAIMISH = /\b(claims?|claimed|alleged(ly)?|purported(ly)?|unverified|unconfirmed|rumou?rs?|leak site|dark web|settl(e|es|ed|ing|ements?)|class[- ]action|lawsuits?|sued|fined|fines|penalt(y|ies)|attorneys? general|(to )?pay(s|ing)? \$|secures? \$|slapped)\b/i;
-// item 1 (2026-12-21): a story needs a fraud or security word, or a Claude label other than "other"
-// (with no label: the word rules' kind of story, so a lawsuit or a denial still counts)
+// item 1 (2026-12-21): a story needs a Claude label other than "other", or with no label a fraud or security word
+// (or the word rules' kind of story, so a lawsuit or a denial still counts)
 const FAKE_RE = /\b(fake\w*|impersonat\w*|spoof\w*|counterfeit|identity theft|account takeovers?|SIM[- ]swap\w*)\b/i;
-export const aboutTrouble = (t, label) => TROUBLE_RE.test(unbank(t)) || FAKE_RE.test(t)
-  || (LABELS.includes(label) ? label !== 'other' : HARM_RE.test(t) || kindOf({ title: t }) !== 'story');
+// Claude's label wins when there is one: "Costco hacks: 10 ways to save" labelled "other" makes no row
+export const aboutTrouble = (t, label) => LABELS.includes(label) ? label !== 'other'
+  : TROUBLE_RE.test(unbank(t)) || FAKE_RE.test(t) || HARM_RE.test(t) || kindOf({ title: t }) !== 'story';
 export function moneyPriority(text, watch, claim, label) {
   if (!watch.length) return 4;
   if (claim) return 3;                                         // ransomware gang's claim: not confirmed
@@ -826,12 +833,15 @@ export function socBatches(mAll) {
     const b = batches.find(x => x.key === key && Math.abs(t - x.t) <= 3600e3);
     b ? b.list.push(m) : batches.push({ key, t, list: [m] });
   }
-  for (const { list } of batches) {
+  for (const b of batches) {
+    // the same page found by two searches is one page
+    const list = b.list.filter((x, i, all) => all.findIndex(y => y.title.toLowerCase() === x.title.toLowerCase()) === i);
+    b.list.filter(x => !list.includes(x)).forEach(x => mAll.splice(mAll.indexOf(x), 1));
     if (list.length < 2) continue;
     const n = x => parseInt(SOC_RE.exec(x.title)[2].replace(/,/g, ''), 10) || 0;
     list.sort((a, b) => n(b) - n(a));
     const who = list.map(x => `${SOC_RE.exec(x.title)[1].split(',')[0].trim()} (${SOC_RE.exec(x.title)[2]})`);
-    const head = { ...list[0], title: `Stolen credit cards recovered for ${list.length} card issuers: ${who.join(', ')}`,
+    const head = { ...list[0], title: `Stolen credit cards recovered for ${list.length} card issuers: ${who.slice(0, 5).join(', ')}${who.length > 5 ? `, and ${who.length - 5} more` : ''}`,
       time: list.map(x => x.time).sort().pop(), related: list.slice(1).map(x => ({ src: x.src, title: x.title, url: x.url })) };
     const at = mAll.indexOf(list[0]);
     mAll.splice(at, 1, head);
@@ -938,7 +948,7 @@ async function buildRaw(env, origin, wait) {
   stories.slice(0, 60).forEach(s => {
     const w = watchOf(s.title);
     if (!w.length && !MONEY_RE.test(unbank(s.title))) return;
-    if (w.length && !aboutTrouble(s.title, lab(s.title))) return;       // a watched name alone isn't a money story
+    if ((w.length || lab(s.title)) && !aboutTrouble(s.title, lab(s.title))) return;       // a watched name alone isn't a money story; nor is Claude's "other"
     const q = qById.get('news-' + s.url);
     const mp = mp2(s.title, w);
     if (q) q.np = q.p;                                   // its priority as plain news, before the money rules
@@ -956,7 +966,8 @@ async function buildRaw(env, origin, wait) {
     const w = watchOf(m.title);
     if (!w.length && !MONEY_RE.test(unbank(m.title))) continue;
     // a watched name alone isn't enough: "How to Buy Bitcoin Using PayPal Funds Safely" or a Vanguard boss leaving
-    if (w.length && !aboutTrouble(m.title, lab(m.title))) continue;
+    // (and Claude's label wins: a story it calls "other" is no row, watched name or not)
+    if ((w.length || lab(m.title)) && !aboutTrouble(m.title, lab(m.title))) continue;
     // a story that names no watched company needs a known outlet, an ordinary US outlet or a US place: about 15 of 50
     // rows were foreign stories about banks nobody here uses (Bank of Maharashtra, six rows). Claude's place answer
     // decides when it has one ("unclear" leaves it to the word rules).
@@ -965,7 +976,7 @@ async function buildRaw(env, origin, wait) {
     // a watched company is a US company, so its story from an unknown outlet is kept unless it is about somewhere else
     // ("FCA hits Equifax with £781k fine", "Vanguard Asia-Pacific boss exits")
     if (w.length && (where === 'foreign' || (where !== 'us' && foreignPlace(m.title)))) continue;
-    if (m.strict && !TROUBLE_RE.test(unbank(m.title + ' ' + (m.desc || '')))) continue;
+    if (m.strict && !lab(m.title) && !TROUBLE_RE.test(unbank(m.title + ' ' + (m.desc || '')))) continue;
     // the same story from another outlet, but never two stories about different companies
     const sameCo = ws => ws.join('|') === w.join('|');
     // when a copy is dropped, the kept one remembers that another outlet (and maybe a known one) ran it too
