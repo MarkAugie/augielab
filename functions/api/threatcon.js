@@ -150,7 +150,8 @@ export function parseFeed(xml, limit = 25) {
 
 // ---------- sources ----------
 const loadKEV = () => get(KEV_URL, { accept: 'application/json', timeout: 12000 }).then(j => (j.vulnerabilities || [])
-  .sort((a, b) => (b.dateAdded || '').localeCompare(a.dateAdded || '')).slice(0, 40)
+  .sort((a, b) => (b.dateAdded || '').localeCompare(a.dateAdded || ''))
+  .filter((v, i, all) => i < 40 || v.dateAdded === all[39].dateAdded)      // never cut one day's batch in half (its rows are grouped)
   .map(v => ({ cve: v.cveID, vendor: v.vendorProject, product: v.product, name: v.vulnerabilityName, added: v.dateAdded, due: v.dueDate,
     ransomware: /^known$/i.test((v.knownRansomwareCampaignUse || '').trim()), desc: (v.shortDescription || '').slice(0, 300) })));
 
@@ -248,6 +249,52 @@ function kevPriority(k) {
   if (hot && (recent || (dueIn >= -1 && dueIn <= 7))) return 1;
   if (recent || (isFinite(dueIn) && dueIn >= -1 && dueIn <= 7)) return 2;
   return 0;
+}
+// Flaws CISA added on the same day for the same product share one row that opens to list them all
+// (Mitel MiCollab, 8 flaws on 2026-12-18). Each is still its own flaw: nothing is dropped, and one added on a later day
+// gets its own row. "MiCollab and MiVoice" joins "MiCollab" only because plain "MiCollab" is in the same batch, so
+// "Backup and Recovery" never joins "Backup and Replication". "Multiple Products" says nothing about which product: never grouped.
+export const prodOf = k => { const v = String(k.vendor || '').trim(), n = String(k.product || '').trim(); return n.toLowerCase().startsWith(v.toLowerCase()) ? n : `${v} ${n}`.trim(); };
+const flawOf = k => { const n = String(k.name || '').trim(), pr = prodOf(k), v = String(k.vendor || '');
+  const cut = [pr, v].find(x => x && n.toLowerCase().startsWith(x.toLowerCase() + ' '));
+  return (cut ? n.slice(cut.length).trim() : n).replace(/\s+Vulnerability$/i, '') || n; };
+export function kevGroups(list) {
+  const low = x => String(x || '').toLowerCase().replace(/\s+/g, ' ').trim();
+  const batches = new Map(), out = new Map();
+  list.forEach(k => { if (!k.cve || !k.added || !low(k.product) || /^multiple\b/i.test(String(k.product).trim())) return;
+    const b = low(k.vendor) + '|' + k.added; (batches.get(b) || batches.set(b, []).get(b)).push(k); });
+  batches.forEach((ks, b) => {
+    const whole = new Map(); ks.forEach(k => { const n = low(k.product); whole.set(n, (whole.get(n) || 0) + 1); });
+    const groups = new Map();
+    ks.forEach(k => {
+      const n = low(k.product);
+      // a product listed together with others joins the biggest group that is exactly one of its names
+      const part = whole.get(n) > 1 ? null : n.split(/\s*(?:,\s*and\s|,|\sand\s|&|\/)\s*/).filter(x => x !== n && whole.has(x)).sort((x, y) => whole.get(y) - whole.get(x))[0];
+      const key = part || n; (groups.get(key) || groups.set(key, []).get(key)).push(k);
+    });
+    groups.forEach((m, key) => { if (m.length < 2) return;
+      const label = prodOf(m.find(k => low(k.product) === key));
+      m.forEach(k => out.set(k.cve, { id: 'kevg-' + (b + '|' + key).replace(/[^a-z0-9]+/g, '-'), label })); });
+  });
+  return out;
+}
+// one queue row per group, at the highest priority of any flaw in it, with every flaw listed in "members"
+export function foldKev(items) {
+  const byG = new Map(); items.forEach(q => { if (q.g) (byG.get(q.g.id) || byG.set(q.g.id, []).get(q.g.id)).push(q); });
+  const done = new Set(), out = [];
+  for (const q of items) {
+    const m = q.g ? byG.get(q.g.id) : null;
+    if (!m || m.length < 2) { out.push(q); continue; }
+    if (done.has(q.g.id)) continue;
+    done.add(q.g.id);
+    const related = m.flatMap(x => x.related || []), dues = m.map(x => x.due).filter(Boolean).sort();
+    out.push({ id: q.g.id, p: Math.min(...m.map(x => x.p)), kind: 'kev', src: 'CISA KEV', time: m[0].time, due: dues[0],
+      title: `Actively exploited: ${q.g.label}, ${m.length} separate flaws${m.some(x => x.ransomware) ? ', used by ransomware' : ''}.`,
+      url: 'https://www.cisa.gov/known-exploited-vulnerabilities-catalog?search_api_fulltext=' + encodeURIComponent(q.g.label),
+      members: m.map(x => ({ id: x.id, cve: x.cve, p: x.p, flaw: x.flaw, url: x.url, ...(x.ai ? { ai: x.ai } : {}) })),
+      ...(related.length ? { related: related.slice(0, 8), relatedN: m.reduce((a, x) => a + (x.relatedN || (x.related || []).length), 0) } : {}) });
+  }
+  return out;
 }
 const P1_RE = /\b(emergency directive|zero[- ]day|0[- ]day|actively exploited|exploited in the wild|in[- ]the[- ]wild exploitation|under active (attack|exploitation)|mass exploitation|being exploited|exploited in attacks)\b/i;
 const NEG_RE = /\b(no|not|isn'?t|without|no evidence of|no sign of|not yet)\s+(\w+\s+){0,3}(actively\s+)?(exploit|exploited|exploitation|in the wild)/i;
@@ -670,7 +717,7 @@ export async function onRequestGet(ctx) {
   const { request, env } = ctx;
   const waitUntil = p => { try { ctx.waitUntil(p); } catch (e) {} };   // lets Claude's labels finish after the answer is sent
   const origin = request.url;
-  const main = new Request(new URL('/__threatcon/raw-v5', origin).toString());
+  const main = new Request(new URL('/__threatcon/raw-v6', origin).toString());
   const hit = await caches.default.match(main);
   const raw = hit ? await hit.json() : await buildRaw(env, origin, waitUntil);
   if (!hit) { try { await caches.default.put(main, new Response(JSON.stringify(raw), { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=90' } })); } catch (e) {} }
@@ -691,7 +738,7 @@ export async function onRequestGet(ctx) {
   const queue = structuredClone(raw.queue);
   let brief = { status: 'off' };
   try { brief = await applyBrief(env, queue, origin, raw.money || []); } catch (e) { brief = { status: 'error', reason: 'temporarily unavailable' }; }
-  const shown = queue.filter(q => !q.dupOf);
+  const shown = foldKev(queue.filter(q => !q.dupOf));      // after the briefing, so Claude still reads and rates each flaw
   shown.sort((a, b) => a.p - b.p || (b.time || '').localeCompare(a.time || ''));
   const ticker = shown.filter(q => q.p <= 2 && age(q.time) < 3 * D).slice(0, 12);
   const out = JSON.stringify({ ok: true, generated: raw.generated, checked: new Date().toISOString(), brief, ticker, queue: shown.slice(0, 120), money: moneyOut(raw.money, queue), kev: raw.kev, cves: raw.cves, advisories: raw.advisories, news: raw.news, radar: raw.radar, feeds: raw.feeds });
@@ -703,7 +750,7 @@ export async function onRequestGet(ctx) {
 const moneyOut = (list, queue) => { const by = new Map(queue.map(q => [q.id, q])); return (list || []).filter(m => !(by.get(m.id) || {}).dupOf).map(m => { const q = by.get(m.id);
   return q ? { ...m, p: q.p, ...(q.ai ? { ai: q.ai } : {}), ...(q.rp ? { rp: q.rp } : {}), ...(q.related ? { related: q.related, relatedN: q.relatedN || q.related.length } : {}) } : m; })
   .sort((a, b) => (b.watch.length ? 1 : 0) - (a.watch.length ? 1 : 0) || a.p - b.p || (b.time || '').localeCompare(a.time || '')); };
-const FINAL = origin => new Request(new URL('/__threatcon/final-v2', origin).toString());
+const FINAL = origin => new Request(new URL('/__threatcon/final-v3', origin).toString());
 
 async function buildRaw(env, origin, wait) {
 
@@ -735,13 +782,15 @@ async function buildRaw(env, origin, wait) {
   // pinned
   PINNED.filter(p => Date.now() < Date.parse(p.until)).forEach(p => push({ id: p.id, p: p.p, kind: 'pinned', src: p.src, title: p.title, url: p.url, time: p.time }));
   // actively exploited
+  const kg = kevGroups(kevList);
   kevList.forEach(k => {
-    k.p = kevPriority(k);
+    k.p = kevPriority(k); k.flaw = flawOf(k);
+    if (kg.has(k.cve)) k.g = kg.get(k.cve);
     if (!k.p) return;
-    const prod = k.product && k.vendor && k.product.toLowerCase().startsWith(k.vendor.toLowerCase()) ? k.product : `${k.vendor} ${k.product}`;
+    const prod = prodOf(k);
     push({ id: 'kev-' + k.cve, p: k.p, kind: 'kev', src: 'CISA KEV', time: k.added + 'T12:00:00Z',
       title: `Actively exploited: ${prod} (${k.cve})${k.ransomware ? ', used by ransomware' : ''}. ${k.name.replace(new RegExp('^' + k.vendor.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s+(?=' + k.vendor.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'i'), '')}.`,
-      desc: k.desc, url: 'https://nvd.nist.gov/vuln/detail/' + k.cve, cve: k.cve });
+      desc: k.desc, url: 'https://nvd.nist.gov/vuln/detail/' + k.cve, cve: k.cve, flaw: k.flaw, due: k.due, ransomware: k.ransomware, ...(k.g ? { g: k.g } : {}) });
   });
   // critical CVEs
   cveList.forEach(c => {
@@ -914,6 +963,6 @@ async function buildRaw(env, origin, wait) {
       error: labelMap.status && !labelMap.status.ok ? labelMap.status.error : undefined }] : []),
   ];
 
-  return { generated: new Date().toISOString(), queue: queue.slice(0, 150), kev: kevList.slice(0, 30), cves: cveList.slice(0, 50),
+  return { generated: new Date().toISOString(), queue: queue.slice(0, 150), kev: kevList.filter((k, i, all) => i < 30 || (k.g && all.slice(0, 30).some(x => x.g && x.g.id === k.g.id))), cves: cveList.slice(0, 50),
     advisories: advisories.slice(0, 20), news: stories.slice(0, 50), money: money.slice(0, 50), radar: rd, feeds };
 }

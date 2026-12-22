@@ -85,6 +85,21 @@
   .ai { grid-column: 2; color: #BFE3FF; font-size: .95rem; }
   .ai::before { content: "Claude: "; color: #7FB8E8; font-weight: 600; }
   .rel { color: var(--dim); }
+  /* several flaws in one product: one row that opens */
+  .grp > summary { cursor: pointer; list-style: none; }
+  .grp > summary::-webkit-details-marker { display: none; }
+  .grp > summary:focus-visible { outline: 3px solid #FFD36E; outline-offset: -3px; }
+  .grp .more { grid-column: 2; color: #BFE3FF; font-weight: 600; }
+  .grp .more::before { content: "▸ "; }
+  .grp[open] .more::before { content: "▾ "; }
+  .grp .more .hide, .grp[open] .more .show { display: none; }
+  .grp[open] .more .hide { display: inline; }
+  .grp[open] > summary { border-bottom: 0; }
+  .fl { list-style: none; margin: 0 12px 10px; border-left: 3px solid var(--line); }
+  .fl a { display: block; min-height: 44px; padding: 8px 12px; text-decoration: none; overflow-wrap: anywhere; }
+  .fl a:hover { background: #101A25; }
+  .fl .c { color: var(--dim); margin-right: 10px; }
+  .fl .ai { display: block; }
   .brief { margin: 10px 12px; padding: 10px 12px; border: 1px solid #26476A; border-left: 5px solid #5AB8FF; border-radius: 6px; background: rgba(90,184,255,.07); }
   .brief .bh { display: flex; flex-wrap: wrap; gap: 4px 10px; color: #7FB8E8; font-size: .86rem; font-weight: 600; letter-spacing: .04em; }
   .brief p { margin-top: 4px; font-size: 1.05rem; line-height: 1.45; }
@@ -186,6 +201,7 @@
   <p>A <b>gold WATCH</b> tag means the story names a big company many people use: Chase, Bank of America, Wells Fargo, Citi, Capital One, U.S. Bank, PNC, Truist, TD Bank, Goldman Sachs (Apple Card), Ally, USAA, Navy Federal, American Express, Discover, Synchrony, Visa, Mastercard, Fidelity, Schwab, Vanguard, Merrill, E*Trade, Robinhood, PayPal, Venmo, Zelle, Cash App, Costco, Amazon, Walmart, Target, the three credit bureaus (Equifax, Experian, TransUnion), and T-Mobile, AT&amp;T and Verizon (a stolen phone number can unlock bank accounts). A watched name plus breach, stolen or "check your statements" wording is P2, so it reaches the ticker; a watched name alone is P3. Claude adds one "your money" line on what to check.</p>
   <h3>How items are ranked</h3>
   <p><b>P1, act now:</b> exploited bugs that are urgent for most IT teams: used by ransomware, a 50%+ exploit chance, or CISA's fix-by date for US agencies is within 3 days. Also emergency or "actively exploited" advisories. <b>P2, today:</b> other exploited-list entries from the last 2 weeks, critical CVEs with a 10%+ exploit chance or a perfect 10 score, joint advisories, zero-day news, and pinned items like the NSA's December 2026 post-quantum advisory (marked PINNED). <b>P3, this week:</b> other critical CVEs, other advisories, national internet outages, big stories covered by several outlets. <b>P4, FYI:</b> other security news and local outages.</p>
+  <p><b>Several flaws in one product:</b> when CISA lists several flaws in the same product on the same day, they share one row at the highest priority of any of them. Tap it to see every CVE number. They are separate flaws, so the totals still count each one, and a flaw added on a later day gets its own row.</p>
   <h3>How fresh it is</h3>
   <p>News and Radar data show up within minutes of being published. Official lists are slower: CISA adds exploited bugs a few times a week, and NVD can take a day or more to score a new CVE. The bar at the bottom shows each source's health; a red dot means that source didn't answer last time.</p>
   <h3>Claude briefing</h3>
@@ -279,6 +295,27 @@ function row(it, extraMeta = '') {
     <span class="meta">${nw ? '<span class="new">NEW</span>' : ''}${it.kind === 'pinned' ? '<span class="pin">PINNED</span>' : ''}${it.watch && it.watch.length ? `<span class="watch">WATCH: ${esc(it.watch.join(', '))}</span>` : ''}${it.kind === 'claim' ? '<span class="claim">dark web claim</span>' : ''}<span>${esc(it.src)}</span><span title="${esc(local(it.time))}">${esc(ago(it.time))}</span>${it.rp ? `<span title="Claude moved this from P${it.rp}">was P${it.rp}</span>` : ''}${rel}${extraMeta}</span>
     <span class="t">${esc(it.title)}</span>${ai ? `<span class="ai">${esc(ai)}</span>` : ''}${relList}</a>`;
 }
+// ids of every flaw behind a row (a group stands for several)
+const idsOf = q => q.members ? q.members.map(m => m.id) : [q.id];
+const openGroups = new Set();                          // "pane|group": stays open when the page refreshes
+function groupRow(it, pane, extraMeta = '') {
+  const key = pane + '|' + it.id, nw = idsOf(it).some(isNew);
+  const rel = it.related && it.related.length ? `<span class="rel">+${Math.max(it.relatedN || 0, it.related.length)} related</span>` : '';
+  return `<details class="grp" data-g="${esc(key)}"${openGroups.has(key) ? ' open' : ''}><summary class="row${nw ? ' fresh' : ''}">
+    <span class="badge b${it.p}">${P[it.p]}</span>
+    <span class="meta">${nw ? '<span class="new">NEW</span>' : ''}<span>${esc(it.src)}</span><span title="${esc(local(it.time))}">${esc(ago(it.time))}</span>${rel}${extraMeta}</span>
+    <span class="t">${esc(it.title)}</span><span class="more"><span class="show">Show all ${it.members.length} flaws</span><span class="hide">Hide the ${it.members.length} flaws</span></span>${rel ? `<ul class="rl">${it.related.slice(0, 3).map(r => `<li>${esc(r.src)}: ${esc(String(r.title || '').slice(0, 110))}</li>`).join('')}</ul>` : ''}</summary>
+    <ul class="fl">${it.members.map(m => `<li><a href="${esc(safeUrl(m.url))}" target="_blank" rel="noopener" data-open><span class="c">${isNew(m.id) ? '<span class="new">NEW</span> ' : ''}${esc(m.cve)}</span>${esc(m.flaw)}${m.ai || aiOf.get(m.id) ? `<span class="ai">${esc(m.ai || aiOf.get(m.id))}</span>` : ''}</a></li>`).join('')}</ul></details>`;
+}
+// fill a pane without losing which group had the keyboard focus
+function fill(el, html) {
+  const f = document.activeElement, d = f && el.contains(f) && f.tagName === 'SUMMARY' ? f.parentNode.dataset.g : null;
+  el.innerHTML = html;
+  if (d) { const n = [...el.querySelectorAll('.grp')].find(x => x.dataset.g === d); if (n) n.firstElementChild.focus({ preventScroll: true }); }
+}
+document.addEventListener('toggle', e => { const k = e.target.dataset && e.target.dataset.g; if (k) openGroups[e.target.open ? 'add' : 'delete'](k); }, true);
+const dueText = due => { const n = Math.ceil((Date.parse(due + 'T23:59:00Z') - Date.now()) / 864e5);
+  return n < 0 ? `<span>US agencies had to fix by ${esc(due)}</span>` : `<span class="${n <= 3 ? 'hot' : ''}" title="CISA's deadline for US federal agencies">US agencies must fix by ${esc(due)}${n === 0 ? ' (today)' : n <= 3 ? ` (${n}d)` : ''}</span>`; };
 function renderTicker(items) {
   const tr = $('track');
   if (!items.length) { tr.innerHTML = '<span style="color:var(--dim)">No P1 or P2 items in the last 3 days.</span>'; $('ticker').classList.add('static'); return; }
@@ -295,8 +332,9 @@ function briefHTML(b) {
   return '';
 }
 function renderQueue(q, b) {
-  $('nq').textContent = `${q.filter(x => x.p === 1).length} P1 · ${q.filter(x => x.p === 2).length} P2 · ${q.length} total`;
-  $('pq').innerHTML = briefHTML(b) + (q.length ? q.map(it => row(it)).join('') : '<div class="empty">Nothing yet. Sources may still be loading.</div>');
+  const each = q.flatMap(x => x.members || [x]);          // every flaw counts, also inside a group
+  $('nq').textContent = `${each.filter(x => x.p === 1).length} P1 · ${each.filter(x => x.p === 2).length} P2 · ${each.length} total`;
+  fill($('pq'), briefHTML(b) + (q.length ? q.map(it => it.members ? groupRow(it, 'q', it.due ? dueText(it.due) : '') : row(it)).join('') : '<div class="empty">Nothing yet. Sources may still be loading.</div>'));
 }
 function epssBar(v) {
   if (v == null) return '';
@@ -305,16 +343,25 @@ function epssBar(v) {
 }
 function renderKEV(list) {
   $('nk').textContent = list.length ? `${list.length} newest` : '';
-  $('pk').innerHTML = list.length ? list.map(k => {
+  const pri = k => pOf.get('kev-' + k.cve) || k.p || 3, done = new Set();
+  fill($('pk'), list.length ? list.map(k => {
+    const same = k.g ? list.filter(x => x.g && x.g.id === k.g.id) : [];
+    if (same.length > 1) {
+      if (done.has(k.g.id)) return '';
+      done.add(k.g.id);
+      const eps = same.map(x => x.epss).filter(x => x != null);
+      return groupRow({ id: k.g.id, p: Math.min(...same.map(pri)), src: `${same.length} CVEs`, time: k.added + 'T12:00:00Z', title: `${k.g.label}: ${same.length} separate flaws`,
+        members: same.map(x => ({ id: 'kev-' + x.cve, cve: x.cve, flaw: x.flaw, url: 'https://nvd.nist.gov/vuln/detail/' + x.cve })) }, 'k',
+        `${same.some(x => x.ransomware) ? '<span class="hot">ransomware</span>' : ''}${dueText(same.map(x => x.due).sort()[0])}${eps.length ? 'highest ' + epssBar(Math.max(...eps)) : ''}`);
+    }
     // same priority as the queue (the server works it out); older entries show as P3
-    const p = pOf.get('kev-' + k.cve) || k.p || 3;
+    const p = pri(k);
     const prod = String(k.product || '').toLowerCase().startsWith(String(k.vendor || '').toLowerCase()) ? k.product : `${k.vendor} ${k.product}`;
     const name = String(k.name || '').toLowerCase().startsWith(String(prod).toLowerCase()) ? String(k.name).slice(String(prod).length).replace(/^[\s:,-]+/, '') : k.name;
-    const dueIn = Math.ceil((Date.parse(k.due + 'T23:59:00Z') - Date.now()) / 864e5);
-    const dueTxt = dueIn < 0 ? `<span>US agencies had to fix by ${esc(k.due)}</span>` : `<span class="${dueIn <= 3 ? 'hot' : ''}" title="CISA's deadline for US federal agencies">US agencies must fix by ${esc(k.due)}${dueIn === 0 ? ' (today)' : dueIn <= 3 ? ` (${dueIn}d)` : ''}</span>`;
+    const dueTxt = dueText(k.due);
     return row({ id: 'kev-' + k.cve, p, src: k.cve, time: k.added + 'T12:00:00Z', url: 'https://nvd.nist.gov/vuln/detail/' + k.cve,
       title: `${prod}: ${name || k.name}` }, `${k.ransomware ? '<span class="hot">ransomware</span>' : ''}${dueTxt}${epssBar(k.epss)}`);
-  }).join('') : '<div class="empty">Waiting for CISA.</div>';
+  }).join('') : '<div class="empty">Waiting for CISA.</div>');
 }
 function renderCVEs(list) {
   $('nc').textContent = list.length ? `${list.length}` : '';
@@ -391,6 +438,7 @@ function drawSpark(rd) {
 }
 
 // ---------- load ----------
+const p1Ids = q => q.members ? q.members.filter(m => m.p === 1).map(m => m.id) : [q.id];
 let last = 0, briefBusy = false, briefAt = 0;
 async function load() {
   try {
@@ -398,9 +446,10 @@ async function load() {
     const d = await r.json();
     if (!d.ok) throw new Error('bad');
     last = Date.now();
-    const fresh = (d.queue || []).filter(q => q.p === 1 && !alerted.has(q.id));      // new P1s, and items moved up to P1
-    pOf = new Map((d.queue || []).map(q => [q.id, q.p]));
-    aiOf = new Map((d.queue || []).filter(q => q.ai).map(q => [q.id, q.ai]));
+    const fresh = (d.queue || []).filter(q => q.p === 1 && p1Ids(q).some(i => !alerted.has(i)));      // new P1s, items moved up to P1, and a new flaw in a group
+    const flat = (d.queue || []).flatMap(q => q.members || [q]);
+    pOf = new Map(flat.map(q => [q.id, q.p]));
+    aiOf = new Map(flat.filter(q => q.ai).map(q => [q.id, q.ai]));
     renderTicker(d.ticker || []); renderQueue(d.queue || [], d.brief); renderKEV(d.kev || []); renderCVEs(d.cves || []); renderNews(d.news || []); renderMoney(d.money || [], d.brief); renderFeeds(d.feeds || []);
     radarData = d.radar; drawMap(); drawSpark(d.radar);
     // a briefing is due: ask for one (that request waits for Claude), then reload to show it
@@ -411,14 +460,14 @@ async function load() {
     if (!firstVisit && fresh.length) {
       $('live').textContent = `${fresh.length} new P1 item${fresh.length > 1 ? 's' : ''}: ${fresh[0].title.slice(0, 140)}`;
       if (sound) beep();
-      if (notify && 'Notification' in window && Notification.permission === 'granted') fresh.slice(0, 3).forEach(f => { try { new Notification('THREATCON P1: ' + f.src, { body: f.title.slice(0, 200), tag: f.id }); } catch (e) {} });
+      if (notify && 'Notification' in window && Notification.permission === 'granted') fresh.slice(0, 3).forEach(f => { try { new Notification('THREATCON P1: ' + f.src, { body: f.title.slice(0, 200), tag: p1Ids(f).length > 1 ? f.id + ':' + p1Ids(f).length : f.id }); } catch (e) {} });
     }
     // remember what's been shown (keep the newest 3,000 ids)
-    const ids = [...(d.queue || []), ...(d.kev || []).map(k => ({ id: 'kev-' + k.cve })), ...(d.cves || []).map(c => ({ id: 'cve-' + c.cve })), ...(d.news || []).map(n => ({ id: 'news-' + n.url })), ...(d.money || [])].map(x => x.id);
+    const ids = [...flat, ...(d.kev || []).map(k => ({ id: 'kev-' + k.cve })), ...(d.cves || []).map(c => ({ id: 'cve-' + c.cve })), ...(d.news || []).map(n => ({ id: 'news-' + n.url })), ...(d.money || [])].map(x => x.id);
     const now = Date.now();
     ids.forEach(i => { if (!seen.has(i)) seen.set(i, now); });
     seen = new Map([...seen].slice(-3000)); store.set('tc-seen2', Object.fromEntries(seen));
-    (d.queue || []).filter(q => q.p === 1).forEach(q => alerted.add(q.id));
+    flat.filter(q => q.p === 1).forEach(q => alerted.add(q.id));
     alerted = new Set([...alerted].slice(-500)); store.set('tc-p1', [...alerted]);
     firstVisit = false;
     tick();
