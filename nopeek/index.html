@@ -137,7 +137,7 @@
   .panel h2 { font: 400 1.25rem "Alfa Slab One", serif; color: var(--gold); margin-bottom: 4px; }
   .panel > p { color: var(--dim); font-size: .95rem; margin-bottom: 8px; }
   .ranks { list-style: none; display: grid; gap: 6px; counter-reset: r 11; }
-  .ranks li { display: grid; grid-template-columns: 2rem 1fr auto; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 10px; background: rgba(255,255,255,.05); }
+  .ranks li { display: grid; grid-template-columns: 2rem minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 10px; background: rgba(255,255,255,.05); }
   .ranks li::before { counter-increment: r -1; content: counter(r); font: 700 1rem "IBM Plex Mono", monospace; color: var(--dim); text-align: center; }
   .ranks b { display: block; font-size: 1.05rem; }
   .ranks small { color: var(--dim); font-size: .9rem; }
@@ -146,8 +146,8 @@
   .ranks .ex .r { color: #FF7A8A; }
   .ranks li.lead { outline: 2px solid var(--gold); background: rgba(245,196,81,.12); }
   .ranks li.mine { outline: 2px solid var(--good); }
-  .ranks .tags { font-size: .8rem; font-weight: 700; }
-  .ranks .tags span { margin-right: 6px; padding: 1px 7px; border-radius: 999px; }
+  .ranks .tags { font-size: .8rem; font-weight: 700; display: flex; flex-wrap: wrap; gap: 4px 6px; }
+  .ranks .tags span { padding: 1px 7px; border-radius: 999px; }
   .tag-lead { background: var(--gold); color: #3A2400; } .tag-mine { background: var(--good); color: #062; }
   .scores { list-style: none; display: grid; gap: 6px; }
   .scores li { display: flex; justify-content: space-between; padding: 8px 12px; border-radius: 10px; background: rgba(255,255,255,.05); font-size: 1.05rem; }
@@ -157,13 +157,13 @@
   .source.quantum i { background: var(--good); box-shadow: 0 0 8px var(--good); }
   button:focus-visible { outline: 3px solid #9FE8FF; outline-offset: 3px; }
 
-  @media (max-width: 900px) { .layout, .lower { grid-template-columns: 1fr; } }
+  @media (max-width: 900px) { .layout, .lower { grid-template-columns: minmax(0, 1fr); } }
   @media (max-width: 600px) {
     html { font-size: 17px; } body { padding: 12px 6px 100px; }
     .table { padding: 10px 6px 8px; border-width: 7px; border-radius: 18px; }
     .seat { padding: 8px 6px; } .cards { gap: 4px; } .seat.me .cards { gap: 5px; }
     .crow { grid-template-columns: 7.6rem 1fr 3.2rem; }
-    .panel > p, .ranks small, .next, .tip, .crow, .could h3 small, .seg button { font-size: 1rem; }
+    .panel > p, .ranks small, .next, .tip, .crow, .crow span:last-child, .could h3 small, .seg button { font-size: 1rem; }
     .card .wildtag { font-size: 12px; letter-spacing: .02em; bottom: 1%; }
   }
   @media (prefers-reduced-motion: reduce) { .card .in { transition: none; } .seat.me .card.next { animation: none; } .banner.show { animation: none; } }
@@ -522,17 +522,18 @@
   $('deal').onclick = () => { if (waitFlip) { const f = waitFlip; waitFlip = null; gameId++; f(); } playHand(); };
   $('flip').onclick = () => waitFlip && waitFlip();
   addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && waitFlip && !e.target.closest('button')) { e.preventDefault(); waitFlip(); } });
-  const setN = d => { if (playing) return; nPlayers = Math.max(3, Math.min(7, nPlayers + d)); $('pN').textContent = nPlayers; makePlayers(); paintSeats(); };
+  const setN = d => { const n = Math.max(3, Math.min(7, nPlayers + d)); if (playing || n === nPlayers) return; nPlayers = n; $('pN').textContent = nPlayers; leader = -1; wild = start(mode); clearTable(`Deal a hand to play with ${nPlayers} players.`); };
   $('pMinus').onclick = () => setN(-1); $('pPlus').onclick = () => setN(1);
-  function clearTable() {                                   // put the finished hand away; the deal still moves on to the next player
-    const d = dealer; makePlayers(); dealer = d; paintSeats(); $('banner').className = 'banner'; $('quick').classList.remove('show');
+  function clearTable(msg) {                                   // put the finished hand away; the deal still moves on to the next player
+    const d = dealer; makePlayers(); dealer = d % nPlayers; paintSeats(); $('banner').className = 'banner'; $('quick').classList.remove('show');
     $('log').innerHTML = '<p>Press “Deal a hand” to start.</p>'; $('cTitle').textContent = 'Ready when you are';
-    $('cBody').innerHTML = '<p class="idle">Deal a hand to play with the new rule.</p>';
+    $('cBody').innerHTML = `<p class="idle">${msg}</p>`;
   }
   // a hand already on the table keeps its rule; the new one starts with the next deal
   document.querySelectorAll('#rules button').forEach(b => b.onclick = () => {
+    if (b.dataset.m === pick) return;                        // already on: leave the table alone
     pick = b.dataset.m; try { localStorage.setItem('nopeek-rule', pick); } catch (e) {}
-    if (!playing) { mode = pick; wild = start(mode); leader = -1; clearTable(); }
+    if (!playing) { mode = pick; wild = start(mode); leader = -1; clearTable('Deal a hand to play with the new rule.'); }
     paintRule();
   });
   document.querySelectorAll('#speeds button').forEach(b => b.onclick = () => { speed = +b.dataset.s; document.querySelectorAll('#speeds button').forEach(x => x.setAttribute('aria-pressed', x === b)); });
