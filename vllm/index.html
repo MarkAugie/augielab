@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>vLLM Bench: one AI model, many users, different GPUs · AugieLab</title>
+<title>vLLM Bench: one AI model, many users, one GPU · AugieLab</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.ico" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<meta name="description" content="The same 30B model served with vLLM on a rented A100 and on home graphics cards, measured with 1, 10, 25 and 50 users at once. Speed, wait time, heat and cost.">
-<meta property="og:title" content="vLLM Bench: one AI model, many users, different GPUs">
+<meta name="description" content="A 30B model served with vLLM on a rented NVIDIA A100, measured with 1, 10, 25 and 50 users at once. Speed, wait time, heat and cost.">
+<meta property="og:title" content="vLLM Bench: one AI model, many users, one GPU">
 <meta property="og:description" content="What happens to speed, wait time and cost as more people and agents share one GPU.">
 <meta property="og:url" content="https://augielab.dev/vllm/">
 <meta name="theme-color" content="#0A0E13">
@@ -61,7 +61,7 @@
 <div class="wrap">
   <a class="home" href="/">← AugieLab</a>
   <h1>vLLM Bench</h1>
-  <p class="sub">One AI model, the same file on every machine, and more and more people using it at once. How fast does each GPU answer, how long do people wait, and what does it cost?</p>
+  <p class="sub">One AI model on a rented NVIDIA A100, and more and more people using it at once. How fast does it answer, how long do people wait, and what does it cost?</p>
 
   <div class="banner" id="wait" hidden><b>First real run coming soon.</b> The A100 goes first. Until then you can look at the page with made-up numbers. <div style="margin-top:10px"><button class="b" id="showex" type="button">Show the made-up example</button></div></div>
   <div class="banner" id="fake" hidden><b>EXAMPLE: these numbers are made up.</b> "Card A" and "Card B" aren't real GPUs. They only show how the page works.</div>
@@ -80,7 +80,8 @@
     <section class="card">
       <h2>All the numbers</h2>
       <div class="scroll" tabindex="0" role="region" aria-label="All the numbers"><table id="tbl"></table></div>
-      <p class="note" id="setup"></p>
+      <p class="note">Memory reserved is what vLLM claims for itself: about 90% of the card, whatever the load. It isn't what the model needs.</p>
+      <div class="note" id="setup" style="overflow-wrap:anywhere"></div>
     </section>
   </div>
 
@@ -103,8 +104,8 @@ cd vllm-bench
   <p>An AI model on a GPU can serve many people at once. The server, called vLLM, works on everyone's next word together. One person alone gets the fastest answers but wastes most of the GPU. Fifty people keep it busy, but each one waits longer.</p>
   <h3>Chat users and agents</h3>
   <p>A chat user sends about 1,000 tokens (roughly 750 words) and gets 250 back. An agent sends about 8,000, because it carries its instructions and tools along every time, and gets 400 back. The first 6,000 are the same for every agent, so vLLM can reuse that work.</p>
-  <h3>Is it a fair comparison?</h3>
-  <p>Every machine runs the same model file with the same settings. The model is stored in a 4-bit format that only the newest NVIDIA cards can calculate with directly. Older cards, like the A100 and RTX 3090, store it in 4 bits but do the math in 16 bits.</p>
+  <h3>Is this the A100 at its best?</h3>
+  <p>Not necessarily. The test uses one model file with fixed settings, so any card added later gets the same file and not the one that suits it best. This file is in a 4-bit format (NVFP4) that is listed only for NVIDIA's newer Blackwell cards, which can calculate with it directly. The A100 can't. There, vLLM used its Marlin code, which stores the model in 4 bits and does the math in 16.</p>
   <h3>Limits</h3>
   <p>The prompts are random words of a fixed length, which is good for comparing machines but isn't real conversation. Draft-model speed-ups are switched off. Everyone starts at the same moment, so with 10 or more users the slowest waits are mostly that first rush. Each point is one run.</p>
 </template>
@@ -113,12 +114,13 @@ cd vllm-bench
 (() => {
   const $ = id => document.getElementById(id);
   const COLORS = ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b'];
+  const PATH = { native: 'native, stored and calculated in 4 bits', marlin: 'Marlin, stored in 4 bits and calculated in 16', emulation: 'emulation, a slow fallback' };
   const PROF = { chat: 'Chat users', agent: 'Agents' };
   const MET = {
     tokens_per_s: { b: 'Total speed', t: 'Tokens per second, everyone together', n: 'Higher is better. A token is about three quarters of a word.', f: v => Math.round(v).toLocaleString() },
     tokens_per_s_per_user: { b: 'Speed for each user', t: 'Tokens per second for one user', n: 'Higher is better. People read at about 5 tokens per second.', f: v => v.toFixed(v < 10 ? 1 : 0) },
     ttft_ms_p50: { b: 'Wait for first word', t: 'Seconds until the first word (typical user)', n: 'Lower is better.', f: v => (v / 1000).toFixed(2) + ' s', ax: v => +(v / 1000).toFixed(2) + ' s' },
-    usd_per_million_output_tokens: { b: 'Cost', t: 'Dollars per million tokens written', n: 'Lower is better. Rented machines only, at the hourly price on the day, before tax.', f: v => '$' + v.toFixed(2) },
+    usd_per_million_output_tokens: { b: 'Cost', t: 'Dollars per million tokens written', n: 'Lower is better. The hourly price on the day, divided by the tokens written, as if the machine were this busy the whole hour. Leaves out start-up, downloads, idle time and tax. Rented machines only.', f: v => '$' + v.toFixed(2) },
   };
   const ex = (label, k, usd) => ({ label, date: 'example', runs: ['chat', 'agent'].flatMap(p => [1, 10, 25, 50].map((u, i) => {
     const s = p === 'agent' ? .7 : 1, all = [50, 400, 760, 1050][i] * k * s;
@@ -184,11 +186,15 @@ cd vllm-bench
   }
   function table() {
     const cell = (v, f) => has(v) ? f(v) : '–';
-    const t = $('tbl'), hr = el('tr'); ['Machine', 'Users', 'Tokens/s, all', 'Tokens/s, each', 'First word', 'First word, slowest 5%', 'GPU memory', 'Hottest', '$ per million', 'Failed'].forEach(h => { const th = el('th', h); th.scope = 'col'; hr.append(th); });
+    const t = $('tbl'), hr = el('tr'); ['Machine', 'Users', 'Tokens/s, all', 'Tokens/s, each', 'First word', 'First word, slowest 5%', 'Memory reserved', 'Hottest', '$ per million', 'Failed'].forEach(h => { const th = el('th', h); th.scope = 'col'; hr.append(th); });
     t.replaceChildren(hr, ...sets.flatMap(s => rowsOf(s).map(r => { const tr = el('tr');
       [s.label, r.users, cell(r.tokens_per_s, MET.tokens_per_s.f), cell(r.tokens_per_s_per_user, MET.tokens_per_s_per_user.f), cell(r.ttft_ms_p50, MET.ttft_ms_p50.f), cell(r.ttft_ms_p95, MET.ttft_ms_p50.f),
        cell(r.peak_mem_gb, v => v + ' GB'), cell(r.max_temp_c, v => v + ' °C'), cell(r.usd_per_million_output_tokens, MET.usd_per_million_output_tokens.f), r.failed].forEach(v => tr.append(el('td', v))); return tr; })));
-    $('setup').textContent = sets.filter(s => s.gpu).map(s => `${s.label}: ${s.gpus}x ${s.gpu}, driver ${s.driver}, ${s.date}.`).join(' ');
+    $('setup').replaceChildren(...sets.filter(s => s.gpu).flatMap(s => [
+      `${s.label}: ${s.gpus}x ${s.gpu}, driver ${s.driver}, ${s.date}.`,
+      `4-bit math: ${PATH[s.math_path] || 'not known'}.`,
+      `Model: ${s.model}. vLLM image: ${s.image}.`,
+    ]).concat(sets.some(s => s.gpu) ? ['Settings: up to 16,384 tokens per request, up to 64 requests at a time, 90% of GPU memory for vLLM.'] : []).map(t => el('p', t)));
   }
   function show(list, fake) { sets = list.slice(0, COLORS.length); $('data').hidden = false; $('wait').hidden = true; $('fake').hidden = !fake; draw(); }
   $('showex').onclick = () => show(EXAMPLE, true);

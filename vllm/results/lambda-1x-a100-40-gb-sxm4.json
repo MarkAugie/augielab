@@ -9,6 +9,10 @@
  "model": "meta-models/Muse-Glimmer-1.5-30B-NVFP4",
  "image": "vllm/vllm-openai@sha256:7c2f42c2f79cecbca77046bd57f0c61c43295b1d7d48cf63148d7b190f49940f",
  "quick": false,
+ "math_path": "marlin",
+ "math_kernels": [
+  "MarlinNvFp4LinearKernel"
+ ],
  "usd_per_hour": 1.99,
  "load_seconds": 91,
  "download_seconds": 20,
