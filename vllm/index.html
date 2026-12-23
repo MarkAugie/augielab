@@ -106,7 +106,7 @@ cd vllm-bench
   <h3>Is it a fair comparison?</h3>
   <p>Every machine runs the same model file with the same settings. The model is stored in a 4-bit format that only the newest NVIDIA cards can calculate with directly. Older cards, like the A100 and RTX 3090, store it in 4 bits but do the math in 16 bits.</p>
   <h3>Limits</h3>
-  <p>The prompts are random words of a fixed length, which is good for comparing machines but isn't real conversation. Draft-model speed-ups are switched off. Each point is one run.</p>
+  <p>The prompts are random words of a fixed length, which is good for comparing machines but isn't real conversation. Draft-model speed-ups are switched off. Everyone starts at the same moment, so with 10 or more users the slowest waits are mostly that first rush. Each point is one run.</p>
 </template>
 
 <script>
