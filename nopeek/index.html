@@ -162,7 +162,8 @@
     html { font-size: 17px; } body { padding: 12px 6px 100px; }
     .table { padding: 10px 6px 8px; border-width: 7px; border-radius: 18px; }
     .seat { padding: 8px 6px; } .cards { gap: 4px; } .seat.me .cards { gap: 5px; }
-    .crow { grid-template-columns: 7.6rem 1fr 3.2rem; }
+    .crow { grid-template-columns: 9rem 1fr 3.2rem; }
+    .ranks li { grid-template-columns: 2rem minmax(0, 1fr); } .ranks .ex { grid-column: 2; text-align: left; }
     .panel > p, .ranks small, .next, .tip, .crow, .crow span:last-child, .could h3 small, .seg button { font-size: 1rem; }
     .card .wildtag { font-size: 12px; letter-spacing: .02em; bottom: 1%; }
   }
@@ -525,7 +526,7 @@
   const setN = d => { const n = Math.max(3, Math.min(7, nPlayers + d)); if (playing || n === nPlayers) return; nPlayers = n; $('pN').textContent = nPlayers; leader = -1; wild = start(mode); clearTable(`Deal a hand to play with ${nPlayers} players.`); };
   $('pMinus').onclick = () => setN(-1); $('pPlus').onclick = () => setN(1);
   function clearTable(msg) {                                   // put the finished hand away; the deal still moves on to the next player
-    const d = dealer; makePlayers(); dealer = d % nPlayers; paintSeats(); $('banner').className = 'banner'; $('quick').classList.remove('show');
+    const d = dealer; makePlayers(); dealer = Math.min(d, nPlayers - 1); paintSeats(); $('banner').className = 'banner'; $('quick').classList.remove('show');
     $('log').innerHTML = '<p>Press “Deal a hand” to start.</p>'; $('cTitle').textContent = 'Ready when you are';
     $('cBody').innerHTML = `<p class="idle">${msg}</p>`;
   }
