@@ -7,9 +7,9 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.ico" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<meta name="description" content="Play Seven Card No Peek, queens wild, against the computer, with a live coach showing your odds on every flip.">
+<meta name="description" content="Play Seven Card No Peek against the computer: the card after a queen is wild, or queens wild. A live coach shows your odds on every flip.">
 <meta property="og:title" content="Seven Card No Peek">
-<meta property="og:description" content="Queens are wild. Nobody looks. A live coach shows your odds on every flip.">
+<meta property="og:description" content="The card after the queen is wild. Nobody looks. A live coach shows your odds on every flip.">
 <meta property="og:url" content="https://augielab.dev/nopeek/">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -43,6 +43,14 @@
   .seg { display: flex; border: 2px solid rgba(245,196,81,.7); border-radius: 10px; overflow: hidden; }
   .seg button { cursor: pointer; border: 0; padding: 9px 14px; font: 600 .95rem "IBM Plex Sans", sans-serif; background: transparent; color: #fff; }
   .seg button[aria-pressed="true"] { background: var(--gold); color: #3A2400; }
+
+  .seg button { min-height: 44px; }
+  #rules button { font-size: max(1rem, 17px); }
+  .rule { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .rule p { color: var(--gold); font-weight: 600; font-size: 1rem; text-align: center; }
+  .wildnow { position: sticky; top: 6px; z-index: 5; margin-bottom: 8px; padding: 8px 12px; border-radius: 12px; text-align: center; font-weight: 600; font-size: 1.05rem; background: #0A2740; border: 2px solid rgba(191,204,217,.35); }
+  .wildnow.on { background: linear-gradient(160deg, #FFE8A3, var(--gold)); color: #3A2400; border-color: var(--gold); }
+  .wildnow.soon { border-color: var(--gold); color: var(--gold); }
 
   .layout { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 18px; align-items: start; }
 
@@ -160,20 +168,26 @@
 </head>
 <body>
 <div class="wrap">
-  <div class="top"><a href="/">AugieLab</a><span>Queens are wild. Nobody looks.</span></div>
+  <div class="top"><a href="/">AugieLab</a><span><span id="topRule"></span> Nobody looks.</span></div>
   <header>
     <h1>Seven Card No Peek</h1>
-    <p class="sub">Everyone gets 7 cards face down. Flip until you beat the best hand showing. <b>Queens are wild.</b></p>
+    <p class="sub">Everyone gets 7 cards face down. Flip until you beat the best hand showing. <b id="subRule"></b></p>
   </header>
 
   <div class="bar">
     <button class="btn" id="deal">Deal a hand</button>
     <div class="pill">Players <button id="pMinus" aria-label="Fewer players">−</button><b id="pN">5</b><button id="pPlus" aria-label="More players">+</button></div>
-    <div class="seg" role="group" aria-label="Computer speed"><button data-s="1300">Relaxed</button><button data-s="800" aria-pressed="true">Normal</button><button data-s="300">Fast</button></div>
+    <div class="seg" role="group" id="speeds" aria-label="Computer speed"><button data-s="1300">Relaxed</button><button data-s="800" aria-pressed="true">Normal</button><button data-s="300">Fast</button></div>
+  </div>
+
+  <div class="bar rule">
+    <div class="seg" role="group" id="rules" aria-label="Which cards are wild"><button data-m="after">Card after the queen is wild</button><button data-m="queens">Queens wild</button></div>
+    <p id="ruleNote" role="status" hidden>The new rule starts with the next hand.</p>
   </div>
 
   <div class="layout">
     <section class="table" aria-label="The card table">
+      <div class="wildnow" id="wildnow"></div>
       <div id="seats"></div>
       <div class="quick" id="quick" aria-hidden="true"></div>
       <div class="myturn" id="myturn"><button class="btn gold" id="flip">Flip my next card</button></div>
@@ -191,7 +205,7 @@
   <div class="lower">
     <section class="panel">
       <h2>What beats what</h2>
-      <p>Best at the top. With queens wild, “five of a kind” is possible and beats everything. The odds show how often you'd get each hand (or better) with all 7 cards turned up.</p>
+      <p id="rankText"></p>
       <ol class="ranks" id="ranks"></ol>
     </section>
     <section class="panel">
@@ -208,10 +222,13 @@
   <h2>What's happening?</h2>
   <h3>How the game works</h3>
   <p>Everybody gets seven cards face down, and nobody looks at them. The first player turns over one card. That's the hand to beat. The next player turns over cards, one at a time, until their best five-card hand beats it, or until they run out of cards. Then the next player has to beat the new best hand, and so on around the table, again and again, until nobody else has cards left to flip. Whoever holds the best hand at the end wins.</p>
-  <h3>Queens are wild</h3>
-  <p>A queen can stand in for any card you want. A pair of 9s plus a queen is three 9s. Five cards of the same rank, called five of a kind, can only happen with wild cards, and it beats everything, even a royal flush.</p>
+  <h3>Two ways to play the queens</h3>
+  <p><strong>Card after the queen is wild.</strong> Queens are ordinary cards. When anyone turns one over, the very next card turned over on the table is wild, no matter whose it is, and so are all the other cards of that rank, for everybody. If a 9 follows the queen, all four 9s are wild. When another queen turns up, the old wild card stops being wild and the next card takes over. If the last card turned over is a queen, nothing is wild. This rule can flip the game around: a new queen can wreck the best hand, or hand the lead to somebody who isn't even flipping.</p>
+  <p><strong>Queens wild.</strong> All four queens are wild for the whole hand, and nothing else is.</p>
+  <h3>What a wild card does</h3>
+  <p>A wild card can stand in for any card you want. A pair of 9s plus a wild card is three 9s. Five cards of the same rank, called five of a kind, can only happen with wild cards, and it beats everything, even a royal flush.</p>
   <h3>The coach</h3>
-  <p>Whenever someone is flipping, the coach works out the odds by playing out thousands of possible futures using the cards nobody has seen yet. It shows the chance they'll beat the best hand, the chance the very next card does it, and what their hand could grow into if they turned over everything they have left. It's a good way to learn which hands are strong and how much a single queen changes things.</p>
+  <p>Whenever someone is flipping, the coach works out the odds by playing out thousands of possible futures using the cards nobody has seen yet. It shows the chance they'll beat the best hand, the chance the very next card does it, and what their hand could grow into if they turned over everything they have left. It's a good way to learn which hands are strong and how much a single wild card changes things.</p>
   <h3>Why there are no choices</h3>
   <p>In No Peek, the cards make every decision. The only real choices at a home game are the bets. So this page lets you sit back, flip, and learn the odds. You can flip your own cards when it's your turn; the computer players flip theirs.</p>
   <h3>Where the shuffles come from</h3>
@@ -253,15 +270,23 @@
   const plural = r => ({ 11: 'Jacks', 12: 'Queens', 13: 'Kings', 14: 'Aces', 6: 'Sixes' }[r] || r + 's');
   const single = r => ({ 11: 'Jack', 12: 'Queen', 13: 'King', 14: 'Ace' }[r] || String(r));
   const DECK = []; for (let s = 0; s < 4; s++) for (let r = 2; r <= 14; r++) DECK.push({ r, s, id: s * 13 + r - 2 });
-  const isWild = c => c.r === 12;
+  // ================= Which cards are wild =================
+  // The state of the wild card is one number: 12 = queens wild; in "card after the queen" play: 0 = nothing wild yet,
+  // 1 = a queen was just turned over (the next card is wild), 2..14 = every card of that rank is wild.
+  const load = () => { try { return localStorage.getItem('nopeek-rule'); } catch (e) { return null; } };
+  let pick = load() === 'queens' ? 'queens' : 'after', mode = pick;      // pick: the button; mode: the rule of the hand on the table
+  const start = m => m === 'queens' ? 12 : 0;
+  const step = (st, c, m = mode) => m === 'queens' ? 12 : c.r === 12 ? 1 : st === 1 ? c.r : st;
+  let wild = start(mode);
+  const isWild = c => c.r === wild;
 
-  // ================= Hand evaluator (queens wild, best 5 of up to 7) =================
+  // ================= Hand evaluator (w = the wild rank, best 5 of up to 7) =================
   const CAT = ['High card', 'One pair', 'Two pair', 'Three of a kind', 'Straight', 'Flush', 'Full house', 'Four of a kind', 'Straight flush', 'Five of a kind'];
   const STRAIGHTS = []; for (let h = 14; h >= 5; h--) STRAIGHTS.push([h, h === 5 ? [5, 4, 3, 2, 14] : [h, h - 1, h - 2, h - 3, h - 4]]);
-  function evaluate(cards) {
+  function evaluate(cards, wr = wild) {
     const n = cards.length; if (!n) return { cat: -1, tb: [], score: -1 };
     let w = 0; const cnt = new Array(15).fill(0), suit = [new Set(), new Set(), new Set(), new Set()], nat = [];
-    for (const c of cards) { if (isWild(c)) w++; else { cnt[c.r]++; suit[c.s].add(c.r); nat.push(c.r); } }
+    for (const c of cards) { if (c.r === wr) w++; else { cnt[c.r]++; suit[c.s].add(c.r); nat.push(c.r); } }
     nat.sort((a, b) => b - a);
     const has = new Set(nat);
     const kick = (ex, k) => nat.filter(r => !ex.includes(r)).slice(0, Math.max(0, k));
@@ -306,20 +331,26 @@
   }
 
   // ================= Baseline odds for the rankings list =================
-  const ATLEAST = new Array(10).fill(0);
-  (function baseline() {
-    const N = 30000, counts = new Array(10).fill(0), ids = DECK.map((_, i) => i);
-    for (let k = 0; k < N; k++) { const h = []; for (let i = 0; i < 7; i++) { const j = i + fastInt(52 - i); [ids[i], ids[j]] = [ids[j], ids[i]]; h.push(DECK[ids[i]]); } counts[evaluate(h).cat]++; }
-    let acc = 0; for (let c = 9; c >= 0; c--) { acc += counts[c]; ATLEAST[c] = acc / N; }
-  })();
+  // queens wild: any 7 cards. Card after the queen: 7 cards at a 5-player table once all 35 are turned over,
+  // because the queens (and the cards after them) can be anybody's.
+  const ODDS = {};
+  function odds(m) {
+    if (ODDS[m]) return ODDS[m];
+    const N = 30000, counts = new Array(10).fill(0), ids = DECK.map((_, i) => i), all = m === 'after' ? 35 : 7;
+    for (let k = 0; k < N; k++) { const h = []; let st = start(m);
+      for (let i = 0; i < all; i++) { const j = i + fastInt(52 - i); [ids[i], ids[j]] = [ids[j], ids[i]]; const c = DECK[ids[i]]; st = step(st, c, m); if (i % (all / 7) === 0) h.push(c); }
+      counts[evaluate(h, st).cat]++; }
+    const out = new Array(10).fill(0); let acc = 0; for (let c = 9; c >= 0; c--) { acc += counts[c]; out[c] = acc / N; }
+    return ODDS[m] = out;
+  }
   const EX = ['K♠ 9♦ 7♣ 4♥ 2♠', '8♣ 8♥ K♠ 6♦ 3♣', 'J♠ J♦ 5♣ 5♥ 9♠', '7♣ 7♦ 7♠ A♥ 4♣', '5♦ 6♣ 7♥ 8♠ 9♦', 'A♥ J♥ 9♥ 6♥ 3♥', '10♠ 10♥ 10♦ 4♣ 4♠', 'K♣ K♦ K♥ K♠ 8♦', '5♣ 6♣ 7♣ 8♣ 9♣', 'A♠ A♥ A♦ A♣ Q♥'];
-  const PLAIN = ['nothing matches; your highest card counts', 'two cards of the same rank', 'two different pairs', 'three cards of the same rank', 'five in a row, any suits', 'five of the same suit', 'three of a kind plus a pair', 'four cards of the same rank', 'five in a row, all one suit', 'only possible with a wild queen'];
+  const PLAIN = ['nothing matches; your highest card counts', 'two cards of the same rank', 'two different pairs', 'three cards of the same rank', 'five in a row, any suits', 'five of the same suit', 'three of a kind plus a pair', 'four cards of the same rank', 'five in a row, all one suit', 'only possible with a wild card'];
   const pct = p => p >= .995 ? '100%' : p === 0 ? '0%' : p < .001 ? '<0.1%' : p < .1 ? (p * 100).toFixed(1) + '%' : Math.round(p * 100) + '%';
   function paintRanks(leadCat, myCat) {
     $('ranks').innerHTML = [...CAT.keys()].reverse().map(c => {
       const tags = (c === leadCat ? '<span class="tag-lead">👑 best showing</span>' : '') + (c === myCat ? '<span class="tag-mine">you</span>' : '');
-      const ex = EX[c].replace(/(\S+[♥♦])/g, '<span class="r">$1</span>');
-      return `<li class="${c === leadCat ? 'lead' : ''} ${c === myCat ? 'mine' : ''}"><div><b>${CAT[c]}</b><small>${PLAIN[c]}</small>${tags ? `<div class="tags">${tags}</div>` : ''}</div><div class="ex">${ex}<em>${pct(ATLEAST[c])} with 7 cards</em></div></li>`;
+      const ex = (c === 9 && mode === 'after' ? 'A♠ A♥ A♦ A♣ 9♥' : EX[c]).replace(/(\S+[♥♦])/g, '<span class="r">$1</span>');
+      return `<li class="${c === leadCat ? 'lead' : ''} ${c === myCat ? 'mine' : ''}"><div><b>${CAT[c]}</b><small>${PLAIN[c]}${c === 9 ? (mode === 'after' ? ' (here, 9s are wild)' : ' (here, the queen)') : ''}</small>${tags ? `<div class="tags">${tags}</div>` : ''}</div><div class="ex">${ex}<em>${pct(odds(mode)[c])} with 7 cards</em></div></li>`;
     }).join('');
   }
 
@@ -335,7 +366,27 @@
   }
   const upCards = p => p.cards.slice(0, p.up);
   const evOf = p => evaluate(upCards(p));
+  // the best hand showing, not counting player i (on a tie the current leader stays)
+  function bestOther(i) {
+    let b = leader >= 0 && leader !== i ? leader : -1;
+    players.forEach((p, k) => { if (k !== i && p.up && (b < 0 || evOf(p).score > evOf(players[b]).score)) b = k; });
+    return b;
+  }
+  function paintWild() {
+    const el = $('wildnow'), on = wild >= 2;
+    el.className = 'wildnow' + (on ? ' on' : wild === 1 ? ' soon' : '');
+    el.textContent = on ? `Wild now: ${plural(wild)}` : wild === 1 ? 'A queen! The next card turned over is wild.' : 'Nothing is wild. Waiting for a queen.';
+  }
+  function paintRule() {
+    const t = pick === 'queens' ? 'Queens are wild.' : 'The card after the queen is wild.';
+    $('topRule').textContent = t; $('subRule').textContent = t;
+    document.querySelectorAll('#rules button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === pick));
+    $('ruleNote').hidden = pick === mode;
+    $('rankText').textContent = 'Best at the top. With a wild card, “five of a kind” is possible and beats everything. The odds show how often you\'d get each hand (or better) with all 7 cards turned up'
+      + (mode === 'after' ? ', at the end of a 5-player game.' : '.');
+  }
   function paintSeats() {
+    paintWild();
     players.forEach((p, i) => {
       const seat = $('seat' + i), ev = evOf(p);
       seat.classList.toggle('leader', i === leader); seat.classList.toggle('turn', i === turn && playing); seat.classList.toggle('done', p.up === 7);
@@ -344,9 +395,10 @@
       $('c' + i).querySelectorAll('.card').forEach((el, k) => {
         const c = p.cards[k], isUp = k < p.up; el.classList.toggle('up', isUp);
         el.classList.toggle('next', p.human && playing && i === turn && k === p.up && !!waitFlip);
-        el.setAttribute('aria-label', isUp ? `${rname(c.r)} of ${['spades', 'hearts', 'diamonds', 'clubs'][c.s]}` : 'Face-down card');
-        if (isUp && el.dataset.id !== String(c.id)) {
-          el.dataset.id = c.id; const f = el.querySelector('.front');
+        el.setAttribute('aria-label', isUp ? `${rname(c.r)} of ${['spades', 'hearts', 'diamonds', 'clubs'][c.s]}${isWild(c) ? ', wild' : ''}` : 'Face-down card');
+        const look = isUp ? c.id + (isWild(c) ? 'w' : '') : '';             // a card can become wild, or stop being wild, later on
+        if (isUp && el.dataset.id !== look) {
+          el.dataset.id = look; const f = el.querySelector('.front');
           f.className = 'front' + (c.s === 1 || c.s === 2 ? ' red' : '') + (isWild(c) ? ' wild' : '');
           f.innerHTML = `<span class="rk">${rname(c.r)}<small>${SUITS[c.s]}</small></span><span class="pip">${SUITS[c.s]}</span>${isWild(c) ? '<span class="wildtag">WILD</span>' : ''}`;
         }
@@ -370,35 +422,46 @@
     const seen = new Set(); players.forEach(q => upCards(q).forEach(c => seen.add(c.id)));
     const unseen = DECK.filter(c => !seen.has(c.id));
     // next card
-    let nextWins = 0; const cur = upCards(p);
-    unseen.forEach(c => { if (evaluate([...cur, c]).score > target.score) nextWins++; });
-    const queens = unseen.filter(isWild).length;
+    let nextWins = 0; const cur = upCards(p), after = mode === 'after';
+    // the hand to beat changes when the wild card does: work it out once for each wild rank
+    const others = players.filter((q, k) => k !== i && q.up).map(upCards), topFor = [];
+    const top = st => topFor[st] ?? (topFor[st] = Math.max(...others.map(h => evaluate(h, st).score)));
+    unseen.forEach(c => { const st = step(wild, c); if (evaluate([...cur, c], st).score > top(st)) nextWins++; });
+    const queens = unseen.filter(c => c.r === 12).length, wilds = unseen.filter(isWild).length;
     // play out the remaining cards many times
     const N = 2500, atLeast = new Array(10).fill(0); let beat = 0; const ids = unseen.map((_, k) => k), U = unseen.length;
     for (let s = 0; s < N; s++) {
-      const h = cur.slice(); for (let k = 0; k < left; k++) { const j = k + fastInt(U - k); [ids[k], ids[j]] = [ids[j], ids[k]]; h.push(unseen[ids[k]]); }
-      const ev = evaluate(h); if (ev.score > target.score) beat++; for (let c = 0; c <= ev.cat; c++) atLeast[c]++;
+      // the turn ends at the first card that beats the table (a later queen can't undo it), so check after every card
+      const h = cur.slice(); let st = wild, won = false;
+      for (let k = 0; k < left; k++) { const j = k + fastInt(U - k); [ids[k], ids[j]] = [ids[j], ids[k]]; const c = unseen[ids[k]]; h.push(c); st = step(st, c);
+        if (after && !won && evaluate(h, st).score > top(st)) won = true; }
+      const ev = evaluate(h, st); if (won || ev.score > top(st)) beat++; for (let c = 0; c <= ev.cat; c++) atLeast[c]++;
     }
     const pb = beat / N, nowCat = Math.max(0, mine.cat);
     $('quick').innerHTML = `${you ? 'You need' : p.name + ' needs'} to beat <b>${describe(target)}</b> · chance: <span class="big">${left ? pct(pb) : '0%'}</span>`; $('quick').classList.add('show');
     const rows = []; for (let c = nowCat; c <= 9; c++) { const v = atLeast[c] / N; if (c > nowCat && v < .0005) continue; rows.push(`<div class="crow ${c === nowCat ? 'have' : ''}"><span>${CAT[c]}${c === nowCat ? ' ✓' : ''}</span><span class="t"><i style="width:${Math.max(1, v * 100)}%"></i></span><span>${pct(v)}</span></div>`); }
     let tip;
-    if (queens && mine.cat >= 1 && mine.cat < 3) tip = `A single wild queen would turn ${you ? 'your' : 'this'} ${CAT[mine.cat].toLowerCase()} into ${mine.cat === 1 ? 'three of a kind' : 'a full house'}. There are ${queens} queens still hiding.`;
-    else if (target.cat >= 6) tip = `${CAT[target.cat]} is a monster hand. Beating it usually takes wild queens.`;
+    if (after && wild === 1) tip = `A queen was just turned over. If the next card isn't another queen, it's wild, and so is every card like it.`;
+    else if (after && wild >= 2 && queens && pb >= .2) tip = `${plural(wild)} are wild for now. The next queen ends that, and any hand using a wild ${single(wild)} shrinks. There ${queens === 1 ? 'is 1 queen' : `are ${queens} queens`} still hiding.`;
+    else if (after && wild === 0 && queens) tip = `Nothing is wild yet. There ${queens === 1 ? 'is 1 queen' : `are ${queens} queens`} still hiding, and the card after one is wild.`;
+    else if (!after && queens && mine.cat >= 1 && mine.cat < 3) tip = `A single wild queen would turn ${you ? 'your' : 'this'} ${CAT[mine.cat].toLowerCase()} into ${mine.cat === 1 ? 'three of a kind' : 'a full house'}. There are ${queens} queens still hiding.`;
+    else if (target.cat >= 6) tip = `${CAT[target.cat]} is a monster hand. Beating it usually takes wild cards.`;
     else if (mine.cat === -1) tip = `Every hand starts with one card. A single card only beats another single card if it's higher.`;
     else if (pb > .8) tip = `The odds are on ${you ? 'your' : 'their'} side. ${CAT[target.cat]} isn't hard to beat with ${left} cards to go.`;
     else if (pb < .2) tip = `Long odds, but in No Peek you never know. That's what makes it fun.`;
     else tip = `Each card turned over changes the odds. Watch the numbers move.`;
     $('cBody').innerHTML = `<div class="vs"><div class="beat"><span class="lbl">Needs to beat (${lead.name})</span><b>${describe(target)}</b></div><div><span class="lbl">${you ? 'You have' : p.name + ' has'} · ${left} card${left === 1 ? '' : 's'} left</span><b>${p.up ? describe(mine) : 'Nothing yet'}</b></div></div>
       <div class="chance"><div class="lbl">Chance ${you ? 'you beat' : 'they beat'} it this turn</div><div class="num">${left ? pct(pb) : '0%'}</div><div class="meter"><i style="width:${left ? pb * 100 : 0}%"></i></div></div>
-      <p class="next">Next card: <b>${pct(nextWins / U)}</b> chance it wins right away · <b>${pct(queens / U)}</b> chance it's a wild queen</p>
+      <p class="next">Next card: <b>${pct(nextWins / U)}</b> chance it wins right away · <b>${pct(queens / U)}</b> ${after ? "chance it's a queen" : "chance it's a wild queen"}${after && wilds ? ` · <b>${pct(wilds / U)}</b> chance it's a wild ${single(wild)}` : ''}</p>
       <div class="could"><h3>If ${you ? 'you' : 'they'} turned over all ${left} card${left === 1 ? '' : 's'}<small>chance of ending with at least…</small></h3>${rows.join('')}</div>
       <p class="tip">${tip}</p>`;
   }
 
   // ================= Game flow =================
   async function flipOne(i, id) {
-    const p = players[i]; p.up++; paintSeats();
+    const p = players[i]; p.up++; wild = step(wild, p.cards[p.up - 1]);
+    if (leader >= 0) leader = bestOther(i);                    // a new wild card can change who has the best hand showing
+    paintSeats();
     await sleep(380); if (id !== gameId) throw 0;
   }
   async function takeTurn(i, id, firstOnly) {
@@ -408,14 +471,18 @@
       if (p.human) { $('myturn').classList.add('show'); await new Promise(r => { waitFlip = r; paintSeats(); }); waitFlip = null; $('myturn').classList.remove('show'); }
       else await sleep(speed);
       if (id !== gameId) throw 0;
+      const was = wild, had = leader;
       await flipOne(i, id);
       const c = p.cards[p.up - 1], ev = evOf(p);
-      if (firstOnly) { leader = i; say(`${p.name} ${p.human ? 'start' : 'starts'} with the ${rname(c.r)}${SUITS[c.s]}. That's the hand to beat.`); paintSeats(); return; }
+      const news = wild === was && !(mode === 'after' && c.r === 12) ? ''
+        : wild === 1 ? `${was >= 2 ? ` ${plural(was)} aren't wild any more.` : ''} The next card is wild!` : ` <b>${plural(wild)} are wild now!</b>`;
+      const shift = had >= 0 && leader !== had ? ` That puts ${players[leader].human ? 'you' : players[leader].name} in front with ${describe(evOf(players[leader])).replace(/!$/, '')}.` : '';
+      if (firstOnly) { leader = i; say(`${p.name} ${p.human ? 'start' : 'starts'} with the ${rname(c.r)}${SUITS[c.s]}. That's the hand to beat.${news}`); paintSeats(); return; }
       if (ev.score > evOf(players[leader]).score) {
-        const old = leader; leader = i; paintSeats();
-        say(`<b>${p.name} ${p.human ? 'beat' : 'beats'} ${players[old].name}</b> with ${describe(ev).replace(/!$/, '')}${isWild(c) ? ', thanks to a wild queen' : ''}!`); await sleep(Math.max(500, speed)); return;
+        const old = had; leader = i; paintSeats();
+        say(`<b>${p.name} ${p.human ? 'beat' : 'beats'} ${players[old].name}</b> with ${describe(ev).replace(/!$/, '')}${isWild(c) ? (mode === 'queens' ? ', thanks to a wild queen' : `, thanks to a wild ${single(c.r)}`) : ''}!${news}`); await sleep(Math.max(500, speed)); return;
       }
-      say(`${p.name} ${p.human ? 'flip' : 'flips'} the ${rname(c.r)}${SUITS[c.s]}${isWild(c) ? ' (wild!)' : ''}… ${describe(ev)}. Not enough yet.`);
+      say(`${p.name} ${p.human ? 'flip' : 'flips'} the ${rname(c.r)}${SUITS[c.s]}${isWild(c) ? ' (wild!)' : ''}… ${describe(ev)}. Not enough yet.${news}${shift}`);
     }
     say(`${p.name} ${p.human ? 'are' : 'is'} out of cards.`);
   }
@@ -425,6 +492,7 @@
     const ids = DECK.map((_, i) => i);
     for (let i = 0; i < 51; i++) { const j = i + qInt(52 - i); [ids[i], ids[j]] = [ids[j], ids[i]]; }
     players.forEach((p, k) => { p.cards = ids.slice(k * 7, k * 7 + 7).map(x => DECK[x]); p.up = 0; });
+    mode = pick; wild = start(mode); paintRule();
     dealer = (dealer + 1) % players.length; leader = -1; turn = -1;
     buildSeats(); paintSeats(); window.labTrack && labTrack('hand');
     const first = (dealer + 1) % players.length;
@@ -451,9 +519,15 @@
   addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && waitFlip && !e.target.closest('button')) { e.preventDefault(); waitFlip(); } });
   const setN = d => { if (playing) return; nPlayers = Math.max(3, Math.min(7, nPlayers + d)); $('pN').textContent = nPlayers; makePlayers(); paintSeats(); };
   $('pMinus').onclick = () => setN(-1); $('pPlus').onclick = () => setN(1);
-  document.querySelectorAll('.seg button').forEach(b => b.onclick = () => { speed = +b.dataset.s; document.querySelectorAll('.seg button').forEach(x => x.setAttribute('aria-pressed', x === b)); });
+  // a hand already on the table keeps its rule; the new one starts with the next deal
+  document.querySelectorAll('#rules button').forEach(b => b.onclick = () => {
+    pick = b.dataset.m; try { localStorage.setItem('nopeek-rule', pick); } catch (e) {}
+    if (!playing) { mode = pick; wild = start(mode); leader = -1; $('banner').className = 'banner'; makePlayers(); paintSeats(); }     // clear the finished hand
+    paintRule();
+  });
+  document.querySelectorAll('#speeds button').forEach(b => b.onclick = () => { speed = +b.dataset.s; document.querySelectorAll('#speeds button').forEach(x => x.setAttribute('aria-pressed', x === b)); });
 
-  makePlayers(); paintSeats();
+  makePlayers(); paintRule(); paintSeats();
 })();
 </script>
 </body>
