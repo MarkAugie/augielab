@@ -48,7 +48,7 @@
   #rules button { font-size: max(1rem, 17px); }
   .rule { display: flex; flex-direction: column; align-items: center; gap: 6px; }
   .rule p { color: var(--gold); font-weight: 600; font-size: 1rem; text-align: center; }
-  .wildnow { position: sticky; top: 6px; z-index: 5; margin-bottom: 8px; padding: 8px 12px; border-radius: 12px; text-align: center; font-weight: 600; font-size: 1.05rem; background: #0A2740; border: 2px solid rgba(191,204,217,.35); }
+  .wildnow { margin-bottom: 8px; padding: 8px 12px; border-radius: 12px; text-align: center; font-weight: 600; font-size: 1.05rem; background: #0A2740; border: 2px solid rgba(191,204,217,.35); }
   .wildnow.on { background: linear-gradient(160deg, #FFE8A3, var(--gold)); color: #3A2400; border-color: var(--gold); }
   .wildnow.soon { border-color: var(--gold); color: var(--gold); }
 
@@ -96,6 +96,7 @@
   .log { margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: rgba(0,0,0,.28); min-height: 4.6rem; font-size: 1rem; }
   .log p { color: var(--dim); } .log p:first-child { color: #fff; font-weight: 600; }
   .quick { display: none; margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: rgba(6,20,34,.7); font-size: 1.02rem; text-align: center; }
+  .quick .qw { display: block; color: var(--gold); font-weight: 600; }
   .quick.show { display: block; } .quick b { color: var(--gold); } .quick .big { font: 400 1.4rem "Alfa Slab One", serif; color: #fff; }
   .myturn { display: none; justify-content: center; margin-top: 10px; }
   .myturn.show { display: flex; }
@@ -162,11 +163,13 @@
     .table { padding: 10px 6px 8px; border-width: 7px; border-radius: 18px; }
     .seat { padding: 8px 6px; } .cards { gap: 4px; } .seat.me .cards { gap: 5px; }
     .crow { grid-template-columns: 7.6rem 1fr 3.2rem; }
+    .panel > p, .ranks small, .next, .tip, .crow, .could h3 small, .seg button { font-size: 1rem; }
+    .card .wildtag { font-size: 12px; letter-spacing: .02em; bottom: 1%; }
   }
   @media (prefers-reduced-motion: reduce) { .card .in { transition: none; } .seat.me .card.next { animation: none; } .banner.show { animation: none; } }
 </style>
 </head>
-<body>
+<body data-explain-inline>
 <div class="wrap">
   <div class="top"><a href="/">AugieLab</a><span><span id="topRule"></span> Nobody looks.</span></div>
   <header>
@@ -375,10 +378,11 @@
   function paintWild() {
     const el = $('wildnow'), on = wild >= 2;
     el.className = 'wildnow' + (on ? ' on' : wild === 1 ? ' soon' : '');
-    el.textContent = on ? `Wild now: ${plural(wild)}` : wild === 1 ? 'A queen! The next card turned over is wild.' : 'Nothing is wild. Waiting for a queen.';
+    el.textContent = on ? `Wild now: ${plural(wild)}` : wild === 1 ? 'Queen! Next card is wild' : 'No wild card yet';
+    const q = $('quick').querySelector('.qw'); if (q) q.textContent = el.textContent;       // the same line next to the Flip button
   }
   function paintRule() {
-    const t = pick === 'queens' ? 'Queens are wild.' : 'The card after the queen is wild.';
+    const t = mode === 'queens' ? 'Queens are wild.' : 'The card after the queen is wild.';
     $('topRule').textContent = t; $('subRule').textContent = t;
     document.querySelectorAll('#rules button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === pick));
     $('ruleNote').hidden = pick === mode;
@@ -429,8 +433,9 @@
     unseen.forEach(c => { const st = step(wild, c); if (evaluate([...cur, c], st).score > top(st)) nextWins++; });
     const queens = unseen.filter(c => c.r === 12).length, wilds = unseen.filter(isWild).length;
     // play out the remaining cards many times
-    const N = 2500, atLeast = new Array(10).fill(0); let beat = 0; const ids = unseen.map((_, k) => k), U = unseen.length;
-    for (let s = 0; s < N; s++) {
+    // up to 2,500 play-outs, but never hold a slow phone for much more than 0.15 s
+    let N = 0; const t0 = performance.now(), atLeast = new Array(10).fill(0); let beat = 0; const ids = unseen.map((_, k) => k), U = unseen.length;
+    for (; N < 2500 && (N < 500 || N % 50 || performance.now() - t0 < 150); N++) {
       // the turn ends at the first card that beats the table (a later queen can't undo it), so check after every card
       const h = cur.slice(); let st = wild, won = false;
       for (let k = 0; k < left; k++) { const j = k + fastInt(U - k); [ids[k], ids[j]] = [ids[j], ids[k]]; const c = unseen[ids[k]]; h.push(c); st = step(st, c);
@@ -438,7 +443,7 @@
       const ev = evaluate(h, st); if (won || ev.score > top(st)) beat++; for (let c = 0; c <= ev.cat; c++) atLeast[c]++;
     }
     const pb = beat / N, nowCat = Math.max(0, mine.cat);
-    $('quick').innerHTML = `${you ? 'You need' : p.name + ' needs'} to beat <b>${describe(target)}</b> · chance: <span class="big">${left ? pct(pb) : '0%'}</span>`; $('quick').classList.add('show');
+    $('quick').innerHTML = `<span class="qw">${$('wildnow').textContent}</span>${you ? 'You need' : p.name + ' needs'} to beat <b>${describe(target)}</b> · chance: <span class="big">${left ? pct(pb) : '0%'}</span>`; $('quick').classList.add('show');
     const rows = []; for (let c = nowCat; c <= 9; c++) { const v = atLeast[c] / N; if (c > nowCat && v < .0005) continue; rows.push(`<div class="crow ${c === nowCat ? 'have' : ''}"><span>${CAT[c]}${c === nowCat ? ' ✓' : ''}</span><span class="t"><i style="width:${Math.max(1, v * 100)}%"></i></span><span>${pct(v)}</span></div>`); }
     let tip;
     if (after && wild === 1) tip = `A queen was just turned over. If the next card isn't another queen, it's wild, and so is every card like it.`;
@@ -479,7 +484,7 @@
       const shift = had >= 0 && leader !== had ? ` That puts ${players[leader].human ? 'you' : players[leader].name} in front with ${describe(evOf(players[leader])).replace(/!$/, '')}.` : '';
       if (firstOnly) { leader = i; say(`${p.name} ${p.human ? 'start' : 'starts'} with the ${rname(c.r)}${SUITS[c.s]}. That's the hand to beat.${news}`); paintSeats(); return; }
       if (ev.score > evOf(players[leader]).score) {
-        const old = had; leader = i; paintSeats();
+        const old = leader; leader = i; paintSeats();
         say(`<b>${p.name} ${p.human ? 'beat' : 'beats'} ${players[old].name}</b> with ${describe(ev).replace(/!$/, '')}${isWild(c) ? (mode === 'queens' ? ', thanks to a wild queen' : `, thanks to a wild ${single(c.r)}`) : ''}!${news}`); await sleep(Math.max(500, speed)); return;
       }
       say(`${p.name} ${p.human ? 'flip' : 'flips'} the ${rname(c.r)}${SUITS[c.s]}${isWild(c) ? ' (wild!)' : ''}… ${describe(ev)}. Not enough yet.${news}${shift}`);
@@ -519,10 +524,15 @@
   addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && waitFlip && !e.target.closest('button')) { e.preventDefault(); waitFlip(); } });
   const setN = d => { if (playing) return; nPlayers = Math.max(3, Math.min(7, nPlayers + d)); $('pN').textContent = nPlayers; makePlayers(); paintSeats(); };
   $('pMinus').onclick = () => setN(-1); $('pPlus').onclick = () => setN(1);
+  function clearTable() {                                   // put the finished hand away; the deal still moves on to the next player
+    const d = dealer; makePlayers(); dealer = d; paintSeats(); $('banner').className = 'banner'; $('quick').classList.remove('show');
+    $('log').innerHTML = '<p>Press “Deal a hand” to start.</p>'; $('cTitle').textContent = 'Ready when you are';
+    $('cBody').innerHTML = '<p class="idle">Deal a hand to play with the new rule.</p>';
+  }
   // a hand already on the table keeps its rule; the new one starts with the next deal
   document.querySelectorAll('#rules button').forEach(b => b.onclick = () => {
     pick = b.dataset.m; try { localStorage.setItem('nopeek-rule', pick); } catch (e) {}
-    if (!playing) { mode = pick; wild = start(mode); leader = -1; $('banner').className = 'banner'; makePlayers(); paintSeats(); }     // clear the finished hand
+    if (!playing) { mode = pick; wild = start(mode); leader = -1; clearTable(); }
     paintRule();
   });
   document.querySelectorAll('#speeds button').forEach(b => b.onclick = () => { speed = +b.dataset.s; document.querySelectorAll('#speeds button').forEach(x => x.setAttribute('aria-pressed', x === b)); });
