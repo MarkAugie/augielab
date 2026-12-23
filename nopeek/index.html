@@ -45,7 +45,8 @@
   .seg button[aria-pressed="true"] { background: var(--gold); color: #3A2400; }
 
   .seg button { min-height: 44px; }
-  #rules button { font-size: max(1rem, 17px); }
+  #rules button { font-size: max(1rem, 17px); flex: 1 1 0; line-height: 1.25; }
+  #rules b { display: block; font-size: 1.1em; } #rules span { font-weight: 500; }
   .rule { display: flex; flex-direction: column; align-items: center; gap: 6px; }
   .rule p { color: var(--gold); font-weight: 600; font-size: 1rem; text-align: center; }
   .wildnow { margin-bottom: 8px; padding: 8px 12px; border-radius: 12px; text-align: center; font-weight: 600; font-size: 1.05rem; background: #0A2740; border: 2px solid rgba(191,204,217,.35); }
@@ -185,7 +186,7 @@
   </div>
 
   <div class="bar rule">
-    <div class="seg" role="group" id="rules" aria-label="Which cards are wild"><button data-m="after">Card after the queen is wild</button><button data-m="queens">Queens wild</button></div>
+    <div class="seg" role="group" id="rules" aria-label="Which cards are wild"><button data-m="after"><b>Dave Card edition</b> <span>Card after the queen is wild</span></button><button data-m="queens"><b>Father Dawn edition</b> <span>Queens are wild</span></button></div>
     <p id="ruleNote" role="status" hidden>The new rule starts with the next hand.</p>
   </div>
 
@@ -227,8 +228,8 @@
   <h3>How the game works</h3>
   <p>Everybody gets seven cards face down, and nobody looks at them. The first player turns over one card. That's the hand to beat. The next player turns over cards, one at a time, until their best five-card hand beats it, or until they run out of cards. Then the next player has to beat the new best hand, and so on around the table, again and again, until nobody else has cards left to flip. Whoever holds the best hand at the end wins.</p>
   <h3>Two ways to play the queens</h3>
-  <p><strong>Card after the queen is wild.</strong> Queens are ordinary cards. When anyone turns one over, the very next card turned over on the table is wild, no matter whose it is, and so are all the other cards of that rank, for everybody. If a 9 follows the queen, all four 9s are wild. When another queen turns up, the old wild card stops being wild and the next card takes over. If the last card turned over is a queen, nothing is wild. This rule can flip the game around: a new queen can wreck the best hand, or hand the lead to somebody who isn't even flipping.</p>
-  <p><strong>Queens wild.</strong> All four queens are wild for the whole hand, and nothing else is.</p>
+  <p><strong>Dave Card edition: the card after the queen is wild.</strong> Queens are ordinary cards. When anyone turns one over, the very next card turned over on the table is wild, no matter whose it is, and so are all the other cards of that rank, for everybody. If a 9 follows the queen, all four 9s are wild. When another queen turns up, the old wild card stops being wild and the next card takes over. If the last card turned over is a queen, nothing is wild. This rule can flip the game around: a new queen can wreck the best hand, or hand the lead to somebody who isn't even flipping.</p>
+  <p><strong>Father Dawn edition: queens are wild.</strong> All four queens are wild for the whole hand, and nothing else is.</p>
   <h3>What a wild card does</h3>
   <p>A wild card can stand in for any card you want. A pair of 9s plus a wild card is three 9s. Five cards of the same rank, called five of a kind, can only happen with wild cards, and it beats everything, even a royal flush.</p>
   <h3>The coach</h3>
