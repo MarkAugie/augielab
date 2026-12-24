@@ -29,7 +29,7 @@ if (!set.people.length) set.people = ['sam', 'betty', 'chuck'];
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ ...set, wild: { ...saved.wild, [recipe.id]: set.wild } })); } catch (e) {} };
 
 // ---------- the hand on the table ----------
-let hand = null, who = [], playing = false, status = [], turn = -1, fresh = null, answer = null;
+let hand = null, who = [], playing = false, status = [], turn = -1, fresh = null, answer = null, nextDeck = null;
 const names = () => who.map(p => p.name);
 const wait = ms => new Promise(r => setTimeout(r, ms * SPEEDS[set.speed][1] * (hand?.seats[ME].folded ? .4 : 1)));
 
@@ -91,7 +91,7 @@ async function play() {
   who = [{ id: 'you', name: 'You' }, ...set.people.map(id => PLAYERS.find(p => p.id === id))];
   for (const p of who.slice(1)) if (set.chips[p.id] < ANTE) { set.chips[p.id] += START; say(`${p.name} bought ${START} more chips.`); }
   $('msg').textContent = 'Shuffling…';
-  const { deck, source } = await quantumShuffle();
+  const { deck, source } = await (nextDeck || quantumShuffle()); nextDeck = null;
   $('source').classList.toggle('quantum', source === 'quantum');
   $('sourceText').textContent = source === 'quantum' ? "This deck was shuffled by the lab's quantum random number generator." : "The quantum generator is offline, so your browser's own generator shuffled this deck.";
   const last = who.findIndex(p => p.id === set.dealer);
@@ -132,6 +132,7 @@ async function play() {
   $('banner').innerHTML = `<b>${r.head}</b>${r.lines.map(l => `<span>${l}</span>`).join('')}`;
   $('banner').hidden = false; $('banner').classList.toggle('mewin', e.payout[ME] > 0);
   later(); draw(); dealButton();
+  nextDeck = quantumShuffle();       // shuffled while you read the result, so the next deal doesn't wait
   window.labTrack?.('hand');
 }
 

@@ -16,6 +16,8 @@ export class Hand {
     if (n < recipe.players.min || n > recipe.players.max) throw new Error(`${recipe.name} is for ${recipe.players.min} to ${recipe.players.max} players`);
     if (deck.length !== 52 || new Set(deck.map(c => c.id)).size !== 52) throw new Error('The deck needs 52 different cards');
     if (players.some(p => !Number.isInteger(p.chips) || p.chips < 1)) throw new Error('Every player needs chips');
+    if (!Number.isInteger(ante) || ante < 0 || !Number.isInteger(bet) || bet < 1) throw new Error('The ante and the bet must be whole numbers of chips');
+    if (!Number.isInteger(dealer) || dealer < 0 || dealer >= n) throw new Error(`No dealer at seat ${dealer}`);
     Object.assign(this, { recipe, dealer, ante, bet, wild });
     this.isWild = compileWild(wild);
     this.naturalRank = natural && recipe.special?.naturalPair ? parseRank(recipe.special.naturalPair) : 0;
@@ -51,7 +53,7 @@ export class Hand {
   // What one player can honestly know. The computer players and the coach get this and nothing else.
   viewFor(me) {
     return {
-      me, recipe: this.recipe, stepIndex: this.stepIndex, dealer: this.dealer, isWild: this.isWild,
+      me, recipe: this.recipe, stepIndex: this.stepIndex, dealer: this.dealer, wild: this.wild, isWild: this.isWild,
       naturalRank: this.naturalRank, extraRanks: this.extraRanks,
       pot: this.pot, bet: this.bet, currentBet: this.currentBet, raises: this.raises,
       seats: this.seats.map((s, i) => ({

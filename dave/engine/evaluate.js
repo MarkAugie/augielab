@@ -84,6 +84,11 @@ export function evaluate(cards, isWild) {
     if (i >= 0) used.push(natural.splice(i, 1)[0]);
     else { const card = wilds.shift(); used.push(card); stands.push({ card, r, s: suit }); }
   }
+  // A wild card that is itself the card needed stands for itself: give it that place, so there is nothing to explain.
+  for (const a of stands) {
+    const fits = x => x.r === a.card.r && (x.s === undefined || x.s === a.card.s), b = !fits(a) && stands.find(x => fits(x) && x.card.r !== x.r);
+    if (b) [a.r, b.r] = [b.r, a.r];
+  }
   return { cat, tb, score: pack(cat, tb), name: nameOf(h), cards: used, stands };
 }
 

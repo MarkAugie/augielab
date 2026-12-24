@@ -27,7 +27,9 @@ export function decide(player, view, { legal, toCall }, { random = Math.random, 
   const bluff = random() < player.bluff;
   if (legal.check) return legal.bet && (good || bluff) ? 'bet' : 'check';
   if (legal.raise && (good || (bluff && view.raises === 0))) return 'raise';
-  const price = toCall / (view.pot + toCall);              // the pot odds
+  // the pot odds, counting only chips this player could win (someone short of chips can't win the rest)
+  const most = view.seats[view.me].inPot + toCall, pot = view.seats.reduce((t, s, i) => t + (i === view.me ? s.inPot : Math.min(s.inPot, most)), 0);
+  const price = toCall / (pot + toCall);
   return win * wobble >= price * player.call ? 'call' : 'fold';
 }
 

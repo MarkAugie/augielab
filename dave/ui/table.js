@@ -5,8 +5,11 @@ import { evaluate } from '../engine/evaluate.js';
 const red = c => (c.s === 1 || c.s === 2 ? ' red' : '');
 const an = r => (r === 14 || r === 8 ? 'an ' : 'a ') + rankWord(r);
 
+// wild cards that play as something other than themselves
+const explained = ev => ev.stands.filter(s => s.r !== s.card.r || (s.s !== undefined && s.s !== s.card.s));
 // 'Your 3♠ plays as a King.' for each wild card in the hand
-export function standText(ev, whose = 'Your') {
+export function standText(hand, whose = 'Your') {
+  const ev = { stands: explained(hand) };
   if (ev.stands.length > 1 && ev.stands.every(s => s.s === undefined && s.r === ev.stands[0].r)) return `${whose} ${join(ev.stands.map(s => cardName(s.card)))} play as ${rankPlural(ev.stands[0].r)}.`;
   return ev.stands.map(s => `${whose} ${cardName(s.card)} plays as ${an(s.r)}${s.s === undefined ? '' : ' of ' + SUIT_NAMES[s.s]}.`).join(' ');
 }
@@ -42,7 +45,7 @@ export function otherSeat(hand, i, who, { status, turn, fresh, me }) {
 
 export function mySeat(hand, me, { status, turn, fresh }) {
   const s = hand.seats[me], ev = evaluate(hand.held(me), hand.isWild), hit = used(hand, me);
-  const text = !s.cards.length ? '' : `You have: <b>${ev.name}</b>${ev.stands.length ? `<span class="stands">${standText(ev)}</span>` : ''}`;
+  const text = !s.cards.length ? '' : `You have: <b>${ev.name}</b>${explained(ev).length ? `<span class="stands">${standText(ev)}</span>` : ''}`;
   return `<div class="mehead${turn ? ' turn' : ''}"><span class="who">You${hand.dealer === me ? ' <span class="dealer" title="Dealer">D</span>' : ''}</span><span class="chips">${s.chips} chips</span><span class="status">${s.folded ? 'Folded' : status || ''}</span></div>
     <div class="cards${s.folded ? ' folded' : ''}">${s.cards.map(c => bigCard(c, { wild: hand.isWild(c.card), hit: hit.includes(c.card), fresh: fresh === c, tagDown: !hand.over })).join('')}</div>
     <p class="have">${text}</p>`;
@@ -74,7 +77,7 @@ export function resultText(hand, names, me) {
   else if (r.reason === 'folds') head = `Everyone else folded. ${say(first)}`;
   else head = `${say(first)}: ${r.hands[w[0]].name}`;
   if (r.reason === 'natural' && r.pairs.length > 1) lines.push(`${who(r.pairs.map(p => p.seat))} both had 7s. The highest suit wins: ${SUITS[r.pairs[0].pair.suit]}.`);
-  for (const i of w) if (r.hands[i]?.stands.length) lines.push(standText(r.hands[i], i === me ? 'Your' : `${names[i]}'s`));
+  for (const i of w) if (r.hands[i] && explained(r.hands[i]).length) lines.push(standText(r.hands[i], i === me ? 'Your' : `${names[i]}'s`));
   for (const p of pots.slice(1)) lines.push(say(p, true) + (r.reason === 'showdown' ? `: ${r.hands[p.winners[0]].name}` : '') + '.');
   if (r.reason === 'showdown' && !w.includes(me) && r.hands[me]) lines.push(`Your hand: ${r.hands[me].name}.`);
   r.refund.forEach((n, i) => { if (n) lines.push(`${n} chips nobody matched went back to ${i === me ? 'you' : names[i]}.`); });

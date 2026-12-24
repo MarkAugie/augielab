@@ -17,11 +17,14 @@ const ball = { ranks: ['3', '9'] };
 same(plays('3S 9D KC KH KS 5D 2C', ball), ['3♠=13', '9♦=13'], 'wilds play as kings');
 same(plays('3D AS KS QS JS 5D 2C', ball), ['3♦=10S'], 'the wild is the 10 of spades');
 same(plays('3S AD QD 8D 7D 5C KC', ball), ['3♠=13D'], 'the flush wild is the missing king');
+same(plays('3S 9H 8H 7H 6H 5H KC', ball), ['3♠=10H', '9♥=9H'], 'a wild 9 already in its place stays a 9');
 same(plays('KS KD KC KH QS 5D 2C', ball), [], 'no wilds, nothing to explain');
 
 const dave = compileWild(PRESETS.dave.wild);
 same(wildText(PRESETS.dave.wild), '2s, Jacks and K♦', 'house text');
 same(wildText({ ranks: ['K'], cards: ['KD'] }), 'Kings', 'a card already covered by its rank is not listed twice');
+same(wildText({ cards: ['KD', 'KD'] }), 'K♦', 'the same card twice');
+same(wildText(null), 'Nothing', 'nothing saved');
 same(wildText({}), 'Nothing', 'no wilds');
 check(dave(parseCard('KD')) && !dave(parseCard('KH')) && dave(parseCard('2C')) && dave(parseCard('JS')) && !dave(parseCard('AS')), "Dave's house wilds");
 
