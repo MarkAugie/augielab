@@ -1,0 +1,28 @@
+{
+  "id": "baseball",
+  "name": "Baseball",
+  "short": "Seven-card stud. 3s and 9s wild. A face-up 4 gets an extra card.",
+  "players": {"min": 2, "max": 6},
+  "wild": {"ranks": ["3", "9"], "cards": []},
+  "special": {"naturalPair": "7"},
+  "triggers": [{"when": "dealt-up", "rank": "4", "do": "extra-up-card"}],
+  "use": "best-5-of-all",
+  "layout": "stud",
+  "steps": [
+    {"type": "ante"},
+    {"type": "deal", "count": 2, "face": "down"},
+    {"type": "deal", "count": 1, "face": "up"}, {"type": "bet", "first": "best-showing"},
+    {"type": "deal", "count": 1, "face": "up"}, {"type": "bet", "first": "best-showing"},
+    {"type": "deal", "count": 1, "face": "up"}, {"type": "bet", "first": "best-showing"},
+    {"type": "deal", "count": 1, "face": "up"}, {"type": "bet", "first": "best-showing"},
+    {"type": "deal", "count": 1, "face": "down"}, {"type": "bet", "first": "best-showing"},
+    {"type": "showdown"}
+  ],
+  "rules": [
+    "Everyone puts in an ante, then gets 2 cards face down and 1 face up.",
+    "After a round of betting, everyone gets another card face up, and so on until there are 4 face up. The last card comes face down. That makes 7 cards, with 5 rounds of betting.",
+    "If a 4 is dealt to you face up, you get an extra face-up card right away. A 4 dealt face down gets nothing extra.",
+    "The best hand showing bets first.",
+    "At the end, your best 5 cards out of all your cards make your hand."
+  ]
+}
