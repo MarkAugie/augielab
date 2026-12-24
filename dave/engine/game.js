@@ -75,7 +75,7 @@ export class Hand {
     return {
       me, recipe: this.recipe, stepIndex: this.stepIndex, dealer: this.dealer, wild: this.wild, isWild: this.isWild, follow: this.follow, middle: this.middle,
       flip: this.flip && { ...this.flip, leader: this.leader },
-      naturalRank: this.naturalRank, extraRanks: this.extraRanks,
+      naturalRank: this.naturalRank, extraRanks: this.extraPrice ? [] : this.extraRanks,      // when it costs chips most people say no, so the odds leave it out
       pot: this.pot, dead: this.dead, bet: this.bet, currentBet: this.currentBet, raises: this.raises,
       shared: this.shared.map(c => ({ slot: c.slot, card: c.up ? c.card : null })),
       seats: this.seats.map((s, i) => ({
@@ -93,7 +93,8 @@ export class Hand {
         for (const s of this.order()) yield { type: 'ante', seat: s, amount: this._pay(s, this.ante) };
       } else if (step.type === 'deal') {
         for (let k = 0; k < step.count; k++) for (const s of this.order()) if (!this.seats[s].folded) yield* this._deal(s, step.face === 'up', step.peek === false);
-        const pairs = this._naturals();       // checked only after everyone has their card
+        if (this.recipe.steps[i + 1]?.type === 'deal') continue;       // more cards in this round of dealing: finish it first
+        const pairs = this._naturals();       // checked only after everyone has their cards
         if (pairs.length) { yield this._finish('natural', pairs); return; }
       } else if (step.type === 'shared') {
         for (const slot of step.slots) { this.shared.push({ slot, card: this._take(), up: false }); yield { type: 'shared', slot }; }
@@ -125,7 +126,7 @@ export class Hand {
       yield { type: 'deal', seat, card, up, extra };
       if (!up || !this.extraRanks.includes(card.r)) return;
       if (this.extraPrice) {                                    // house option: the extra card has to be paid for
-        const s = this.seats[seat]; if (s.chips < this.extraPrice) return;
+        const s = this.seats[seat]; if (s.chips < this.extraPrice) { yield { type: 'action', seat, action: 'short', paid: 0, allIn: false }; return; }
         const [choice] = yield { type: 'turn', seat, legal: { ...NOTHING, buy: true, pass: true }, toCall: this.extraPrice, raiseCost: 0, max: 0 };
         if (choice === 'pass') { yield { type: 'action', seat, action: 'pass', paid: 0, allIn: false }; return; }
         s.chips -= this.extraPrice; this.dead += this.extraPrice; yield { type: 'action', seat, action: 'buy', paid: this.extraPrice, allIn: s.chips === 0 };

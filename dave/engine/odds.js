@@ -25,7 +25,7 @@ export function playOut(view, { tries = 300, random = Math.random, maxMs = 150 }
   const slots = recipe.steps.filter(s => s.type === 'shared').flatMap(s => s.slots), up = {};
   for (const c of view.shared || []) if (c.card) { up[c.slot] = c.card; seen.add(c.card.id); }
   const rest = DECK.filter(c => !seen.has(c.id));
-  const deals = recipe.steps.slice(stepIndex + 1).filter(s => s.type === 'deal');
+  const deals = recipe.steps.map((s, i) => ({ ...s, more: recipe.steps[i + 1]?.type === 'deal' })).slice(stepIndex + 1).filter(s => s.type === 'deal');
   const order = live.slice().sort((a, b) => ((a - view.dealer - 1 + seats.length) % seats.length) - ((b - view.dealer - 1 + seats.length) % seats.length));
   const pairs = (hands, isWild = view.isWild) => (naturalRank ? live.map(seat => ({ seat, pair: naturalPair(hands[seat], naturalRank, isWild) })).filter(x => x.pair).sort(bySuit) : []);
 
@@ -43,7 +43,7 @@ export function playOut(view, { tries = 300, random = Math.random, maxMs = 150 }
       for (let k = 0; k < step.count; k++) for (const i of order) {
         let c; do { c = draw(); hands[i].push(c); } while (step.face === 'up' && extraRanks.includes(c.r) && left > 0);
       }
-      if ((natural = pairs(hands)).length) break;
+      if (!step.more && (natural = pairs(hands)).length) break;
     }
     done++;
     if (natural.length) { const mine = natural[0].seat === me; each(mine ? 1 : 0, mine ? NATURAL : BEATEN_BY_NATURAL); continue; }

@@ -11,7 +11,7 @@ import { recipe, cards, stacked, seeded, mixed, check, same, throws, done } from
 const plain = t => t.replaceAll('\uFE0E', '');
 const make = (id, text, o = {}) => new Hand({ recipe: o.recipe || recipe(id), players: (o.chips || [500, 500, 500]).map(chips => ({ chips })), dealer: 0, deck: stacked(text), ante: recipe(id).ante ?? 1, bet: 1, limit: 25, natural: recipe(id).special.on !== false, ...o.opts });
 // everybody checks (or turns over a card) until stop(h, e) or the end
-const run = (h, stop = () => false, act) => { let move, e; for (;;) { e = h.next(move); move = undefined; if (e.type === 'end' || stop(h, e)) return e; if (e.type === 'turn') move = act?.(h, e) || (e.legal.flip ? 'flip' : e.legal.check ? 'check' : 'call'); } };
+const run = (h, stop = () => false, act) => { let move, e; for (;;) { e = h.next(move); move = undefined; if (e.type === 'end' || stop(h, e)) return e; if (e.type === 'turn') move = act?.(h, e) || (e.legal.buy ? 'pass' : e.legal.flip ? 'flip' : e.legal.check ? 'check' : 'call'); } };
 
 // ---- the rules for every game ----
 const house = recipe('house'), all = house.games.map(recipe);
@@ -20,7 +20,7 @@ same(all.filter(g => g.special.on !== false).map(g => g.id), ['axe'], 'the pair 
 same(readdirSync(new URL('../../dave/games', import.meta.url)).filter(f => f !== 'house.json').map(f => f.slice(0, -5)).sort(), [...house.games].sort(), 'every recipe is in the menu');
 for (const g of all) {
   const text = JSON.stringify([g.rules, g.learn]);
-  check(!/ 10 chips|costs 10|ante of 5/.test(text), `${g.id}: old bet sizes in the texts`);
+  check(!/ 10 chips|costs 10|ante of 5|1 to 25/.test(text), `${g.id}: old bet sizes in the texts`);
   for (const k of Object.keys(g.learn.steps)) check(g.steps[k], `${g.id}: lesson text for step ${k}, which does not exist`);
 }
 
@@ -31,6 +31,9 @@ let n = 0; for (const c of mixed(seeded(1))) if (isWild(c)) n++; same(n, 9, 'nin
 let h = make('axe', '7S 3C KH 7C 4C QH'), e = run(h); same([e.reason, e.pots[0].winners, h.seats[1].chips], ['natural', [1], 502], 'two natural 7s in the first two cards');
 h = make('axe', '3S 7C KH 4C 5C QH 9S 7D 8H'); e = run(h); same([e.reason, e.pots[0].winners], ['natural', [2]], 'one 7 up and one down counts too');
 h = make('axe', '7S 7H 3C 4C 5C QH 7D 7C 8H'); e = run(h); same([e.reason, e.pairs.map(p => p.seat), e.pots[0].winners], ['natural', [1, 2], [1]], 'two pairs at once: spades win');
+
+h = make('axe', '7C 7S 3C 7D 9C 4C KS 7H 5C'); e = run(h); same([e.pots[0].winners, h.seats.flatMap(s => s.cards).length], [[2], 9], 'the first round of dealing is finished before the 7s count');
+h = make('baseball', '2S 5D 6C 8S 10D JC 4H KD QC 4D', { chips: [100, 10, 100], opts: { extraPrice: 25 } }); { const acts = []; run(h, (x, ev) => { if (ev.type === 'action') acts.push(ev.action); }); same([acts[0], h.seats[1].cards.length], ['short', 7], 'too few chips for the extra card: it is said out loud'); }
 
 // ---- Texas Hold'em ----
 h = make('holdem', '2C 3C AH 7D 8D KD AS KS QS JS 10S'); const seen = [];

@@ -21,7 +21,7 @@
   "rules": [
     "Everyone puts in an ante, then gets 2 cards face down and 1 face up.",
     "After a round of betting, everyone gets another card face up, and so on until there are 4 face up. The last card comes face down. That makes 7 cards, with 5 rounds of betting.",
-    "If a 4 is dealt to you face up, you get an extra face-up card right away. The extra card is free. A 4 dealt face down gets nothing extra, and a face-up 3 costs nothing.",
+    "If a 4 is dealt to you face up, you get an extra face-up card right away. A 4 dealt face down gets nothing extra, and a face-up 3 costs nothing.",
     "The best hand showing bets first.",
     "At the end, your best 5 cards out of all your cards make your hand."
   ],
@@ -31,7 +31,7 @@
       "0": "First everyone puts in one white chip, the ante. That makes the pot.",
       "1": "Now 2 cards for everyone. In a real game these two are face down, and only you see yours.",
       "2": "Next a card for everyone, face up. In Baseball a face-up 4 gets you an extra card.",
-      "3": "Time to bet. The best hand showing goes first. Check costs nothing. A bet can be 1 to 25 chips, and the others must pay to stay in. The coach under your cards shows your chances, counting only what you could see in a real game.",
+      "3": "Time to bet. The best hand showing goes first. Check costs nothing. A bet can be 1, 5, 10 or 25 chips, and the others must pay to stay in. The coach under your cards shows your chances, counting only what you could see in a real game.",
       "4": "Another face-up card. Watch for 3s and 9s: they are wild and can be any card you like.",
       "6": "A third face-up card. Your best 5 cards count, so you can start to see what your hand wants to be.",
       "8": "The fourth and last face-up card.",

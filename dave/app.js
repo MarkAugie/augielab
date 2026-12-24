@@ -106,7 +106,8 @@ function ask({ legal, toCall, max }) {
   const all = n => (n === hand.seats[ME].chips ? ' (all in)' : '');
   return new Promise((done, stop) => {
     const go = a => () => { if (answer !== done) return; answer = null; buttons([]); done([a, ['bet', 'raise'].includes(a) ? amount : undefined]); };
-    const can = HOUSE.amounts.filter(n => n <= max); let amount = can.includes(set.amount) ? set.amount : can.at(-1) ?? max;
+    const can = HOUSE.amounts.filter(n => n <= max); if (max && max < HOUSE.limit && !can.includes(max)) can.push(max);      // all your chips
+    let amount = can.includes(set.amount) ? set.amount : can.at(-1) ?? max;
     answer = done;
     const b = [];
     if (legal.flip) b.push(['Turn over a card', go('flip'), 'gold']);
@@ -120,7 +121,7 @@ function ask({ legal, toCall, max }) {
     buttons(b);
     if (legal.bet || legal.raise) {                             // pick how many chips: white 1, red 5, blue 25
       const row = document.createElement('div'), list = can.length ? can : [max]; row.className = 'amounts'; row.setAttribute('role', 'group'); row.setAttribute('aria-label', legal.bet ? 'How much to bet' : 'How much to raise');
-      pickButtons(row, list.map(n => [String(n), n === amount, n]), n => { amount = n; if (can.includes(n)) { set.amount = n; save(); } [...row.children].forEach((x, i) => x.setAttribute('aria-pressed', list[i] === n)); $('actions').querySelector('.up').textContent = up(); });
+      pickButtons(row, list.map(n => [String(n), n === amount, n]), n => { amount = n; if (HOUSE.amounts.includes(n)) { set.amount = n; save(); } [...row.children].forEach((x, i) => x.setAttribute('aria-pressed', list[i] === n)); $('actions').querySelector('.up').textContent = up(); });
       [...row.children].forEach((x, i) => { x.className = 'chip ' + (HOUSE.chips.filter(c => c.value <= list[i]).at(-1)?.color || 'white'); });
       $('actions').prepend(row);
     }
@@ -138,7 +139,7 @@ function showMyHand() {
 // On your turn: count the odds and show them. The numbers are also kept for the look back after the hand.
 function coachTurn(e) {
   asked = null; if (!coachOn()) return;
-  if (e.legal.buy) { $('coach').innerHTML = idle(`An extra card is one more chance to improve your hand. It costs ${e.toCall}, and the pot is ${hand.pot}: worth it when the pot is a lot bigger than the price.`); return; }
+  if (e.legal.buy) { $('coach').innerHTML = idle(`An extra card is one more chance to improve your hand. It costs ${e.toCall}, and the pot is ${hand.pot}: as a rule, pay when the pot is more than ${e.toCall * 2}.`); return; }
   const view = hand.viewFor(ME), q = asked = { legal: e.legal, raises: hand.raises, round: 'Round ' + hand.round, n: null };
   $('coach').innerHTML = idle('Counting your chances…');
   q.ready = countOdds(view, e).then(n => {
@@ -167,7 +168,7 @@ $('coachSwitch').onclick = () => {
   if (set.coach) { if (answer && turnNow) coachTurn(turnNow); else if (hand?.over && notes.length) coachReview(); else $('coach').innerHTML = idle(playing ? 'Waiting for your next turn.' : 'Deal a hand. On your turn the coach shows your chances and the best move.'); } else if (!teaching) asked = null;
 };
 
-const DID = { fold: ['folds', 'Folded'], check: ['checks', 'Checked'], call: ['calls', 'Called'], bet: ['bets', 'Bet'], raise: ['raises', 'Raised'], buy: ['pays for an extra card,', 'Paid'], pass: ['does not pay for the extra card', 'No extra card'] };
+const DID = { fold: ['folds', 'Folded'], check: ['checks', 'Checked'], call: ['calls', 'Called'], bet: ['bets', 'Bet'], raise: ['raises', 'Raised'], buy: ['pays for an extra card,', 'Paid'], pass: ['does not pay for the extra card', 'No extra card'], short: ["can't pay for the extra card", 'No extra card'] };
 
 // Whatever goes wrong, the table must never freeze without a button.
 async function play(lesson = null) {
@@ -242,7 +243,7 @@ async function playHand(lesson) {
       const p = who[e.seat], [does, did] = DID[e.action], cost = e.paid ? ' ' + e.paid : '';
       status[e.seat] = e.allIn ? 'All in' : did + cost; turn = -1;
       const chat = e.seat === ME ? '' : line(p, e.action);
-      say((e.seat === ME ? `You ${{ buy: 'pay for an extra card,', pass: 'do not pay for the extra card' }[e.action] || e.action}` : `${p.name} ${does}`) + (e.action === 'raise' ? `, putting in${cost}` : cost) + (e.allIn ? ', all in' : '') + '.' + (chat ? ` “${chat}”` : ''));
+      say((e.seat === ME ? `You ${{ buy: 'pay for an extra card,', pass: 'do not pay for the extra card', short: "can't pay for the extra card" }[e.action] || e.action}` : `${p.name} ${does}`) + (e.action === 'raise' ? `, putting in${cost}` : cost) + (e.allIn ? ', all in' : '') + '.' + (chat ? ` “${chat}”` : ''));
       draw(); await wait(e.seat === ME ? 350 : chat ? 1300 : 800);
     }
   }
@@ -287,9 +288,9 @@ function drawRules(id) {
   $('rulesBody').innerHTML = `<ol>${recipe.rules.map(r => `<li>${r}</li>`).join('')}</ol>
     <h3>${wild.rule ? `The card after a queen is wild${wild.ranks.includes('Q') ? ', and so are the queens' : ''}` : wildText(wild) === 'Nothing' ? 'No wild cards' : `Wild now: ${wildText(wild)}`}</h3><p>${!wild.rule && wildText(wild) === 'Nothing' ? 'You can pick some under Wild cards. ' : ''}${wild.rule ? `When anyone turns over a queen, the very next card turned over is wild, and so are all the cards like it, for everybody. A new queen ends that and starts again. If the last card turned over is a queen, ${wild.ranks.includes('Q') ? 'only the queens are' : 'no card like that is'} wild.${wild.ranks.some(r => r !== 'Q') || wild.cards.length ? ` Always wild: ${wildText(wild)}.` : ''} ` : ''}A wild card can stand in for any card.${wild.middle ? (wild.middle === 'rank' ? ' When the middle card is turned over, all the cards like it are wild too, also the ones in your hand.' : ' Only the middle card itself is wild, not the other cards like it.') : ''}</p>
     ${seven ? `<h3>Natural pair of 7s</h3><p>Two 7s of your own, with no wild card, beat everything.${recipe.use?.lines ? ' Cards in the middle don\'t count.' : ''} The hand ends at once and you take the pot. ${recipe.layout === 'no-peek' ? 'Both must be turned over.' : 'The cards going around are finished first.'} If two players have it, the highest suit wins: ${SUITS.join(' ')}.</p>` : ''}
-    ${recipe.triggers && set.payFor4 ? `<p><b>Option on:</b> the extra card for a ${recipe.triggers[0].rank} costs ${recipe.triggers[0].otherPrice} chips. You may say no.</p>` : ''}
+    ${recipe.triggers ? `<p>${set.payFor4 ? `<b>Option on:</b> the extra card for a ${recipe.triggers[0].rank} costs ${recipe.triggers[0].otherPrice} chips. You may say no. If you have fewer chips than that, you don't get the card.` : `The extra card for a ${recipe.triggers[0].rank} is free.`}</p>` : ''}
     ${recipe.note ? `<p><b>${recipe.note}</b></p>` : ''}
-    <h3>Betting</h3><p>The ante is ${anteOf(recipe)}. ${recipe.steps.some(s => s.type === 'bet' || s.type === 'flip-until-beat') ? `A bet or a raise can be 1 to ${HOUSE.limit} chips, never more (the quarter limit). After a bet there can be ${HOUSE.raises} raises in a round. You can check first and raise later, but you can't raise yourself: when everyone has called, the round is over.` : 'There is no betting after that.'} Chips: ${HOUSE.chips.map(c => `${c.color} is ${c.value}`).join(', ')}. The pot is only split on a tie. If you run out of chips you are all in: you stay to the end, and can win what you matched from each player.</p>
+    <h3>Betting</h3><p>The ante is ${anteOf(recipe)}. ${recipe.steps.some(s => s.type === 'bet' || s.type === 'flip-until-beat') ? `A bet or a raise can be ${HOUSE.amounts.slice(0, -1).join(', ')} or ${HOUSE.limit} chips, never more (the quarter limit). After a bet there can be ${HOUSE.raises} raises in a round. You can check first and raise later, but you can't raise yourself: when everyone has called, the round is over.` : 'There is no betting after that.'} Chips: ${HOUSE.chips.map(c => `${c.color} is ${c.value}`).join(', ')}. The pot is only split on a tie. If you run out of chips you are all in: you stay to the end, and can win what you matched from each player.</p>
     <h3>What beats what</h3><ol class="ranking"><li>Five of a kind</li><li>Straight flush</li><li>Four of a kind</li><li>Full house</li><li>Flush</li><li>Straight</li><li>Three of a kind</li><li>Two pair</li><li>One pair</li><li>High card</li></ol>`;
   $('learn').disabled = playing; $('learnNote').hidden = !playing; $('learn').onclick = () => { $('rules').close(); play(recipe); };
 }

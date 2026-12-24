@@ -19,7 +19,7 @@ same([g.end.reason, g.end.pots[0].winners, g.h.seats[2].chips], ['natural', [2],
 check(!g.turns.length, 'natural 7s end the hand before any betting');
 g = play('7H 7S KD 7D 7C KC');                            // seat 1: 7H 7D, seat 2: 7S 7C
 same(g.end.pots[0].winners, [2], 'two pairs of 7s: spades win');
-check(g.log.filter(e => e.type === 'deal').length === 6, 'the round of dealing is finished first');
+check(g.log.filter(e => e.type === 'deal').length === 9, 'the round of dealing is finished first');
 g = play('5S 7S KD 6S 7C KC', { natural: false });
 check(g.end.reason === 'showdown', 'the 7s rule can be switched off');
 g = play('5S 7S KD 6S 7C KC', { wild: { ranks: ['7'] } });

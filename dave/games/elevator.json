@@ -42,7 +42,7 @@
       "0": "First everyone puts in one white chip, the ante. That makes the pot.",
       "1": "Now 4 cards for everyone. In a real game you only see your own.",
       "2": "7 cards go face down in the middle, for everybody. The one between the two columns is the elevator card.",
-      "3": "Time to bet. The player to the left of the dealer goes first. Check costs nothing, and a bet can be 1 to 25 chips. The coach under your cards shows your chances, counting only what you could see in a real game.",
+      "3": "Time to bet. The player to the left of the dealer goes first. Check costs nothing, and a bet can be 1, 5, 10 or 25 chips. The coach under your cards shows your chances, counting only what you could see in a real game.",
       "4": "Now the middle cards turn over one at a time, with betting after each one. The blue marks show the line that helps you most so far.",
       "8": "Your hand will be 4 cards of your own plus one straight line of 3 through the elevator card: a row or a diagonal.",
       "16": "The elevator card comes last. It is part of every line, so it can change everything.",
