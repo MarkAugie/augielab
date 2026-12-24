@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>vLLM Bench: one AI model, many users, one GPU · AugieLab</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="description" content="A 30B model served with vLLM on a rented NVIDIA A100, measured with 1, 10, 25 and 50 users at once. Speed, wait time, heat and cost.">
+<meta property="og:title" content="vLLM Bench: one AI model, many users, one GPU">
+<meta property="og:description" content="What happens to speed, wait time and cost as more people and agents share one GPU.">
+<meta property="og:url" content="https://augielab.dev/vllm/">
+<meta name="theme-color" content="#0A0E13">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600;700&family=IBM+Plex+Sans:wght@400;600;700&family=IBM+Plex+Sans+Condensed:wght@700&display=swap" rel="stylesheet">
+<style>
+  :root { --bg: #0A0E13; --panel: #111821; --panel2: #16202B; --line: #24313F; --ink: #E8EEF5; --dim: #9AABBE; --acc: #5AB8FF; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { background: var(--bg); font-size: 18px; -webkit-text-size-adjust: 100%; }
+  body { color: var(--ink); font-family: "IBM Plex Sans", system-ui, sans-serif; line-height: 1.5; padding: 14px 14px 110px; }
+  .wrap { max-width: 1080px; margin: 0 auto; }
+  [hidden] { display: none !important; }
+  a { color: var(--acc); }
+  .home { color: var(--dim); text-decoration: none; font-size: 1.05rem; font-weight: 600; display: inline-flex; align-items: center; min-height: 44px; }
+  h1 { font: 700 clamp(1.8rem, 4vw, 2.5rem)/1.1 "IBM Plex Sans Condensed", sans-serif; }
+  .sub { color: #C3CFDC; max-width: 68ch; margin-top: 8px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 18px; margin-top: 16px; }
+  h2 { font: 700 1.25rem "IBM Plex Sans Condensed", sans-serif; margin-bottom: 8px; }
+  .note { color: #B4C1CF; margin-top: 8px; max-width: 75ch; }
+  .banner { margin-top: 16px; padding: 14px 16px; border-radius: 12px; border: 2px solid #FFB224; background: rgba(255,178,36,.1); color: #FFE0A6; }
+  .banner b { color: #fff; }
+  .filters { display: flex; flex-wrap: wrap; gap: 16px 28px; margin-top: 16px; }
+  .filters span.l { display: block; color: var(--dim); font-weight: 600; margin-bottom: 6px; }
+  .seg { display: flex; flex-wrap: wrap; gap: 8px; }
+  button.b { min-height: 48px; padding: 9px 16px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel2); color: var(--ink); font: 600 1rem "IBM Plex Sans", sans-serif; cursor: pointer; }
+  button.b:hover { border-color: var(--acc); }
+  button.b[aria-pressed=true] { background: #1E2F45; border-color: var(--acc); box-shadow: inset 0 0 0 1px var(--acc); color: #fff; }
+  button.b:focus-visible, .pre:focus-visible { outline: 3px solid #FFD36E; outline-offset: 2px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 6px 0; }
+  .legend span { display: inline-flex; align-items: center; gap: 8px; }
+  .legend i { width: 22px; height: 4px; border-radius: 2px; }
+  .plot { position: relative; }
+  svg { display: block; width: 100%; height: auto; touch-action: pan-y; }
+  svg text { font: 500 17px "IBM Plex Sans", sans-serif; fill: #B4C1CF; }
+  .tip { position: absolute; top: 8px; pointer-events: none; background: #1C2230; border: 1px solid #45566A; border-radius: 10px; padding: 10px 12px; min-width: 200px; }
+  .tip div { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+  .tip i { width: 14px; height: 4px; border-radius: 2px; flex: none; }
+  .tip b { font-family: "IBM Plex Mono", monospace; margin-left: auto; padding-left: 12px; }
+  .scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin-top: 8px; font-variant-numeric: tabular-nums; }
+  th, td { text-align: right; padding: 10px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: var(--dim); font-weight: 600; }
+  .pre { font: 500 17px/1.6 "IBM Plex Mono", monospace; background: #070B10; border: 1px solid var(--line); border-radius: 10px; padding: 14px; white-space: pre; overflow-x: auto; margin-top: 10px; color: #C8D4E2; }
+  ol { padding-left: 1.4em; } li { margin-top: 6px; }
+</style>
+</head>
+<body data-explain-inline>
+<div class="wrap">
+  <a class="home" href="/">← AugieLab</a>
+  <h1>vLLM Bench</h1>
+  <p class="sub">One AI model on a rented NVIDIA A100, and more and more people using it at once. How fast does it answer, how long do people wait, and what does it cost?</p>
+
+  <div class="banner" id="wait" hidden><b>First real run coming soon.</b> The A100 goes first. Until then you can look at the page with made-up numbers. <div style="margin-top:10px"><button class="b" id="showex" type="button">Show the made-up example</button></div></div>
+  <div class="banner" id="fake" hidden><b>EXAMPLE: these numbers are made up.</b> "Card A" and "Card B" aren't real GPUs. They only show how the page works.</div>
+
+  <div id="data" hidden>
+    <div class="filters">
+      <div><span class="l">Who is using it</span><div class="seg" id="prof"></div></div>
+      <div><span class="l">What to compare</span><div class="seg" id="met"></div></div>
+    </div>
+    <section class="card">
+      <h2 id="ctitle"></h2>
+      <div class="legend" id="legend"></div>
+      <div class="plot" id="plot"></div>
+      <p class="note" id="cnote"></p>
+    </section>
+    <section class="card">
+      <h2>All the numbers</h2>
+      <div class="scroll" tabindex="0" role="region" aria-label="All the numbers"><table id="tbl"></table></div>
+      <p class="note">Memory reserved is what vLLM claims for itself: about 90% of the card, whatever the load. It isn't what the model needs.</p>
+      <div class="note" id="setup" style="overflow-wrap:anywhere"></div>
+    </section>
+  </div>
+
+  <section class="card">
+    <h2>Run it yourself</h2>
+    <p>On your own NVIDIA card (Linux, or WSL on Windows with Docker Desktop):</p>
+    <div class="pre" tabindex="0">git clone https://github.com/MarkAugie/vllm-bench
+cd vllm-bench
+./bench.sh --label "My GPU" 1 10 25 50</div>
+    <p style="margin-top:14px">On a rented Lambda Cloud GPU. It asks before it spends money, and terminates the machine when it's done:</p>
+    <div class="pre" tabindex="0">./lambda.sh list
+./lambda.sh run --type gpu_1x_a100_sxm4 1 10 25 50</div>
+    <p class="note">Not affiliated with Lambda, Meta or the vLLM project.</p>
+  </section>
+</div>
+
+<template id="explain">
+  <h2>What's happening here?</h2>
+  <h3>The idea</h3>
+  <p>An AI model on a GPU can serve many people at once. The server, called vLLM, works on everyone's next word together. One person alone gets the fastest answers but wastes most of the GPU. Fifty people keep it busy, but each one waits longer.</p>
+  <h3>Chat users and agents</h3>
+  <p>A chat user sends about 1,000 tokens (roughly 750 words) and gets 250 back. An agent sends about 8,000, because it carries its instructions and tools along every time, and gets 400 back. The first 6,000 are the same for every agent, so vLLM can reuse that work.</p>
+  <h3>Is this the A100 at its best?</h3>
+  <p>Not necessarily. The test uses one model file with fixed settings, so any card added later gets the same file and not the one that suits it best. This file is in a 4-bit format (NVFP4) that is listed only for NVIDIA's newer Blackwell cards, which can calculate with it directly. The A100 can't. There, vLLM used its Marlin code, which stores the model in 4 bits and does the math in 16.</p>
+  <h3>Limits</h3>
+  <p>The prompts are random words of a fixed length, which is good for comparing machines but isn't real conversation. Draft-model speed-ups are switched off. Everyone starts at the same moment, so with 10 or more users the slowest waits are mostly that first rush. Each point is one run.</p>
+</template>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const COLORS = ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b'];
+  const PATH = { native: 'native, stored and calculated in 4 bits', marlin: 'Marlin, stored in 4 bits and calculated in 16', emulation: 'emulation, a slow fallback' };
+  const PROF = { chat: 'Chat users', agent: 'Agents' };
+  const MET = {
+    tokens_per_s: { b: 'Total speed', t: 'Tokens per second, everyone together', n: 'Higher is better. A token is about three quarters of a word.', f: v => Math.round(v).toLocaleString() },
+    tokens_per_s_per_user: { b: 'Speed for each user', t: 'Tokens per second for one user', n: 'Higher is better. People read at about 5 tokens per second.', f: v => v.toFixed(v < 10 ? 1 : 0) },
+    ttft_ms_p50: { b: 'Wait for first word', t: 'Seconds until the first word (typical user)', n: 'Lower is better.', f: v => (v / 1000).toFixed(2) + ' s', ax: v => +(v / 1000).toFixed(2) + ' s' },
+    usd_per_million_output_tokens: { b: 'Cost', t: 'Dollars per million tokens written', n: 'Lower is better. The hourly price on the day, divided by the tokens written, as if the machine were this busy the whole hour. Leaves out start-up, downloads, idle time and tax. Rented machines only.', f: v => '$' + v.toFixed(2) },
+  };
+  const ex = (label, k, usd) => ({ label, date: 'example', runs: ['chat', 'agent'].flatMap(p => [1, 10, 25, 50].map((u, i) => {
+    const s = p === 'agent' ? .7 : 1, all = [50, 400, 760, 1050][i] * k * s;
+    return { profile: p, users: u, tokens_per_s: all, tokens_per_s_per_user: all / u * 1.1, ttft_ms_p50: [120, 300, 700, 1500][i] / k / s, ttft_ms_p95: [150, 600, 1500, 3200][i] / k / s,
+      peak_mem_gb: 28, max_temp_c: 60 + i * 4, failed: 0, ...(usd ? { usd_per_million_output_tokens: usd / 3600 / all * 1e6 } : {}) };
+  })) });
+  const EXAMPLE = [ex('Card A (made up)', 1, 2), ex('Card B (made up)', 1.6, 0)];
+
+  let sets = [], prof = 'chat', met = 'tokens_per_s';
+  const el = (tag, txt, cls) => { const e = document.createElement(tag); if (txt != null) e.textContent = txt; if (cls) e.className = cls; return e; };
+  const rowsOf = s => s.runs.filter(r => r.profile === prof);
+  const has = v => typeof v === 'number' && isFinite(v);
+
+  function buttons(id, items, get, set) {
+    $(id).replaceChildren(...Object.entries(items).map(([k, label]) => {
+      const b = el('button', label, 'b'); b.type = 'button'; b.setAttribute('aria-pressed', get() === k);
+      b.onclick = () => { set(k); draw(); $(id).children[Object.keys(items).indexOf(k)].focus(); };
+      return b;
+    }));
+  }
+  function draw() {
+    const M = MET[met];
+    buttons('prof', PROF, () => prof, v => prof = v);
+    buttons('met', Object.fromEntries(Object.entries(MET).map(([k, v]) => [k, v.b])), () => met, v => met = v);
+    $('ctitle').textContent = M.t; $('cnote').textContent = M.n;
+    // color belongs to the machine: its place in the list, whatever is filtered
+    const shown = sets.map((s, i) => ({ s, c: COLORS[i], pts: rowsOf(s).filter(r => has(r[met])) })).filter(x => x.pts.length);
+    $('legend').replaceChildren(...shown.map(x => { const d = el('span'), i = el('i'); i.style.background = x.c; d.append(i, x.s.label); return d; }));
+    chart(shown, M); table();
+  }
+  function chart(shown, M) {
+    const box = $('plot'); box.replaceChildren();
+    if (!shown.length) { box.append(el('p', 'No machine here has this number.', 'note')); return; }
+    const W = Math.max(320, Math.min(1040, box.clientWidth)), H = 380, L = 74, R = 20, T = 16, B = 58;
+    const users = [...new Set(shown.flatMap(x => x.pts.map(p => p.users)))].sort((a, b) => a - b);
+    const top = Math.max(...shown.flatMap(x => x.pts.map(p => p[met]))) || 1;
+    const mag = 10 ** Math.floor(Math.log10(top / 4)), step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => s * 4 >= top), max = step * 4;
+    const X = u => users.length === 1 ? (L + W - R) / 2 : L + 24 + users.indexOf(u) * (W - L - R - 48) / (users.length - 1), Y = v => H - B - v / max * (H - T - B);
+    const NS = 'http://www.w3.org/2000/svg';
+    const add = (p, tag, at, txt) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); if (txt != null) e.textContent = txt; p.append(e); return e; };
+    const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', M.t + ', by number of users. The table below has every number.');
+    for (let i = 0; i <= 4; i++) {
+      add(svg, 'line', { x1: L, x2: W - R, y1: Y(step * i), y2: Y(step * i), stroke: i ? '#1E2935' : '#45566A' });
+      add(svg, 'text', { x: L - 10, y: Y(step * i) + 6, 'text-anchor': 'end' }, M.ax ? M.ax(step * i) : (met.startsWith('usd') ? '$' : '') + (+(step * i).toFixed(2)).toLocaleString());
+    }
+    users.forEach(u => add(svg, 'text', { x: X(u), y: H - B + 24, 'text-anchor': 'middle' }, u));
+    add(svg, 'text', { x: (L + W - R) / 2, y: H - 8, 'text-anchor': 'middle' }, (prof === 'chat' ? 'Chat users' : 'Agents') + ' at the same time');
+    const cross = add(svg, 'line', { y1: T, y2: H - B, stroke: '#7D8DA0', visibility: 'hidden' });
+    shown.forEach(x => {
+      add(svg, 'polyline', { points: x.pts.map(p => X(p.users) + ',' + Y(p[met])).join(' '), fill: 'none', stroke: x.c, 'stroke-width': 2.5, 'stroke-linejoin': 'round' });
+      x.pts.forEach(p => add(svg, 'circle', { cx: X(p.users), cy: Y(p[met]), r: 5.5, fill: x.c, stroke: '#111821', 'stroke-width': 2 }));
+    });
+    const tip = el('div', null, 'tip'); tip.hidden = true;
+    const move = e => {
+      const r = svg.getBoundingClientRect(), mx = (e.clientX - r.left) * W / r.width, u = users.reduce((a, b) => Math.abs(X(b) - mx) < Math.abs(X(a) - mx) ? b : a);
+      cross.setAttribute('x1', X(u)); cross.setAttribute('x2', X(u)); cross.setAttribute('visibility', 'visible');
+      tip.replaceChildren(el('strong', u + ' at once'), ...shown.flatMap(x => { const p = x.pts.find(q => q.users === u); if (!p) return []; const d = el('div'), i = el('i'); i.style.background = x.c; d.append(i, el('span', x.s.label), el('b', M.f(p[met]))); return [d]; }));
+      tip.hidden = false; const px = X(u) / W * r.width; tip.style.left = Math.max(0, Math.min(r.width - tip.offsetWidth, px < r.width / 2 ? px + 14 : px - tip.offsetWidth - 14)) + 'px';
+    };
+    svg.addEventListener('pointermove', move); svg.addEventListener('pointerdown', move);
+    svg.addEventListener('pointerleave', () => { tip.hidden = true; cross.setAttribute('visibility', 'hidden'); });
+    box.append(svg, tip);
+  }
+  function table() {
+    const cell = (v, f) => has(v) ? f(v) : '–';
+    const t = $('tbl'), hr = el('tr'); ['Machine', 'Users', 'Tokens/s, all', 'Tokens/s, each', 'First word', 'First word, slowest 5%', 'Memory reserved', 'Hottest', '$ per million', 'Failed'].forEach(h => { const th = el('th', h); th.scope = 'col'; hr.append(th); });
+    t.replaceChildren(hr, ...sets.flatMap(s => rowsOf(s).map(r => { const tr = el('tr');
+      [s.label, r.users, cell(r.tokens_per_s, MET.tokens_per_s.f), cell(r.tokens_per_s_per_user, MET.tokens_per_s_per_user.f), cell(r.ttft_ms_p50, MET.ttft_ms_p50.f), cell(r.ttft_ms_p95, MET.ttft_ms_p50.f),
+       cell(r.peak_mem_gb, v => v + ' GB'), cell(r.max_temp_c, v => v + ' °C'), cell(r.usd_per_million_output_tokens, MET.usd_per_million_output_tokens.f), r.failed].forEach(v => tr.append(el('td', v))); return tr; })));
+    $('setup').replaceChildren(...sets.filter(s => s.gpu).flatMap(s => [
+      `${s.label}: ${s.gpus}x ${s.gpu}, driver ${s.driver}, ${s.date}.`,
+      `4-bit math: ${PATH[s.math_path] || 'not known'}.`,
+      `Model: ${s.model}. vLLM image: ${s.image}.`,
+    ]).concat(sets.some(s => s.gpu) ? ['Settings: up to 16,384 tokens per request, up to 64 requests at a time, 90% of GPU memory for vLLM.'] : []).map(t => el('p', t)));
+  }
+  function show(list, fake) { sets = list.slice(0, COLORS.length); $('data').hidden = false; $('wait').hidden = true; $('fake').hidden = !fake; draw(); }
+  $('showex').onclick = () => show(EXAMPLE, true);
+  let w = innerWidth; addEventListener('resize', () => { if (innerWidth !== w && !$('data').hidden) { w = innerWidth; draw(); } });
+  (async () => {
+    try {
+      const get = async f => { const r = await fetch('/vllm/results/' + f, { cache: 'no-cache' }); if (!r.ok) throw 0; return r.json(); };
+      const files = await get('index.json'); if (!files.length) throw 0;
+      show(await Promise.all(files.map(get)), false);
+    } catch { $('wait').hidden = false; }
+  })();
+})();
+</script>
+<script src="/lab/explain.js?v=3" defer></script>
+<script src="/lab/track.js" defer></script>
+</body>
+</html>
