@@ -5,11 +5,13 @@ import { DECK } from './deck.js';
 import { score } from './evaluate.js';
 import { naturalPair, bySuit } from './rules.js';
 
-// Returns { win, tries }: win = share of the pot won on average, 0 to 1 (a two-way tie counts as a half).
-export function chanceToWin(view, { tries = 300, random = Math.random, maxMs = 150 } = {}) {
+// Deals the rest of the hand `tries` times and calls each(share, myScore) after every one:
+// share = the part of the pot this player won (a two-way tie is a half), myScore = the final hand,
+// or NATURAL / BEATEN_BY_NATURAL when a natural pair of 7s ended it.
+export const NATURAL = Infinity, BEATEN_BY_NATURAL = -Infinity;
+export function playOut(view, { tries = 300, random = Math.random, maxMs = 150 } = {}, each) {
   const { me, recipe, stepIndex, isWild, naturalRank, extraRanks, seats } = view;
   const live = seats.map((_, i) => i).filter(i => !seats[i].folded);
-  if (live.length === 1) return { win: 1, tries: 0 };
   const seen = new Set(); let hidden = 0;
   for (const s of seats) for (const c of s.cards) if (c.card) seen.add(c.card.id);
   for (const i of live) hidden += seats[i].cards.filter(c => !c.card).length;
@@ -18,7 +20,7 @@ export function chanceToWin(view, { tries = 300, random = Math.random, maxMs = 1
   const order = live.slice().sort((a, b) => ((a - view.dealer - 1 + seats.length) % seats.length) - ((b - view.dealer - 1 + seats.length) % seats.length));
   const pairs = hands => (naturalRank ? live.map(seat => ({ seat, pair: naturalPair(hands[seat], naturalRank, isWild) })).filter(x => x.pair).sort(bySuit) : []);
 
-  const started = Date.now(); let won = 0, done = 0;
+  const started = Date.now(); let done = 0;
   for (let guard = tries * 4; done < tries && guard > 0; guard--) {
     if ((guard & 15) === 0 && done >= 30 && Date.now() - started > maxMs) break;
     let left = rest.length;                      // draw without putting back
@@ -34,10 +36,26 @@ export function chanceToWin(view, { tries = 300, random = Math.random, maxMs = 1
       if ((natural = pairs(hands)).length) break;
     }
     done++;
-    if (natural.length) { if (natural[0].seat === me) won++; continue; }
+    if (natural.length) { const mine = natural[0].seat === me; each(mine ? 1 : 0, mine ? NATURAL : BEATEN_BY_NATURAL); continue; }
     const mine = score(hands[me], isWild); let ties = 1, beaten = false;
     for (const i of live) if (i !== me) { const v = score(hands[i], isWild); if (v > mine) { beaten = true; break; } if (v === mine) ties++; }
-    if (!beaten) won += 1 / ties;
+    each(beaten ? 0 : 1 / ties, mine);
   }
-  return { win: done ? won / done : 1 / live.length, tries: done };
+  return done;
+}
+
+// Returns { win, tries }: win = share of the pot won on average, 0 to 1.
+export function chanceToWin(view, opts) {
+  const live = view.seats.filter(s => !s.folded).length;
+  if (live === 1) return { win: 1, tries: 0 };
+  let won = 0; const tries = playOut(view, opts, share => { won += share; });
+  return { win: tries ? won / tries : 1 / live, tries };
+}
+
+// The pot odds. Only the chips this player could win count: someone short of chips can't win the rest.
+// Returns { pot, need }: need = the chance to win at which paying toCall breaks even.
+export function potOdds(view, toCall) {
+  const most = view.seats[view.me].inPot + toCall;
+  const pot = view.seats.reduce((t, s, i) => t + (i === view.me ? s.inPot : Math.min(s.inPot, most)), 0);
+  return { pot, need: toCall / (pot + toCall) };
 }

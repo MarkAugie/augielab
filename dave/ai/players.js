@@ -1,5 +1,5 @@
 // The made-up players. They only get their own view of the table, never the hidden cards.
-import { chanceToWin } from '../engine/odds.js';
+import { chanceToWin, potOdds } from '../engine/odds.js';
 
 // value: bets or raises when the hand is this many times better than an average one.
 // call: how much of the fair price they insist on (1 = exactly the pot odds, lower = calls more, higher = folds more).
@@ -27,10 +27,7 @@ export function decide(player, view, { legal, toCall }, { random = Math.random, 
   const bluff = random() < player.bluff;
   if (legal.check) return legal.bet && (good || bluff) ? 'bet' : 'check';
   if (legal.raise && (good || (bluff && view.raises === 0))) return 'raise';
-  // the pot odds, counting only chips this player could win (someone short of chips can't win the rest)
-  const most = view.seats[view.me].inPot + toCall, pot = view.seats.reduce((t, s, i) => t + (i === view.me ? s.inPot : Math.min(s.inPot, most)), 0);
-  const price = toCall / (pot + toCall);
-  return win * wobble >= price * player.call ? 'call' : 'fold';
+  return win * wobble >= potOdds(view, toCall).need * player.call ? 'call' : 'fold';
 }
 
 export function line(player, action, random = Math.random) {

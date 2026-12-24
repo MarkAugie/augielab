@@ -1,0 +1,48 @@
+// Draws the coach's strip and its "Tell me more" box, and talks to the worker that counts the odds.
+import { numbers, pct } from '../coach/coach.js';
+import { CATS } from '../engine/evaluate.js';
+
+// ---------- the worker ----------
+let worker = null, count = 0; const waiting = new Map();
+function direct(id) { const q = waiting.get(id); if (!q) return; waiting.delete(id); clearTimeout(q.timer); try { q.done(numbers(q.view, q.turn)); } catch (e) { console.error(e); q.done(null); } }
+function start() {
+  try {
+    worker = new Worker(new URL('../coach/odds-worker.js', import.meta.url), { type: 'module' });
+    worker.onmessage = ({ data }) => { const q = waiting.get(data.id); if (!q) return; if (data.error) return direct(data.id); waiting.delete(data.id); clearTimeout(q.timer); q.done(data.n); };
+    worker.onerror = () => { worker = false; [...waiting.keys()].forEach(direct); };       // no workers here: count on the page itself
+  } catch (e) { worker = false; }
+}
+// Resolves to the coach's numbers, or null if they can't be had.
+export function countOdds(view, turn) {
+  if (worker === null) start();
+  return new Promise(done => {
+    const id = ++count; waiting.set(id, { view, turn, done, timer: setTimeout(() => direct(id), 4000) });
+    if (!worker) return setTimeout(() => direct(id), 0);
+    const { isWild, ...plain } = view;                      // a function can't be sent
+    worker.postMessage({ id, view: plain, turn });
+  });
+}
+
+// ---------- the strip under your cards ----------
+export const WORDS = { check: 'Check', bet: 'Bet', call: 'Call', raise: 'Raise', fold: 'Fold' };
+export const idle = text => `<p class="cidle">${text}</p>`;
+export function strip(n, a) {
+  return `<div class="cnums"><span>Chance to win <b>${pct(n.win)}</b></span>${n.toCall ? `<span>You need <b>${pct(n.need)}</b></span>` : `<span>Fair share <b>${pct(1 / n.live)}</b></span>`}<span>${a.close ? 'Close call' : 'Best move'} <b class="move">${WORDS[a.move]}</b></span></div>
+    <p>${a.why}</p><button type="button" class="plain" id="coachMore">Tell me more</button>`;
+}
+
+export function more(n, a) {
+  const bars = [];
+  if (n.natural > 0) bars.push(['Natural pair of 7s', n.natural]);
+  for (let c = 9; c > Math.max(0, n.now.cat); c--) if (n.end[c] >= .005) bars.push([CATS[c] + (c === 9 ? '' : ' or better'), n.end[c]]);
+  const next = n.next;
+  return `<h3>Best move: ${WORDS[a.move]}</h3><p>${a.why}</p>
+    ${n.toCall ? `<h3>The price</h3><p>You pay ${n.toCall} to win the ${n.pot} chips you can win. That is ${n.toCall} out of ${n.pot + n.toCall}, so you need to win ${pct(n.need)} of the time just to break even. This is called the pot odds.</p>` : `<h3>Your fair share</h3><p>With ${n.live} players left, an average hand wins ${pct(1 / n.live)} of the time. Bet when you are well above that.</p>`}
+    <h3>What could improve your hand</h3>
+    <p>You have now: <b>${n.now.name}</b>.</p>
+    ${!next ? '<p>No more cards are coming.</p>' : next.helps ? `<p>Next card: ${next.cards} gives you <b>${next.what}</b>. That is ${next.helps} of the ${next.unseen} cards you can't see, or ${Math.round(next.helps / next.unseen * 100)}%.</p>` : '<p>No single card makes a better kind of hand next time.</p>'}
+    ${next && bars.length ? `<p>If you stay to the end, your chance of ending with:</p><ul class="bars">${bars.map(([t, p]) => `<li><span>${t}</span><b>${pct(p)}</b><i style="width:${Math.max(1, Math.round(p * 100))}%"></i></li>`).join('')}</ul>` : ''}
+    <h3>What the coach can't see</h3><p>It deals out the cards you can't see up to 3,000 times and counts how often you win, so the numbers are close, not exact. It doesn't read people. If Careful Carl raises, he probably has something, so be a bit more careful than the numbers say.</p>`;
+}
+
+export const reviewList = list => `<ul class="review">${list.map(x => `<li class="${x.good ? 'good' : 'bad'}"><b><span aria-hidden="true">${x.good ? '✓' : '✗'}</span> ${x.round}: you ${x.did}</b>${x.text}</li>`).join('')}</ul>`;

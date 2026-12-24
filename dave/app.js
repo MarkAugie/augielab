@@ -3,6 +3,8 @@ import { quantumShuffle, parseRank, rankName, rankPlural, SUITS, cardName, parse
 import { PRESETS, wildText } from './engine/rules.js';
 import { Hand } from './engine/game.js';
 import { PLAYERS, decide, line } from './ai/players.js';
+import { advice, review } from './coach/coach.js';
+import { countOdds, strip, more, reviewList, idle } from './ui/coach-panel.js';
 import { otherSeat, mySeat, lookAt, resultText } from './ui/table.js';
 
 const $ = id => document.getElementById(id);
@@ -26,6 +28,7 @@ const okChips = n => Number.isInteger(n) && n >= 0 && n < 1e9;
 const set = {
   wild: tidyWild(saved.wild?.[recipe.id]) || structuredClone(recipe.wild),
   natural: saved.natural !== false,
+  coach: saved.coach === true,
   speed: Object.hasOwn(SPEEDS, saved.speed) ? saved.speed : 'normal',
   people: PLAYERS.filter(p => (Array.isArray(saved.people) ? saved.people : ['sam', 'betty', 'chuck']).includes(p.id)).map(p => p.id),
   chips: Object.fromEntries(['you', ...PLAYERS.map(p => p.id)].map(id => [id, okChips(saved.chips?.[id]) ? saved.chips[id] : START])),
@@ -36,6 +39,7 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ ...set, wi
 
 // ---------- the hand on the table ----------
 let hand = null, who = [], playing = false, status = [], turn = -1, fresh = null, answer = null, nextDeck = null;
+let asked = null, notes = [], turnNow = null;          // the coach: the question on the table, and what you did so far this hand
 const names = () => who.map(p => p.name);
 const wait = ms => new Promise(r => setTimeout(r, ms * SPEEDS[set.speed][1] * (hand?.seats[ME].folded ? .4 : 1)));
 
@@ -83,11 +87,43 @@ function ask({ legal, toCall, raiseCost }) {
   });
 }
 
-// On a phone, scroll just enough that the button bar doesn't cover your cards.
+// On a phone, scroll just enough that the button bar doesn't cover your cards and the coach.
 function showMyHand() {
-  const covered = $('mine').getBoundingClientRect().bottom - $('actions').getBoundingClientRect().top;
+  const low = set.coach ? $('coach') : $('mine'), covered = low.getBoundingClientRect().bottom - $('actions').getBoundingClientRect().top;
   if (covered > 0) scrollBy({ top: covered + 4, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 }
+
+// ---------- the coach ----------
+// On your turn: count the odds and show them. The numbers are also kept for the look back after the hand.
+function coachTurn(e) {
+  asked = null; if (!set.coach) return;
+  const view = hand.viewFor(ME), q = asked = { legal: e.legal, raises: hand.raises, round: 'Round ' + recipe.steps.slice(0, hand.stepIndex + 1).filter(s => s.type === 'bet').length, n: null };
+  $('coach').innerHTML = idle('Counting your chances…');
+  q.ready = countOdds(view, e).then(n => {
+    q.n = n; if (asked !== q || !set.coach) return;
+    if (!n) { $('coach').innerHTML = idle("The coach couldn't count this one."); return; }
+    const a = advice(n, q.legal, q.raises); $('coach').innerHTML = strip(n, a); showMyHand();
+    $('coachMore').onclick = () => { $('coachTitle').textContent = 'The coach'; $('coachBody').innerHTML = more(n, a); $('coachBox').showModal(); $('coachBox').scrollTop = 0; };
+  });
+}
+function coachDone(action) {
+  if (asked) notes.push({ ...asked, q: asked, action }); asked = null;
+  if (set.coach) $('coach').innerHTML = idle(action === 'fold' ? 'You folded. After the hand we look back at your choices.' : 'Waiting for your next turn.');
+}
+async function coachReview() {
+  const mine = notes, h = hand; await Promise.all(mine.map(x => x.q.ready));
+  if (hand !== h || !hand?.over || !set.coach) return;                  // the next hand has started
+  const list = review(mine.filter(x => x.q.n).map(x => ({ ...x, n: x.q.n })));
+  if (!list.length) { $('coach').innerHTML = idle('No choices to look back at in this hand.'); return; }
+  const good = list.filter(x => x.good).length;
+  $('coach').innerHTML = `<p><b>Looking back:</b> ${good} of your ${list.length === 1 ? '1 choice was' : `${list.length} choices were`} good, by the odds you had at the time.</p><button type="button" class="plain" id="coachMore">See each choice</button>`;
+  $('coachMore').onclick = () => { $('coachTitle').textContent = 'Looking back'; $('coachBody').innerHTML = `<p>This is about the odds you had when you chose, not about who won. A good choice can still lose.</p>${reviewList(list)}`; $('coachBox').showModal(); $('coachBox').scrollTop = 0; };
+}
+function paintCoach() { $('coachSwitch').setAttribute('aria-pressed', set.coach); $('coachSwitch').textContent = set.coach ? 'Coach: on' : 'Coach: off'; $('coach').hidden = !set.coach; }
+$('coachSwitch').onclick = () => {
+  set.coach = !set.coach; save(); paintCoach();
+  if (set.coach) { if (answer && turnNow) coachTurn(turnNow); else $('coach').innerHTML = idle(playing ? 'Waiting for your next turn.' : 'Deal a hand. On your turn the coach shows your chances and the best move.'); } else asked = null;
+};
 
 const DID = { fold: ['folds', 'Folded'], check: ['checks', 'Checked'], call: ['calls', 'Called'], bet: ['bets', 'Bet'], raise: ['raises', 'Raised'] };
 
@@ -98,12 +134,13 @@ async function play() {
   try { await playHand(); } catch (e) {
     console.error(e);
     set.chips.you = mine; save();                    // a broken hand costs nothing
-    playing = false; hand = null; nextDeck = null; turn = -1; later(); draw();
+    playing = false; hand = null; nextDeck = null; turn = -1; asked = turnNow = null; paintCoach(); if (set.coach) $('coach').innerHTML = idle('Ready for the next hand.'); later(); draw();
     say('Something went wrong with that hand. You have your chips back. Please deal again.'); dealButton();
   }
 }
 async function playHand() {
-  buttons([]); $('banner').hidden = true; $('log').innerHTML = ''; later();
+  buttons([]); $('banner').hidden = true; $('log').innerHTML = ''; later(); notes = []; asked = null;
+  if (set.coach) $('coach').innerHTML = idle('Waiting for your turn.');
   who = [{ id: 'you', name: 'You' }, ...set.people.map(id => PLAYERS.find(p => p.id === id))];
   const broke = who.slice(1).filter(p => set.chips[p.id] < ANTE); for (const p of broke) set.chips[p.id] += START;
   $('msg').textContent = 'Shuffling…';
@@ -128,7 +165,7 @@ async function playHand() {
       draw(); await wait(e.extra ? 900 : 230);
     } else if (e.type === 'turn') {
       turn = e.seat; fresh = null;
-      if (e.seat === ME) { $('msg').textContent = e.toCall ? `Your turn. It costs ${e.toCall} to stay in.` : 'Your turn.'; draw(); move = await ask(e); }
+      if (e.seat === ME) { $('msg').textContent = e.toCall ? `Your turn. It costs ${e.toCall} to stay in.` : 'Your turn.'; draw(); turnNow = e; coachTurn(e); move = await ask(e); turnNow = null; coachDone(move); }
       else { draw(); await wait(450); move = decide(who[e.seat], hand.viewFor(e.seat), e); }
     } else if (e.type === 'action') {
       const p = who[e.seat], [does, did] = DID[e.action], cost = e.paid ? ' ' + e.paid : '';
@@ -148,7 +185,7 @@ async function playHand() {
   $('msg').textContent = '';
   $('banner').innerHTML = `<b>${r.head}</b>${r.lines.map(l => `<span>${l}</span>`).join('')}`;
   $('banner').hidden = false; $('banner').classList.toggle('mewin', e.pots[0].winners.includes(ME));
-  later(); draw(); dealButton();
+  later(); draw(); dealButton(); if (set.coach) coachReview();
   nextDeck = quantumShuffle();       // shuffled while you read the result, so the next deal doesn't wait
   window.labTrack?.('hand');
 }
@@ -223,4 +260,5 @@ $('others').onclick = e => {
 };
 
 $('gameName').textContent = recipe.name;
+paintCoach(); if (set.coach) $('coach').innerHTML = idle('Deal a hand. On your turn the coach shows your chances and the best move.');
 draw(); dealButton();
