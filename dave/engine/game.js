@@ -123,7 +123,7 @@ export class Hand {
         yield { type: 'turn', seat, legal: { fold: false, check: false, call: false, bet: false, raise: false, flip: true }, toCall: 0, raiseCost: 0 };
         const c = this.seats[seat].cards.find(x => !x.up), was = this.follow, front = this.leader; c.up = true;
         if (this.wild?.rule) { this.follow = nextFollow(was, c.card); this.isWild = compileWild(this.wild, this.follow); }
-        ({ leader: this.leader, done } = afterFlip(this.seats.map((_, i) => this.showing(i)), this.live(), seat, front, this.isWild));
+        ({ leader: this.leader, done } = afterFlip(this.seats.map((_, i) => this.showing(i)), this.order().filter(i => !this.seats[i].folded), seat, front, this.isWild));
         if (done || !left()[seat]) this.flip = { seat, turning: false };
         yield { type: 'flip', seat, card: c.card, was, follow: this.follow, front, leader: this.leader, beat: done && front >= 0, last: !left()[seat] };
         const pairs = this._naturals(); if (pairs.length) { yield this._finish('natural', pairs); return true; }

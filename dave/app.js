@@ -1,6 +1,6 @@
 // The page: menus, buttons, pace and saving. The rules of the game live in engine/, not here.
 import { quantumShuffle, parseRank, rankName, rankPlural, SUITS, cardName, parseCard } from './engine/deck.js';
-import { PRESETS, wildText } from './engine/rules.js';
+import { PRESETS, wildText, wildNews, queensToo } from './engine/rules.js';
 import { Hand } from './engine/game.js';
 import { PLAYERS, decide, line, pickGame } from './ai/players.js';
 import { advice, review } from './coach/coach.js';
@@ -73,7 +73,7 @@ function paintWild() {
   $('gameName').textContent = set.choice && !handRules() ? "Dealer's choice" : recipe.name; $('table').dataset.layout = recipe.layout;
   let follow = hand && (playing || (hand.recipe === recipe && sameWild(hand.wild, wild))) ? hand.follow : 0;     // stays up until you change something
   if (follow === 1 && !playing) follow = 0;                // the last card was a queen: no card like that is wild
-  $('wildbar').innerHTML = `<b>${follow === 1 ? 'Queen! The next card is wild' : `Wild: ${hand?.over && hand.follow === 1 ? wildText(wild).replace(' yet', '') : wildText(wild, follow)}`}</b>${wild.rule ? '<span>The card after a queen is wild</span>' : ''}${seven && !(wild.ranks || []).includes('7') ? '<span>A natural pair of 7s takes the pot</span>' : ''}`;
+  $('wildbar').innerHTML = `<b>${follow === 1 ? `Queen! The next card is wild${queensToo(wild)}` : `Wild: ${hand?.over && hand.follow === 1 ? wildText(wild).replace(' yet', '') : wildText(wild, follow)}`}</b>${wild.rule ? '<span>The card after a queen is wild</span>' : ''}${seven && !(wild.ranks || []).includes('7') ? '<span>A natural pair of 7s takes the pot</span>' : ''}`;
 }
 function say(text) { $('msg').textContent = text; const li = document.createElement('li'); li.textContent = text; $('log').append(li); }
 
@@ -200,7 +200,7 @@ async function playHand(lesson) {
     } else if (e.type === 'flip') {
       const mine = e.seat === ME, name = mine ? 'You' : who[e.seat].name, now = hand.handOf(e.seat).name, out = !e.beat && e.last && e.front >= 0;
       fresh = hand.seats[e.seat].cards.filter(c => c.up).at(-1); turn = e.beat || e.last || e.front < 0 ? -1 : e.seat;
-      const news = e.follow === e.was && e.card.r !== 12 ? '' : e.follow === 1 ? `${e.was > 1 ? ` ${rankPlural(e.was)} are not wild any more.` : ''} The next card is wild.` : ` All ${rankPlural(e.follow)} are wild now!`;
+      const text = wildNews(hand.wild, e.was, e.follow, e.card), news = text && ' ' + text;
       const front = i => (i === ME ? 'you' : who[i].name), moved = !e.beat && e.front >= 0 && e.leader !== e.front && hand.leader >= 0 ? ` That puts ${front(e.leader)} in front.` : '';
       status[e.seat] = e.beat ? 'Took the lead' : out ? 'Out of cards' : '';
       say(`${name} ${mine ? 'turn' : 'turns'} over ${cardName(e.card)}: ${now}.${e.beat ? ` ${mine ? 'You beat' : 'That beats'} ${front(e.front)}!` : e.front < 0 ? ' That is the hand to beat.' : out ? ' Out of cards.' : ''}${news}${moved}`);
@@ -281,7 +281,7 @@ function drawHouse() {
   pickButtons($('ranks'), all.map(r => [r, wild.ranks.includes(r), r]), r => changed({ ...wild, ranks: toggle(wild.ranks, r) }));
   pickButtons($('singles'), ONE_CARDS.map(([c, t]) => [t, wild.cards.includes(c) || wild.ranks.includes(rankName(parseCard(c).r)), c]),
     c => { const r = rankName(parseCard(c).r); if (!wild.ranks.includes(r)) changed({ ...wild, cards: toggle(wild.cards, c) }); else { $('singleNote').textContent = `All ${rankPlural(parseCard(c).r)} are wild already.`; } });
-  $('singleNote').textContent = '';
+  $('singleNote').textContent = recipe.wild.rule && !wild.rule ? 'With this set, the card after a queen is not wild.' : '';
   $('natural').checked = set.naturals[recipe.id];
   $('naturalNote').textContent = wild.ranks.includes('7') ? '7s are wild now, so a natural pair of 7s is not possible.' : 'Two 7s of your own, no wild card. It beats everything and ends the hand at once.';
 }

@@ -1,7 +1,8 @@
 // No Peek: queens, betting, folding leaders, and the odds. The play-through check is in no-peek-check.js.
 import { Hand } from '../../dave/engine/game.js';
-import { compileWild, wildText } from '../../dave/engine/rules.js';
+import { compileWild, wildText, wildNews } from '../../dave/engine/rules.js';
 import { chanceToWin } from '../../dave/engine/odds.js';
+import { strip } from '../../dave/ui/coach-panel.js';
 import { numbers } from '../../dave/coach/coach.js';
 import { recipe, seeded, mixed, stacked, check, same, done } from '../helpers.js';
 
@@ -19,6 +20,11 @@ g = play(stacked('QS KD QH 9H 5D 3C 4S 8D 6H JC 10D KS 3H AS'), { n: 2, wild: DA
 same([g.flips[1].follow, g.flips[2].follow], [13, 1], 'a new queen ends the old wild card');
 g = play(stacked('QS KD QH 9H 5D 3C 4S 8D 6H JC 10D KS 3H AS'), { n: 2, wild: DON }); check(g.h.isWild({ r: 12, s: 0, id: 10 }), 'Father Don edition: queens are wild too');
 same([wildText(DAVE), wildText(DAVE, 1), wildText(DAVE, 9), wildText(DON, 9), wildText(DON, 12)], ['Nothing yet', 'Nothing yet', '9s', '9s and Queens', 'Queens'], 'wild card text');
+// the reviewer's examples: without the queen rule a queen changes nothing, and the last queen ends the changes
+const Q = { r: 12 }, C9 = { r: 9 };
+same([wildNews(PLAIN, 0, 0, Q), wildNews({ ranks: ['2', 'J'], cards: ['KD'] }, 0, 0, Q), wildNews(DAVE, 0, 0, C9)], ['', '', ''], 'nothing to say');
+same([wildNews(DAVE, 0, 1, Q), wildNews(DAVE, 9, 1, Q), wildNews(DON, 1, 1, Q), wildNews(DAVE, 1, 9, C9)], ['The next card is wild.', '9s are not wild any more. The next card is wild.', 'The next card is wild too.', 'All 9s are wild now!'], 'news about the wild card');
+check(/for the rest of the hand/.test(strip({ win: .2, flip: { leader: 1, beat: .5, next: .1, left: 3, target: 'Pair of Kings', queens: 0, soon: false, now: '9s', mine: true } }, null)), 'no queens left');
 // ---- nobody looks ----
 { const h = new Hand({ recipe: game, players: [{ chips: 9 }, { chips: 9 }], deck: mixed(rnd) }); let e; do e = h.next(); while (e.type !== 'turn'); const v = h.viewFor(1); check(v.seats.every(s => s.cards.length === 7 && s.cards.every(c => c.card === null)), 'your own cards are hidden from you too'); same(h.held(1), [], 'and they do not count yet'); }
 // ---- betting ----

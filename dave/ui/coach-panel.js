@@ -31,6 +31,7 @@ const MORE = '<button type="button" class="plain" id="coachMore">Tell me more</b
 function flipTip(f) {
   if (f.leader < 0) return 'You go first. Whatever you turn over is the hand to beat.';
   if (f.soon) return "A queen was just turned over. If the next card isn't another queen, it is wild, and so are all the cards like it.";
+  if (f.now && !f.queens) return `${f.now} are wild for the rest of the hand. No queens are left.`;
   if (f.now) return `${f.now} are wild for now. The next queen ends that. ${f.queens === 1 ? '1 queen is' : `${f.queens} queens are`} still hiding.`;
   return `You need to beat ${f.target}. You have ${f.left} card${f.left === 1 ? '' : 's'} to go.`;
 }

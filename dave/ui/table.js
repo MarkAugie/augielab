@@ -59,7 +59,7 @@ export function otherSeat(hand, i, who, { status, turn, fresh, me }) {
     <span class="who"><span aria-hidden="true">${who.face}</span> ${who.name}${hand.dealer === i ? ' <span class="dealer" title="Dealer">D</span>' : ''}${front(hand, i)}</span>
     <span class="chips">${s.chips} chips</span>
     <span class="minis">${see.map(c => mini(c.card, { wild: hand.isWild(c.card), hit: hit.includes(c.card), fresh: fresh === c })).join('')}</span>
-    ${hid ? `<span class="hid">${hid} ${hand.flip || s.cards[0]?.blind ? 'to go' : 'hidden'}</span>` : ''}
+    ${hid ? `<span class="hid">${hid} ${s.cards[0]?.blind ? (s.folded || hand.over ? 'not turned' : 'to go') : 'hidden'}</span>` : ''}
     <span class="status">${name || status || '&nbsp;'}</span></button>`;
 }
 
