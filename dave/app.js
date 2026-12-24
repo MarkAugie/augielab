@@ -1,0 +1,201 @@
+// The page: menus, buttons, pace and saving. The rules of the game live in engine/, not here.
+import { quantumShuffle, rankName, rankPlural, SUITS, cardName, parseCard } from './engine/deck.js';
+import { PRESETS, wildText } from './engine/rules.js';
+import { Hand } from './engine/game.js';
+import { PLAYERS, decide, line } from './ai/players.js';
+import { otherSeat, mySeat, lookAt, resultText } from './ui/table.js';
+
+const $ = id => document.getElementById(id);
+const START = 500, ANTE = 5, BET = 10, ME = 0;
+const SPEEDS = { slow: ['Relaxed', 1.7], normal: ['Normal', 1], fast: ['Fast', .35] };
+const ONE_CARDS = [['KD', 'K♦, the man with the axe'], ['JS', 'J♠, one-eyed Jack'], ['JH', 'J♥, one-eyed Jack']];
+
+const recipe = await (await fetch('games/baseball.json')).json();
+
+// ---------- saved in this browser ----------
+const KEY = 'dave-cards';
+const saved = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })();
+const okWild = w => { try { wildText(w); return Array.isArray(w.ranks) && Array.isArray(w.cards); } catch (e) { return false; } };
+const okChips = n => Number.isInteger(n) && n >= 0 && n < 1e9;
+const set = {
+  wild: okWild(saved.wild?.[recipe.id]) ? saved.wild[recipe.id] : structuredClone(recipe.wild),
+  natural: saved.natural !== false,
+  speed: Object.hasOwn(SPEEDS, saved.speed) ? saved.speed : 'normal',
+  people: PLAYERS.filter(p => (Array.isArray(saved.people) ? saved.people : ['sam', 'betty', 'chuck']).includes(p.id)).map(p => p.id),
+  chips: Object.fromEntries(['you', ...PLAYERS.map(p => p.id)].map(id => [id, okChips(saved.chips?.[id]) ? saved.chips[id] : START])),
+  dealer: typeof saved.dealer === 'string' ? saved.dealer : 'you',
+};
+if (!set.people.length) set.people = ['sam', 'betty', 'chuck'];
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ ...set, wild: { ...saved.wild, [recipe.id]: set.wild } })); } catch (e) {} };
+
+// ---------- the hand on the table ----------
+let hand = null, who = [], playing = false, status = [], turn = -1, fresh = null, answer = null;
+const names = () => who.map(p => p.name);
+const wait = ms => new Promise(r => setTimeout(r, ms * SPEEDS[set.speed][1] * (hand?.seats[ME].folded ? .4 : 1)));
+
+function draw() {
+  paintWild();
+  if (!hand) return drawEmpty();
+  const focus = document.activeElement?.closest?.('[data-seat]')?.dataset.seat;
+  $('others').innerHTML = who.map((p, i) => (i === ME ? '' : otherSeat(hand, i, p, { status: status[i], turn: turn === i, fresh, me: ME }))).join('');
+  if (focus) $('others').querySelector(`[data-seat="${focus}"]`)?.focus();
+  $('mine').innerHTML = mySeat(hand, ME, { status: status[ME], turn: turn === ME, fresh });
+  $('pot').innerHTML = hand.over ? '' : `Pot <b>${hand.pot}</b>`;
+}
+function drawEmpty() {
+  $('others').innerHTML = set.people.map(id => PLAYERS.find(p => p.id === id)).map(p => `<div class="seat"><span class="who"><span aria-hidden="true">${p.face}</span> ${p.name}</span><span class="chips">${set.chips[p.id]} chips</span></div>`).join('');
+  $('mine').innerHTML = `<div class="mehead"><span class="who">You</span><span class="chips">${set.chips.you} chips</span></div>`;
+  $('pot').textContent = '';
+}
+function paintWild() {
+  // while a hand is being played, show that hand's rules, not the ones just picked for the next hand
+  const wild = playing && hand ? hand.wild : set.wild, seven = playing && hand ? hand.naturalRank > 0 : set.natural;
+  $('wildbar').innerHTML = `<b>Wild: ${wildText(wild)}</b>${seven && !(wild.ranks || []).includes('7') ? '<span>A natural pair of 7s takes the pot</span>' : ''}`;
+}
+function say(text) { $('msg').textContent = text; const li = document.createElement('li'); li.textContent = text; $('log').append(li); }
+
+function buttons(list) {
+  $('actions').innerHTML = '';
+  for (const [text, fn, cls = ''] of list) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn ' + cls; b.textContent = text; b.onclick = fn; $('actions').append(b); }
+}
+function dealButton() {
+  if (set.chips.you < ANTE) return buttons([[`Rebuy ${START} chips`, () => { set.chips.you += START; save(); hand = null; $('banner').hidden = true; say(`You bought ${START} more play chips.`); draw(); dealButton(); }, 'gold']]);
+  buttons([[hand ? 'Deal the next hand' : 'Deal', play, 'gold']]);
+}
+function ask({ legal, toCall, raiseCost }) {
+  const all = n => (n === hand.seats[ME].chips ? ' (all in)' : '');
+  return new Promise(done => {
+    const go = a => () => { if (answer !== done) return; answer = null; buttons([]); done(a); };
+    answer = done;
+    const b = [];
+    if (legal.fold) b.push(['Fold', go('fold'), 'dark']);
+    if (legal.check) b.push(['Check', go('check'), 'dark']);
+    if (legal.call) b.push([`Call ${toCall}${all(toCall)}`, go('call')]);
+    if (legal.bet) b.push([`Bet ${raiseCost}${all(raiseCost)}`, go('bet'), 'gold']);
+    if (legal.raise) b.push([`Raise, put in ${raiseCost}${all(raiseCost)}`, go('raise'), 'gold']);
+    buttons(b); showMyHand();
+  });
+}
+
+// On a phone, scroll just enough that the button bar doesn't cover your cards.
+function showMyHand() {
+  const covered = $('mine').getBoundingClientRect().bottom - $('actions').getBoundingClientRect().top;
+  if (covered > 0) scrollBy({ top: covered + 4, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+}
+
+const DID = { fold: ['folds', 'Folded'], check: ['checks', 'Checked'], call: ['calls', 'Called'], bet: ['bets', 'Bet'], raise: ['raises', 'Raised'] };
+
+async function play() {
+  if (playing) return; playing = true;
+  buttons([]); $('banner').hidden = true; $('log').innerHTML = ''; later();
+  who = [{ id: 'you', name: 'You' }, ...set.people.map(id => PLAYERS.find(p => p.id === id))];
+  for (const p of who.slice(1)) if (set.chips[p.id] < ANTE) { set.chips[p.id] += START; say(`${p.name} bought ${START} more chips.`); }
+  $('msg').textContent = 'Shuffling…';
+  const { deck, source } = await quantumShuffle();
+  $('source').classList.toggle('quantum', source === 'quantum');
+  $('sourceText').textContent = source === 'quantum' ? "This deck was shuffled by the lab's quantum random number generator." : "The quantum generator is offline, so your browser's own generator shuffled this deck.";
+  const last = who.findIndex(p => p.id === set.dealer);
+  const dealer = last < 0 ? 0 : last;
+  hand = new Hand({ recipe, players: who.map(p => ({ chips: set.chips[p.id] })), dealer, deck, ante: ANTE, bet: BET, wild: structuredClone(set.wild), natural: set.natural });
+  status = who.map(() => ''); fresh = null; turn = -1;
+  say(`${dealer === ME ? 'You deal' : who[dealer].name + ' deals'}. Everyone puts in ${ANTE}.`);
+
+  let move, e;
+  for (;;) {
+    e = hand.next(move); move = undefined;
+    if (e.type === 'end') break;
+    if (e.type === 'deal') {
+      if (status.some(Boolean)) status = status.map((s, i) => (hand.seats[i].folded ? 'Folded' : hand.seats[i].chips === 0 ? 'All in' : ''));
+      fresh = hand.seats[e.seat].cards.at(-1);
+      if (e.extra) { say(`${e.seat === ME ? 'You get' : who[e.seat].name + ' gets'} an extra card for the 4: ${cardName(e.card)}.`); status[e.seat] = 'Extra card!'; }
+      draw(); await wait(e.extra ? 900 : 230);
+    } else if (e.type === 'turn') {
+      turn = e.seat; fresh = null;
+      if (e.seat === ME) { $('msg').textContent = e.toCall ? `Your turn. It costs ${e.toCall} to stay in.` : 'Your turn.'; draw(); move = await ask(e); }
+      else { draw(); await wait(450); move = decide(who[e.seat], hand.viewFor(e.seat), e); }
+    } else if (e.type === 'action') {
+      const p = who[e.seat], [does, did] = DID[e.action], cost = e.paid ? ' ' + e.paid : '';
+      status[e.seat] = e.allIn ? 'All in' : did + cost; turn = -1;
+      const chat = e.seat === ME ? '' : line(p, e.action);
+      say((e.seat === ME ? `You ${e.action}` : `${p.name} ${does}`) + (e.action === 'raise' ? `, putting in${cost}` : cost) + (e.allIn ? ', all in' : '') + '.' + (chat ? ` “${chat}”` : ''));
+      draw(); await wait(e.seat === ME ? 350 : chat ? 1300 : 800);
+    }
+  }
+
+  who.forEach((p, i) => { set.chips[p.id] = hand.seats[i].chips; });
+  set.dealer = who[(dealer + 1) % who.length].id; save();
+  turn = -1; fresh = null; playing = false;
+  status = status.map((s, i) => (hand.seats[i].folded ? 'Folded' : ''));
+  const r = resultText(hand, names(), ME);
+  $('log').append(Object.assign(document.createElement('li'), { textContent: r.head }));
+  $('msg').textContent = '';
+  $('banner').innerHTML = `<b>${r.head}</b>${r.lines.map(l => `<span>${l}</span>`).join('')}`;
+  $('banner').hidden = false; $('banner').classList.toggle('mewin', e.payout[ME] > 0);
+  later(); draw(); dealButton();
+  window.labTrack?.('hand');
+}
+
+// ---------- menus ----------
+const later = () => document.querySelectorAll('[data-later]').forEach(n => { n.hidden = !playing; });
+for (const d of document.querySelectorAll('dialog')) d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-close]')) d.close(); });
+
+$('openRules').onclick = () => {
+  const wild = playing ? hand.wild : set.wild, seven = playing ? hand.naturalRank > 0 : set.natural;
+  $('rulesTitle').textContent = recipe.name;
+  $('rulesBody').innerHTML = `<ol>${recipe.rules.map(r => `<li>${r}</li>`).join('')}</ol>
+    <h3>Wild now: ${wildText(wild)}</h3><p>A wild card can stand in for any card.</p>
+    ${seven ? `<h3>Natural pair of 7s</h3><p>Two 7s of your own, with no wild card, beat everything. The hand ends at once and you take the pot. The cards going around are finished first. If two players have it, the highest suit wins: ${SUITS.join(' ')}.</p>` : ''}
+    <h3>Betting</h3><p>The ante is ${ANTE}. Every bet or raise is ${BET}. After a bet there can be 3 raises in a round. If you run out of chips you are all in: you stay to the end, and can win what you matched from each player.</p>
+    <h3>What beats what</h3><ol class="ranking"><li>Five of a kind</li><li>Straight flush</li><li>Four of a kind</li><li>Full house</li><li>Flush</li><li>Straight</li><li>Three of a kind</li><li>Two pair</li><li>One pair</li><li>High card</li></ol>`;
+  $('rules').showModal(); $('rules').scrollTop = 0;
+};
+
+const sameWild = (a, b) => ['ranks', 'cards'].every(k => [...(a[k] || [])].sort().join() === [...(b[k] || [])].sort().join());
+const toggle = (list, x) => (list.includes(x) ? list.filter(y => y !== x) : [...list, x]);
+function pickButtons(box, items, click) {
+  box.innerHTML = '';
+  for (const [text, on, value, label] of items) { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.setAttribute('aria-pressed', on); if (label) b.setAttribute('aria-label', label); b.onclick = () => { const i = [...box.children].indexOf(b); click(value); box.children[i]?.focus(); }; box.append(b); }
+}
+function drawHouse() {
+  const changed = w => { set.wild = structuredClone({ ranks: w.ranks || [], cards: w.cards || [] }); save(); drawHouse(); draw(); };
+  const sets = [[`${recipe.name}'s own (${wildText(recipe.wild)})`, recipe.wild], [PRESETS.dave.name, PRESETS.dave.wild], [PRESETS.none.name, PRESETS.none.wild]];
+  pickButtons($('presets'), sets.map(([t, w]) => [t, sameWild(set.wild, w), w]), changed);
+  const all = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
+  pickButtons($('ranks'), all.map(r => [r, set.wild.ranks.includes(r), r]), r => changed({ ...set.wild, ranks: toggle(set.wild.ranks, r) }));
+  pickButtons($('singles'), ONE_CARDS.map(([c, t]) => [t, set.wild.cards.includes(c) || set.wild.ranks.includes(rankName(parseCard(c).r)), c]),
+    c => { const r = rankName(parseCard(c).r); if (!set.wild.ranks.includes(r)) changed({ ...set.wild, cards: toggle(set.wild.cards, c) }); else { $('naturalNote').textContent = `All ${rankPlural(parseCard(c).r)} are wild already.`; } });
+  $('natural').checked = set.natural;
+  $('naturalNote').textContent = set.wild.ranks.includes('7') ? '7s are wild now, so a natural pair of 7s is not possible.' : 'Two 7s of your own, no wild card. It beats everything and ends the hand at once.';
+}
+$('natural').onchange = () => { set.natural = $('natural').checked; save(); draw(); };
+$('openHouse').onclick = () => { drawHouse(); $('house').showModal(); $('house').scrollTop = 0; };
+
+function drawPlayers() {
+  $('people').innerHTML = '';
+  for (const p of PLAYERS) {
+    const on = set.people.includes(p.id), b = document.createElement('button');
+    b.type = 'button'; b.setAttribute('aria-pressed', on);
+    b.innerHTML = `<span class="face" aria-hidden="true">${p.face}</span><span><b>${p.title}</b>${p.about}</span><span class="tick" aria-hidden="true">${on ? '✓' : ''}</span>`;
+    b.onclick = () => {
+      const next = PLAYERS.map(x => x.id).filter(id => (id === p.id ? !on : set.people.includes(id)));
+      if (!next.length) return;                       // somebody has to stay
+      set.people = next; tableChanged(); drawPlayers(); $('people').children[PLAYERS.indexOf(p)].focus();
+    };
+    $('people').append(b);
+  }
+  pickButtons($('speeds'), Object.entries(SPEEDS).map(([k, [t]]) => [t, set.speed === k, k]), k => { set.speed = k; save(); drawPlayers(); });
+  $('reset').disabled = playing;
+}
+function tableChanged() { save(); if (!playing) { hand = null; $('banner').hidden = true; $('msg').textContent = 'Press Deal to start.'; draw(); dealButton(); } }
+$('reset').onclick = () => { if (playing) return; for (const k of Object.keys(set.chips)) set.chips[k] = START; tableChanged(); $('msg').textContent = 'Everyone has 500 chips again.'; $('players').close(); };
+$('openPlayers').onclick = () => { drawPlayers(); $('players').showModal(); $('players').scrollTop = 0; };
+
+$('others').onclick = e => {
+  const b = e.target.closest('button[data-seat]'); if (!b || !hand) return;
+  const i = Number(b.dataset.seat);
+  $('lookTitle').textContent = who[i].title; $('lookBody').innerHTML = `<p>${who[i].about}</p>` + lookAt(hand, i, ME);
+  $('look').showModal();
+};
+
+$('gameName').textContent = recipe.name;
+draw(); dealButton();

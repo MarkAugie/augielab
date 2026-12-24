@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ultimate Dave Cards · AugieLab</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="description" content="Dealer's choice poker against made-up players. Play Baseball with your own wild cards and house rules. Play chips only.">
+<meta property="og:title" content="Ultimate Dave Cards">
+<meta property="og:description" content="Dealer's choice poker against made-up players, with your own wild cards and house rules.">
+<meta property="og:url" content="https://augielab.dev/dave/">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+<script src="/lab/qrng-guard.js"></script>
+</head>
+<body data-explain-inline>
+<div class="wrap">
+  <div class="top"><a href="/">AugieLab</a><span>Play chips only</span></div>
+  <header>
+    <h1>Ultimate Dave Cards</h1>
+    <p class="sub">Tonight's game: <b id="gameName">Baseball</b></p>
+  </header>
+  <nav class="menu" aria-label="Game menu">
+    <button type="button" id="openRules">Rules</button>
+    <button type="button" id="openHouse">Wild cards</button>
+    <button type="button" id="openPlayers">Players</button>
+  </nav>
+
+  <main class="table" aria-label="The card table">
+    <p class="wildbar" id="wildbar"></p>
+    <div class="others" id="others"></div>
+    <div class="middle">
+      <p class="pot" id="pot"></p>
+      <p class="msg" id="msg" role="status">Press Deal to start.</p>
+    </div>
+    <div class="banner" id="banner" role="status" hidden></div>
+    <section class="mine" id="mine" aria-label="Your hand"></section>
+    <div class="actions" id="actions"></div>
+  </main>
+
+  <details class="log"><summary>What happened this hand</summary><ol id="log"></ol></details>
+  <p class="source" id="source"><i></i><span id="sourceText">The deck is shuffled when you press Deal.</span></p>
+</div>
+
+<dialog id="rules" aria-labelledby="rulesTitle"><h2 id="rulesTitle"></h2><div id="rulesBody"></div><button type="button" class="btn" data-close>Close</button></dialog>
+
+<dialog id="house" aria-labelledby="houseTitle">
+  <h2 id="houseTitle">Wild cards</h2>
+  <p>A wild card can stand in for any card you like. Pick a set, or tap the ones you want.</p>
+  <div class="picks wide" id="presets" role="group" aria-label="Ready-made sets"></div>
+  <h3>Every card of a rank</h3>
+  <div class="picks" id="ranks" role="group" aria-label="Wild ranks"></div>
+  <h3>Single cards</h3>
+  <div class="picks wide" id="singles" role="group" aria-label="Wild single cards"></div>
+  <h3>Special hand</h3>
+  <label class="switch"><input type="checkbox" id="natural"><span>A natural pair of 7s takes the pot</span></label>
+  <p class="small" id="naturalNote"></p>
+  <p class="note" data-later hidden>This hand keeps its rules. Your changes start with the next hand.</p>
+  <button type="button" class="btn" data-close>Done</button>
+</dialog>
+
+<dialog id="players" aria-labelledby="playersTitle">
+  <h2 id="playersTitle">Players</h2>
+  <p>Tap to invite or send home. You can play against 1 to 5.</p>
+  <div class="people" id="people"></div>
+  <h3>Speed</h3>
+  <div class="picks wide" id="speeds" role="group" aria-label="Speed"></div>
+  <h3>Chips</h3>
+  <button type="button" class="plain" id="reset">Everyone back to 500 chips</button>
+  <p class="note" data-later hidden>Changes to who is playing start with the next hand.</p>
+  <button type="button" class="btn" data-close>Done</button>
+</dialog>
+
+<dialog id="look" aria-labelledby="lookTitle"><h2 id="lookTitle"></h2><div id="lookBody"></div><button type="button" class="btn" data-close>Close</button></dialog>
+
+<template id="explain">
+  <h2>What's happening?</h2>
+  <h3>A home poker table</h3>
+  <p>You are playing cards against made-up players that live in this page. The game is Baseball, a seven-card poker game with lots of wild cards. The Rules button explains it step by step. The chips are pretend: there is no money here and nothing to buy.</p>
+  <h3>Dave's house rules</h3>
+  <p>Every kitchen table has its own rules. At Dave's, some games are played with 2s, Jacks and the King of diamonds wild. A natural pair of 7s (two 7s, no wild card) ends the hand at once and takes the pot. That happens more often than you might think: with four players, about one hand in three if nobody folds. You can switch it off under Wild cards.</p>
+  <h3>The other players</h3>
+  <p>Each one has a style. Careful Carl folds a lot, Bluffing Betty sometimes bets with nothing, and Chasing Chuck hangs on for one more card. Before each decision they deal out the cards they can't see a couple of hundred times, in their heads, to guess their chance of winning. They can't see your hidden cards.</p>
+  <h3>Where the shuffles come from</h3>
+  <p>Each deck is shuffled with numbers from this lab's <strong>quantum random number generator</strong>, a small USB stick on a Raspberry Pi in Mark's house that measures tiny, unpredictable particles of light. If it is offline, your browser's own random number maker does the shuffle. The line at the bottom of the page tells you which one you got.</p>
+</template>
+<script src="/lab/explain.js?v=3" defer></script>
+<script src="/lab/track.js" defer></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
