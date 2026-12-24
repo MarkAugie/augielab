@@ -15,7 +15,9 @@ const ONE_CARDS = [['KD', 'K♦\uFE0E, the man with the axe'], ['JS', 'J♠\uFE0
 
 const load = id => fetch(`games/${id}.json`).then(r => { if (!r.ok) throw new Error('no recipe'); return r.json(); });
 // HOUSE: the rules for every game (ante, limit, chips). GAMES: the recipes.
-const [HOUSE, GAMES] = await load('house').then(async h => [h, await Promise.all(h.games.map(load))]).catch(e => {
+// {hand} in a text = the number of cards in the recipe's first deal, so that number stands in one place only.
+const filled = g => JSON.parse(JSON.stringify(g).replaceAll('{hand}', g.steps.find(s => s.type === 'deal').count));
+const [HOUSE, GAMES] = await load('house').then(async h => [h, (await Promise.all(h.games.map(load))).map(filled)]).catch(e => {
   $('msg').textContent = "The game didn't load. Check your connection and try again.";
   document.querySelector('.menu').hidden = true;
   buttons([['Try again', () => location.reload(), 'gold']]);
@@ -27,8 +29,8 @@ const START = HOUSE.start, anteOf = g => g.ante ?? HOUSE.ante;
 // ---------- saved in this browser ----------
 const KEY = 'dave-cards';
 const saved = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })();
-// Saved wild cards, tidied; null if they make no sense. Only No Peek has a rule that moves the wild card.
-const tidyWild = (w, g) => { try { return { ...(g.wild.rule && w.rule === g.wild.rule ? { rule: w.rule } : {}), ranks: [...new Set(w.ranks.map(r => rankName(parseRank(r))))], cards: [...new Set(w.cards.map(c => { parseCard(c); return String(c).toUpperCase(); }))] }; } catch (e) { return null; } };
+// Saved wild cards, tidied; null if they make no sense. Only No Peek has a rule that moves the wild card, and only Criss Cross a wild middle card (as the recipe says).
+const tidyWild = (w, g) => { try { return { ...(g.wild.middle && w.middle ? { middle: g.wild.middle } : {}), ...(g.wild.rule && w.rule === g.wild.rule ? { rule: w.rule } : {}), ranks: [...new Set(w.ranks.map(r => rankName(parseRank(r))))], cards: [...new Set(w.cards.map(c => { parseCard(c); return String(c).toUpperCase(); }))] }; } catch (e) { return null; } };
 const okChips = n => Number.isInteger(n) && n >= 0 && n < 1e9;
 const set = {
   game: GAMES.some(g => g.id === saved.game) ? saved.game : GAMES[0].id,
@@ -56,7 +58,7 @@ const rulesNow = (id = handRules() ? hand.recipe.id : set.game) => (handRules() 
 let hand = null, who = [], playing = false, status = [], turn = -1, fresh = null, answer = null, nextDeck = null;
 let asked = null, notes = [], turnNow = null;          // the coach: the question on the table, and what you did so far this hand
 const names = () => who.map(p => p.name);
-const wait = ms => new Promise(r => setTimeout(r, ms * SPEEDS[set.speed][1] * (hand?.seats[ME].folded ? .4 : 1)));
+const wait = ms => new Promise(r => setTimeout(r, ms * SPEEDS[set.speed][1] * (hand?.seats[ME].folded ? .4 : 1))).then(() => { if (teaching && stopping) throw STOP; });
 
 function draw() {
   paintWild();
@@ -76,24 +78,28 @@ function drawEmpty() {
 }
 function paintWild() {
   const { recipe, wild, seven } = rulesNow();
-  $('gameName').textContent = set.choice && !handRules() ? "Dealer's choice" : recipe.name; $('table').dataset.layout = recipe.layout;
+  $('gameName').textContent = set.choice && !handRules() ? "Dealer's choice" : recipe.name; $('table').dataset.layout = recipe.layout; $('table').toggleAttribute('data-shared', recipe.steps.some(s => s.type === 'shared'));
   $('gameNote').textContent = (!set.choice || handRules()) && recipe.note || '';
   if (set.choice && !handRules() && !hand) { $('wildbar').innerHTML = '<b>Wild: depends on the game the dealer picks</b>'; return; }
   let follow = hand && (playing || (hand.recipe === recipe && sameWild(hand.wild, wild))) ? hand.follow : 0;     // stays up until you change something
+  const middle = hand && (playing || (hand.recipe === recipe && sameWild(hand.wild, wild))) ? hand.middle : null;
   if (follow === 1 && !playing) follow = 0;                // the last card was a queen: no card like that is wild
-  $('wildbar').innerHTML = `<b>${follow === 1 ? `Queen! The next card is wild${queensToo(wild)}` : `Wild: ${hand?.over && hand.follow === 1 ? wildText(wild).replace(' yet', '') : wildText(wild, follow)}`}</b>${wild.rule ? '<span>The card after a queen is wild</span>' : ''}${seven && !(wild.ranks || []).includes('7') ? '<span>A natural pair of 7s takes the pot</span>' : ''}`;
+  $('wildbar').innerHTML = `<b>${follow === 1 ? `Queen! The next card is wild${queensToo(wild)}` : (hand?.over && hand.follow === 1 ? wildText(wild).replace(' yet', '') : wildText(wild, follow, middle)).replace(/^(?!Nothing$)/, 'Wild: ').replace(/^Nothing$/, 'No wild cards')}</b>${wild.middle && middle ? '<span>The middle card is wild</span>' : ''}${wild.rule ? '<span>The card after a queen is wild</span>' : ''}${seven && !(wild.ranks || []).includes('7') ? '<span>A natural pair of 7s takes the pot</span>' : ''}`;
 }
 function say(text) { $('msg').textContent = text; const li = document.createElement('li'); li.textContent = text; $('log').append(li); }
 
 function buttons(list) {
+  if (!list.length && teaching) list = [['Stop', () => { stopping = true; }, 'dark']];      // a lesson can stop at any time
   $('actions').innerHTML = '';
   for (const [text, fn, cls = ''] of list) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn ' + cls; b.textContent = text; b.onclick = fn; $('actions').append(b); }
 }
 const nextDealer = () => (['you', ...set.people].includes(set.dealer) ? set.dealer : 'you');
-const SHORT = { 'no-peek': 'No Peek' };
+const SHORT = { axe: 'The Axe', holdem: "Hold'em", 'showdown-7': 'Showdown', 'no-peek': 'No Peek' };
 function dealButton() {
-  if (set.chips.you < anteOf(picked()) && !(set.choice && nextDealer() !== 'you' && set.chips.you > 0)) return buttons([[`Rebuy ${START} chips`, () => { set.chips.you += START; save(); hand = null; $('banner').hidden = true; say(`You bought ${START} more play chips.`); draw(); dealButton(); }, 'gold']]);
-  if (set.choice && nextDealer() === 'you') { if (!hand) $('msg').textContent = `${/bought/.test($('msg').textContent) ? $('msg').textContent + ' ' : ''}You deal, so you pick the game.`; return buttons(GAMES.map(g => ['Deal ' + (SHORT[g.id] || g.name), () => { set.game = g.id; play(); }, 'gold'])); }
+  const need = set.choice ? HOUSE.ante : anteOf(picked());
+  if (set.chips.you < need && set.chips.you > 0) $('msg').textContent = `${picked().name} costs ${need} chips and you have ${set.chips.you}. Buy more, or pick another game.`;
+  if (set.chips.you < need) return buttons([[`Rebuy ${START} chips`, () => { set.chips.you += START; save(); hand = null; $('banner').hidden = true; say(`You bought ${START} more play chips.`); draw(); dealButton(); }, 'gold']]);
+  if (set.choice && nextDealer() === 'you') { if (!hand) $('msg').textContent = `${/bought/.test($('msg').textContent) ? $('msg').textContent + ' ' : ''}You deal, so you pick the game.`; return buttons(GAMES.filter(g => set.chips.you >= anteOf(g)).map(g => [SHORT[g.id] || g.name, () => { set.game = g.id; play(); }, 'gold pick'])); }
   buttons([[!hand ? 'Deal' : !set.choice && hand.recipe.id !== set.game ? `Deal ${SHORT[set.game] || picked().name}` : 'Deal the next hand', () => play(), 'gold']]);
 }
 function ask({ legal, toCall, max }) {
@@ -176,17 +182,18 @@ async function play(lesson = null) {
   }
 }
 // A lesson is a hand like any other, with a text before each new step. Its chips are not kept.
-const STOP = new Error('lesson stopped'); let teaching = null;
+const STOP = new Error('lesson stopped'); let teaching = null, stopping = false;
 const endLesson = () => { teaching = null; $('lesson').hidden = true; paintCoach(); };
 function teach(text, button = 'Go on') {
+  if (stopping) throw STOP;
   $('lesson').textContent = text; $('lesson').hidden = false; $('coach').hidden = true;      // the coach makes room while you read
   return new Promise((go, stop) => { buttons([['Stop', () => stop(STOP), 'dark'], [button, () => { buttons([]); $('lesson').hidden = true; paintCoach(); go(); }, 'gold']]); showMyHand(); });
 }
 async function playHand(lesson) {
-  teaching = lesson; if (lesson) { paintCoach(); $('coach').innerHTML = idle('The coach speaks on your turn.'); }
+  teaching = lesson; stopping = false; if (lesson) { paintCoach(); $('coach').innerHTML = idle('The coach speaks on your turn.'); }
   buttons([]); $('banner').hidden = true; $('log').innerHTML = ''; later(); notes = []; asked = null;
   if (set.coach && !lesson) $('coach').innerHTML = idle('Waiting for your turn.');
-  if (!lesson && set.choice && nextDealer() !== 'you') set.game = pickGame(PLAYERS.find(p => p.id === nextDealer()), GAMES.map(g => g.id));
+  if (!lesson && set.choice && nextDealer() !== 'you') set.game = pickGame(PLAYERS.find(p => p.id === nextDealer()), GAMES.filter(g => !g.last).map(g => g.id));      // the last game of the night is for you to call
   const recipe = lesson || picked();
   who = [{ id: 'you', name: 'You' }, ...(lesson ? ['sam', 'chuck'] : set.people).map(id => PLAYERS.find(p => p.id === id))];
   const broke = lesson ? [] : who.slice(1).filter(p => set.chips[p.id] < anteOf(recipe)); for (const p of broke) set.chips[p.id] += START;
@@ -215,7 +222,10 @@ async function playHand(lesson) {
     } else if (e.type === 'shared') { fresh = hand.shared.at(-1); draw(); await wait(110);
     } else if (e.type === 'reveal') {
       status = status.map((s, i) => (hand.seats[i].folded ? 'Folded' : hand.seats[i].chips === 0 ? 'All in' : ''));
-      fresh = hand.shared.find(c => c.slot === e.slot); say(`${e.slot === 'E' ? 'The elevator card is' : 'Turned over in the middle:'} ${cardName(e.card)}.`); draw(); await wait(1000);
+      fresh = hand.shared.find(c => c.slot === e.slot); say(`${e.slot === 'E' ? 'The elevator card is' : e.slot === hand.recipe.middle ? 'The middle card is' : 'Turned over in the middle:'} ${cardName(e.card)}.${e.slot === hand.recipe.middle && hand.wild.middle ? (hand.wild.middle === 'rank' ? ` All ${rankPlural(e.card.r)} are wild now!` : ' It is wild!') : ''}`); draw(); await wait(e.more ? 450 : 1000);
+    } else if (e.type === 'turnup') {
+      const mine = e.seat === ME; fresh = hand.seats[e.seat].cards.filter(c => c.up).at(-1); turn = -1;
+      say(`${mine ? 'You turn' : who[e.seat].name + ' turns'} over ${cardName(e.card)}: ${hand.handOf(e.seat).name}.`); draw(); await wait(mine ? 700 : 600);
     } else if (e.type === 'flip') {
       const mine = e.seat === ME, name = mine ? 'You' : who[e.seat].name, now = hand.handOf(e.seat).name, out = !e.beat && e.last && e.front >= 0;
       fresh = hand.seats[e.seat].cards.filter(c => c.up).at(-1); turn = e.beat || e.last || e.front < 0 ? -1 : e.seat;
@@ -226,7 +236,7 @@ async function playHand(lesson) {
       draw(); await wait(mine ? 700 : e.beat || e.last || news ? 1500 : 900);
     } else if (e.type === 'turn') {
       turn = e.seat; fresh = null;
-      if (e.seat === ME) { $('msg').textContent = e.legal.flip ? (hand.leader < 0 ? 'You start. Turn over a card.' : `Your turn. Beat ${who[hand.leader].name}: ${hand.handOf(hand.leader).name}.`) : e.legal.buy ? `You got a 4! Pay ${e.toCall} for an extra card?` : e.toCall ? `Your turn. It costs ${e.toCall} to stay in.` : hand.recipe.layout === 'no-peek' ? 'Your turn to bet or check.' : 'Your turn.'; draw(); turnNow = e; coachTurn(e); move = await ask(e); turnNow = null; coachDone(move[0]); }
+      if (e.seat === ME) { $('msg').textContent = e.legal.flip ? (hand.turnUp === ME ? 'Your turn. Turn over a card.' : hand.leader < 0 ? 'You start. Turn over a card.' : `Your turn. Beat ${who[hand.leader].name}: ${hand.handOf(hand.leader).name}.`) : e.legal.buy ? `You got a 4! Pay ${e.toCall} for an extra card?` : e.toCall ? `Your turn. It costs ${e.toCall} to stay in.` : hand.recipe.layout === 'no-peek' ? 'Your turn to bet or check.' : 'Your turn.'; draw(); turnNow = e; coachTurn(e); move = await ask(e); turnNow = null; coachDone(move[0]); }
       else { draw(); await wait(e.legal.flip ? 250 : 450); const view = hand.viewFor(e.seat); let a = decide(who[e.seat], view, e); if (lesson && a === 'fold') a = 'call'; move = [a, ['bet', 'raise'].includes(a) ? betAmount(who[e.seat], view, e.max, HOUSE.amounts) : undefined]; }      // nobody leaves a lesson
     } else if (e.type === 'action') {
       const p = who[e.seat], [does, did] = DID[e.action], cost = e.paid ? ' ' + e.paid : '';
@@ -275,7 +285,7 @@ function drawRules(id) {
   gameTabs($('rulesTabs'), recipe.id, drawRules);
   $('rulesTitle').textContent = recipe.name;
   $('rulesBody').innerHTML = `<ol>${recipe.rules.map(r => `<li>${r}</li>`).join('')}</ol>
-    <h3>${wild.rule ? `The card after a queen is wild${wild.ranks.includes('Q') ? ', and so are the queens' : ''}` : `Wild now: ${wildText(wild)}`}</h3><p>${wild.rule ? `When anyone turns over a queen, the very next card turned over is wild, and so are all the cards like it, for everybody. A new queen ends that and starts again. If the last card turned over is a queen, ${wild.ranks.includes('Q') ? 'only the queens are' : 'no card like that is'} wild.${wild.ranks.some(r => r !== 'Q') || wild.cards.length ? ` Always wild: ${wildText(wild)}.` : ''} ` : ''}A wild card can stand in for any card.</p>
+    <h3>${wild.rule ? `The card after a queen is wild${wild.ranks.includes('Q') ? ', and so are the queens' : ''}` : wildText(wild) === 'Nothing' ? 'No wild cards' : `Wild now: ${wildText(wild)}`}</h3><p>${!wild.rule && wildText(wild) === 'Nothing' ? 'You can pick some under Wild cards. ' : ''}${wild.rule ? `When anyone turns over a queen, the very next card turned over is wild, and so are all the cards like it, for everybody. A new queen ends that and starts again. If the last card turned over is a queen, ${wild.ranks.includes('Q') ? 'only the queens are' : 'no card like that is'} wild.${wild.ranks.some(r => r !== 'Q') || wild.cards.length ? ` Always wild: ${wildText(wild)}.` : ''} ` : ''}A wild card can stand in for any card.${wild.middle ? (wild.middle === 'rank' ? ' When the middle card is turned over, all the cards like it are wild too, also the ones in your hand.' : ' Only the middle card itself is wild, not the other cards like it.') : ''}</p>
     ${seven ? `<h3>Natural pair of 7s</h3><p>Two 7s of your own, with no wild card, beat everything.${recipe.use?.lines ? ' Cards in the middle don\'t count.' : ''} The hand ends at once and you take the pot. ${recipe.layout === 'no-peek' ? 'Both must be turned over.' : 'The cards going around are finished first.'} If two players have it, the highest suit wins: ${SUITS.join(' ')}.</p>` : ''}
     ${recipe.triggers && set.payFor4 ? `<p><b>Option on:</b> the extra card for a ${recipe.triggers[0].rank} costs ${recipe.triggers[0].otherPrice} chips. You may say no.</p>` : ''}
     ${recipe.note ? `<p><b>${recipe.note}</b></p>` : ''}
@@ -284,7 +294,7 @@ function drawRules(id) {
   $('learn').disabled = playing; $('learnNote').hidden = !playing; $('learn').onclick = () => { $('rules').close(); play(recipe); };
 }
 
-const sameWild = (a, b) => a.rule === b.rule && ['ranks', 'cards'].every(k => [...(a[k] || [])].sort().join() === [...(b[k] || [])].sort().join());
+const sameWild = (a, b) => a.rule === b.rule && a.middle === b.middle && ['ranks', 'cards'].every(k => [...(a[k] || [])].sort().join() === [...(b[k] || [])].sort().join());
 const toggle = (list, x) => (list.includes(x) ? list.filter(y => y !== x) : [...list, x]);
 function pickButtons(box, items, click) {
   box.innerHTML = '';
@@ -295,8 +305,8 @@ function drawHouse() {
   const recipe = GAMES.find(g => g.id === houseGame), wild = set.wilds[recipe.id];
   gameTabs($('houseTabs'), recipe.id, id => { houseGame = id; drawHouse(); });
   $('houseTitle').textContent = `Wild cards in ${recipe.name}`;
-  const changed = w => { set.wilds[recipe.id] = structuredClone({ ranks: w.ranks || [], cards: w.cards || [], ...(w.rule ? { rule: w.rule } : {}) }); save(); drawHouse(); draw(); };
-  const sets = [...(recipe.wildSets ? recipe.wildSets.map(x => [x.name, x.wild]) : [[`${recipe.name}'s own (${wildText(recipe.wild) === 'Nothing' ? 'no wild cards' : wildText(recipe.wild)})`, recipe.wild]]), [PRESETS.dave.name, PRESETS.dave.wild], [PRESETS.none.name, PRESETS.none.wild]].filter(([, w], i) => !i || !sameWild(w, recipe.wild));
+  const changed = w => { set.wilds[recipe.id] = structuredClone({ ranks: w.ranks || [], cards: w.cards || [], ...(w.rule ? { rule: w.rule } : {}), ...(w.middle ? { middle: w.middle } : {}) }); save(); drawHouse(); draw(); };
+  const sets = [...(recipe.wildSets ? recipe.wildSets.map(x => [x.name, x.wild]) : [[`${SHORT[recipe.id] || recipe.name}'s own (${wildText(recipe.wild) === 'Nothing' ? 'no wild cards' : wildText(recipe.wild)})`, recipe.wild]]), [PRESETS.dave.name, PRESETS.dave.wild], [PRESETS.none.name, PRESETS.none.wild]].filter(([, w], i) => !i || !sameWild(w, recipe.wild));
   pickButtons($('presets'), sets.map(([t, w]) => [t, sameWild(wild, w), w]), changed);
   const all = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
   pickButtons($('ranks'), all.map(r => [r, wild.ranks.includes(r), r]), r => changed({ ...wild, ranks: toggle(wild.ranks, r) }));

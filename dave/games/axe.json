@@ -1,0 +1,57 @@
+{
+  "id": "axe",
+  "name": "2s, Jacks and the Axe",
+  "short": "Seven-card stud. 2s, Jacks and the King of diamonds are wild. A natural pair of 7s takes the pot.",
+  "players": {
+    "min": 2,
+    "max": 7
+  },
+  "wild": {
+    "ranks": ["2", "J"],
+    "cards": ["KD"]
+  },
+  "special": {
+    "naturalPair": "7",
+    "on": true
+  },
+  "use": "best-5-of-all",
+  "layout": "stud",
+  "steps": [
+    {"type": "ante"},
+    {"type": "deal", "count": 2, "face": "down"},
+    {"type": "deal", "count": 1, "face": "up"},
+    {"type": "bet", "first": "best-showing"},
+    {"type": "deal", "count": 1, "face": "up"},
+    {"type": "bet", "first": "best-showing"},
+    {"type": "deal", "count": 1, "face": "up"},
+    {"type": "bet", "first": "best-showing"},
+    {"type": "deal", "count": 1, "face": "up"},
+    {"type": "bet", "first": "best-showing"},
+    {"type": "deal", "count": 1, "face": "down"},
+    {"type": "bet", "first": "best-showing"},
+    {"type": "showdown"}
+  ],
+  "rules": [
+    "Everyone puts in an ante, then gets 2 cards face down and 1 face up.",
+    "After a round of betting, everyone gets another card face up, and so on until there are 4 face up. The last card comes face down. That makes 7 cards, with 5 rounds of betting.",
+    "9 cards are wild: the four 2s, the four Jacks, and the King of diamonds. He is the man with the axe.",
+    "The best hand showing bets first.",
+    "At the end, your best 5 cards out of your 7 make your hand."
+  ],
+  "learn": {
+    "intro": "This is a practice hand against Sam and Chuck. All the cards lie open so you can see everything, and the chips don't count.",
+    "steps": {
+      "0": "First everyone puts in one white chip, the ante. That makes the pot.",
+      "1": "Now 2 cards for everyone. In a real game these two are face down, and only you see yours.",
+      "2": "Next a card for everyone, face up. 2s, Jacks and the King of diamonds (the man with the axe) can be any card you like.",
+      "3": "Time to bet. The best hand showing goes first. Check costs nothing. A bet can be 1 to 25 chips, and the others must pay to stay in. The coach under your cards shows your chances, counting only what you could see in a real game.",
+      "4": "Another face-up card. With 9 wild cards in the deck, big hands come up a lot. A pair won't win often.",
+      "6": "A third face-up card. Look out for 7s too: in a real hand, two natural 7s end the hand at once and take the pot. In this practice hand that rule is off, so you can see every card.",
+      "8": "The fourth and last face-up card.",
+      "10": "The last card. In a real game it comes face down, so nobody knows what the others got.",
+      "11": "The last round of betting. No more cards come, so now it is all about whether you think you have the best hand.",
+      "12": "The showdown: everybody's best 5 cards are compared."
+    },
+    "end": "In a real hand, remember the 7s: two of them of your own take the pot on the spot."
+  }
+}

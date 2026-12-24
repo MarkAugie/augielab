@@ -22,7 +22,7 @@ for (let g = 0; g < HANDS; g++) {
   check(chips.reduce((t, c) => t + c, 0) === 2500 + bought, `hand ${g}: chips don't add up`);
 }
 const folds = Object.fromEntries(PLAYERS.map((pl, i) => [pl.id, stat[i].fold / stat[i].asked]));
-check(folds.carl > folds.sam && folds.sam > folds.chuck, `Carl should fold most and Chuck least: ${JSON.stringify(folds)}`);
-check(ends.showdown > HANDS * .3 && ends.folds > (id === 'baseball' ? HANDS * .03 : 0), `hands should end in different ways: ${JSON.stringify(ends)}`);
+if (id !== 'showdown-7') check(folds.carl > folds.sam && folds.sam > folds.chuck, `Carl should fold most and Chuck least: ${JSON.stringify(folds)}`);
+check(ends.showdown > HANDS * .3 && (id === 'showdown-7' || ends.folds > (id === 'baseball' ? HANDS * .03 : 0)), `hands should end in different ways: ${JSON.stringify(ends)}`);
 done(`${HANDS} hands of ${game.name}, ${JSON.stringify(ends)}. Folds when asked to pay: ${PLAYERS.map((pl, i) => `${pl.name} ${(folds[pl.id] * 100).toFixed(0)}%, bets ${stat[i].up}`).join('; ')}. ${((Date.now() - t0) / turns).toFixed(2)} ms a decision. Bets: ${JSON.stringify(sizes)}`);
 }

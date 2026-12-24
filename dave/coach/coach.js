@@ -33,8 +33,9 @@ const own = view => view.seats[view.me].cards.map(c => c.card).filter(Boolean);
 const board = view => Object.fromEntries((view.shared || []).filter(c => c.card).map(c => [c.slot, c.card]));
 function nowHand(view) { const e = evaluateWith(view.recipe, own(view), board(view), view.isWild); return { cat: e.cat, name: e.name }; }
 // the steps still to come that bring this player a card: their own, or one turned over in the middle
+const hiding = view => (view.recipe.steps.some(s => s.type === 'turn-up') ? view.seats[view.me].cards.filter(c => !c.card).length : 0);      // Showdown 7: your own cards still to turn over
 const coming = view => view.recipe.steps.slice(view.stepIndex + 1).filter(s => s.type === 'deal' || s.type === 'reveal');
-const cardsToCome = view => coming(view).reduce((t, s) => t + (s.count || 1), 0);
+const cardsToCome = view => hiding(view) + coming(view).reduce((t, s) => t + (s.count || s.slots?.length || 1), 0);
 
 // No Peek: the hand to beat, the cards you have left, and how many cards would beat it right away.
 function flipNow(view, beat) {
@@ -51,17 +52,18 @@ function flipNow(view, beat) {
 // Which cards help if one of them comes next? Counts every card the player can't see.
 // Returns null when no more cards come, or { helps, unseen, what, cards, shared }.
 function nextCard(view) {
-  const step = coming(view)[0]; if (!step) return null;
-  const mine = own(view), up = board(view), value = (h, b) => catOf(scoreWith(view.recipe, h, b, view.isWild)), now = value(mine, up);
+  const step = hiding(view) ? { type: 'deal' } : coming(view)[0]; if (!step) return null;
+  const slot = step.type === 'reveal' ? step.slots?.[0] || step.slot : null;
+  const mine = own(view), up = board(view), value = (h, b, w = view.isWild) => catOf(scoreWith(view.recipe, h, b, w)), now = value(mine, up);
   const seen = new Set([...view.seats.flatMap(s => s.cards), ...(view.shared || [])].filter(c => c.card).map(c => c.card.id)), unseen = DECK.filter(c => !seen.has(c.id));
   const good = [], cats = [];
   for (const c of unseen) {
-    const hand = step.slot ? mine : [...mine, c];
-    if (!step.slot && view.naturalRank && naturalPair(hand, view.naturalRank, view.isWild)) { good.push(c); cats.push(10); continue; }
-    const cat = value(hand, step.slot ? { ...up, [step.slot]: c } : up); if (cat > now) { good.push(c); cats.push(cat); }
+    const hand = slot ? mine : [...mine, c];
+    if (!slot && view.naturalRank && naturalPair(hand, view.naturalRank, view.isWild)) { good.push(c); cats.push(10); continue; }
+    const cat = value(hand, slot ? { ...up, [slot]: c } : up, slot && slot === view.recipe.middle ? compileWild(view.wild, view.follow, c) : view.isWild); if (cat > now) { good.push(c); cats.push(cat); }
   }
   const low = Math.min(...cats), same = cats.every(c => c === low);
-  return { shared: !!step.slot, helps: good.length, unseen: unseen.length, what: good.length ? (low === 10 ? `the natural pair of ${rankPlural(view.naturalRank)}` : (['Straight', 'Flush', 'Full house', 'Straight flush'].includes(CATS[low]) ? 'a ' : '') + CATS[low].toLowerCase() + (same ? '' : ' or better')) : '', cards: good.length ? cardList(good, unseen) : '' };
+  return { shared: !!slot, many: step.slots?.length || 1, helps: good.length, unseen: unseen.length, what: good.length ? (low === 10 ? `the natural pair of ${rankPlural(view.naturalRank)}` : (['Straight', 'Flush', 'Full house', 'Straight flush'].includes(CATS[low]) ? 'a ' : '') + CATS[low].toLowerCase() + (same ? '' : ' or better')) : '', cards: good.length ? cardList(good, unseen) : '' };
 }
 
 // 'any 3, 9 or King' / 'any heart' / '4♠ or 5♠': the shortest honest way to name these cards
@@ -112,7 +114,7 @@ export function review(notes) {
     } else if (action === 'check') {
       // the count wobbles, so only a clear lead makes a check a missed chance
       good = !legal.bet || n.win < BET_AT / n.live + 2 * CLOSE; say = !good ? 'you could have bet' : best.move === 'bet' ? 'fine, and a bet was fine too' : 'good check';
-    } else { good = above >= 1 && !dear; say = good && above >= 1.3 ? `good ${action}` : good ? `a brave ${action}, but you were a little ahead` : above >= 1 ? 'the price was too high for that' : 'a bluff, which only works if they fold'; }
+    } else { good = above >= 1 && !dear; say = good && above >= 1.3 ? `good ${action}` : good ? `a brave ${action}, ${above < 1.05 ? 'about an even one' : 'but you were a little ahead'}` : above >= 1 ? 'the price was too high for that' : 'a bluff, which only works if they fold'; }
     return { round, did: { call: 'called', fold: 'folded', check: 'checked', bet: 'bet', raise: 'raised' }[action], good, text: `${odds}: ${say}.` };
   });
 }

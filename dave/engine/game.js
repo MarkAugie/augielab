@@ -36,6 +36,8 @@ export class Hand {
     this.stepIndex = 0;      // which recipe step is being played
     this.currentBet = 0; this.raises = 0; this.round = 0;    // round: how many betting rounds have started
     this.follow = 0;         // follow the queen: 0, 1 = the next card is wild, or the wild rank
+    this.middle = null;      // the shared card that is wild (Criss Cross), once it is turned over
+    this.turnUp = -1;        // Showdown 7: who is turning over a card
     this.leader = -1;        // No Peek: who has the best hand showing
     this.flip = null;        // No Peek: { seat, turning }, whose turn it is or was
     this.result = null;      // filled in when the hand is over
@@ -71,7 +73,7 @@ export class Hand {
   // What one player can honestly know. The computer players and the coach get this and nothing else.
   viewFor(me) {
     return {
-      me, recipe: this.recipe, stepIndex: this.stepIndex, dealer: this.dealer, wild: this.wild, isWild: this.isWild, follow: this.follow,
+      me, recipe: this.recipe, stepIndex: this.stepIndex, dealer: this.dealer, wild: this.wild, isWild: this.isWild, follow: this.follow, middle: this.middle,
       flip: this.flip && { ...this.flip, leader: this.leader },
       naturalRank: this.naturalRank, extraRanks: this.extraRanks,
       pot: this.pot, dead: this.dead, bet: this.bet, currentBet: this.currentBet, raises: this.raises,
@@ -96,12 +98,17 @@ export class Hand {
       } else if (step.type === 'shared') {
         for (const slot of step.slots) { this.shared.push({ slot, card: this._take(), up: false }); yield { type: 'shared', slot }; }
       } else if (step.type === 'reveal') {
-        const c = this.shared.find(x => x.slot === step.slot && !x.up);
-        if (!c) throw new Error(`No card to turn over at ${step.slot}`);
-        c.up = true; yield { type: 'reveal', slot: c.slot, card: c.card };
+        for (const [k, slot] of (step.slots || [step.slot]).entries()) {
+          const c = this.shared.find(x => x.slot === slot && !x.up); if (!c) throw new Error(`No card to turn over at ${slot}`);
+          c.up = true;
+          if (slot === this.recipe.middle) { this.middle = c.card; this.isWild = compileWild(this.wild, this.follow, this.middle); }
+          yield { type: 'reveal', slot, card: c.card, more: k < (step.slots?.length || 1) - 1 };
+        }
       } else if (step.type === 'bet') {
         yield* this._betting(step.first);
         if (this.live().length === 1) { yield this._finish('folds'); return; }
+      } else if (step.type === 'turn-up') {
+        if (yield* this._turningUp(step)) return;
       } else if (step.type === 'flip-until-beat') {
         if (yield* this._flipping(step)) return;
       } else if (step.type === 'showdown') {
@@ -127,6 +134,19 @@ export class Hand {
     }
   }
 
+  // Showdown 7: around the table, everyone turns over one card. Returns true if the hand ended here.
+  *_turningUp(step) {
+    for (let k = 0; k < step.count; k++) {
+      for (const seat of this.order()) {
+        const c = !this.seats[seat].folded && this.seats[seat].cards.find(x => !x.up); if (!c) continue;
+        this.turnUp = seat; yield { type: 'turn', seat, legal: { ...NOTHING, flip: true }, toCall: 0, raiseCost: 0, max: 0 };
+        this.turnUp = -1; c.up = true; yield { type: 'turnup', seat, card: c.card };
+      }
+      const pairs = this._naturals(); if (pairs.length) { yield this._finish('natural', pairs); return true; }
+    }
+    return false;
+  }
+
   // No Peek. Returns true if the hand ended here.
   *_flipping(step) {
     const n = this.seats.length, left = () => this.seats.map(s => s.cards.filter(c => !c.up).length);
@@ -147,7 +167,6 @@ export class Hand {
       if (nextToFlip(from, n, this.live(), this.leader, left()) < 0) return false;      // nothing left to turn over: no point in betting
       yield* this._betting(step.first);
       if (this.live().length === 1) { yield this._finish('folds'); return true; }
-      if (this.seats[this.leader].folded) this.leader = bestShowing(this.seats.map((_, i) => this.showing(i)), this.order().filter(i => !this.seats[i].folded), this.isWild);
     }
   }
 
@@ -193,7 +212,10 @@ export class Hand {
       const callCost = Math.min(toCall, me.chips), max = Math.min(this.limit, me.chips - callCost), raiseCost = callCost + Math.min(this.bet, max);
       const [action, amount] = yield { type: 'turn', seat, legal, toCall: callCost, raiseCost, max };      // max: the most this bet or raise can be
       let paid = 0;
-      if (action === 'fold') me.folded = true;
+      if (action === 'fold') {
+        me.folded = true;
+        if (this.leader === seat && this.live().length > 1) this.leader = bestShowing(S.map((_, i) => this.showing(i)), this.order().filter(i => !S[i].folded), this.isWild);      // No Peek: someone else is in front now
+      }
       else if (action !== 'check') { paid = this._pay(seat, action === 'call' ? callCost : amount ? callCost + amount : raiseCost); me.inRound += paid; }
       if (action === 'bet' || action === 'raise') {
         if (action === 'raise') this.raises++;

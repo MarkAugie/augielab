@@ -6,5 +6,5 @@
   "amounts": [1, 5, 10, 25],
   "chips": [{"color": "white", "value": 1}, {"color": "red", "value": 5}, {"color": "blue", "value": 25}],
   "start": 500,
-  "games": ["baseball", "elevator", "no-peek"]
+  "games": ["baseball", "axe", "holdem", "criss-cross", "elevator", "no-peek", "showdown-7"]
 }

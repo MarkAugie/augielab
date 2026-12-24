@@ -1,0 +1,61 @@
+{
+  "id": "holdem",
+  "name": "Texas Hold'em",
+  "short": "2 cards in your hand, 5 in the middle for everybody. Best 5 of the 7.",
+  "players": {
+    "min": 2,
+    "max": 8
+  },
+  "wild": {
+    "ranks": [],
+    "cards": []
+  },
+  "special": {
+    "naturalPair": "7",
+    "on": false
+  },
+  "use": {
+    "lines": [
+      {
+        "name": "",
+        "slots": ["c1", "c2", "c3", "c4", "c5"]
+      }
+    ]
+  },
+  "layout": "row",
+  "steps": [
+    {"type": "ante"},
+    {"type": "deal", "count": 2, "face": "down"},
+    {"type": "shared", "slots": [ "c1", "c2", "c3", "c4", "c5" ]},
+    {"type": "bet", "first": "left-of-dealer"},
+    {"type": "reveal", "slots": [ "c1", "c2", "c3" ]},
+    {"type": "bet", "first": "left-of-dealer"},
+    {"type": "reveal", "slots": [ "c4" ]},
+    {"type": "bet", "first": "left-of-dealer"},
+    {"type": "reveal", "slots": [ "c5" ]},
+    {"type": "bet", "first": "left-of-dealer"},
+    {"type": "showdown"}
+  ],
+  "rules": [
+    "Everyone puts in an ante, then gets 2 cards face down. Only you can see yours. There are no blinds.",
+    "5 cards go face down in the middle, for everybody to share.",
+    "There is a round of betting. Then 3 middle cards are turned over, then 1 more, then the last one, with betting after each. That makes 4 rounds of betting.",
+    "Your hand is the best 5 cards out of 7: your 2 and the 5 in the middle. You can use both of your cards, one, or none. The 5 in the middle may be your hand.",
+    "The player to the left of the dealer bets first."
+  ],
+  "learn": {
+    "intro": "This is a practice hand against Sam and Chuck. Their cards lie open so you can see everything, and the chips don't count.",
+    "steps": {
+      "0": "First everyone puts in one white chip, the ante. That makes the pot.",
+      "1": "Now 2 cards for everyone. In a real game you only see your own.",
+      "2": "5 cards go face down in the middle. They belong to everybody.",
+      "3": "Time to bet. The player to the left of the dealer goes first. Check costs nothing, and a bet can be 1 to 25 chips. The coach under your cards shows your chances, counting only what you could see in a real game.",
+      "4": "3 cards in the middle turn over at once. This is called the flop.",
+      "6": "One more card, the turn. Everybody can use it, so what helps you may help them too.",
+      "8": "The last card, called the river.",
+      "9": "The last round of betting. All the cards are out.",
+      "10": "The showdown: everybody's best 5 cards out of 7 are compared."
+    },
+    "end": "If the 5 cards in the middle are the best hand for everyone, the pot is split."
+  }
+}
