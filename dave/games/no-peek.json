@@ -1,0 +1,37 @@
+{
+  "id": "no-peek",
+  "name": "Seven Card No Peek",
+  "short": "7 cards face down and nobody looks. Turn cards over until you beat the best hand showing.",
+  "players": {"min": 2, "max": 7},
+  "wild": {"rule": "follow-the-queen", "ranks": [], "cards": []},
+  "wildSets": [
+    {"name": "Dave Card edition: the card after a queen", "wild": {"rule": "follow-the-queen", "ranks": [], "cards": []}},
+    {"name": "Father Don edition: queens and the card after", "wild": {"rule": "follow-the-queen", "ranks": ["Q"], "cards": []}}
+  ],
+  "special": {"naturalPair": "7", "on": false},
+  "use": "best-5-of-all",
+  "layout": "no-peek",
+  "steps": [
+    {"type": "ante"},
+    {"type": "deal", "count": 7, "face": "down", "peek": false},
+    {"type": "flip-until-beat", "first": "best-showing"},
+    {"type": "showdown"}
+  ],
+  "rules": [
+    "Everyone puts in an ante, then gets 7 cards face down. Nobody may look, not even at their own.",
+    "The player to the left of the dealer turns over one card. That is the hand to beat. Then there is a round of betting.",
+    "The next player turns over cards, one at a time, until their hand beats the best hand showing, or until they run out. Then everyone bets again. The best hand showing bets first.",
+    "Go on around the table until nobody else has cards left to turn over. The best hand showing wins. You have to beat it: if you only match it, the other player keeps the lead.",
+    "There are no choices about the cards, only about the bets."
+  ],
+  "learn": {
+    "intro": "This is a practice hand against Sam and Chuck. The chips don't count. The cards stay face down, because in this game nobody looks.",
+    "steps": {
+      "0": "First everyone puts in one white chip, the ante. That makes the pot.",
+      "1": "Now 7 cards face down for everyone. No peeking, not even at your own!",
+      "2": "The first player turns over one card. That is the hand to beat. Then everyone bets, and the next player turns over cards until they beat it. The crown shows who is in front.",
+      "3": "Nobody else has cards left to turn over, so the best hand showing wins."
+    },
+    "end": "The wild card can change all the time: the card after a queen is wild, and a new queen ends that. The yellow bar at the top always tells you what is wild now."
+  }
+}

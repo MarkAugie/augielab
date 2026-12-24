@@ -1,0 +1,44 @@
+{
+  "id": "showdown-7",
+  "name": "Showdown 7",
+  "short": "The last game of the night. Everyone puts in 100 and turns over 7 cards. No betting, just luck.",
+  "players": {
+    "min": 2,
+    "max": 7
+  },
+  "ante": 100,
+  "last": true,
+  "wild": {
+    "ranks": [],
+    "cards": []
+  },
+  "special": {
+    "naturalPair": "7",
+    "on": false
+  },
+  "use": "best-5-of-all",
+  "layout": "no-peek",
+  "steps": [
+    {"type": "ante"},
+    {"type": "deal", "count": 7, "face": "down", "peek": false},
+    {"type": "turn-up", "count": 7},
+    {"type": "showdown"}
+  ],
+  "rules": [
+    "This is the last game of the night. Everyone puts in 100 chips, which is a dollar.",
+    "Everyone gets 7 cards face down. Nobody may look at them, not even at their own.",
+    "The players take turns, starting to the left of the dealer. On your turn you turn over one card. That goes around 7 times.",
+    "There is no betting after the ante, and nobody folds.",
+    "At the end, your best 5 cards out of your 7 make your hand. The best hand wins the pot."
+  ],
+  "learn": {
+    "intro": "This is a practice hand against Sam and Chuck, and the chips don't count.",
+    "steps": {
+      "0": "Everyone puts in 100 chips. That is a dollar at Dave's table, and it is all you can lose in this game.",
+      "1": "Now 7 cards for everyone, face down. Nobody may look.",
+      "2": "Take turns turning over one card, 7 times around. There is nothing to decide, so just enjoy it. The coach shows how your chances go up and down.",
+      "3": "All the cards are up. The best 5 cards out of 7 win."
+    },
+    "end": "It is pure luck, so it's a fine way to end the night."
+  }
+}

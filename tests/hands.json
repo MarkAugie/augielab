@@ -1,0 +1,43 @@
+{
+  "about": "Known hands with the right answer. wild uses the same words as a recipe. tie: true means neither hand wins.",
+  "names": [
+    {"cards": "AS KS QS JS 10S 2D 3C", "is": "Royal flush in spades"},
+    {"cards": "9H 8H 7H 6H 5H AH KH", "is": "Straight flush, 9 high"},
+    {"cards": "AH 2H 3H 4H 5H KD KC", "is": "Straight flush, 5 high"},
+    {"cards": "9S 9H 9D 9C KD KC AS", "is": "Four 9s"},
+    {"cards": "KS KH KD 4C 4D 4H 2S", "is": "Full house, Kings over 4s"},
+    {"cards": "KS KH 4C 4D 4H 10S 10D", "is": "Full house, 4s over Kings"},
+    {"cards": "AD 9D 7D 4D 2D KS KC", "is": "Flush, Ace high"},
+    {"cards": "AS 2D 3C 4H 5S KD 9C", "is": "Straight, 5 high"},
+    {"cards": "AS KD QC JH 10S 2D 3C", "is": "Straight, Ace high"},
+    {"cards": "QS KD AC 2H 3S 8D 9C", "is": "Ace high"},
+    {"cards": "8S 8D 8C AH KS 4D 2C", "is": "Three 8s"},
+    {"cards": "8S 8D KC KH 3S 3D AC", "is": "Two pair, Kings and 8s"},
+    {"cards": "8S 8D KC JH 3S 2D AC", "is": "Pair of 8s"},
+    {"cards": "3S 9D KC KH KS 5D 2C", "wild": {"ranks": ["3", "9"]}, "is": "Five Kings"},
+    {"cards": "3S 3D 9C 9H KS 5D 2C", "wild": {"ranks": ["3", "9"]}, "is": "Five Kings"},
+    {"cards": "3S 3D 3C 9H 9S 9D 9C", "wild": {"ranks": ["3", "9"]}, "is": "Five Aces"},
+    {"cards": "3S AS KS QS JS 5D 2C", "wild": {"ranks": ["3", "9"]}, "is": "Royal flush in spades"},
+    {"cards": "3S 9S 8D 8C 5D 5C KD", "wild": {"ranks": ["3", "9"]}, "is": "Four 8s"},
+    {"cards": "3S AD AC 8D 8C 5D KD", "wild": {"ranks": ["3", "9"]}, "is": "Full house, Aces over 8s"},
+    {"cards": "3S AD QD 8D 7D 5C KC", "wild": {"ranks": ["3", "9"]}, "is": "Flush, Ace high"},
+    {"cards": "3S 4D 5C 6D 10C QC KD", "wild": {"ranks": ["3", "9"]}, "is": "Pair of Kings", "note": "10 W Q K and W 4 5 6 are both one card short of a straight"},
+    {"cards": "KD QS 2C 10C AD 7H 5C", "wild": {"ranks": ["2", "J"], "cards": ["KD"]}, "is": "Straight, Ace high"},
+    {"cards": "KD KS 7C 10C 4D 8H 5C", "wild": {"ranks": ["2", "J"], "cards": ["KD"]}, "is": "Straight, 8 high"},
+    {"cards": "KD KS 7C 10C 4D QH 5C", "wild": {"ranks": ["2", "J"], "cards": ["KD"]}, "is": "Pair of Kings"},
+    {"cards": "9S", "wild": {"ranks": ["3", "9"]}, "is": "Ace high"},
+    {"cards": "9S 5D", "wild": {"ranks": ["3", "9"]}, "is": "Pair of 5s"},
+    {"cards": "KS KH 4C 4D", "is": "Two pair, Kings and 4s"},
+    {"cards": "KS QS JS 10S", "is": "King high"}
+  ],
+  "beats": [
+    {"better": "3S KD KC KH KS 5D 2C", "worse": "AS KS QS JS 10S 2D 4C", "wild": {"ranks": ["3", "9"]}, "why": "five of a kind beats a royal flush"},
+    {"better": "AS AD 3S KD 5C 6H 8D", "worse": "KS KH 9D AC 5H 6S 8C", "wild": {"ranks": ["3", "9"]}, "why": "the wild card counts as an ace"},
+    {"better": "KS KD 5C 5D AH 2S 4C", "worse": "KH KC 5S 5H QH 2D 4D", "why": "two pair, ace kicker"},
+    {"better": "KS KD QC QD 5H 5S 9C", "worse": "KH KC QS QH 5C 5D 8C", "why": "three pairs: the kicker is the 9, not the third pair"},
+    {"better": "6S 5D 4C 3H 2S KD KC", "worse": "AS 2D 3C 4H 5S QD QC", "why": "6 high straight beats the ace-low straight"},
+    {"better": "KD QD 9D 5D 3D 2C 2S", "worse": "KS QS 9S 5S 2S 2H 4D", "why": "flush settled by the last card, 3 against 2"},
+    {"better": "AS KS QS JS 10S 2D 3C", "worse": "AH KH QH JH 10H 2S 3S", "tie": true, "why": "suits never break a tie"},
+    {"better": "AS KD QC JH 10S 9D 9C", "worse": "AH KC QS JD 10D 2S 2C", "tie": true, "why": "only five cards count"}
+  ]
+}

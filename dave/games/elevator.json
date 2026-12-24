@@ -1,0 +1,54 @@
+{
+  "id": "elevator",
+  "name": "Elevator",
+  "short": "4 cards in your hand, 7 in the middle. Your hand must use a line through the elevator card.",
+  "note": "This is the common version. Dave's own version is coming.",
+  "players": {"min": 2, "max": 8},
+  "wild": {"ranks": [], "cards": []},
+  "special": {"naturalPair": "7", "on": false},
+  "use": {"lines": [
+    {"name": "the top row", "slots": ["s1", "E", "s4"]},
+    {"name": "the middle row", "slots": ["s2", "E", "s5"]},
+    {"name": "the bottom row", "slots": ["s3", "E", "s6"]},
+    {"name": "the diagonal going down", "slots": ["s1", "E", "s6"]},
+    {"name": "the diagonal going up", "slots": ["s3", "E", "s4"]}
+  ]},
+  "layout": "elevator",
+  "steps": [
+    {"type": "ante"},
+    {"type": "deal", "count": 4, "face": "down"},
+    {"type": "shared", "slots": ["s1", "s2", "s3", "s4", "s5", "s6", "E"]},
+    {"type": "bet", "first": "left-of-dealer"},
+    {"type": "reveal", "slot": "s5"}, {"type": "bet", "first": "left-of-dealer"},
+    {"type": "reveal", "slot": "s1"}, {"type": "bet", "first": "left-of-dealer"},
+    {"type": "reveal", "slot": "s3"}, {"type": "bet", "first": "left-of-dealer"},
+    {"type": "reveal", "slot": "s2"}, {"type": "bet", "first": "left-of-dealer"},
+    {"type": "reveal", "slot": "s4"}, {"type": "bet", "first": "left-of-dealer"},
+    {"type": "reveal", "slot": "s6"}, {"type": "bet", "first": "left-of-dealer"},
+    {"type": "reveal", "slot": "E"},  {"type": "bet", "first": "left-of-dealer"},
+    {"type": "showdown"}
+  ],
+  "rules": [
+    "Everyone puts in an ante, then gets 4 cards face down. Only you can see yours.",
+    "7 more cards go face down in the middle, for everybody to share: 3 on the left, 3 on the right, and the elevator card between them.",
+    "There is a round of betting. Then the middle cards are turned over one at a time, with betting after each one. The elevator card is turned over last. That makes 8 rounds of betting.",
+    "At the end the elevator rides to the top, the middle or the bottom. Pick one straight line of 3 cards through it: a row or a diagonal. Everyone picks their own line.",
+    "Your hand is the best 5 cards out of 7: your 4 cards and the 3 in your line. The page finds your best line for you.",
+    "The player to the left of the dealer bets first."
+  ],
+  "learn": {
+    "intro": "This is a practice hand against Sam and Chuck. Their cards lie open so you can see everything, and the chips don't count.",
+    "steps": {
+      "0": "First everyone puts in one white chip, the ante. That makes the pot.",
+      "1": "Now 4 cards for everyone. In a real game you only see your own.",
+      "2": "7 cards go face down in the middle, for everybody. The one between the two columns is the elevator card.",
+      "3": "Time to bet. The player to the left of the dealer goes first. Check costs nothing, and a bet can be 1, 5, 10 or 25 chips. The coach under your cards shows your chances, counting only what you could see in a real game.",
+      "4": "Now the middle cards turn over one at a time, with betting after each one. The blue marks show the line that helps you most so far.",
+      "8": "Your hand will be 4 cards of your own plus one straight line of 3 through the elevator card: a row or a diagonal.",
+      "16": "The elevator card comes last. It is part of every line, so it can change everything.",
+      "17": "The last round of betting. All the cards are out.",
+      "18": "The showdown: the elevator rides to the winner's line. The page finds the best line for everyone."
+    },
+    "end": "This is the common way to play Elevator. Dave's own version is coming."
+  }
+}

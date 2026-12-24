@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dave Card's Ultimate Poker · AugieLab</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="description" content="Dealer's choice poker against made-up players. Play 2s, Jacks and the Axe, Baseball, Texas Hold'em, Criss Cross, Elevator and more, with your own wild cards and house rules. Play chips only.">
+<meta property="og:title" content="Dave Card's Ultimate Poker">
+<meta property="og:description" content="Dealer's choice poker against made-up players, with your own wild cards and house rules.">
+<meta property="og:url" content="https://augielab.dev/dave/">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+<script src="/lab/qrng-guard.js"></script>
+</head>
+<body data-explain-inline>
+<div class="wrap">
+  <div class="top"><a href="/">AugieLab</a><span>Play chips only</span></div>
+  <header>
+    <h1>Dave Card's Ultimate Poker</h1>
+    <p class="sub">Tonight's game: <b id="gameName">Baseball</b></p>
+    <p class="sub" id="gameNote"></p>
+  </header>
+  <nav class="menu" aria-label="Game menu">
+    <button type="button" id="openGame">Game</button>
+    <button type="button" id="openRules">Rules</button>
+    <button type="button" id="openHouse">Wild cards</button>
+    <button type="button" id="openPlayers">Players</button>
+    <button type="button" id="coachSwitch" aria-pressed="false">Coach</button>
+    <button type="button" id="openScores">Scores</button>
+  </nav>
+
+  <main class="table" id="table" aria-label="The card table">
+    <div class="play">
+      <p class="wildbar" id="wildbar"></p>
+      <div class="others" id="others"></div>
+      <div class="board" id="board" hidden></div>
+      <div class="middle">
+        <p class="pot" id="pot"></p>
+        <p class="msg" id="msg" role="status">Press Deal to start.</p>
+      </div>
+      <div class="banner" id="banner" role="status" hidden></div>
+      <section class="mine" id="mine" aria-label="Your hand"></section>
+      <section class="coach" id="coach" aria-label="The coach" role="status" hidden></section>
+    </div>
+    <section class="lesson" id="lesson" role="status" aria-label="The lesson" hidden></section>
+    <div class="actions" id="actions"></div>
+  </main>
+
+  <details class="log"><summary>What happened this hand</summary><ol id="log"></ol></details>
+  <p class="source" id="source"><i></i><span id="sourceText">The deck is shuffled when you press Deal.</span></p>
+  <p class="share"><button type="button" class="plain" id="share">Share this game</button> <span id="shareNote" role="status"></span></p>
+</div>
+
+<dialog id="game" aria-labelledby="gameTitle"><h2 id="gameTitle">Pick a game</h2><div class="people games" id="games"></div><p class="note" data-later hidden>This hand is played to the end first. The new game starts with the next hand.</p><div class="foot"><button type="button" class="btn" data-close>Done</button></div></dialog>
+
+<dialog id="rules" aria-labelledby="rulesTitle"><div class="picks tabs" id="rulesTabs" role="group" aria-label="Which game"></div><h2 id="rulesTitle"></h2><div id="rulesBody"></div><h3>New to this game?</h3><button type="button" class="plain" id="learn">Teach me with a practice hand</button><p class="small" id="learnNote" hidden>Finish this hand first, then come back here.</p><div class="foot"><button type="button" class="btn" data-close>Close</button></div></dialog>
+
+<dialog id="house" aria-labelledby="houseTitle">
+  <div class="picks tabs" id="houseTabs" role="group" aria-label="Which game"></div>
+  <h2 id="houseTitle">Wild cards</h2>
+  <p>A wild card can stand in for any card you like. Pick a set, or tap the ones you want.</p>
+  <div class="picks wide" id="presets" role="group" aria-label="Ready-made sets"></div>
+  <h3>Every card of a rank</h3>
+  <div class="picks" id="ranks" role="group" aria-label="Wild ranks"></div>
+  <h3>Single cards</h3>
+  <div class="picks wide" id="singles" role="group" aria-label="Wild single cards"></div>
+  <p class="small" id="singleNote" role="status"></p>
+  <label class="switch" id="payBox" hidden><input type="checkbox" id="payFor4"><span id="payText"></span></label>
+  <h3>Special hand</h3>
+  <label class="switch"><input type="checkbox" id="natural"><span>A natural pair of 7s takes the pot</span></label>
+  <p class="small" id="naturalNote"></p>
+  <p class="note" data-later hidden>This hand keeps its rules. Your changes start with the next hand.</p>
+  <div class="foot"><button type="button" class="btn" data-close>Done</button></div>
+</dialog>
+
+<dialog id="players" aria-labelledby="playersTitle">
+  <h2 id="playersTitle">Players</h2>
+  <p>Tap to invite or send home. You can play against 1 to 5.</p>
+  <div class="people" id="people"></div>
+  <h3>Speed</h3>
+  <div class="picks wide" id="speeds" role="group" aria-label="Speed"></div>
+  <h3>Chips</h3>
+  <button type="button" class="plain" id="reset">Everyone back to 500 chips</button>
+  <p class="small">This also clears the scores.</p>
+  <p class="note" data-later hidden>Changes to who is playing start with the next hand.</p>
+  <div class="foot"><button type="button" class="btn" data-close>Done</button></div>
+</dialog>
+
+<dialog id="look" aria-labelledby="lookTitle"><h2 id="lookTitle"></h2><div id="lookBody"></div><div class="foot"><button type="button" class="btn" data-close>Close</button></div></dialog>
+
+<dialog id="scores" aria-labelledby="scoresTitle"><h2 id="scoresTitle">Scores</h2><div id="scoresBody"></div><div class="foot"><button type="button" class="btn" data-close>Close</button></div></dialog>
+
+<dialog id="coachBox" aria-labelledby="coachTitle"><h2 id="coachTitle">The coach</h2><div id="coachBody"></div><div class="foot"><button type="button" class="btn" data-close>Close</button></div></dialog>
+
+<template id="explain">
+  <h2>What's happening?</h2>
+  <h3>A home poker table</h3>
+  <p>This is <strong>Dave Card's Ultimate Poker</strong>. You are playing cards against made-up players that live in this page. Pick a game with the Game button: Baseball and 2s, Jacks and the Axe are seven-card games with lots of wild cards. In Texas Hold'em, Criss Cross and Elevator you share cards in the middle. In Seven Card No Peek nobody may look at their own cards, and Showdown 7 is one round of pure luck to end the night. The Rules button explains each one, and can teach it to you with a practice hand. With Dealer's choice, whoever deals picks the game. The chips are pretend: there is no money here and nothing to buy.</p>
+  <h3>Dave's house rules</h3>
+  <p>Every kitchen table has its own rules. At Dave's, everyone antes one white chip, a bet or raise is never more than 25 (a quarter), and there are at most 3 raises in a round. A natural pair of 7s only counts in the game 2s, Jacks and the Axe, where it takes the pot, but you can switch it on for other games under Wild cards.</p>
+  <h3>The other players</h3>
+  <p>Each one has a style. Careful Carl folds a lot, Bluffing Betty sometimes bets with nothing, and Chasing Chuck hangs on for one more card. Before each decision they deal out the cards they can't see a couple of hundred times, in their heads, to guess their chance of winning. They can't see your hidden cards.</p>
+  <h3>The coach</h3>
+  <p>Press Coach to learn while you play. On your turn it deals out the cards you can't see up to 3,000 times and counts how often you would win. Then it compares that with the price of staying in: paying 10 to win 40 means 10 out of 50, so you need to win more than 20% of the time. That comparison is called the pot odds. After the hand it looks back at each choice you made. It only knows what you know, so it can't see the other players' hidden cards, and it never plays for you.</p>
+  <h3>Where the shuffles come from</h3>
+  <p>Each deck is shuffled with numbers from this lab's <strong>quantum random number generator</strong>, a small USB stick on a Raspberry Pi in Mark's house that measures tiny, unpredictable particles of light. If it is offline, your browser's own random number maker does the shuffle. The line at the bottom of the page tells you which one you got.</p>
+</template>
+<script src="/lab/explain.js?v=3" defer></script>
+<script src="/lab/track.js" defer></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
