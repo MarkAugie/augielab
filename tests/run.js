@@ -1,4 +1,4 @@
-// Ultimate Dave Cards tests:  node tests/run.js            (everything, parts run side by side)
+// Dave Card's Ultimate Poker tests:  node tests/run.js            (everything, parts run side by side)
 //                             node tests/run.js games      (only the parts whose name contains "games")
 import { readdirSync } from 'node:fs';
 import { spawn } from 'node:child_process';

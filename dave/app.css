@@ -9,7 +9,7 @@ button:focus-visible, summary:focus-visible, a:focus-visible, input:focus-visibl
 .top { display: flex; justify-content: space-between; align-items: center; color: var(--dim); }
 .top a { color: var(--dim); text-decoration: none; font-weight: 600; min-height: 44px; display: flex; align-items: center; }
 header { text-align: center; }
-h1 { font: 400 clamp(1.65rem, 6.4vw, 3rem)/1.05 "Alfa Slab One", serif; color: var(--gold); text-shadow: 0 3px 0 #4A2408; }
+h1 { font: 400 clamp(1.65rem, 6.4vw, 3rem)/1.05 "Alfa Slab One", serif; text-wrap: balance; color: var(--gold); text-shadow: 0 3px 0 #4A2408; }
 .sub { color: var(--dim); margin-top: 4px; } .sub b { color: var(--gold); }
 .menu { display: flex; justify-content: center; gap: 8px; margin: 10px 0; }
 .menu button { min-height: 46px; padding: 6px 16px; border-radius: 10px; border: 2px solid rgba(245,196,81,.6); background: rgba(0,0,0,.25); font-weight: 600; }
