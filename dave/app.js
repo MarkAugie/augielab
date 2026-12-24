@@ -106,7 +106,7 @@ function ask({ legal, toCall, max }) {
   const all = n => (n === hand.seats[ME].chips ? ' (all in)' : '');
   return new Promise((done, stop) => {
     const go = a => () => { if (answer !== done) return; answer = null; buttons([]); done([a, ['bet', 'raise'].includes(a) ? amount : undefined]); };
-    const can = HOUSE.amounts.filter(n => n <= max); let amount = can.includes(set.amount) ? set.amount : can.at(-1) ?? max;
+    const can = HOUSE.amounts.filter(n => n <= max); let amount = can.includes(set.amount) ? set.amount : can.filter(n => n < max).at(-1) ?? can.at(-1) ?? max;
     if (max && max < HOUSE.limit && !can.includes(max)) can.push(max);      // all your chips: there to pick, never picked for you
 
     answer = done;
