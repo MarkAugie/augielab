@@ -4,7 +4,7 @@ import { parseRank, parseCard, rankPlural, cardName } from './deck.js';
 // Wild cards as written in a recipe or saved by the player: { ranks: ['2','J'], cards: ['KD'] }
 export const PRESETS = {
   none: { name: 'No wild cards', wild: { ranks: [], cards: [] } },
-  dave: { name: "Dave's house (2s, Jacks, K♦)", wild: { ranks: ['2', 'J'], cards: ['KD'] } },
+  dave: { name: "Dave's house (2s, Jacks, K♦\uFE0E)", wild: { ranks: ['2', 'J'], cards: ['KD'] } },
 };
 
 // Turns that into a quick test: compileWild(w)(card) -> true or false

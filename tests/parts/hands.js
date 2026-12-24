@@ -1,10 +1,11 @@
 // Known hands, and what the wild cards play as.
 import { readFileSync } from 'node:fs';
 import { evaluate, score } from '../../dave/engine/evaluate.js';
-import { compileWild, wildText, naturalPair, bySuit, PRESETS } from '../../dave/engine/rules.js';
+import { compileWild, wildText as wildWords, naturalPair, bySuit, PRESETS } from '../../dave/engine/rules.js';
 import { cardName, parseCard, parseRank } from '../../dave/engine/deck.js';
 import { cards, check, same, throws, done } from '../helpers.js';
 
+const plain = t => t.replaceAll('\uFE0E', ''), wildText = w => plain(wildWords(w));
 const table = JSON.parse(readFileSync(new URL('../hands.json', import.meta.url)));
 for (const h of table.names) same(evaluate(cards(h.cards), compileWild(h.wild)).name, h.is, h.cards);
 for (const h of table.beats) {
@@ -12,7 +13,7 @@ for (const h of table.beats) {
   check(h.tie ? a === b : a > b, `${h.better} against ${h.worse}: ${h.why}`);
 }
 
-const plays = (text, wild) => evaluate(cards(text), compileWild(wild)).stands.map(s => `${cardName(s.card)}=${s.r}${s.s === undefined ? '' : 'SHDC'[s.s]}`);
+const plays = (text, wild) => evaluate(cards(text), compileWild(wild)).stands.map(s => `${plain(cardName(s.card))}=${s.r}${s.s === undefined ? '' : 'SHDC'[s.s]}`);
 const ball = { ranks: ['3', '9'] };
 same(plays('3S 9D KC KH KS 5D 2C', ball), ['3♠=13', '9♦=13'], 'wilds play as kings');
 same(plays('3D AS KS QS JS 5D 2C', ball), ['3♦=10S'], 'the wild is the 10 of spades');

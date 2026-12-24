@@ -1,7 +1,8 @@
 // Cards, the quantum shuffle and card names. No screen code here.
 // A card is { r, s, id }: r = 2..14 (11 Jack, 12 Queen, 13 King, 14 Ace), s = 0..3, id = 0..51.
 // Suits are listed high to low (spades, hearts, diamonds, clubs): that order settles two pairs of natural 7s.
-export const SUITS = ['♠', '♥', '♦', '♣'];
+// The hidden \uFE0E mark asks phones to draw a plain suit sign, not a picture (emoji).
+export const SUITS = ['♠\uFE0E', '♥\uFE0E', '♦\uFE0E', '♣\uFE0E'];
 export const SUIT_NAMES = ['spades', 'hearts', 'diamonds', 'clubs'];
 const LETTERS = { 11: 'J', 12: 'Q', 13: 'K', 14: 'A' };
 const WORDS = { 11: 'Jack', 12: 'Queen', 13: 'King', 14: 'Ace' };

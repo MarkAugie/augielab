@@ -1,5 +1,5 @@
 // The page: menus, buttons, pace and saving. The rules of the game live in engine/, not here.
-import { quantumShuffle, rankName, rankPlural, SUITS, cardName, parseCard } from './engine/deck.js';
+import { quantumShuffle, parseRank, rankName, rankPlural, SUITS, cardName, parseCard } from './engine/deck.js';
 import { PRESETS, wildText } from './engine/rules.js';
 import { Hand } from './engine/game.js';
 import { PLAYERS, decide, line } from './ai/players.js';
@@ -8,17 +8,22 @@ import { otherSeat, mySeat, lookAt, resultText } from './ui/table.js';
 const $ = id => document.getElementById(id);
 const START = 500, ANTE = 5, BET = 10, ME = 0;
 const SPEEDS = { slow: ['Relaxed', 1.7], normal: ['Normal', 1], fast: ['Fast', .35] };
-const ONE_CARDS = [['KD', 'K♦, the man with the axe'], ['JS', 'J♠, one-eyed Jack'], ['JH', 'J♥, one-eyed Jack']];
+const ONE_CARDS = [['KD', 'K♦\uFE0E, the man with the axe'], ['JS', 'J♠\uFE0E, one-eyed Jack'], ['JH', 'J♥\uFE0E, one-eyed Jack']];
 
-const recipe = await (await fetch('games/baseball.json')).json();
+const recipe = await fetch('games/baseball.json').then(r => { if (!r.ok) throw new Error('no recipe'); return r.json(); }).catch(e => {
+  $('msg').textContent = "The game didn't load. Check your connection and try again.";
+  buttons([['Try again', () => location.reload(), 'gold']]);
+  throw e;
+});
 
 // ---------- saved in this browser ----------
 const KEY = 'dave-cards';
 const saved = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })();
-const okWild = w => { try { wildText(w); return Array.isArray(w.ranks) && Array.isArray(w.cards); } catch (e) { return false; } };
+// Saved wild cards, tidied; null if they make no sense
+const tidyWild = w => { try { return { ranks: [...new Set(w.ranks.map(r => rankName(parseRank(r))))], cards: [...new Set(w.cards.map(c => { parseCard(c); return String(c).toUpperCase(); }))] }; } catch (e) { return null; } };
 const okChips = n => Number.isInteger(n) && n >= 0 && n < 1e9;
 const set = {
-  wild: okWild(saved.wild?.[recipe.id]) ? saved.wild[recipe.id] : structuredClone(recipe.wild),
+  wild: tidyWild(saved.wild?.[recipe.id]) || structuredClone(recipe.wild),
   natural: saved.natural !== false,
   speed: Object.hasOwn(SPEEDS, saved.speed) ? saved.speed : 'normal',
   people: PLAYERS.filter(p => (Array.isArray(saved.people) ? saved.people : ['sam', 'betty', 'chuck']).includes(p.id)).map(p => p.id),
@@ -85,11 +90,19 @@ function showMyHand() {
 
 const DID = { fold: ['folds', 'Folded'], check: ['checks', 'Checked'], call: ['calls', 'Called'], bet: ['bets', 'Bet'], raise: ['raises', 'Raised'] };
 
+// Whatever goes wrong, the table must never freeze without a button.
 async function play() {
   if (playing) return; playing = true;
+  try { await playHand(); } catch (e) {
+    console.error(e);
+    playing = false; hand = null; nextDeck = null; turn = -1; later(); draw();
+    say('Something went wrong with that hand. Please deal again.'); dealButton();
+  }
+}
+async function playHand() {
   buttons([]); $('banner').hidden = true; $('log').innerHTML = ''; later();
   who = [{ id: 'you', name: 'You' }, ...set.people.map(id => PLAYERS.find(p => p.id === id))];
-  for (const p of who.slice(1)) if (set.chips[p.id] < ANTE) { set.chips[p.id] += START; say(`${p.name} bought ${START} more chips.`); }
+  const broke = who.slice(1).filter(p => set.chips[p.id] < ANTE); for (const p of broke) set.chips[p.id] += START;
   $('msg').textContent = 'Shuffling…';
   const { deck, source } = await (nextDeck || quantumShuffle()); nextDeck = null;
   $('source').classList.toggle('quantum', source === 'quantum');
@@ -98,12 +111,13 @@ async function play() {
   const dealer = last < 0 ? 0 : last;
   hand = new Hand({ recipe, players: who.map(p => ({ chips: set.chips[p.id] })), dealer, deck, ante: ANTE, bet: BET, wild: structuredClone(set.wild), natural: set.natural });
   status = who.map(() => ''); fresh = null; turn = -1;
-  say(`${dealer === ME ? 'You deal' : who[dealer].name + ' deals'}. Everyone puts in ${ANTE}.`);
+  say(broke.map(p => `${p.name} bought ${START} more chips. `).join('') + `${dealer === ME ? 'You deal' : who[dealer].name + ' deals'}. Everyone puts in ${ANTE}.`);
 
   let move, e;
   for (;;) {
     e = hand.next(move); move = undefined;
     if (e.type === 'end') break;
+    if (e.seat === ME && e.type !== 'deal') { set.chips.you = hand.seats[ME].chips; save(); }     // leaving mid-hand doesn't give your bets back
     if (e.type === 'deal') {
       if (status.some(Boolean)) status = status.map((s, i) => (hand.seats[i].folded ? 'Folded' : hand.seats[i].chips === 0 ? 'All in' : ''));
       fresh = hand.seats[e.seat].cards.at(-1);
@@ -130,7 +144,7 @@ async function play() {
   $('log').append(Object.assign(document.createElement('li'), { textContent: r.head }));
   $('msg').textContent = '';
   $('banner').innerHTML = `<b>${r.head}</b>${r.lines.map(l => `<span>${l}</span>`).join('')}`;
-  $('banner').hidden = false; $('banner').classList.toggle('mewin', e.payout[ME] > 0);
+  $('banner').hidden = false; $('banner').classList.toggle('mewin', e.pots[0].winners.includes(ME));
   later(); draw(); dealButton();
   nextDeck = quantumShuffle();       // shuffled while you read the result, so the next deal doesn't wait
   window.labTrack?.('hand');
@@ -138,10 +152,13 @@ async function play() {
 
 // ---------- menus ----------
 const later = () => document.querySelectorAll('[data-later]').forEach(n => { n.hidden = !playing; });
-for (const d of document.querySelectorAll('dialog')) d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-close]')) d.close(); });
+for (const d of document.querySelectorAll('dialog')) d.addEventListener('click', e => {
+  const r = d.getBoundingClientRect(), outside = e.target === d && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom);
+  if (outside || e.target.closest('[data-close]')) d.close();
+});
 
 $('openRules').onclick = () => {
-  const wild = playing ? hand.wild : set.wild, seven = playing ? hand.naturalRank > 0 : set.natural;
+  const wild = playing && hand ? hand.wild : set.wild, seven = (playing && hand ? hand.naturalRank > 0 : set.natural) && !wild.ranks.includes('7');
   $('rulesTitle').textContent = recipe.name;
   $('rulesBody').innerHTML = `<ol>${recipe.rules.map(r => `<li>${r}</li>`).join('')}</ol>
     <h3>Wild now: ${wildText(wild)}</h3><p>A wild card can stand in for any card.</p>
