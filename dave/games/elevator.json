@@ -34,5 +34,20 @@
     "At the end the elevator rides to the top, the middle or the bottom. Pick one straight line of 3 cards through it: a row or a diagonal. Everyone picks their own line.",
     "Your hand is the best 5 cards out of 7: your 4 cards and the 3 in your line. The page finds your best line for you.",
     "The player to the left of the dealer bets first."
-  ]
+  ],
+  "learn": {
+    "intro": "This is a practice hand against Sam and Chuck. Their cards lie open so you can see everything, and the chips don't count.",
+    "steps": {
+      "0": "First everyone puts in an ante of 5 chips. That makes the pot.",
+      "1": "Now 4 cards for everyone. In a real game you only see your own.",
+      "2": "7 cards go face down in the middle, for everybody. The one between the two columns is the elevator card.",
+      "3": "Time to bet. The player to the left of the dealer goes first. Check costs nothing, a bet costs 10. The coach under your cards shows your chances.",
+      "4": "Now the middle cards turn over one at a time, with betting after each one. The blue marks show the line that helps you most so far.",
+      "8": "Your hand will be 4 cards of your own plus one straight line of 3 through the elevator card: a row or a diagonal.",
+      "16": "The elevator card comes last. It is part of every line, so it can change everything.",
+      "17": "The last round of betting. All the cards are out.",
+      "18": "The showdown: the elevator rides to the winner's line. The page finds the best line for everyone."
+    },
+    "end": "One more thing: with the house rule on, two 7s among your own 4 cards (no wild card) end the hand at once and take the pot."
+  }
 }

@@ -30,6 +30,7 @@
     <button type="button" id="openHouse">Wild cards</button>
     <button type="button" id="openPlayers">Players</button>
     <button type="button" id="coachSwitch" aria-pressed="false">Coach</button>
+    <button type="button" id="openScores">Scores</button>
   </nav>
 
   <main class="table" id="table" aria-label="The card table">
@@ -45,18 +46,21 @@
       <section class="mine" id="mine" aria-label="Your hand"></section>
       <section class="coach" id="coach" aria-label="The coach" role="status" hidden></section>
     </div>
+    <section class="lesson" id="lesson" role="status" aria-label="The lesson" hidden></section>
     <div class="actions" id="actions"></div>
   </main>
 
   <details class="log"><summary>What happened this hand</summary><ol id="log"></ol></details>
   <p class="source" id="source"><i></i><span id="sourceText">The deck is shuffled when you press Deal.</span></p>
+  <p class="share"><button type="button" class="plain" id="share">Share this game</button> <span id="shareNote" role="status"></span></p>
 </div>
 
 <dialog id="game" aria-labelledby="gameTitle"><h2 id="gameTitle">Pick a game</h2><div class="people games" id="games"></div><p class="note" data-later hidden>This hand is played to the end first. The new game starts with the next hand.</p><button type="button" class="btn" data-close>Done</button></dialog>
 
-<dialog id="rules" aria-labelledby="rulesTitle"><h2 id="rulesTitle"></h2><div id="rulesBody"></div><button type="button" class="btn" data-close>Close</button></dialog>
+<dialog id="rules" aria-labelledby="rulesTitle"><div class="picks tabs" id="rulesTabs" role="group" aria-label="Which game"></div><h2 id="rulesTitle"></h2><div id="rulesBody"></div><h3>New to this game?</h3><button type="button" class="plain" id="learn">Teach me with a practice hand</button><p class="small" id="learnNote" hidden>Finish this hand first, then come back here.</p><button type="button" class="btn" data-close>Close</button></dialog>
 
 <dialog id="house" aria-labelledby="houseTitle">
+  <div class="picks tabs" id="houseTabs" role="group" aria-label="Which game"></div>
   <h2 id="houseTitle">Wild cards</h2>
   <p>A wild card can stand in for any card you like. Pick a set, or tap the ones you want.</p>
   <div class="picks wide" id="presets" role="group" aria-label="Ready-made sets"></div>
@@ -80,18 +84,21 @@
   <div class="picks wide" id="speeds" role="group" aria-label="Speed"></div>
   <h3>Chips</h3>
   <button type="button" class="plain" id="reset">Everyone back to 500 chips</button>
+  <p class="small">This also clears the scores.</p>
   <p class="note" data-later hidden>Changes to who is playing start with the next hand.</p>
   <button type="button" class="btn" data-close>Done</button>
 </dialog>
 
 <dialog id="look" aria-labelledby="lookTitle"><h2 id="lookTitle"></h2><div id="lookBody"></div><button type="button" class="btn" data-close>Close</button></dialog>
 
+<dialog id="scores" aria-labelledby="scoresTitle"><h2 id="scoresTitle">Scores</h2><div id="scoresBody"></div><button type="button" class="btn" data-close>Close</button></dialog>
+
 <dialog id="coachBox" aria-labelledby="coachTitle"><h2 id="coachTitle">The coach</h2><div id="coachBody"></div><button type="button" class="btn" data-close>Close</button></dialog>
 
 <template id="explain">
   <h2>What's happening?</h2>
   <h3>A home poker table</h3>
-  <p>This is <strong>Dave Card's Ultimate Poker</strong>. You are playing cards against made-up players that live in this page. Pick a game with the Game button: Baseball is a seven-card poker game with lots of wild cards, in Elevator you share 7 cards in the middle, and in Seven Card No Peek nobody may look at their own cards. The Rules button explains each one step by step. The chips are pretend: there is no money here and nothing to buy.</p>
+  <p>This is <strong>Dave Card's Ultimate Poker</strong>. You are playing cards against made-up players that live in this page. Pick a game with the Game button: Baseball is a seven-card poker game with lots of wild cards, in Elevator you share 7 cards in the middle, and in Seven Card No Peek nobody may look at their own cards. The Rules button explains each one, and can teach it to you with a practice hand. With Dealer's choice, whoever deals picks the game. The chips are pretend: there is no money here and nothing to buy.</p>
   <h3>Dave's house rules</h3>
   <p>Every kitchen table has its own rules. At Dave's, some games are played with 2s, Jacks and the King of diamonds wild. A natural pair of 7s (two 7s, no wild card) ends the hand at once and takes the pot. That happens more often than you might think: in Baseball with four players, about one hand in three if nobody folds. You can switch it off under Wild cards.</p>
   <h3>The other players</h3>

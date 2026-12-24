@@ -23,5 +23,15 @@
     "The next player turns over cards, one at a time, until their hand beats the best hand showing, or until they run out. Then everyone bets again. The best hand showing bets first.",
     "Go on around the table until nobody else has cards left to turn over. The best hand showing wins. You have to beat it: if you only match it, the other player keeps the lead.",
     "There are no choices about the cards, only about the bets."
-  ]
+  ],
+  "learn": {
+    "intro": "This is a practice hand against Sam and Chuck. The chips don't count. The cards stay face down, because in this game nobody looks.",
+    "steps": {
+      "0": "First everyone puts in an ante of 5 chips. That makes the pot.",
+      "1": "Now 7 cards face down for everyone. No peeking, not even at your own!",
+      "2": "The first player turns over one card. That is the hand to beat. Then everyone bets, and the next player turns over cards until they beat it. The crown shows who is in front.",
+      "3": "Nobody else has cards left to turn over, so the best hand showing wins."
+    },
+    "end": "The wild card can change all the time: the card after a queen is wild, and a new queen ends that. The yellow bar at the top always tells you what is wild now."
+  }
 }

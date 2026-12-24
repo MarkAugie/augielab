@@ -36,7 +36,7 @@ function flipTip(f) {
 }
 export function strip(n, a) {
   if (!a) return `<div class="cnums"><span>Win the hand <b>${pct(n.win)}</b></span>${n.flip.leader < 0 ? '' : `<span>Beat it this turn <b>${pct(n.flip.beat)}</b></span><span>With the next card <b>${pct(n.flip.next)}</b></span>`}</div><p>${flipTip(n.flip)}</p>${MORE}`;
-  return `<div class="cnums"><span>Chance to win <b>${pct(n.win)}</b></span>${n.toCall ? `<span>You need <b>${pct(n.need)}</b></span>` : `<span>Fair share <b>${pct(1 / n.live)}</b></span>`}<span>${a.close ? 'Close call' : 'Best move'} <b class="move">${WORDS[a.move]}</b></span></div>
+  return `<div class="cnums"><span>You win <b>${pct(n.win)}</b></span>${n.toCall ? `<span>You need <b>${pct(n.need)}</b></span>` : `<span>Fair share <b>${pct(1 / n.live)}</b></span>`}<span>${a.close ? 'Close:' : 'Best:'} <b class="move">${WORDS[a.move]}</b></span></div>
     <p>${a.why}</p>${MORE}`;
 }
 

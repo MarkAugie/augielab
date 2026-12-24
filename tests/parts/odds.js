@@ -1,6 +1,7 @@
 // The odds make sense.
 import { Hand } from '../../dave/engine/game.js';
 import { chanceToWin } from '../../dave/engine/odds.js';
+import { PLAYERS, pickGame } from '../../dave/ai/players.js';
 import { recipe, seeded, mixed, stacked, check, done } from '../helpers.js';
 
 const ball = recipe('baseball'), rnd = seeded(77);
@@ -19,4 +20,8 @@ p = odds('AS 2D KH 5C AH 8D AD 10H AC JC QS QD QH QC', 14, { wild: {} }); check(
 // natural 7s count: holding one 7 with a 7 to come is worth something
 { const deck = '7S 2D 6H 5C 8C 10D', a = odds(deck, 6, { natural: true, wild: {} }), b = odds(deck, 6, { natural: false, wild: {} }); check(a > b, `the 7s rule should help a player holding a 7: ${a} against ${b}`); }
 
+// ---- dealer's choice: everyone picks a game that exists, mostly a favourite ----
+{ const ids = ['baseball', 'elevator', 'no-peek']; for (const p of PLAYERS) { let fav = 0; for (let i = 0; i < 400; i++) { const g = pickGame(p, ids, rnd); check(ids.includes(g), `${p.name} picked ${g}`); fav += p.loves.includes(g); } check(fav > 300, `${p.name} should mostly pick a favourite: ${fav} of 400`); check(ids.includes(pickGame({ loves: ['gone'] }, ids, rnd)) && p.says.win.length > 1, 'a favourite that does not exist'); } }
+// ---- lessons: every text belongs to a step of the recipe ----
+for (const id of ['baseball', 'elevator', 'no-peek']) { const r = recipe(id); check(r.learn.intro && r.learn.end && Object.keys(r.learn.steps).every(k => r.steps[k]) && r.learn.steps[r.steps.length - 1], `the lesson for ${id} fits the recipe`); }
 done('Odds that must be high, low, or fair');

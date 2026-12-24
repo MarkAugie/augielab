@@ -2,9 +2,10 @@
 import { quantumShuffle, parseRank, rankName, rankPlural, SUITS, cardName, parseCard } from './engine/deck.js';
 import { PRESETS, wildText } from './engine/rules.js';
 import { Hand } from './engine/game.js';
-import { PLAYERS, decide, line } from './ai/players.js';
+import { PLAYERS, decide, line, pickGame } from './ai/players.js';
 import { advice, review } from './coach/coach.js';
 import { countOdds, strip, more, reviewList, idle } from './ui/coach-panel.js';
+import { scoresHtml, readChart } from './ui/scores.js';
 import { otherSeat, mySeat, boardHtml, lookAt, resultText } from './ui/table.js';
 
 const $ = id => document.getElementById(id);
@@ -30,6 +31,8 @@ const set = {
   wilds: Object.fromEntries(GAMES.map(g => [g.id, tidyWild(saved.wild?.[g.id], g) || structuredClone(g.wild)])),
   naturals: Object.fromEntries(GAMES.map(g => { const was = typeof saved.natural === 'object' ? saved.natural?.[g.id] : g.id === 'baseball' ? saved.natural : undefined; return [g.id, typeof was === 'boolean' ? was : g.special.on !== false]; })),
   coach: saved.coach === true,
+  choice: saved.choice === true,         // dealer's choice: whoever deals picks the game
+  history: (Array.isArray(saved.history) ? saved.history : []).filter(h => h && GAMES.some(g => g.id === h.game) && Number.isInteger(h.change) && ['You', ...PLAYERS.map(p => p.name)].includes(h.winner)).slice(-50),
   speed: Object.hasOwn(SPEEDS, saved.speed) ? saved.speed : 'normal',
   people: PLAYERS.filter(p => (Array.isArray(saved.people) ? saved.people : ['sam', 'betty', 'chuck']).includes(p.id)).map(p => p.id),
   chips: Object.fromEntries(['you', ...PLAYERS.map(p => p.id)].map(id => [id, okChips(saved.chips?.[id]) ? saved.chips[id] : START])),
@@ -37,9 +40,11 @@ const set = {
 };
 if (!set.people.length) set.people = ['sam', 'betty', 'chuck'];
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ ...set, wilds: undefined, naturals: undefined, wild: set.wilds, natural: set.naturals })); } catch (e) {} };
+const coachOn = () => set.coach || !!teaching;
 const picked = () => GAMES.find(g => g.id === set.game);              // the game you chose, for the next hand
-// the rules in force: those of the hand being played, otherwise the ones you picked
-const rulesNow = () => (playing && hand ? { recipe: hand.recipe, wild: hand.wild, seven: hand.naturalRank > 0 } : { recipe: picked(), wild: set.wilds[set.game], seven: set.naturals[set.game] });
+// the rules in force: those of the hand being played (or of a lesson just finished), otherwise the ones you picked
+const handRules = () => hand && (playing || teaching);
+const rulesNow = (id = handRules() ? hand.recipe.id : set.game) => (handRules() && hand.recipe.id === id ? { recipe: hand.recipe, wild: hand.wild, seven: hand.naturalRank > 0 } : { recipe: GAMES.find(g => g.id === id), wild: set.wilds[id], seven: set.naturals[id] });
 
 // ---------- the hand on the table ----------
 let hand = null, who = [], playing = false, status = [], turn = -1, fresh = null, answer = null, nextDeck = null;
@@ -65,7 +70,7 @@ function drawEmpty() {
 }
 function paintWild() {
   const { recipe, wild, seven } = rulesNow();
-  $('gameName').textContent = recipe.name; $('table').dataset.layout = recipe.layout;
+  $('gameName').textContent = set.choice && !handRules() ? "Dealer's choice" : recipe.name; $('table').dataset.layout = recipe.layout;
   const follow = hand && (playing || (hand.recipe === recipe && sameWild(hand.wild, wild))) ? hand.follow : 0;     // stays up until you change something
   $('wildbar').innerHTML = `<b>${follow === 1 ? 'Queen! The next card is wild' : `Wild: ${wildText(wild, follow)}`}</b>${wild.rule ? '<span>The card after a queen is wild</span>' : ''}${seven && !(wild.ranks || []).includes('7') ? '<span>A natural pair of 7s takes the pot</span>' : ''}`;
 }
@@ -75,9 +80,12 @@ function buttons(list) {
   $('actions').innerHTML = '';
   for (const [text, fn, cls = ''] of list) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn ' + cls; b.textContent = text; b.onclick = fn; $('actions').append(b); }
 }
+const nextDealer = () => (['you', ...set.people].includes(set.dealer) ? set.dealer : 'you');
+const SHORT = { 'no-peek': 'No Peek' };
 function dealButton() {
   if (set.chips.you < ANTE) return buttons([[`Rebuy ${START} chips`, () => { set.chips.you += START; save(); hand = null; $('banner').hidden = true; say(`You bought ${START} more play chips.`); draw(); dealButton(); }, 'gold']]);
-  buttons([[hand ? 'Deal the next hand' : 'Deal', play, 'gold']]);
+  if (set.choice && nextDealer() === 'you') { if (!hand) $('msg').textContent = 'You deal, so you pick the game.'; return buttons(GAMES.map(g => ['Deal ' + (SHORT[g.id] || g.name), () => { set.game = g.id; play(); }, 'gold'])); }
+  buttons([[hand ? 'Deal the next hand' : 'Deal', () => play(), 'gold']]);
 }
 function ask({ legal, toCall, raiseCost }) {
   const all = n => (n === hand.seats[ME].chips ? ' (all in)' : '');
@@ -97,18 +105,18 @@ function ask({ legal, toCall, raiseCost }) {
 
 // On a phone, scroll just enough that the button bar doesn't cover your cards and the coach.
 function showMyHand() {
-  const low = set.coach ? $('coach') : $('mine'), covered = low.getBoundingClientRect().bottom - $('actions').getBoundingClientRect().top;
+  const low = !$('lesson').hidden ? $('lesson') : coachOn() ? $('coach') : $('mine'), covered = low.getBoundingClientRect().bottom - $('actions').getBoundingClientRect().top;
   if (covered > 0) scrollBy({ top: covered + 4, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 }
 
 // ---------- the coach ----------
 // On your turn: count the odds and show them. The numbers are also kept for the look back after the hand.
 function coachTurn(e) {
-  asked = null; if (!set.coach) return;
+  asked = null; if (!coachOn()) return;
   const view = hand.viewFor(ME), q = asked = { legal: e.legal, raises: hand.raises, round: 'Round ' + hand.round, n: null };
   $('coach').innerHTML = idle('Counting your chances…');
   q.ready = countOdds(view, e).then(n => {
-    q.n = n; if (asked !== q || !set.coach) return;
+    q.n = n; if (asked !== q || !coachOn()) return;
     if (!n) { $('coach').innerHTML = idle("The coach couldn't count this one."); return; }
     const a = q.legal.flip ? null : advice(n, q.legal, q.raises); $('coach').innerHTML = strip(n, a); showMyHand();
     $('coachMore').onclick = () => { $('coachTitle').textContent = 'The coach'; $('coachBody').innerHTML = more(n, a); $('coachBox').showModal(); $('coachBox').scrollTop = 0; };
@@ -116,57 +124,69 @@ function coachTurn(e) {
 }
 function coachDone(action) {
   if (asked && action !== 'flip') notes.push({ ...asked, q: asked, action }); asked = null;
-  if (set.coach) $('coach').innerHTML = idle(action === 'fold' ? 'You folded. After the hand we look back at your choices.' : 'Waiting for your next turn.');
+  if (coachOn()) $('coach').innerHTML = idle(action === 'fold' ? 'You folded. After the hand we look back at your choices.' : 'Waiting for your next turn.');
 }
 async function coachReview() {
   const mine = notes, h = hand; await Promise.all(mine.map(x => x.q.ready));
-  if (hand !== h || notes !== mine || !hand?.over || !set.coach) return;                  // the next hand has started
+  if (hand !== h || notes !== mine || !hand?.over || !coachOn()) return;                  // the next hand has started
   const list = review(mine.filter(x => x.q.n).map(x => ({ ...x, n: x.q.n })));
   if (!list.length) { $('coach').innerHTML = idle('No choices to look back at in this hand.'); return; }
   const good = list.filter(x => x.good).length;
   $('coach').innerHTML = `<p><b>Looking back:</b> ${good} of your ${list.length === 1 ? '1 choice was' : `${list.length} choices were`} good, by the odds you had at the time.</p><button type="button" class="plain" id="coachMore">See each choice</button>`;
   $('coachMore').onclick = () => { $('coachTitle').textContent = 'Looking back'; $('coachBody').innerHTML = `<p>This is about the odds you had when you chose, not about who won. A good choice can still lose.</p>${reviewList(list)}`; $('coachBox').showModal(); $('coachBox').scrollTop = 0; };
 }
-function paintCoach() { $('coachSwitch').setAttribute('aria-pressed', set.coach); $('coachSwitch').textContent = set.coach ? 'Coach: on' : 'Coach: off'; $('coach').hidden = !set.coach; }
+function paintCoach() { $('coachSwitch').setAttribute('aria-pressed', set.coach); $('coachSwitch').textContent = set.coach ? 'Coach: on' : 'Coach: off'; $('coach').hidden = !coachOn(); }
 $('coachSwitch').onclick = () => {
   set.coach = !set.coach; save(); paintCoach();
-  if (set.coach) { if (answer && turnNow) coachTurn(turnNow); else if (hand?.over && notes.length) coachReview(); else $('coach').innerHTML = idle(playing ? 'Waiting for your next turn.' : 'Deal a hand. On your turn the coach shows your chances and the best move.'); } else asked = null;
+  if (set.coach) { if (answer && turnNow) coachTurn(turnNow); else if (hand?.over && notes.length) coachReview(); else $('coach').innerHTML = idle(playing ? 'Waiting for your next turn.' : 'Deal a hand. On your turn the coach shows your chances and the best move.'); } else if (!teaching) asked = null;
 };
 
 const DID = { fold: ['folds', 'Folded'], check: ['checks', 'Checked'], call: ['calls', 'Called'], bet: ['bets', 'Bet'], raise: ['raises', 'Raised'] };
 
 // Whatever goes wrong, the table must never freeze without a button.
-async function play() {
+async function play(lesson = null) {
   if (playing) return; playing = true;
   const mine = set.chips.you;
-  try { await playHand(); } catch (e) {
-    console.error(e);
+  try { await playHand(lesson); } catch (e) {
+    if (e === STOP) { playing = false; hand = null; turn = -1; asked = turnNow = null; answer = null; endLesson(); later(); $('msg').textContent = 'Lesson stopped. Press Deal to play for real.'; draw(); return dealButton(); }
+    console.error(e); endLesson();
     set.chips.you = mine; save();                    // a broken hand costs nothing
     playing = false; hand = null; nextDeck = null; turn = -1; asked = turnNow = null; paintCoach(); if (set.coach) $('coach').innerHTML = idle('Ready for the next hand.'); later(); draw();
     say('Something went wrong with that hand. You have your chips back. Please deal again.'); dealButton();
   }
 }
-async function playHand() {
+// A lesson is a hand like any other, with a text before each new step. Its chips are not kept.
+const STOP = new Error('lesson stopped'); let teaching = null;
+const endLesson = () => { teaching = null; $('lesson').hidden = true; paintCoach(); };
+function teach(text, button = 'Go on') {
+  $('lesson').textContent = text; $('lesson').hidden = false; $('coach').hidden = true;      // the coach makes room while you read
+  return new Promise((go, stop) => { buttons([['Stop', () => stop(STOP), 'dark'], [button, () => { buttons([]); $('lesson').hidden = true; paintCoach(); go(); }, 'gold']]); showMyHand(); });
+}
+async function playHand(lesson) {
+  teaching = lesson; if (lesson) { paintCoach(); $('coach').innerHTML = idle('The coach speaks on your turn.'); }
   buttons([]); $('banner').hidden = true; $('log').innerHTML = ''; later(); notes = []; asked = null;
-  if (set.coach) $('coach').innerHTML = idle('Waiting for your turn.');
-  const recipe = picked();
-  who = [{ id: 'you', name: 'You' }, ...set.people.map(id => PLAYERS.find(p => p.id === id))];
-  const broke = who.slice(1).filter(p => set.chips[p.id] < ANTE); for (const p of broke) set.chips[p.id] += START;
+  if (set.coach && !lesson) $('coach').innerHTML = idle('Waiting for your turn.');
+  if (!lesson && set.choice && nextDealer() !== 'you') set.game = pickGame(PLAYERS.find(p => p.id === nextDealer()), GAMES.map(g => g.id));
+  const recipe = lesson || picked();
+  who = [{ id: 'you', name: 'You' }, ...(lesson ? ['sam', 'chuck'] : set.people).map(id => PLAYERS.find(p => p.id === id))];
+  const broke = lesson ? [] : who.slice(1).filter(p => set.chips[p.id] < ANTE); for (const p of broke) set.chips[p.id] += START;
   $('msg').textContent = 'Shuffling…';
   const { deck, source } = await (nextDeck || quantumShuffle()); nextDeck = null;
   $('source').classList.toggle('quantum', source === 'quantum');
   $('sourceText').textContent = source === 'quantum' ? "This deck was shuffled by the lab's quantum random number generator." : "The quantum generator is offline, so your browser's own generator shuffled this deck.";
-  const last = who.findIndex(p => p.id === set.dealer);
-  const dealer = last < 0 ? 0 : last;
-  hand = new Hand({ recipe, players: who.map(p => ({ chips: set.chips[p.id] })), dealer, deck, ante: ANTE, bet: BET, wild: structuredClone(set.wilds[recipe.id]), natural: set.naturals[recipe.id] });
+  const dealer = lesson ? 0 : Math.max(0, who.findIndex(p => p.id === set.dealer));
+  hand = new Hand({ recipe, players: who.map(p => ({ chips: lesson ? START : set.chips[p.id] })), dealer, deck, ante: ANTE, bet: BET, wild: structuredClone(lesson ? recipe.wild : set.wilds[recipe.id]), natural: !lesson && set.naturals[recipe.id] });
+  hand.open = !!lesson; const before = set.chips.you;
   status = who.map(() => ''); fresh = null; turn = -1;
-  say(broke.map(p => `${p.name} bought ${START} more chips. `).join('') + `${dealer === ME ? 'You deal' : who[dealer].name + ' deals'}. Everyone puts in ${ANTE}.`);
+  say(broke.map(p => `${p.name} bought ${START} more chips. `).join('') + `${dealer === ME ? 'You deal' : who[dealer].name + ' deals'}${set.choice && !lesson ? (dealer === ME ? ` and pick ${recipe.name}` : ` and picks ${recipe.name}`) : ''}. Everyone puts in ${ANTE}.`);
+  if (lesson) { draw(); await teach(lesson.learn.intro, 'Start'); }
 
   let move, e;
   for (;;) {
     e = hand.next(move); move = undefined;
     if (e.type === 'end') break;
-    if (e.seat === ME && e.type !== 'deal') { set.chips.you = hand.seats[ME].chips; save(); }     // leaving mid-hand doesn't give your bets back
+    if (e.type === 'step') { const text = lesson?.learn.steps[e.index]; if (text) { fresh = null; draw(); await teach(text); } continue; }
+    if (!lesson && e.seat === ME && e.type !== 'deal') { set.chips.you = hand.seats[ME].chips; save(); }     // leaving mid-hand doesn't give your bets back
     if (e.type === 'deal') {
       if (status.some(Boolean)) status = status.map((s, i) => (hand.seats[i].folded ? 'Folded' : hand.seats[i].chips === 0 ? 'All in' : ''));
       fresh = hand.seats[e.seat].cards.at(-1);
@@ -187,7 +207,7 @@ async function playHand() {
     } else if (e.type === 'turn') {
       turn = e.seat; fresh = null;
       if (e.seat === ME) { $('msg').textContent = e.legal.flip ? (hand.leader < 0 ? 'You start. Turn over a card.' : `Your turn. Beat ${who[hand.leader].name}: ${hand.handOf(hand.leader).name}.`) : e.toCall ? `Your turn. It costs ${e.toCall} to stay in.` : hand.recipe.layout === 'no-peek' ? 'Your turn to bet or check.' : 'Your turn.'; draw(); turnNow = e; coachTurn(e); move = await ask(e); turnNow = null; coachDone(move); }
-      else { draw(); await wait(e.legal.flip ? 250 : 450); move = decide(who[e.seat], hand.viewFor(e.seat), e); }
+      else { draw(); await wait(e.legal.flip ? 250 : 450); move = decide(who[e.seat], hand.viewFor(e.seat), e); if (lesson && move === 'fold') move = 'call'; }      // nobody leaves a lesson
     } else if (e.type === 'action') {
       const p = who[e.seat], [does, did] = DID[e.action], cost = e.paid ? ' ' + e.paid : '';
       status[e.seat] = e.allIn ? 'All in' : did + cost; turn = -1;
@@ -197,16 +217,22 @@ async function playHand() {
     }
   }
 
-  who.forEach((p, i) => { set.chips[p.id] = hand.seats[i].chips; });
-  set.dealer = who[(dealer + 1) % who.length].id; save();
+  const winner = e.pots[0].winners[0];
+  if (!lesson) {
+    who.forEach((p, i) => { set.chips[p.id] = hand.seats[i].chips; });
+    set.dealer = who[(dealer + 1) % who.length].id;
+    set.history = [...set.history, { game: recipe.id, change: set.chips.you - before, winner: who[winner].name }].slice(-50); save();
+  }
   turn = -1; fresh = null; playing = false;
   status = status.map((s, i) => (hand.seats[i].folded ? 'Folded' : ''));
   const r = resultText(hand, names(), ME);
   $('log').append(Object.assign(document.createElement('li'), { textContent: r.head }));
   $('msg').textContent = '';
-  $('banner').innerHTML = `<b>${r.head}</b>${r.lines.map(l => `<span>${l}</span>`).join('')}`;
+  $('banner').innerHTML = `<b>${r.head}</b>${r.lines.map(l => `<span>${l}</span>`).join('')}${winner !== ME && Math.random() < .6 ? `<span>${who[winner].name}: “${who[winner].says.win[Math.floor(Math.random() * who[winner].says.win.length)]}”</span>` : ''}`;
   $('banner').hidden = false; $('banner').classList.toggle('mewin', e.pots[0].winners.includes(ME));
-  later(); draw(); dealButton(); if (set.coach) coachReview();
+  later(); draw();
+  if (lesson) { if (set.coach || teaching) coachReview(); $('lesson').textContent = `${lesson.learn.end} That's the whole game!`; $('lesson').hidden = false; buttons([['Once more', () => play(lesson), 'dark'], ['Play for real', () => { hand = null; $('banner').hidden = true; endLesson(); set.choice = false; set.game = lesson.id; save(); $('msg').textContent = 'Press Deal to start.'; draw(); dealButton(); }, 'gold']]); showMyHand(); return; }
+  dealButton(); if (set.coach) coachReview();
   nextDeck = quantumShuffle();       // shuffled while you read the result, so the next deal doesn't wait
   window.labTrack?.('hand');
 }
@@ -221,16 +247,20 @@ for (const d of document.querySelectorAll('dialog')) {
  });
 }
 
-$('openRules').onclick = () => {
-  const { recipe, wild, seven: on } = rulesNow(), seven = on && !wild.ranks.includes('7');
+// a row of buttons to look at another game's rules or wild cards
+const gameTabs = (box, now, go) => pickButtons(box, GAMES.map(g => [SHORT[g.id] || g.name, g.id === now, g.id]), go);
+$('openRules').onclick = () => { drawRules(); $('rules').showModal(); $('rules').scrollTop = 0; };
+function drawRules(id) {
+  const { recipe, wild, seven: on } = rulesNow(id), seven = on && !wild.ranks.includes('7');
+  gameTabs($('rulesTabs'), recipe.id, drawRules);
   $('rulesTitle').textContent = recipe.name;
   $('rulesBody').innerHTML = `<ol>${recipe.rules.map(r => `<li>${r}</li>`).join('')}</ol>
     <h3>${wild.rule ? `The card after a queen is wild${wild.ranks.includes('Q') ? ', and so are the queens' : ''}` : `Wild now: ${wildText(wild)}`}</h3><p>${wild.rule ? `When anyone turns over a queen, the very next card turned over is wild, and so are all the cards like it, for everybody. A new queen ends that and starts again. If the last card turned over is a queen, ${wild.ranks.includes('Q') ? 'only the queens are' : 'no card like that is'} wild.${wild.ranks.some(r => r !== 'Q') || wild.cards.length ? ` Always wild: ${wildText(wild)}.` : ''} ` : ''}A wild card can stand in for any card.</p>
     ${seven ? `<h3>Natural pair of 7s</h3><p>Two 7s of your own, with no wild card, beat everything.${recipe.use?.lines ? ' Cards in the middle don\'t count.' : ''} The hand ends at once and you take the pot. ${recipe.layout === 'no-peek' ? 'Both must be turned over.' : 'The cards going around are finished first.'} If two players have it, the highest suit wins: ${SUITS.join(' ')}.</p>` : ''}
     <h3>Betting</h3><p>The ante is ${ANTE}. Every bet or raise is ${BET}. After a bet there can be 3 raises in a round. If you run out of chips you are all in: you stay to the end, and can win what you matched from each player.</p>
     <h3>What beats what</h3><ol class="ranking"><li>Five of a kind</li><li>Straight flush</li><li>Four of a kind</li><li>Full house</li><li>Flush</li><li>Straight</li><li>Three of a kind</li><li>Two pair</li><li>One pair</li><li>High card</li></ol>`;
-  $('rules').showModal(); $('rules').scrollTop = 0;
-};
+  $('learn').disabled = playing; $('learnNote').hidden = !playing; $('learn').onclick = () => { $('rules').close(); play(recipe); };
+}
 
 const sameWild = (a, b) => a.rule === b.rule && ['ranks', 'cards'].every(k => [...(a[k] || [])].sort().join() === [...(b[k] || [])].sort().join());
 const toggle = (list, x) => (list.includes(x) ? list.filter(y => y !== x) : [...list, x]);
@@ -238,8 +268,10 @@ function pickButtons(box, items, click) {
   box.innerHTML = '';
   for (const [text, on, value, label] of items) { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.setAttribute('aria-pressed', on); if (label) b.setAttribute('aria-label', label); b.onclick = () => { const i = [...box.children].indexOf(b); click(value); box.children[i]?.focus(); }; box.append(b); }
 }
+let houseGame = null;
 function drawHouse() {
-  const recipe = picked(), wild = set.wilds[recipe.id];
+  const recipe = GAMES.find(g => g.id === houseGame), wild = set.wilds[recipe.id];
+  gameTabs($('houseTabs'), recipe.id, id => { houseGame = id; drawHouse(); });
   $('houseTitle').textContent = `Wild cards in ${recipe.name}`;
   const changed = w => { set.wilds[recipe.id] = structuredClone({ ranks: w.ranks || [], cards: w.cards || [], ...(w.rule ? { rule: w.rule } : {}) }); save(); drawHouse(); draw(); };
   const sets = [...(recipe.wildSets ? recipe.wildSets.map(x => [x.name, x.wild]) : [[`${recipe.name}'s own (${wildText(recipe.wild) === 'Nothing' ? 'no wild cards' : wildText(recipe.wild)})`, recipe.wild]]), [PRESETS.dave.name, PRESETS.dave.wild], [PRESETS.none.name, PRESETS.none.wild]].filter(([, w], i) => !i || !sameWild(w, recipe.wild));
@@ -252,17 +284,19 @@ function drawHouse() {
   $('natural').checked = set.naturals[recipe.id];
   $('naturalNote').textContent = wild.ranks.includes('7') ? '7s are wild now, so a natural pair of 7s is not possible.' : 'Two 7s of your own, no wild card. It beats everything and ends the hand at once.';
 }
-$('natural').onchange = () => { set.naturals[set.game] = $('natural').checked; save(); draw(); };
-$('openHouse').onclick = () => { drawHouse(); $('house').showModal(); $('house').scrollTop = 0; };
+$('natural').onchange = () => { set.naturals[houseGame] = $('natural').checked; save(); draw(); };
+$('openHouse').onclick = () => { houseGame = set.game; drawHouse(); $('house').showModal(); $('house').scrollTop = 0; };
 
 function drawGames() {
+  const list = [...GAMES.map(g => ({ name: g.name, text: g.short, on: !set.choice && g.id === set.game, pick: () => { set.choice = false; set.game = g.id; } })),
+    { name: "Dealer's choice", text: 'Whoever deals picks the game. The deal goes around the table, and everyone has a favourite.', on: set.choice, pick: () => { set.choice = true; } }];
   $('games').innerHTML = '';
-  for (const g of GAMES) {
-    const on = g.id === set.game, b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-pressed', on);
-    b.innerHTML = `<span><b>${g.name}</b>${g.short}</span><span class="tick" aria-hidden="true">${on ? '✓' : ''}</span>`;
-    b.onclick = () => { if (g.id !== set.game) { set.game = g.id; tableChanged(); } drawGames(); $('games').children[GAMES.indexOf(g)].focus(); };
+  list.forEach((g, i) => {
+    const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-pressed', g.on);
+    b.innerHTML = `<span><b>${g.name}</b>${g.text}</span><span class="tick" aria-hidden="true">${g.on ? '✓' : ''}</span>`;
+    b.onclick = () => { if (!g.on) { g.pick(); tableChanged(); } drawGames(); $('games').children[i].focus(); };
     $('games').append(b);
-  }
+  });
 }
 $('openGame').onclick = () => { drawGames(); $('game').showModal(); $('game').scrollTop = 0; };
 
@@ -282,8 +316,15 @@ function drawPlayers() {
   pickButtons($('speeds'), Object.entries(SPEEDS).map(([k, [t]]) => [t, set.speed === k, k]), k => { set.speed = k; save(); drawPlayers(); });
   $('reset').disabled = playing;
 }
-function tableChanged() { save(); if (!playing) { hand = null; $('banner').hidden = true; $('msg').textContent = 'Press Deal to start.'; draw(); dealButton(); } }
-$('reset').onclick = () => { if (playing) return; for (const k of Object.keys(set.chips)) set.chips[k] = START; tableChanged(); $('msg').textContent = 'Everyone has 500 chips again.'; $('players').close(); };
+function tableChanged() { save(); if (!playing) { if (teaching) endLesson(); hand = null; $('banner').hidden = true; $('msg').textContent = 'Press Deal to start.'; draw(); dealButton(); } }
+$('reset').onclick = () => { if (playing) return; for (const k of Object.keys(set.chips)) set.chips[k] = START; set.history = []; tableChanged(); $('msg').textContent = 'Everyone has 500 chips again.'; $('players').close(); };
+$('openScores').onclick = () => { $('scoresBody').innerHTML = scoresHtml(set.history, set.chips.you, id => GAMES.find(g => g.id === id).name); $('scores').showModal(); $('scores').scrollTop = 0; };
+for (const ev of ['pointerdown', 'pointermove']) $('scoresBody').addEventListener(ev, e => { const c = e.target.closest('.chart'); if (c) readChart(c, e.clientX); });
+$('share').onclick = async () => {
+  const url = location.origin + '/dave/';
+  try { if (navigator.share) return await navigator.share({ title: document.title, url }); await navigator.clipboard.writeText(url); $('shareNote').textContent = 'Link copied. Paste it in a message.'; }
+  catch (e) { if (e.name !== 'AbortError') $('shareNote').textContent = url; }
+};
 $('openPlayers').onclick = () => { drawPlayers(); $('players').showModal(); $('players').scrollTop = 0; };
 
 $('mine').onclick = e => { if (answer && e.target.closest('.next')) [...$('actions').children].find(b => b.textContent === 'Turn over a card')?.click(); };

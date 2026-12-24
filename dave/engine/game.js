@@ -79,7 +79,7 @@ export class Hand {
   // ---------- playing the recipe ----------
   *_play() {
     for (const [i, step] of this.recipe.steps.entries()) {
-      this.stepIndex = i;
+      this.stepIndex = i; yield { type: 'step', index: i, step };
       if (step.type === 'ante') {
         for (const s of this.order()) yield { type: 'ante', seat: s, amount: this._pay(s, this.ante) };
       } else if (step.type === 'deal') {

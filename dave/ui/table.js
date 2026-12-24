@@ -21,9 +21,9 @@ export function bigCard({ card, up }, { wild = false, hit = false, fresh = false
 }
 const mini = (c, o) => `<span class="mini${red(c)}${o.wild ? ' wild' : ''}${o.hit ? ' hit' : ''}${o.fresh ? ' fresh' : ''}" role="img" aria-label="${cardWords(c)}${o.wild ? ', wild' : ''}"><b>${rankName(c.r)}</b><i>${SUITS[c.s]}</i></span>`;
 
-// Cards the viewer may see for seat i: all of them at a showdown, otherwise only the face-up ones.
+// Cards the viewer may see for seat i: all of them at a showdown or in a lesson (hand.open), otherwise only the face-up ones.
 export function visible(hand, i, me) {
-  const shown = i === me || (hand.over && (hand.result.hands[i] || hand.result.pairs.some(p => p.seat === i)));
+  const shown = hand.open || i === me || (hand.over && (hand.result.hands[i] || hand.result.pairs.some(p => p.seat === i)));
   return hand.seats[i].cards.filter(c => c.up || (shown && !c.blind));
 }
 const used = (hand, i) => {
