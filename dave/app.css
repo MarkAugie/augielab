@@ -139,6 +139,9 @@ dialog ol { padding-left: 1.6rem; } dialog li { margin-bottom: 6px; } .ranking l
   .coach { min-height: 98px; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 4px 8px; } .coach:has(.cnums) > p { display: none; } .coach .plain { margin: 0; padding: 4px 10px; }
   .board, [data-layout="row"] .board { grid-template-columns: repeat(3, 74px); gap: 6px 12px; padding: 6px; } .E[data-floor="-1"] .card { transform: translateY(calc(-100% - 6px)); } .E[data-floor="1"] .card { transform: translateY(calc(100% + 6px)); }
   .cnums { min-width: 0; flex-direction: column; gap: 0; } .cnums span { white-space: nowrap; } .actions { min-height: 0; padding: 6px; } }
+@media (max-width: 600px) and (max-height: 620px) and (orientation: portrait) {      /* very short: a small phone with the browser bars showing */
+  [data-layout="cross"] .coach { min-height: 56px; display: flex; align-items: center; justify-content: center; gap: 10px; } [data-layout="cross"] .coach .plain { margin: 0; padding: 4px 10px; } [data-layout="cross"] .cnums { flex-direction: column; gap: 0; line-height: 1.2; }
+  [data-layout="cross"] .actions { gap: 5px; padding: 5px; min-height: 0; } [data-layout="cross"] .actions .btn { min-height: 46px; padding: 4px 10px; letter-spacing: -.02em; } [data-layout="cross"] .slot .card { aspect-ratio: 9 / 5; } [data-layout="cross"] .play .cards .card { aspect-ratio: 5 / 4; } }
 @media (prefers-reduced-motion: reduce) { .E .card { transition: none; } }
 @media (prefers-reduced-motion: no-preference) { .fresh { animation: drop .25s ease-out; } @keyframes drop { from { transform: translateY(-14px); opacity: 0; } } }
 @media (max-height: 500px) { dialog { max-height: 98vh; max-height: 98dvh; padding: 10px 14px 0; } .foot { position: static; margin: 12px 0 0; padding: 0 0 12px; } }      /* a phone on its side: all the room for reading */
