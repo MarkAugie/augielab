@@ -76,4 +76,10 @@ throws(() => h.next('bet'), 'a bet before anyone was asked');
 let e; do e = h.next(); while (e.type !== 'turn');
 throws(() => h.next('raise'), 'a raise with nothing to raise'); throws(() => h.next(), 'no answer'); throws(() => h.next('constructor'), 'nonsense');
 check(h.next('check').type === 'action', 'a refused move changes nothing');
+{ // ---- the quarter limit, check then raise, paying for the extra card ----
+  const mk = o => new Hand({ recipe: ball, players: [{ chips: 100 }, { chips: 100 }, { chips: 100 }], dealer: 0, deck: stacked('2S 5D 6C 8S 10D JC QH KD 10C'), ante: 1, bet: 1, limit: 25, natural: false, ...o });
+  const to = (h, a, n) => { let e = h.next(a, n); while (!['turn', 'end'].includes(e.type)) e = h.next(); return e; };
+  let h = mk(), e = to(h); same([e.seat, e.max, h.pot], [2, 25, 3], 'one chip each'); throws(() => h.next('bet', 26), '26 is over the limit'); throws(() => h.next('bet', 0), 'nothing'); throws(() => h.next('bet', 2.5), 'half chips'); throws(() => h.next('check', 5), 'an amount with a check');
+  e = to(h, 'check'); e = to(h, 'bet', 25); same([e.seat, e.toCall, e.max], [1, 25, 25], 'a quarter to call'); e = to(h, 'call'); same([e.seat, e.legal.raise], [2, true], 'check, then raise is allowed'); e = to(h, 'raise', 5); same([e.seat, e.toCall], [0, 5], 'the raise is 5 on top'); e = to(h, 'call'); e = to(h, 'call'); same([h.round, h.pot], [2, 93], 'nobody can raise their own raise: the round is over');
+  h = new Hand({ recipe: ball, players: Array(3).fill({ chips: 100 }), dealer: 0, deck: stacked('2S 5D 6C 8S 10D JC 4H KD QC 4D'), ante: 1, bet: 1, limit: 25, natural: false, extraPrice: 25 }); e = to(h); same([e.seat, e.legal.buy, e.toCall], [1, true, 25], 'the extra card can cost 25'); e = to(h, 'buy'); same([h.seats[1].chips, h.pot], [74, 28], 'the chips go to the pot'); }
 done('Natural 7s, face-up 4s, who bets first, raises, side pots');

@@ -23,6 +23,7 @@
   <header>
     <h1>Dave Card's Ultimate Poker</h1>
     <p class="sub">Tonight's game: <b id="gameName">Baseball</b></p>
+    <p class="sub" id="gameNote"></p>
   </header>
   <nav class="menu" aria-label="Game menu">
     <button type="button" id="openGame">Game</button>
@@ -55,9 +56,9 @@
   <p class="share"><button type="button" class="plain" id="share">Share this game</button> <span id="shareNote" role="status"></span></p>
 </div>
 
-<dialog id="game" aria-labelledby="gameTitle"><h2 id="gameTitle">Pick a game</h2><div class="people games" id="games"></div><p class="note" data-later hidden>This hand is played to the end first. The new game starts with the next hand.</p><button type="button" class="btn" data-close>Done</button></dialog>
+<dialog id="game" aria-labelledby="gameTitle"><h2 id="gameTitle">Pick a game</h2><div class="people games" id="games"></div><p class="note" data-later hidden>This hand is played to the end first. The new game starts with the next hand.</p><div class="foot"><button type="button" class="btn" data-close>Done</button></div></dialog>
 
-<dialog id="rules" aria-labelledby="rulesTitle"><div class="picks tabs" id="rulesTabs" role="group" aria-label="Which game"></div><h2 id="rulesTitle"></h2><div id="rulesBody"></div><h3>New to this game?</h3><button type="button" class="plain" id="learn">Teach me with a practice hand</button><p class="small" id="learnNote" hidden>Finish this hand first, then come back here.</p><button type="button" class="btn" data-close>Close</button></dialog>
+<dialog id="rules" aria-labelledby="rulesTitle"><div class="picks tabs" id="rulesTabs" role="group" aria-label="Which game"></div><h2 id="rulesTitle"></h2><div id="rulesBody"></div><h3>New to this game?</h3><button type="button" class="plain" id="learn">Teach me with a practice hand</button><p class="small" id="learnNote" hidden>Finish this hand first, then come back here.</p><div class="foot"><button type="button" class="btn" data-close>Close</button></div></dialog>
 
 <dialog id="house" aria-labelledby="houseTitle">
   <div class="picks tabs" id="houseTabs" role="group" aria-label="Which game"></div>
@@ -69,11 +70,12 @@
   <h3>Single cards</h3>
   <div class="picks wide" id="singles" role="group" aria-label="Wild single cards"></div>
   <p class="small" id="singleNote" role="status"></p>
+  <label class="switch" id="payBox" hidden><input type="checkbox" id="payFor4"><span id="payText"></span></label>
   <h3>Special hand</h3>
   <label class="switch"><input type="checkbox" id="natural"><span>A natural pair of 7s takes the pot</span></label>
   <p class="small" id="naturalNote"></p>
   <p class="note" data-later hidden>This hand keeps its rules. Your changes start with the next hand.</p>
-  <button type="button" class="btn" data-close>Done</button>
+  <div class="foot"><button type="button" class="btn" data-close>Done</button></div>
 </dialog>
 
 <dialog id="players" aria-labelledby="playersTitle">
@@ -86,21 +88,21 @@
   <button type="button" class="plain" id="reset">Everyone back to 500 chips</button>
   <p class="small">This also clears the scores.</p>
   <p class="note" data-later hidden>Changes to who is playing start with the next hand.</p>
-  <button type="button" class="btn" data-close>Done</button>
+  <div class="foot"><button type="button" class="btn" data-close>Done</button></div>
 </dialog>
 
-<dialog id="look" aria-labelledby="lookTitle"><h2 id="lookTitle"></h2><div id="lookBody"></div><button type="button" class="btn" data-close>Close</button></dialog>
+<dialog id="look" aria-labelledby="lookTitle"><h2 id="lookTitle"></h2><div id="lookBody"></div><div class="foot"><button type="button" class="btn" data-close>Close</button></div></dialog>
 
-<dialog id="scores" aria-labelledby="scoresTitle"><h2 id="scoresTitle">Scores</h2><div id="scoresBody"></div><button type="button" class="btn" data-close>Close</button></dialog>
+<dialog id="scores" aria-labelledby="scoresTitle"><h2 id="scoresTitle">Scores</h2><div id="scoresBody"></div><div class="foot"><button type="button" class="btn" data-close>Close</button></div></dialog>
 
-<dialog id="coachBox" aria-labelledby="coachTitle"><h2 id="coachTitle">The coach</h2><div id="coachBody"></div><button type="button" class="btn" data-close>Close</button></dialog>
+<dialog id="coachBox" aria-labelledby="coachTitle"><h2 id="coachTitle">The coach</h2><div id="coachBody"></div><div class="foot"><button type="button" class="btn" data-close>Close</button></div></dialog>
 
 <template id="explain">
   <h2>What's happening?</h2>
   <h3>A home poker table</h3>
   <p>This is <strong>Dave Card's Ultimate Poker</strong>. You are playing cards against made-up players that live in this page. Pick a game with the Game button: Baseball is a seven-card poker game with lots of wild cards, in Elevator you share 7 cards in the middle, and in Seven Card No Peek nobody may look at their own cards. The Rules button explains each one, and can teach it to you with a practice hand. With Dealer's choice, whoever deals picks the game. The chips are pretend: there is no money here and nothing to buy.</p>
   <h3>Dave's house rules</h3>
-  <p>Every kitchen table has its own rules. At Dave's, some games are played with 2s, Jacks and the King of diamonds wild. A natural pair of 7s (two 7s, no wild card) ends the hand at once and takes the pot. That happens more often than you might think: in Baseball with four players, about one hand in three if nobody folds. You can switch it off under Wild cards.</p>
+  <p>Every kitchen table has its own rules. At Dave's, everyone antes one white chip, a bet or raise is never more than 25 (a quarter), and there are at most 3 raises in a round. A natural pair of 7s only counts when 2s, Jacks and the King of diamonds are wild, but you can switch it on for other games under Wild cards.</p>
   <h3>The other players</h3>
   <p>Each one has a style. Careful Carl folds a lot, Bluffing Betty sometimes bets with nothing, and Chasing Chuck hangs on for one more card. Before each decision they deal out the cards they can't see a couple of hundred times, in their heads, to guess their chance of winning. They can't see your hidden cards.</p>
   <h3>The coach</h3>

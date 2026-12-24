@@ -1,0 +1,10 @@
+{
+  "about": "Dave Card's rules for every game (phone call, 2026-12-23). A game can have its own ante in its own file.",
+  "ante": 1,
+  "limit": 25,
+  "raises": 3,
+  "amounts": [1, 5, 10, 25],
+  "chips": [{"color": "white", "value": 1}, {"color": "red", "value": 5}, {"color": "blue", "value": 25}],
+  "start": 500,
+  "games": ["baseball", "elevator", "no-peek"]
+}

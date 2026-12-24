@@ -27,7 +27,7 @@
   "learn": {
     "intro": "This is a practice hand against Sam and Chuck. The chips don't count. The cards stay face down, because in this game nobody looks.",
     "steps": {
-      "0": "First everyone puts in an ante of 5 chips. That makes the pot.",
+      "0": "First everyone puts in one white chip, the ante. That makes the pot.",
       "1": "Now 7 cards face down for everyone. No peeking, not even at your own!",
       "2": "The first player turns over one card. That is the hand to beat. Then everyone bets, and the next player turns over cards until they beat it. The crown shows who is in front.",
       "3": "Nobody else has cards left to turn over, so the best hand showing wins."

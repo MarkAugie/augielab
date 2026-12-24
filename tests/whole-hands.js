@@ -6,29 +6,32 @@ import { recipe, seeded, mixed, check, done } from './helpers.js';
 
 export function wholeHands(id, HANDS, seed) {
 const rnd = seeded(seed), pick = a => a[Math.floor(rnd() * a.length)], game = recipe(id), stud = id === 'baseball', nopeek = id === 'no-peek';
-const ends = { natural: 0, folds: 0, showdown: 0 }; let extras = 0, sidePots = 0, most = 0;
+const ends = { natural: 0, folds: 0, showdown: 0 }; let bought = 0, extras = 0, sidePots = 0, most = 0;
 for (let g = 0; g < HANDS; g++) {
   const n = 2 + g % (game.players.max - 1), stack = pick([12, 60, 400]);
   const players = Array.from({ length: n }, () => ({ chips: 1 + Math.floor(rnd() * stack) }));
   const before = players.reduce((t, p) => t + p.chips, 0);
-  const h = new Hand({ recipe: game, players, dealer: g % n, deck: mixed(rnd), wild: pick([undefined, ...(game.wildSets || []).map(w => w.wild), PRESETS.none.wild, PRESETS.dave.wild]), natural: rnd() < .7 });
-  const foldy = rnd() * .5, put = players.map(() => 0); let ev, answer, raises = 0, turns = 0, flips = 0, folded = new Set();
+  const h = new Hand({ recipe: game, players, dealer: g % n, deck: mixed(rnd), wild: pick([undefined, ...(game.wildSets || []).map(w => w.wild), PRESETS.none.wild, PRESETS.dave.wild]), natural: rnd() < .7, ...(g % 2 ? { ante: 1, bet: 1, limit: 25 } : {}), ...(stud && g % 3 === 0 ? { extraPrice: 25 } : {}) });
+  const foldy = rnd() * .5, put = players.map(() => 0); let ev, answer, amount, dead = 0, raises = 0, turns = 0, flips = 0, folded = new Set();
   while (true) {
-    ev = h.next(answer); answer = undefined;
+    ev = h.next(answer, amount); answer = amount = undefined;
     if (ev.type === 'end') break;
-    check(h.seats.reduce((t, s) => t + s.chips + s.inPot, 0) === before, `hand ${g}: chips lost during play`);
+    check(h.seats.reduce((t, s) => t + s.chips + s.inPot, h.dead) === before, `hand ${g}: chips lost during play`);
     if (ev.type === 'reveal' || ev.type === 'flip') raises = 0;
     if (ev.type === 'deal') { if (ev.extra) extras++; raises = 0; check(!folded.has(ev.seat), `hand ${g}: card to a folded player`); }
     if (ev.type === 'ante') put[ev.seat] += ev.amount;
-    if (ev.type === 'action') { put[ev.seat] += ev.paid; if (ev.action === 'raise') raises++; if (ev.action === 'fold') folded.add(ev.seat); check(raises <= MAX_RAISES, `hand ${g}: too many raises`); }
+    if (ev.type === 'action' && ev.action === 'buy') dead += ev.paid;
+    else if (ev.type === 'action') { put[ev.seat] += ev.paid; if (ev.action === 'raise') raises++; if (ev.action === 'fold') folded.add(ev.seat); check(raises <= MAX_RAISES, `hand ${g}: too many raises`); }
     if (ev.type === 'turn') {
       check(++turns < 900, `hand ${g}: betting never ends`);
       const can = Object.keys(ev.legal).filter(a => ev.legal[a]);
       if (nopeek) h.viewFor(ev.seat).seats.forEach(s => s.cards.forEach(c => check(c.up || c.card === null, `hand ${g}: somebody peeked`)));
+      if (can.includes('buy')) { answer = rnd() < .5 ? 'buy' : 'pass'; continue; }
       if (can.includes('flip')) { check(can.length === 1 && !folded.has(ev.seat) && ++flips <= 7 * n, `hand ${g}: only flip`); answer = 'flip'; continue; }
       check(!folded.has(ev.seat) && h.seats[ev.seat].chips > 0, `hand ${g}: asked a player who can't act`);
       check(can.includes('check') !== can.includes('call') && can.includes('call') === can.includes('fold'), `hand ${g}: odd choices ${can}`);
       answer = can.includes('fold') && rnd() < foldy ? 'fold' : pick(can.filter(a => a !== 'fold'));
+      if (['bet', 'raise'].includes(answer) && rnd() < .8) amount = 1 + Math.floor(rnd() * ev.max);
       // a player's view never gives away a hidden card
       const v = h.viewFor(ev.seat);
       v.shared.forEach((c, k) => check(c.card === (h.shared[k].up ? h.shared[k].card : null), `hand ${g}: hidden middle card visible`));
@@ -53,8 +56,9 @@ for (let g = 0; g < HANDS; g++) {
     if (inn.length === 1) win = inn; else if (able.length) { const top = Math.max(...able.map(value)); win = able.filter(i => value(i) === top); last = win; }
     for (const i of win) want[i] += inn.length / win.length;
   }
+  if (dead) { const able = live.filter(i => ev.pots[0].winners.includes(i)); for (const i of able) want[i] += dead / able.length; bought++; }
   want.forEach((w, i) => check(Math.abs(w - ev.payout[i] - ev.refund[i]) <= ev.pots.length + 1e-6, `hand ${g} seat ${i}: paid ${ev.payout[i]}+${ev.refund[i]}, expected ${w.toFixed(2)}`));
 }
-check(ends.natural > (nopeek ? 20 : 100) && ends.folds > 100 && ends.showdown > 100 && sidePots > 100 && (!stud || extras > 100), 'every kind of ending was tried');
+check(ends.natural > (nopeek ? 20 : 100) && ends.folds > 100 && ends.showdown > 100 && sidePots > 100 && (!stud || (extras > 100 && bought > 50)), 'every kind of ending was tried');
 done(`${HANDS} hands of ${game.name}: ${JSON.stringify(ends)}, ${stud ? `${extras} extra cards from 4s, ` : ''}${sidePots} with side pots, most cards used ${most}`);
 }

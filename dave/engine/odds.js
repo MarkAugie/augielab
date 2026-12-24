@@ -89,6 +89,6 @@ export function chanceToWin(view, opts) {
 // Returns { pot, need }: need = the chance to win at which paying toCall breaks even.
 export function potOdds(view, toCall) {
   const most = view.seats[view.me].inPot + toCall;
-  const pot = view.seats.reduce((t, s, i) => t + (i === view.me ? s.inPot : Math.min(s.inPot, most)), 0);
+  const pot = view.seats.reduce((t, s, i) => t + (i === view.me ? s.inPot : Math.min(s.inPot, most)), view.dead || 0);
   return { pot, need: toCall / (pot + toCall) };
 }
