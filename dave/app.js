@@ -66,7 +66,7 @@ function drawEmpty() {
 function paintWild() {
   const { recipe, wild, seven } = rulesNow();
   $('gameName').textContent = recipe.name; $('table').dataset.layout = recipe.layout;
-  const follow = playing && hand ? hand.follow : 0;
+  const follow = hand && (playing || (hand.recipe === recipe && sameWild(hand.wild, wild))) ? hand.follow : 0;     // stays up until you change something
   $('wildbar').innerHTML = `<b>${follow === 1 ? 'Queen! The next card is wild' : `Wild: ${wildText(wild, follow)}`}</b>${wild.rule ? '<span>The card after a queen is wild</span>' : ''}${seven && !(wild.ranks || []).includes('7') ? '<span>A natural pair of 7s takes the pot</span>' : ''}`;
 }
 function say(text) { $('msg').textContent = text; const li = document.createElement('li'); li.textContent = text; $('log').append(li); }
@@ -120,7 +120,7 @@ function coachDone(action) {
 }
 async function coachReview() {
   const mine = notes, h = hand; await Promise.all(mine.map(x => x.q.ready));
-  if (hand !== h || !hand?.over || !set.coach) return;                  // the next hand has started
+  if (hand !== h || notes !== mine || !hand?.over || !set.coach) return;                  // the next hand has started
   const list = review(mine.filter(x => x.q.n).map(x => ({ ...x, n: x.q.n })));
   if (!list.length) { $('coach').innerHTML = idle('No choices to look back at in this hand.'); return; }
   const good = list.filter(x => x.good).length;
@@ -130,7 +130,7 @@ async function coachReview() {
 function paintCoach() { $('coachSwitch').setAttribute('aria-pressed', set.coach); $('coachSwitch').textContent = set.coach ? 'Coach: on' : 'Coach: off'; $('coach').hidden = !set.coach; }
 $('coachSwitch').onclick = () => {
   set.coach = !set.coach; save(); paintCoach();
-  if (set.coach) { if (answer && turnNow) coachTurn(turnNow); else $('coach').innerHTML = idle(playing ? 'Waiting for your next turn.' : 'Deal a hand. On your turn the coach shows your chances and the best move.'); } else asked = null;
+  if (set.coach) { if (answer && turnNow) coachTurn(turnNow); else if (hand?.over && notes.length) coachReview(); else $('coach').innerHTML = idle(playing ? 'Waiting for your next turn.' : 'Deal a hand. On your turn the coach shows your chances and the best move.'); } else asked = null;
 };
 
 const DID = { fold: ['folds', 'Folded'], check: ['checks', 'Checked'], call: ['calls', 'Called'], bet: ['bets', 'Bet'], raise: ['raises', 'Raised'] };

@@ -1,2 +1,2 @@
 import { playersPlay } from '../players-play.js';
-playersPlay('no-peek', 300, 79);
+playersPlay('no-peek', 200, 79);

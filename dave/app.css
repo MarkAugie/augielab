@@ -65,9 +65,9 @@ h1 { font: 400 clamp(1.65rem, 6.4vw, 3rem)/1.05 "Alfa Slab One", serif; text-wra
 .have { margin-top: 8px; text-align: center; min-height: 1.4em; } .have b { color: var(--gold); font-size: 1.1rem; }
 .stands { display: block; color: var(--dim); }
 .menu button[aria-pressed="true"] { background: var(--gold); border-color: var(--gold); color: #3A2400; }
-.coach { margin-top: 8px; padding: 8px 12px; border-radius: 12px; background: #0A2A1F; border: 2px solid rgba(159,232,255,.55); text-align: center; line-height: 1.3; }
+.coach { display: grid; align-content: center; min-height: 8.2rem; margin-top: 8px; padding: 8px 12px; border-radius: 12px; background: #0A2A1F; border: 2px solid rgba(159,232,255,.55); text-align: center; line-height: 1.3; }
 .cnums { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 20px; } .cnums b { color: var(--gold); font-size: 1.15rem; } .cnums .move { color: #9FE8FF; }
-.coach .plain { margin-top: 6px; min-height: 44px; } .cidle { color: var(--dim); }
+.coach .plain { justify-self: center; margin-top: 6px; min-height: 44px; } .cidle { color: var(--dim); }
 .bars { list-style: none; margin-top: 6px; } .bars li { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; } .bars i { grid-column: 1 / -1; height: 8px; border-radius: 4px; background: var(--gold); }
 .review { list-style: none; margin-top: 10px; } .review li { padding: 8px 12px; border-left: 5px solid var(--good); background: rgba(0,0,0,.25); border-radius: 8px; } .review .bad { border-color: #FFB26B; } .review b { display: block; }
 .actions { position: sticky; bottom: 0; z-index: 5; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; min-height: 76px; align-items: center; margin: 8px -12px -12px; padding: 10px 12px 12px; border-radius: 0 0 16px 16px; background: #08271C; }
@@ -105,6 +105,7 @@ dialog .btn { display: block; width: 100%; margin-top: 18px; position: sticky; b
   .middle { margin: 6px 0; min-height: 0; } .msg { min-height: 2.8em; line-height: 1.3; } .wildbar { padding: 3px 8px; line-height: 1.3; }
   .card { aspect-ratio: 1 / 1; } .card b { font-size: 1.6rem; } .card i { font-size: 1.6rem; } .card em { top: 44%; } .card small { padding: 1px 0; } .have { margin-top: 5px; }
   .cards { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .coach { min-height: 11.6rem; }     /* always the same room, so the buttons don't jump when the advice arrives */
   .board { grid-template-columns: repeat(3, 74px); gap: 6px 14px; padding: 6px; margin-top: 6px; }
   .E[data-floor="-1"] .card { transform: translateY(calc(-100% - 6px)); } .E[data-floor="1"] .card { transform: translateY(calc(100% + 6px)); }
   .actions { margin: 6px -8px -8px; padding: 8px; gap: 8px; border-radius: 0 0 11px 11px; } .btn { padding: 8px 14px; }
@@ -115,6 +116,6 @@ dialog .btn { display: block; width: 100%; margin-top: 18px; position: sticky; b
   .play:has(.board:not([hidden])) > * { grid-column: 2; min-width: 0; } .play:has(.board:not([hidden])) > .wildbar, .play:has(.board:not([hidden])) > .others { grid-column: 1 / -1; } .play > .board:not([hidden]) { grid-column: 1; grid-row: 3 / 8; align-self: start; }
 }
 @media (min-width: 600px) and (max-height: 500px) and (orientation: landscape) { [data-layout="elevator"] .seat .status { min-height: 0; } [data-layout="elevator"] .cards { grid-template-columns: repeat(4, minmax(0, 78px)); } [data-layout="elevator"] .card { aspect-ratio: 1 / 1; } .middle { min-height: 0; margin: 4px 0; } .msg { min-height: 1.4em; }
-  .coach { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 4px 10px; } .coach:has(.cnums) > p { display: none; } .coach .plain { margin: 0; flex: none; } .actions { min-height: 0; padding: 6px; } }
+  .coach { min-height: 92px; display: flex; align-items: center; justify-content: center; gap: 14px; padding: 4px 10px; } .coach:has(.cnums) > p { display: none; } .coach .plain { margin: 0; flex: none; } .actions { min-height: 0; padding: 6px; } }
 @media (prefers-reduced-motion: reduce) { .E .card { transition: none; } }
 @media (prefers-reduced-motion: no-preference) { .fresh { animation: drop .25s ease-out; } @keyframes drop { from { transform: translateY(-14px); opacity: 0; } } }

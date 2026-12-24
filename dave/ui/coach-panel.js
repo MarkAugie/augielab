@@ -16,7 +16,7 @@ function start() {
 export function countOdds(view, turn) {
   if (worker === null) start();
   return new Promise(done => {
-    const id = ++count; waiting.set(id, { view, turn, done, timer: setTimeout(() => direct(id), 4000) });
+    const id = ++count; waiting.set(id, { view, turn, done, timer: setTimeout(() => { worker = false; direct(id); }, 3000) });
     if (!worker) return setTimeout(() => direct(id), 0);
     const { isWild, ...plain } = view;                      // a function can't be sent
     worker.postMessage({ id, view: plain, turn });
@@ -42,7 +42,7 @@ export function strip(n, a) {
 
 export function more(n, a) {
   const bars = [];
-  if (n.natural > 0) bars.push(['Natural pair of 7s', n.natural]);
+  if (n.natural > 0) bars.push([`Natural pair of ${n.pair}`, n.natural]);
   for (let c = 9; c > Math.max(0, n.now.cat); c--) if (n.end[c] >= .005) bars.push([CATS[c] + (c === 9 ? '' : ' or better'), n.end[c]]);
   const next = n.next, f = n.flip, left = f ? f.left : n.left;
   const list = left && bars.length ? `<p>${f ? `When the hand is over,` : 'If you stay to the end,'} your chance of ending with:</p><ul class="bars">${bars.map(([t, p]) => `<li><span>${t}</span><b>${pct(p)}</b><i style="width:${Math.max(1, Math.round(p * 100))}%"></i></li>`).join('')}</ul>` : '';
@@ -53,7 +53,7 @@ export function more(n, a) {
     ${price}
     <h3>What could improve your hand</h3>
     ${n.now.cat < 0 ? '' : `<p>You have now: <b>${n.now.name}</b>.</p>`}${better}${list}
-    <h3>What the coach can't see</h3><p>It deals out the cards you can't see up to 3,000 times and counts how often you win, so the numbers are close, not exact. It takes it that nobody folds. It doesn't read people either. If Careful Carl raises, he probably has something, so be a bit more careful than the numbers say.</p>`;
+    <h3>What the coach can't see</h3><p>It deals out the cards you can't see up to 3,000 times and counts how often you win, so the numbers are close, not exact. It takes it that nobody folds. It doesn't read people either. If a careful player raises, they probably have something, so be a bit more careful than the numbers say.</p>`;
 }
 
 export const reviewList = list => `<ul class="review">${list.map(x => `<li class="${x.good ? 'good' : 'bad'}"><b><span aria-hidden="true">${x.good ? '✓' : '✗'}</span> ${x.round}: you ${x.did}</b>${x.text}</li>`).join('')}</ul>`;

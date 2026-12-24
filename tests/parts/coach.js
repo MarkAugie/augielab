@@ -2,7 +2,7 @@
 import { Hand } from '../../dave/engine/game.js';
 import { numbers, advice, review, cardList, CLOSE } from '../../dave/coach/coach.js';
 import { DECK } from '../../dave/engine/deck.js';
-import { potOdds, chanceToWin } from '../../dave/engine/odds.js';
+import { potOdds, chanceToWin, playOut, NATURAL } from '../../dave/engine/odds.js';
 import { recipe, seeded, mixed, stacked, cards, check, same, done } from '../helpers.js';
 
 const ball = recipe('baseball'), rnd = seeded(4242), opts = { tries: 4000, random: rnd, maxMs: 1e9 };
@@ -58,6 +58,12 @@ const look = (action, n, legal = pay) => review([{ round: 'Round 3', action, n, 
 same(look('call', N(.34, 4, 10, .2)), { round: 'Round 3', did: 'called', good: true, text: 'You had about 34% and needed 20%: good call.' }, 'the example in the plan');
 same([look('call', N(.1, 4, 10, .2)).good, look('fold', N(.1, 4, 10, .2)).good, look('fold', N(.4, 4, 10, .2)).good, look('raise', N(.1, 4, 10, .2)).good, look('check', N(.6, 4), free).good, look('check', N(.2, 4), free).good, look('bet', N(.6, 4), free).good], [false, true, false, false, false, true, true], 'good and not so good choices');
 check(look('raise', N(.57, 2, 10, .13)).good, 'raising a bit ahead is not a bluff');
+// the reviewer's examples
+same([look('check', N(.37, 4), free), look('check', N(.36, 4), free)].map(x => [x.good, x.text]), [[true, 'You had about 37%, and a fair share was 25%: fine, and a bet was fine too.'], [true, 'You had about 36%, and a fair share was 25%: good check.']], 'a check is not wrong by a hair');
+same(look('call', N(.19, 4, 10, .2)).text, 'You had about 19% and needed 20%: a close one, fine either way.', 'a close call');
+{ // the share of hands that end with my natural 7s counts every hand, also those ended by somebody else's
+  let shown = 0, real = 0; for (let g = 0; g < 12; g++) { const h = new Hand({ recipe: ball, players: Array(4).fill({ chips: 500 }), deck: mixed(rnd) }); let e; do e = h.next(); while (e.type !== 'turn' && e.type !== 'end'); if (e.type === 'end') continue; const v = h.viewFor(1); shown += numbers(v, e, { ...opts, tries: 1500 }).natural; let m = 0; const t = playOut(v, { ...opts, tries: 1500 }, (_, x) => { if (x === NATURAL) m++; }); real += m / t; }
+  near(shown, real, .25, 'natural 7s'); }
 // whoever follows the coach's advice is never told off
 for (let i = 0; i < 3000; i++) { const c = i % 2 ? 10 : 0, n = N(rnd(), 2 + i % 6, c, c ? rnd() * .5 : 0), legal = c ? pay : free, raises = i % 4; const x = review([{ round: 'Round 1', action: advice(n, legal, raises).move, n, legal, raises }])[0]; check(x.good, `the coach contradicts itself: ${JSON.stringify([n, x])}`); }
 done('Known odds, cards that help, pot odds, best move, look back');

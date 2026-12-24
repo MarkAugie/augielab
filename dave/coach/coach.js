@@ -8,16 +8,16 @@ import { nextFollow, afterFlip } from '../engine/flip.js';
 import { playOut, potOdds, NATURAL, BEATEN_BY_NATURAL } from '../engine/odds.js';
 
 const CAT_SIZE = 15 ** 5, catOf = s => Math.floor(s / CAT_SIZE);      // a score back to 0 (high card) .. 9 (five of a kind)
+const BET_AT = 1.45;                                                  // bet when you win this many times your fair share
 export const CLOSE = .025;                                            // the odds wobble a little: nearer than this is a close call
 
 // view: Hand.viewFor(me). turn: the engine's question { legal, toCall, raiseCost }. Everything returned is plain data.
 export function numbers(view, turn, opts = {}) {
   const live = view.seats.filter(s => !s.folded).length;
-  const atLeast = Array(10).fill(0); let won = 0, natural = 0, counted = 0, beats = 0;
+  const atLeast = Array(10).fill(0); let won = 0, natural = 0, beats = 0;
   const tries = playOut(view, { tries: 3000, maxMs: 150, ...opts }, (share, mine, beat) => {
     won += share; if (beat) beats++;
-    if (mine === BEATEN_BY_NATURAL) return;                           // the hand stopped early, so there is no final hand to count
-    counted++;
+    if (mine === BEATEN_BY_NATURAL) return;                           // somebody's 7s ended the hand first: no final hand
     if (mine === NATURAL) natural++; else for (let c = catOf(mine); c >= 0; c--) atLeast[c]++;
   });
   const { pot, need } = potOdds(view, turn.toCall);
@@ -25,7 +25,7 @@ export function numbers(view, turn, opts = {}) {
     win: tries ? won / tries : 1 / live, tries, live, pot, need, toCall: turn.toCall,
     now: nowHand(view), next: nextCard(view), left: cardsToCome(view),
     flip: view.flip ? flipNow(view, tries ? beats / tries : 0) : null,
-    natural: counted ? natural / counted : 0, end: atLeast.map(n => (counted ? n / counted : 0)),
+    natural: tries ? natural / tries : 0, end: atLeast.map(n => (tries ? n / tries : 0)), pair: view.naturalRank ? rankPlural(view.naturalRank) : '',
   };
 }
 
@@ -61,7 +61,7 @@ function nextCard(view) {
     const cat = value(hand, step.slot ? { ...up, [step.slot]: c } : up); if (cat > now) { good.push(c); cats.push(cat); }
   }
   const low = Math.min(...cats), same = cats.every(c => c === low);
-  return { shared: !!step.slot, helps: good.length, unseen: unseen.length, what: good.length ? (low === 10 ? 'the natural pair of 7s' : CATS[low].toLowerCase() + (same ? '' : ' or better')) : '', cards: good.length ? cardList(good, unseen) : '' };
+  return { shared: !!step.slot, helps: good.length, unseen: unseen.length, what: good.length ? (low === 10 ? `the natural pair of ${rankPlural(view.naturalRank)}` : CATS[low].toLowerCase() + (same ? '' : ' or better')) : '', cards: good.length ? cardList(good, unseen) : '' };
 }
 
 // 'any 3, 9 or King' / 'any heart' / '4♠ or 5♠': the shortest honest way to name these cards
@@ -88,7 +88,7 @@ const HOW_MANY = ['', 'one player', 'two players', 'three players', 'four player
 // The best move, the reason in one sentence, and the longer story for "Tell me more".
 // raises: how often this round was raised already (each raise says somebody likes their hand).
 export function advice(n, legal, raises = 0) {
-  const fair = 1 / n.live, strong = n.win * n.live >= 1.45 + (n.toCall ? .15 + .2 * raises : 0), win = about(n.win), need = pct(n.need);
+  const fair = 1 / n.live, strong = n.win * n.live >= BET_AT + (n.toCall ? .15 + .2 * raises : 0), win = about(n.win), need = pct(n.need);
   if (n.toCall) {
     if (Math.abs(n.win - n.need) < CLOSE) return { move: n.win >= n.need ? 'call' : 'fold', close: true, why: `A close one: you win ${win} of the time, and this price needs ${need}. Calling and folding are both fine.` };
     if (n.win < n.need) return { move: 'fold', why: `You win ${win} of the time, but this price needs ${need}. Save your chips.` };
@@ -103,12 +103,16 @@ export function advice(n, legal, raises = 0) {
 export function review(notes) {
   return notes.map(({ round, action, n, legal, raises }) => {
     const best = advice(n, legal, raises), up = action === 'bet' || action === 'raise', odds = n.toCall && !up ? `You had ${about(n.win)} and needed ${pct(n.need)}` : `You had ${about(n.win)}, and a fair share was ${pct(1 / n.live)}`;
-    const cheap = n.win >= n.need - CLOSE, above = n.win * n.live;
-    let good, say;
-    if (action === 'call') { good = cheap; say = good ? (best.move === 'raise' ? 'fine, and a raise was worth it too' : 'good call') : 'the price was too high'; }
-    else if (action === 'fold') { good = n.win < n.need + CLOSE; say = good ? 'good fold' : 'the price was good enough to stay in'; }
-    else if (action === 'check') { good = best.move !== 'bet'; say = good ? 'good check' : 'you could have bet'; }
-    else { good = above >= 1; say = above >= 1.3 ? `good ${action}` : good ? `a brave ${action}, but you were a little ahead` : `a bluff: it only works if they fold`; }
+    const near = n.toCall && Math.abs(n.win - n.need) < CLOSE, above = n.win * n.live;
+    let good = true, say;
+    if (action === 'call' || action === 'fold') {
+      if (near) say = 'a close one, fine either way';
+      else if (action === 'call') { good = n.win > n.need; say = !good ? 'the price was too high' : best.move === 'raise' ? 'fine, and a raise was worth it too' : 'good call'; }
+      else { good = n.win < n.need; say = good ? 'good fold' : 'the price was good enough to stay in'; }
+    } else if (action === 'check') {
+      // the count wobbles, so only a clear lead makes a check a missed chance
+      good = !legal.bet || n.win < BET_AT / n.live + 2 * CLOSE; say = !good ? 'you could have bet' : best.move === 'bet' ? 'fine, and a bet was fine too' : 'good check';
+    } else { good = above >= 1; say = above >= 1.3 ? `good ${action}` : good ? `a brave ${action}, but you were a little ahead` : 'a bluff, which only works if they fold'; }
     return { round, did: { call: 'called', fold: 'folded', check: 'checked', bet: 'bet', raise: 'raised' }[action], good, text: `${odds}: ${say}.` };
   });
 }
