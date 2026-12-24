@@ -7,7 +7,7 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.ico" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<meta name="description" content="Dealer's choice poker against made-up players. Play Baseball with your own wild cards and house rules. Play chips only.">
+<meta name="description" content="Dealer's choice poker against made-up players. Play Baseball or Elevator with your own wild cards and house rules. Play chips only.">
 <meta property="og:title" content="Dave Card's Ultimate Poker">
 <meta property="og:description" content="Dealer's choice poker against made-up players, with your own wild cards and house rules.">
 <meta property="og:url" content="https://augielab.dev/dave/">
@@ -25,28 +25,34 @@
     <p class="sub">Tonight's game: <b id="gameName">Baseball</b></p>
   </header>
   <nav class="menu" aria-label="Game menu">
+    <button type="button" id="openGame">Game</button>
     <button type="button" id="openRules">Rules</button>
     <button type="button" id="openHouse">Wild cards</button>
     <button type="button" id="openPlayers">Players</button>
     <button type="button" id="coachSwitch" aria-pressed="false">Coach</button>
   </nav>
 
-  <main class="table" aria-label="The card table">
-    <p class="wildbar" id="wildbar"></p>
-    <div class="others" id="others"></div>
-    <div class="middle">
-      <p class="pot" id="pot"></p>
-      <p class="msg" id="msg" role="status">Press Deal to start.</p>
+  <main class="table" id="table" aria-label="The card table">
+    <div class="play">
+      <p class="wildbar" id="wildbar"></p>
+      <div class="others" id="others"></div>
+      <div class="board" id="board" hidden></div>
+      <div class="middle">
+        <p class="pot" id="pot"></p>
+        <p class="msg" id="msg" role="status">Press Deal to start.</p>
+      </div>
+      <div class="banner" id="banner" role="status" hidden></div>
+      <section class="mine" id="mine" aria-label="Your hand"></section>
+      <section class="coach" id="coach" aria-label="The coach" hidden></section>
     </div>
-    <div class="banner" id="banner" role="status" hidden></div>
-    <section class="mine" id="mine" aria-label="Your hand"></section>
-    <section class="coach" id="coach" aria-label="The coach" hidden></section>
     <div class="actions" id="actions"></div>
   </main>
 
   <details class="log"><summary>What happened this hand</summary><ol id="log"></ol></details>
   <p class="source" id="source"><i></i><span id="sourceText">The deck is shuffled when you press Deal.</span></p>
 </div>
+
+<dialog id="game" aria-labelledby="gameTitle"><h2 id="gameTitle">Pick a game</h2><div class="people games" id="games"></div><p class="note" data-later hidden>This hand is played to the end first. The new game starts with the next hand.</p><button type="button" class="btn" data-close>Done</button></dialog>
 
 <dialog id="rules" aria-labelledby="rulesTitle"><h2 id="rulesTitle"></h2><div id="rulesBody"></div><button type="button" class="btn" data-close>Close</button></dialog>
 
@@ -85,9 +91,9 @@
 <template id="explain">
   <h2>What's happening?</h2>
   <h3>A home poker table</h3>
-  <p>This is <strong>Dave Card's Ultimate Poker</strong>. You are playing cards against made-up players that live in this page. The game is Baseball, a seven-card poker game with lots of wild cards. The Rules button explains it step by step. The chips are pretend: there is no money here and nothing to buy.</p>
+  <p>This is <strong>Dave Card's Ultimate Poker</strong>. You are playing cards against made-up players that live in this page. Pick a game with the Game button: Baseball is a seven-card poker game with lots of wild cards, and in Elevator you share 7 cards in the middle. The Rules button explains each one step by step. The chips are pretend: there is no money here and nothing to buy.</p>
   <h3>Dave's house rules</h3>
-  <p>Every kitchen table has its own rules. At Dave's, some games are played with 2s, Jacks and the King of diamonds wild. A natural pair of 7s (two 7s, no wild card) ends the hand at once and takes the pot. That happens more often than you might think: with four players, about one hand in three if nobody folds. You can switch it off under Wild cards.</p>
+  <p>Every kitchen table has its own rules. At Dave's, some games are played with 2s, Jacks and the King of diamonds wild. A natural pair of 7s (two 7s, no wild card) ends the hand at once and takes the pot. That happens more often than you might think: in Baseball with four players, about one hand in three if nobody folds. You can switch it off under Wild cards.</p>
   <h3>The other players</h3>
   <p>Each one has a style. Careful Carl folds a lot, Bluffing Betty sometimes bets with nothing, and Chasing Chuck hangs on for one more card. Before each decision they deal out the cards they can't see a couple of hundred times, in their heads, to guess their chance of winning. They can't see your hidden cards.</p>
   <h3>The coach</h3>

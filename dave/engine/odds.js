@@ -2,7 +2,7 @@
 // Works from a player's view (Hand.viewFor), so it can't peek at hidden cards.
 // It doesn't guess anything from how people bet: every unseen card is equally likely.
 import { DECK } from './deck.js';
-import { score } from './evaluate.js';
+import { scoreWith } from './use.js';
 import { naturalPair, bySuit } from './rules.js';
 
 // Deals the rest of the hand `tries` times and calls each(share, myScore) after every one:
@@ -15,6 +15,8 @@ export function playOut(view, { tries = 300, random = Math.random, maxMs = 150 }
   const seen = new Set(); let hidden = 0;
   for (const s of seats) for (const c of s.cards) if (c.card) seen.add(c.card.id);
   for (const i of live) hidden += seats[i].cards.filter(c => !c.card).length;
+  const slots = recipe.steps.filter(s => s.type === 'shared').flatMap(s => s.slots), up = {};
+  for (const c of view.shared || []) if (c.card) { up[c.slot] = c.card; seen.add(c.card.id); }
   const rest = DECK.filter(c => !seen.has(c.id));
   const deals = recipe.steps.slice(stepIndex + 1).filter(s => s.type === 'deal');
   const order = live.slice().sort((a, b) => ((a - view.dealer - 1 + seats.length) % seats.length) - ((b - view.dealer - 1 + seats.length) % seats.length));
@@ -37,8 +39,9 @@ export function playOut(view, { tries = 300, random = Math.random, maxMs = 150 }
     }
     done++;
     if (natural.length) { const mine = natural[0].seat === me; each(mine ? 1 : 0, mine ? NATURAL : BEATEN_BY_NATURAL); continue; }
-    const mine = score(hands[me], isWild); let ties = 1, beaten = false;
-    for (const i of live) if (i !== me) { const v = score(hands[i], isWild); if (v > mine) { beaten = true; break; } if (v === mine) ties++; }
+    const board = {}; for (const s of slots) board[s] = up[s] || draw();
+    const mine = scoreWith(recipe, hands[me], board, isWild); let ties = 1, beaten = false;
+    for (const i of live) if (i !== me) { const v = scoreWith(recipe, hands[i], board, isWild); if (v > mine) { beaten = true; break; } if (v === mine) ties++; }
     each(beaten ? 0 : 1 / ties, mine);
   }
   return done;

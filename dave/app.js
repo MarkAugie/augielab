@@ -5,14 +5,14 @@ import { Hand } from './engine/game.js';
 import { PLAYERS, decide, line } from './ai/players.js';
 import { advice, review } from './coach/coach.js';
 import { countOdds, strip, more, reviewList, idle } from './ui/coach-panel.js';
-import { otherSeat, mySeat, lookAt, resultText } from './ui/table.js';
+import { otherSeat, mySeat, boardHtml, lookAt, resultText } from './ui/table.js';
 
 const $ = id => document.getElementById(id);
 const START = 500, ANTE = 5, BET = 10, ME = 0;
 const SPEEDS = { slow: ['Relaxed', 1.7], normal: ['Normal', 1], fast: ['Fast', .35] };
 const ONE_CARDS = [['KD', 'K♦\uFE0E, the man with the axe'], ['JS', 'J♠\uFE0E, one-eyed Jack'], ['JH', 'J♥\uFE0E, one-eyed Jack']];
 
-const recipe = await fetch('games/baseball.json').then(r => { if (!r.ok) throw new Error('no recipe'); return r.json(); }).catch(e => {
+const GAMES = await Promise.all(['baseball', 'elevator'].map(id => fetch(`games/${id}.json`).then(r => { if (!r.ok) throw new Error('no recipe'); return r.json(); }))).catch(e => {
   $('msg').textContent = "The game didn't load. Check your connection and try again.";
   document.querySelector('.menu').hidden = true;
   buttons([['Try again', () => location.reload(), 'gold']]);
@@ -26,8 +26,9 @@ const saved = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {};
 const tidyWild = w => { try { return { ranks: [...new Set(w.ranks.map(r => rankName(parseRank(r))))], cards: [...new Set(w.cards.map(c => { parseCard(c); return String(c).toUpperCase(); }))] }; } catch (e) { return null; } };
 const okChips = n => Number.isInteger(n) && n >= 0 && n < 1e9;
 const set = {
-  wild: tidyWild(saved.wild?.[recipe.id]) || structuredClone(recipe.wild),
-  natural: saved.natural !== false,
+  game: GAMES.some(g => g.id === saved.game) ? saved.game : GAMES[0].id,
+  wilds: Object.fromEntries(GAMES.map(g => [g.id, tidyWild(saved.wild?.[g.id]) || structuredClone(g.wild)])),
+  naturals: Object.fromEntries(GAMES.map(g => [g.id, (typeof saved.natural === 'object' ? saved.natural?.[g.id] : g.id === 'baseball' ? saved.natural : undefined) !== false])),
   coach: saved.coach === true,
   speed: Object.hasOwn(SPEEDS, saved.speed) ? saved.speed : 'normal',
   people: PLAYERS.filter(p => (Array.isArray(saved.people) ? saved.people : ['sam', 'betty', 'chuck']).includes(p.id)).map(p => p.id),
@@ -35,7 +36,10 @@ const set = {
   dealer: typeof saved.dealer === 'string' ? saved.dealer : 'you',
 };
 if (!set.people.length) set.people = ['sam', 'betty', 'chuck'];
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ ...set, wild: { ...saved.wild, [recipe.id]: set.wild } })); } catch (e) {} };
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ ...set, wilds: undefined, naturals: undefined, wild: set.wilds, natural: set.naturals })); } catch (e) {} };
+const picked = () => GAMES.find(g => g.id === set.game);              // the game you chose, for the next hand
+// the rules in force: those of the hand being played, otherwise the ones you picked
+const rulesNow = () => (playing && hand ? { recipe: hand.recipe, wild: hand.wild, seven: hand.naturalRank > 0 } : { recipe: picked(), wild: set.wilds[set.game], seven: set.naturals[set.game] });
 
 // ---------- the hand on the table ----------
 let hand = null, who = [], playing = false, status = [], turn = -1, fresh = null, answer = null, nextDeck = null;
@@ -48,18 +52,20 @@ function draw() {
   if (!hand) return drawEmpty();
   const focus = document.activeElement?.closest?.('[data-seat]')?.dataset.seat;
   $('others').innerHTML = who.map((p, i) => (i === ME ? '' : otherSeat(hand, i, p, { status: status[i], turn: turn === i, fresh, me: ME }))).join('');
+  $('board').innerHTML = boardHtml(hand, ME, fresh); $('board').hidden = !hand.shared.length;
   if (focus) $('others').querySelector(`[data-seat="${focus}"]`)?.focus();
   $('mine').innerHTML = mySeat(hand, ME, { status: status[ME], turn: turn === ME, fresh });
   $('pot').innerHTML = hand.over ? '' : `Pot <b>${hand.pot}</b>`;
 }
 function drawEmpty() {
+  $('board').hidden = true;
   $('others').innerHTML = set.people.map(id => PLAYERS.find(p => p.id === id)).map(p => `<div class="seat"><span class="who"><span aria-hidden="true">${p.face}</span> ${p.name}</span><span class="chips">${set.chips[p.id]} chips</span></div>`).join('');
   $('mine').innerHTML = `<div class="mehead"><span class="who">You</span><span class="chips">${set.chips.you} chips</span></div>`;
   $('pot').textContent = '';
 }
 function paintWild() {
-  // while a hand is being played, show that hand's rules, not the ones just picked for the next hand
-  const wild = playing && hand ? hand.wild : set.wild, seven = playing && hand ? hand.naturalRank > 0 : set.natural;
+  const { recipe, wild, seven } = rulesNow();
+  $('gameName').textContent = recipe.name; $('table').dataset.layout = recipe.layout;
   $('wildbar').innerHTML = `<b>Wild: ${wildText(wild)}</b>${seven && !(wild.ranks || []).includes('7') ? '<span>A natural pair of 7s takes the pot</span>' : ''}`;
 }
 function say(text) { $('msg').textContent = text; const li = document.createElement('li'); li.textContent = text; $('log').append(li); }
@@ -97,7 +103,7 @@ function showMyHand() {
 // On your turn: count the odds and show them. The numbers are also kept for the look back after the hand.
 function coachTurn(e) {
   asked = null; if (!set.coach) return;
-  const view = hand.viewFor(ME), q = asked = { legal: e.legal, raises: hand.raises, round: 'Round ' + recipe.steps.slice(0, hand.stepIndex + 1).filter(s => s.type === 'bet').length, n: null };
+  const view = hand.viewFor(ME), q = asked = { legal: e.legal, raises: hand.raises, round: 'Round ' + hand.recipe.steps.slice(0, hand.stepIndex + 1).filter(s => s.type === 'bet').length, n: null };
   $('coach').innerHTML = idle('Counting your chances…');
   q.ready = countOdds(view, e).then(n => {
     q.n = n; if (asked !== q || !set.coach) return;
@@ -141,6 +147,7 @@ async function play() {
 async function playHand() {
   buttons([]); $('banner').hidden = true; $('log').innerHTML = ''; later(); notes = []; asked = null;
   if (set.coach) $('coach').innerHTML = idle('Waiting for your turn.');
+  const recipe = picked();
   who = [{ id: 'you', name: 'You' }, ...set.people.map(id => PLAYERS.find(p => p.id === id))];
   const broke = who.slice(1).filter(p => set.chips[p.id] < ANTE); for (const p of broke) set.chips[p.id] += START;
   $('msg').textContent = 'Shuffling…';
@@ -149,7 +156,7 @@ async function playHand() {
   $('sourceText').textContent = source === 'quantum' ? "This deck was shuffled by the lab's quantum random number generator." : "The quantum generator is offline, so your browser's own generator shuffled this deck.";
   const last = who.findIndex(p => p.id === set.dealer);
   const dealer = last < 0 ? 0 : last;
-  hand = new Hand({ recipe, players: who.map(p => ({ chips: set.chips[p.id] })), dealer, deck, ante: ANTE, bet: BET, wild: structuredClone(set.wild), natural: set.natural });
+  hand = new Hand({ recipe, players: who.map(p => ({ chips: set.chips[p.id] })), dealer, deck, ante: ANTE, bet: BET, wild: structuredClone(set.wilds[recipe.id]), natural: set.naturals[recipe.id] });
   status = who.map(() => ''); fresh = null; turn = -1;
   say(broke.map(p => `${p.name} bought ${START} more chips. `).join('') + `${dealer === ME ? 'You deal' : who[dealer].name + ' deals'}. Everyone puts in ${ANTE}.`);
 
@@ -163,6 +170,10 @@ async function playHand() {
       fresh = hand.seats[e.seat].cards.at(-1);
       if (e.extra) { say(`${e.seat === ME ? 'You get' : who[e.seat].name + ' gets'} an extra card for the 4: ${cardName(e.card)}.`); status[e.seat] = 'Extra card!'; }
       draw(); await wait(e.extra ? 900 : 230);
+    } else if (e.type === 'shared') { fresh = hand.shared.at(-1); draw(); await wait(110);
+    } else if (e.type === 'reveal') {
+      status = status.map((s, i) => (hand.seats[i].folded ? 'Folded' : hand.seats[i].chips === 0 ? 'All in' : ''));
+      fresh = hand.shared.find(c => c.slot === e.slot); say(`${e.slot === 'E' ? 'The elevator card is' : 'Turned over in the middle:'} ${cardName(e.card)}.`); draw(); await wait(1000);
     } else if (e.type === 'turn') {
       turn = e.seat; fresh = null;
       if (e.seat === ME) { $('msg').textContent = e.toCall ? `Your turn. It costs ${e.toCall} to stay in.` : 'Your turn.'; draw(); turnNow = e; coachTurn(e); move = await ask(e); turnNow = null; coachDone(move); }
@@ -201,11 +212,11 @@ for (const d of document.querySelectorAll('dialog')) {
 }
 
 $('openRules').onclick = () => {
-  const wild = playing && hand ? hand.wild : set.wild, seven = (playing && hand ? hand.naturalRank > 0 : set.natural) && !wild.ranks.includes('7');
+  const { recipe, wild, seven: on } = rulesNow(), seven = on && !wild.ranks.includes('7');
   $('rulesTitle').textContent = recipe.name;
   $('rulesBody').innerHTML = `<ol>${recipe.rules.map(r => `<li>${r}</li>`).join('')}</ol>
     <h3>Wild now: ${wildText(wild)}</h3><p>A wild card can stand in for any card.</p>
-    ${seven ? `<h3>Natural pair of 7s</h3><p>Two 7s of your own, with no wild card, beat everything. The hand ends at once and you take the pot. The cards going around are finished first. If two players have it, the highest suit wins: ${SUITS.join(' ')}.</p>` : ''}
+    ${seven ? `<h3>Natural pair of 7s</h3><p>Two 7s of your own, with no wild card, beat everything.${recipe.use?.lines ? ' Cards in the middle don\'t count.' : ''} The hand ends at once and you take the pot. The cards going around are finished first. If two players have it, the highest suit wins: ${SUITS.join(' ')}.</p>` : ''}
     <h3>Betting</h3><p>The ante is ${ANTE}. Every bet or raise is ${BET}. After a bet there can be 3 raises in a round. If you run out of chips you are all in: you stay to the end, and can win what you matched from each player.</p>
     <h3>What beats what</h3><ol class="ranking"><li>Five of a kind</li><li>Straight flush</li><li>Four of a kind</li><li>Full house</li><li>Flush</li><li>Straight</li><li>Three of a kind</li><li>Two pair</li><li>One pair</li><li>High card</li></ol>`;
   $('rules').showModal(); $('rules').scrollTop = 0;
@@ -218,19 +229,32 @@ function pickButtons(box, items, click) {
   for (const [text, on, value, label] of items) { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.setAttribute('aria-pressed', on); if (label) b.setAttribute('aria-label', label); b.onclick = () => { const i = [...box.children].indexOf(b); click(value); box.children[i]?.focus(); }; box.append(b); }
 }
 function drawHouse() {
-  const changed = w => { set.wild = structuredClone({ ranks: w.ranks || [], cards: w.cards || [] }); save(); drawHouse(); draw(); };
-  const sets = [[`${recipe.name}'s own (${wildText(recipe.wild)})`, recipe.wild], [PRESETS.dave.name, PRESETS.dave.wild], [PRESETS.none.name, PRESETS.none.wild]];
-  pickButtons($('presets'), sets.map(([t, w]) => [t, sameWild(set.wild, w), w]), changed);
+  const recipe = picked(), wild = set.wilds[recipe.id];
+  $('houseTitle').textContent = `Wild cards in ${recipe.name}`;
+  const changed = w => { set.wilds[recipe.id] = structuredClone({ ranks: w.ranks || [], cards: w.cards || [] }); save(); drawHouse(); draw(); };
+  const sets = [[`${recipe.name}'s own (${wildText(recipe.wild) === 'Nothing' ? 'no wild cards' : wildText(recipe.wild)})`, recipe.wild], [PRESETS.dave.name, PRESETS.dave.wild], [PRESETS.none.name, PRESETS.none.wild]].filter(([, w], i) => !i || !sameWild(w, recipe.wild));
+  pickButtons($('presets'), sets.map(([t, w]) => [t, sameWild(wild, w), w]), changed);
   const all = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
-  pickButtons($('ranks'), all.map(r => [r, set.wild.ranks.includes(r), r]), r => changed({ ...set.wild, ranks: toggle(set.wild.ranks, r) }));
-  pickButtons($('singles'), ONE_CARDS.map(([c, t]) => [t, set.wild.cards.includes(c) || set.wild.ranks.includes(rankName(parseCard(c).r)), c]),
-    c => { const r = rankName(parseCard(c).r); if (!set.wild.ranks.includes(r)) changed({ ...set.wild, cards: toggle(set.wild.cards, c) }); else { $('singleNote').textContent = `All ${rankPlural(parseCard(c).r)} are wild already.`; } });
+  pickButtons($('ranks'), all.map(r => [r, wild.ranks.includes(r), r]), r => changed({ ...wild, ranks: toggle(wild.ranks, r) }));
+  pickButtons($('singles'), ONE_CARDS.map(([c, t]) => [t, wild.cards.includes(c) || wild.ranks.includes(rankName(parseCard(c).r)), c]),
+    c => { const r = rankName(parseCard(c).r); if (!wild.ranks.includes(r)) changed({ ...wild, cards: toggle(wild.cards, c) }); else { $('singleNote').textContent = `All ${rankPlural(parseCard(c).r)} are wild already.`; } });
   $('singleNote').textContent = '';
-  $('natural').checked = set.natural;
-  $('naturalNote').textContent = set.wild.ranks.includes('7') ? '7s are wild now, so a natural pair of 7s is not possible.' : 'Two 7s of your own, no wild card. It beats everything and ends the hand at once.';
+  $('natural').checked = set.naturals[recipe.id];
+  $('naturalNote').textContent = wild.ranks.includes('7') ? '7s are wild now, so a natural pair of 7s is not possible.' : 'Two 7s of your own, no wild card. It beats everything and ends the hand at once.';
 }
-$('natural').onchange = () => { set.natural = $('natural').checked; save(); draw(); };
+$('natural').onchange = () => { set.naturals[set.game] = $('natural').checked; save(); draw(); };
 $('openHouse').onclick = () => { drawHouse(); $('house').showModal(); $('house').scrollTop = 0; };
+
+function drawGames() {
+  $('games').innerHTML = '';
+  for (const g of GAMES) {
+    const on = g.id === set.game, b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-pressed', on);
+    b.innerHTML = `<span><b>${g.name}</b>${g.short}</span><span class="tick" aria-hidden="true">${on ? '✓' : ''}</span>`;
+    b.onclick = () => { if (g.id !== set.game) { set.game = g.id; tableChanged(); } drawGames(); $('games').children[GAMES.indexOf(g)].focus(); };
+    $('games').append(b);
+  }
+}
+$('openGame').onclick = () => { drawGames(); $('game').showModal(); $('game').scrollTop = 0; };
 
 function drawPlayers() {
   $('people').innerHTML = '';
@@ -259,6 +283,5 @@ $('others').onclick = e => {
   $('look').showModal();
 };
 
-$('gameName').textContent = recipe.name;
 paintCoach(); if (set.coach) $('coach').innerHTML = idle('Deal a hand. On your turn the coach shows your chances and the best move.');
 draw(); dealButton();

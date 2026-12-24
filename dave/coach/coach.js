@@ -1,7 +1,8 @@
 // The coach: turns the odds into plain words. It only gets the player's own view of the table, and it never plays.
 // numbers() does the counting (slow, runs in the worker). advice() and review() only choose words.
 import { DECK, SUIT_NAMES, rankPlural, cardName } from '../engine/deck.js';
-import { evaluate, score, CATS } from '../engine/evaluate.js';
+import { CATS } from '../engine/evaluate.js';
+import { evaluateWith, scoreWith } from '../engine/use.js';
 import { naturalPair } from '../engine/rules.js';
 import { playOut, potOdds, NATURAL, BEATEN_BY_NATURAL } from '../engine/odds.js';
 
@@ -27,23 +28,26 @@ export function numbers(view, turn, opts = {}) {
 }
 
 const own = view => view.seats[view.me].cards.map(c => c.card);
-function nowHand(view) { const e = evaluate(own(view), view.isWild); return { cat: e.cat, name: e.name }; }
-const cardsToCome = view => view.recipe.steps.slice(view.stepIndex + 1).reduce((t, s) => t + (s.type === 'deal' ? s.count : 0), 0);
+const board = view => Object.fromEntries((view.shared || []).filter(c => c.card).map(c => [c.slot, c.card]));
+function nowHand(view) { const e = evaluateWith(view.recipe, own(view), board(view), view.isWild); return { cat: e.cat, name: e.name }; }
+// the steps still to come that bring this player a card: their own, or one turned over in the middle
+const coming = view => view.recipe.steps.slice(view.stepIndex + 1).filter(s => s.type === 'deal' || s.type === 'reveal');
+const cardsToCome = view => coming(view).reduce((t, s) => t + (s.count || 1), 0);
 
 // Which cards help if one of them comes next? Counts every card the player can't see.
-// Returns null when no more cards come, or { helps, unseen, what, cards }.
+// Returns null when no more cards come, or { helps, unseen, what, cards, shared }.
 function nextCard(view) {
-  if (!cardsToCome(view)) return null;
-  const mine = own(view), now = catOf(score(mine, view.isWild));
-  const seen = new Set(view.seats.flatMap(s => s.cards).filter(c => c.card).map(c => c.card.id)), unseen = DECK.filter(c => !seen.has(c.id));
+  const step = coming(view)[0]; if (!step) return null;
+  const mine = own(view), up = board(view), value = (h, b) => catOf(scoreWith(view.recipe, h, b, view.isWild)), now = value(mine, up);
+  const seen = new Set([...view.seats.flatMap(s => s.cards), ...(view.shared || [])].filter(c => c.card).map(c => c.card.id)), unseen = DECK.filter(c => !seen.has(c.id));
   const good = [], cats = [];
   for (const c of unseen) {
-    const hand = [...mine, c];
-    if (view.naturalRank && naturalPair(hand, view.naturalRank, view.isWild)) { good.push(c); cats.push(10); continue; }
-    const cat = catOf(score(hand, view.isWild)); if (cat > now) { good.push(c); cats.push(cat); }
+    const hand = step.slot ? mine : [...mine, c];
+    if (!step.slot && view.naturalRank && naturalPair(hand, view.naturalRank, view.isWild)) { good.push(c); cats.push(10); continue; }
+    const cat = value(hand, step.slot ? { ...up, [step.slot]: c } : up); if (cat > now) { good.push(c); cats.push(cat); }
   }
   const low = Math.min(...cats), same = cats.every(c => c === low);
-  return { helps: good.length, unseen: unseen.length, what: good.length ? (low === 10 ? 'the natural pair of 7s' : CATS[low].toLowerCase() + (same ? '' : ' or better')) : '', cards: good.length ? cardList(good, unseen) : '' };
+  return { shared: !!step.slot, helps: good.length, unseen: unseen.length, what: good.length ? (low === 10 ? 'the natural pair of 7s' : CATS[low].toLowerCase() + (same ? '' : ' or better')) : '', cards: good.length ? cardList(good, unseen) : '' };
 }
 
 // 'any 3, 9 or King' / 'any heart' / '4♠ or 5♠': the shortest honest way to name these cards
@@ -78,7 +82,7 @@ export function advice(n, legal, raises = 0) {
     return { move: 'call', why: `You win ${win} of the time, and this price needs only ${need}. Calling pays off over many hands.` };
   }
   if (strong && legal.bet) return { move: 'bet', why: `You win ${win} of the time. A fair share with ${HOW_MANY[n.live]} is ${pct(fair)}, so make them pay to stay in.` };
-  return { move: 'check', why: strong ? 'Checking is all you can do here, and it is free.' : `Checking is free. You win ${win} of the time, not far enough above a fair share (${pct(fair)}) to bet.` };
+  return { move: 'check', why: strong ? 'Checking is all you can do here, and it is free.' : `Checking is free. You win ${win} of the time, ${n.win < fair ? `less than a fair share (${pct(fair)}), so don't put more in` : `not far enough above a fair share (${pct(fair)}) to bet`}.` };
 }
 
 // What was good or not so good, using what the player could know at the time. notes: [{ round, action, n }]

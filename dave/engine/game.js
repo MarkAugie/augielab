@@ -4,7 +4,8 @@
 // answer goes in as next('check' | 'bet' | 'call' | 'raise' | 'fold').
 import { parseRank } from './deck.js';
 import { compileWild, naturalPair, bySuit } from './rules.js';
-import { evaluate, score } from './evaluate.js';
+import { score } from './evaluate.js';
+import { evaluateWith } from './use.js';
 
 export const MAX_RAISES = 3;
 
@@ -24,6 +25,7 @@ export class Hand {
     this.extraRanks = (recipe.triggers || []).filter(t => t.when === 'dealt-up' && t.do === 'extra-up-card').map(t => parseRank(t.rank));
     // cards: [{ card, up }]. inPot: chips put in this hand. inRound: chips put in this betting round.
     this.seats = players.map(p => ({ chips: p.chips, cards: [], folded: false, inPot: 0, inRound: 0 }));
+    this.shared = [];        // the cards in the middle: [{ slot, card, up }]
     this.stepIndex = 0;      // which recipe step is being played
     this.currentBet = 0; this.raises = 0;
     this.result = null;      // filled in when the hand is over
@@ -37,6 +39,10 @@ export class Hand {
   // seat numbers starting to the left of the dealer
   order(from = this.dealer + 1) { const n = this.seats.length; return this.seats.map((_, i) => (from + i) % n); }
   showing(i) { return this.seats[i].cards.filter(c => c.up).map(c => c.card); }
+  // The shared cards as { slot: card }: the face-up ones, or all of them.
+  board(all = false) { return Object.fromEntries(this.shared.filter(c => all || c.up).map(c => [c.slot, c.card])); }
+  // Player i's hand right now, from their own cards and the shared cards lying face up.
+  handOf(i) { return evaluateWith(this.recipe, this.held(i), this.board(), this.isWild); }
   held(i) { return this.seats[i].cards.map(c => c.card); }
 
   next(action) {
@@ -56,6 +62,7 @@ export class Hand {
       me, recipe: this.recipe, stepIndex: this.stepIndex, dealer: this.dealer, wild: this.wild, isWild: this.isWild,
       naturalRank: this.naturalRank, extraRanks: this.extraRanks,
       pot: this.pot, bet: this.bet, currentBet: this.currentBet, raises: this.raises,
+      shared: this.shared.map(c => ({ slot: c.slot, card: c.up ? c.card : null })),
       seats: this.seats.map((s, i) => ({
         chips: s.chips, folded: s.folded, inPot: s.inPot, inRound: s.inRound,
         cards: s.cards.map(c => (c.up || i === me ? { card: c.card, up: c.up } : { card: null, up: false })),
@@ -73,6 +80,12 @@ export class Hand {
         for (let k = 0; k < step.count; k++) for (const s of this.order()) if (!this.seats[s].folded) yield* this._deal(s, step.face === 'up');
         const pairs = this._naturals();       // checked only after everyone has their card
         if (pairs.length) { yield this._finish('natural', pairs); return; }
+      } else if (step.type === 'shared') {
+        for (const slot of step.slots) { this.shared.push({ slot, card: this._take(), up: false }); yield { type: 'shared', slot }; }
+      } else if (step.type === 'reveal') {
+        const c = this.shared.find(x => x.slot === step.slot && !x.up);
+        if (!c) throw new Error(`No card to turn over at ${step.slot}`);
+        c.up = true; yield { type: 'reveal', slot: c.slot, card: c.card };
       } else if (step.type === 'bet') {
         yield* this._betting(step.first);
         if (this.live().length === 1) { yield this._finish('folds'); return; }
@@ -85,13 +98,14 @@ export class Hand {
 
   *_deal(seat, up) {
     for (let extra = false; ; extra = true) {
-      const card = this._deck.pop();
-      if (!card) throw new Error('The deck ran out');
+      const card = this._take();
       this.seats[seat].cards.push({ card, up });
       yield { type: 'deal', seat, card, up, extra };
       if (!up || !this.extraRanks.includes(card.r)) return;
     }
   }
+
+  _take() { const card = this._deck.pop(); if (!card) throw new Error('The deck ran out'); return card; }
 
   _pay(seat, amount) {
     const s = this.seats[seat], paid = Math.min(amount, s.chips);
@@ -153,7 +167,7 @@ export class Hand {
     const top = Math.max(...put), who = put.indexOf(top), second = Math.max(0, ...put.filter((_, i) => i !== who));
     if (top > second) { refund[who] = top - second; put[who] = second; }
 
-    const hands = S.map((s, i) => (reason === 'showdown' && !s.folded ? evaluate(this.held(i), this.isWild) : null));
+    const hands = S.map((s, i) => (reason === 'showdown' && !s.folded ? evaluateWith(this.recipe, this.held(i), this.board(true), this.isWild) : null));
     const winnersOf = able => {
       if (able.length === 1) return able;
       if (reason === 'natural') { const p = pairs.find(x => able.includes(x.seat)); return p ? [p.seat] : able; }

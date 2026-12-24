@@ -32,6 +32,20 @@ const used = (hand, i) => {
   return p ? p.pair.cards : hand.result.hands[i]?.cards || [];
 };
 
+// The line this player's hand really needs: null while their own cards are just as good without it.
+function neededLine(hand, i) { const h = hand.handOf(i); return h.line && (hand.over || h.cat > evaluate(hand.held(i), hand.isWild).cat) ? h.line : null; }
+
+// The shared cards. Your best line so far is marked; at the showdown it is the winner's line, and the elevator rides to it.
+const FLOORS = { 'the top row': -1, 'the bottom row': 1 };
+export function boardHtml(hand, me, fresh) {
+  const over = hand.over && hand.result.reason === 'showdown', win = over ? hand.result.pots[0].winners[0] : -1, h = over ? hand.result.hands[win] : null;
+  const line = (h ? h.line : hand.over || hand.seats[me].folded || !hand.seats[me].cards.length ? null : neededLine(hand, me))?.slots || [];
+  return hand.shared.map(c => {
+    const cls = `slot ${c.slot}${line.includes(c.slot) ? ' online' : ''}`, floor = c.slot === 'E' && h ? FLOORS[h.line.name] || 0 : 0;
+    return `<div class="${cls}"${floor ? ` data-floor="${floor}"` : ''}>${c.up ? bigCard(c, { wild: hand.isWild(c.card), hit: !!h && h.cards.includes(c.card), fresh: fresh === c }) : `<span class="card back${fresh === c ? ' fresh' : ''}" role="img" aria-label="${c.slot === 'E' ? 'The elevator card, face down' : 'A face-down card'}">${c.slot === 'E' ? '<b class="lift">⇅</b>' : ''}</span>`}</div>`;
+  }).join('');
+}
+
 export function otherSeat(hand, i, who, { status, turn, fresh, me }) {
   const s = hand.seats[i], see = visible(hand, i, me), hid = s.cards.length - see.length, hit = used(hand, i);
   const won = hand.over && hand.result.payout[i] > 0, name = hand.over && hand.result.hands[i]?.name;
@@ -44,18 +58,19 @@ export function otherSeat(hand, i, who, { status, turn, fresh, me }) {
 }
 
 export function mySeat(hand, me, { status, turn, fresh }) {
-  const s = hand.seats[me], ev = evaluate(hand.held(me), hand.isWild), hit = used(hand, me);
-  const text = !s.cards.length ? '' : `You have: <b>${ev.name}</b>${explained(ev).length ? `<span class="stands">${standText(ev)}</span>` : ''}`;
+  const s = hand.seats[me], ev = hand.handOf(me), line = s.cards.length && hand.shared.length ? neededLine(hand, me) : null, hit = used(hand, me), open = hand.recipe.steps.some(x => x.face === 'up');
+  const text = !s.cards.length ? '' : `You have: <b>${ev.name}</b>${line ? `, with ${line.name}` : ''}${explained(ev).length ? `<span class="stands">${standText(ev)}</span>` : ''}`;
   return `<div class="mehead${turn ? ' turn' : ''}"><span class="who">You${hand.dealer === me ? ' <span class="dealer" title="Dealer">D</span>' : ''}</span><span class="chips">${s.chips} chips</span><span class="status">${s.folded ? 'Folded' : status || ''}</span></div>
-    <div class="cards${s.folded ? ' folded' : ''}">${s.cards.map(c => bigCard(c, { wild: hand.isWild(c.card), hit: hit.includes(c.card), fresh: fresh === c, tagDown: !hand.over })).join('')}</div>
+    <div class="cards${s.folded ? ' folded' : ''}">${s.cards.map(c => bigCard(c, { wild: hand.isWild(c.card), hit: hit.includes(c.card), fresh: fresh === c, tagDown: open && !hand.over })).join('')}</div>
     <p class="have">${text}</p>`;
 }
 
 // The big look at one player
 export function lookAt(hand, i, me) {
   const see = visible(hand, i, me), hid = hand.seats[i].cards.length - see.length;
-  const ev = evaluate(see.map(c => c.card), hand.isWild);
-  return `<div class="cards">${see.map(c => bigCard(c, { wild: hand.isWild(c.card) })).join('')}</div>
+  const end = hand.over && hand.result.hands[i], ev = end || evaluate(see.map(c => c.card), hand.isWild), line = end?.line;
+  return `<div class="cards">${see.map(c => bigCard(c, { wild: hand.isWild(c.card), hit: !!line && ev.cards.includes(c.card) })).join('')}</div>
+    ${line ? `<h3>Cards from the middle: ${line.name}</h3><div class="cards">${line.slots.map(x => hand.shared.find(c => c.slot === x)).map(c => bigCard(c, { wild: hand.isWild(c.card), hit: ev.cards.includes(c.card) })).join('')}</div>` : ''}
     <p>${see.length ? `${hid ? 'Showing' : 'Has'}: <b>${ev.name}</b>` : 'Nothing showing yet.'}${hid ? ` · ${hid} hidden` : ''}</p>`;
 }
 
@@ -76,10 +91,11 @@ export function resultText(hand, names, me) {
   if (r.reason === 'natural') head = `${who(w)} ${verb(w, 'has', 'have')} a natural pair of 7s and ${verb(w, 'takes', 'take')} the pot: ${first.amount} chips`;
   else if (r.reason === 'folds') head = `Everyone else folded. ${say(first)}`;
   else head = `${say(first)}: ${r.hands[w[0]].name}`;
+  if (r.reason === 'showdown' && r.hands[w[0]].line) lines.push(`${w.length > 1 ? `${w[0] === me ? 'You' : names[w[0]]} used` : 'With'} ${r.hands[w[0]].line.name}.`);
   if (r.reason === 'natural' && r.pairs.length > 1) lines.push(`${who(r.pairs.map(p => p.seat))} both had 7s. The highest suit wins: ${SUITS[r.pairs[0].pair.suit]}.`);
   for (const i of w) if (r.hands[i] && explained(r.hands[i]).length) lines.push(standText(r.hands[i], i === me ? 'Your' : `${names[i]}'s`));
   for (const p of pots.slice(1)) lines.push(say(p, true) + (r.reason === 'showdown' ? `: ${r.hands[p.winners[0]].name}` : '') + '.');
-  if (r.reason === 'showdown' && !w.includes(me) && r.hands[me]) lines.push(`Your hand: ${r.hands[me].name}.`);
+  if (r.reason === 'showdown' && !w.includes(me) && r.hands[me]) lines.push(`Your hand: ${r.hands[me].name}${r.hands[me].line ? `, with ${r.hands[me].line.name}` : ''}.`);
   r.refund.forEach((n, i) => { if (n) lines.push(`${n} chips nobody matched went back to ${i === me ? 'you' : names[i]}.`); });
   return { head: head + '.', lines };
 }

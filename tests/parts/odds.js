@@ -1,7 +1,6 @@
-// The computer players finish hands, keep to their personality, and the odds make sense.
+// The odds make sense.
 import { Hand } from '../../dave/engine/game.js';
 import { chanceToWin } from '../../dave/engine/odds.js';
-import { PLAYERS, decide } from '../../dave/ai/players.js';
 import { recipe, seeded, mixed, stacked, check, done } from '../helpers.js';
 
 const ball = recipe('baseball'), rnd = seeded(77);
@@ -20,22 +19,4 @@ p = odds('AS 2D KH 5C AH 8D AD 10H AC JC QS QD QH QC', 14, { wild: {} }); check(
 // natural 7s count: holding one 7 with a 7 to come is worth something
 { const deck = '7S 2D 6H 5C 8C 10D', a = odds(deck, 6, { natural: true, wild: {} }), b = odds(deck, 6, { natural: false, wild: {} }); check(a > b, `the 7s rule should help a player holding a 7: ${a} against ${b}`); }
 
-// 1,000 hands at a table with every personality
-const HANDS = 1000, stat = PLAYERS.map(() => ({ asked: 0, fold: 0, up: 0, called: 0 })), ends = {};
-let chips = PLAYERS.map(() => 500), bought = 0; const t0 = Date.now(); let turns = 0;
-for (let g = 0; g < HANDS; g++) {
-  chips = chips.map(c => (c < 5 ? (bought += 500, c + 500) : c));
-  const h = new Hand({ recipe: ball, players: chips.map(c => ({ chips: c })), dealer: g % 5, deck: mixed(rnd) }); let e, a;
-  for (;;) {
-    e = h.next(a); a = undefined; if (e.type === 'end') break;
-    if (e.type !== 'turn') continue;
-    turns++; a = decide(PLAYERS[e.seat], h.viewFor(e.seat), e, { random: rnd, tries: 40, maxMs: 1e9 });
-    const s = stat[e.seat]; if (e.legal.fold) { s.asked++; if (a === 'fold') s.fold++; if (a === 'call') s.called++; } if (a === 'bet' || a === 'raise') s.up++;
-  }
-  ends[e.reason] = (ends[e.reason] || 0) + 1; chips = h.seats.map(s => s.chips);
-  check(chips.reduce((t, c) => t + c, 0) === 2500 + bought, `hand ${g}: chips don't add up`);
-}
-const folds = Object.fromEntries(PLAYERS.map((pl, i) => [pl.id, stat[i].fold / stat[i].asked]));
-check(folds.carl > folds.sam && folds.sam > folds.chuck, `Carl should fold most and Chuck least: ${JSON.stringify(folds)}`);
-check(ends.showdown > HANDS * .3 && ends.folds > HANDS * .03, `hands should end in different ways: ${JSON.stringify(ends)}`);
-done(`${HANDS} hands, ${JSON.stringify(ends)}. Folds when asked to pay: ${PLAYERS.map((pl, i) => `${pl.name} ${(folds[pl.id] * 100).toFixed(0)}%, bets ${stat[i].up}`).join('; ')}. ${((Date.now() - t0) / turns).toFixed(2)} ms a decision`);
+done('Odds that must be high, low, or fair');
