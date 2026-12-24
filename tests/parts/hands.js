@@ -19,6 +19,8 @@ same(plays('3S 9D KC KH KS 5D 2C', ball), ['3♠=13', '9♦=13'], 'wilds play as
 same(plays('3D AS KS QS JS 5D 2C', ball), ['3♦=10S'], 'the wild is the 10 of spades');
 same(plays('3S AD QD 8D 7D 5C KC', ball), ['3♠=13D'], 'the flush wild is the missing king');
 same(plays('3S 9H 8H 7H 6H 5H KC', ball), ['3♠=10H', '9♥=9H'], 'a wild 9 already in its place stays a 9');
+same(plays('9H 9S 8H 7H 6H KC 2D', ball).filter(x => x !== '9♥=9H'), ['9♠=10H'], 'the 9 of hearts stays itself, the other 9 moves');
+same(plays('9S 4S 8D 5S 9D 10D JC 6D', ball).filter(x => x !== '9♦=9D'), ['9♠=7D'], 'the 9 of diamonds stays itself');
 same(plays('KS KD KC KH QS 5D 2C', ball), [], 'no wilds, nothing to explain');
 
 const dave = compileWild(PRESETS.dave.wild);

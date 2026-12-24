@@ -66,7 +66,7 @@ same([g.end.reason, g.h.seats.map(s => s.chips)], ['natural', [95, 95, 15]], 'al
 const deck = mixed(seeded(1)), two = [{ chips: 50 }, { chips: 50 }];
 throws(() => new Hand({ recipe: ball, players: Array(7).fill({ chips: 9 }), deck }), '7 players');
 throws(() => new Hand({ recipe: ball, players: [{ chips: 9 }], deck }), '1 player');
-for (const bad of [{ bet: 0 }, { bet: 2.5 }, { bet: -10 }, { ante: 2.5 }, { ante: -5 }, { dealer: 1.5 }, { dealer: 2 }, { dealer: -1 }]) throws(() => new Hand({ recipe: ball, players: two, deck, ...bad }), JSON.stringify(bad));
+for (const bad of [{ bet: 0 }, { bet: 2.5 }, { bet: -10 }, { ante: 2.5 }, { ante: -5 }, { ante: 0 }, { dealer: 1.5 }, { dealer: 2 }, { dealer: -1 }]) throws(() => new Hand({ recipe: ball, players: two, deck, ...bad }), JSON.stringify(bad));
 check(new Hand({ recipe: ball, players: two, deck, wild: null }), 'no wild cards given');
 throws(() => new Hand({ recipe: ball, players: two, deck: deck.slice(1) }), 'a short deck');
 throws(() => new Hand({ recipe: ball, players: two, deck: [deck[1], ...deck.slice(1)] }), 'the same card twice');

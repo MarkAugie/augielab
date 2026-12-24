@@ -16,7 +16,7 @@ export class Hand {
     if (n < recipe.players.min || n > recipe.players.max) throw new Error(`${recipe.name} is for ${recipe.players.min} to ${recipe.players.max} players`);
     if (deck.length !== 52 || new Set(deck.map(c => c.id)).size !== 52) throw new Error('The deck needs 52 different cards');
     if (players.some(p => !Number.isInteger(p.chips) || p.chips < 1)) throw new Error('Every player needs chips');
-    if (!Number.isInteger(ante) || ante < 0 || !Number.isInteger(bet) || bet < 1) throw new Error('The ante and the bet must be whole numbers of chips');
+    if (!Number.isInteger(ante) || ante < 1 || !Number.isInteger(bet) || bet < 1) throw new Error('The ante and the bet must be at least 1 chip, in whole chips');
     if (!Number.isInteger(dealer) || dealer < 0 || dealer >= n) throw new Error(`No dealer at seat ${dealer}`);
     Object.assign(this, { recipe, dealer, ante, bet, wild });
     this.isWild = compileWild(wild);

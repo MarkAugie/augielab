@@ -86,7 +86,7 @@ export function evaluate(cards, isWild) {
   }
   // A wild card that is itself the card needed stands for itself: give it that place, so there is nothing to explain.
   for (const a of stands) {
-    const fits = x => x.r === a.card.r && (x.s === undefined || x.s === a.card.s), b = !fits(a) && stands.find(x => fits(x) && x.card.r !== x.r);
+    const fits = x => x.r === a.card.r && (x.s === undefined || x.s === a.card.s), b = !fits(a) && stands.find(x => fits(x) && !(x.card.r === x.r && (x.s === undefined || x.s === x.card.s)));
     if (b) [a.r, b.r] = [b.r, a.r];
   }
   return { cat, tb, score: pack(cat, tb), name: nameOf(h), cards: used, stands };

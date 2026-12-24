@@ -12,6 +12,7 @@ const ONE_CARDS = [['KD', 'K♦\uFE0E, the man with the axe'], ['JS', 'J♠\uFE0
 
 const recipe = await fetch('games/baseball.json').then(r => { if (!r.ok) throw new Error('no recipe'); return r.json(); }).catch(e => {
   $('msg').textContent = "The game didn't load. Check your connection and try again.";
+  document.querySelector('.menu').hidden = true;
   buttons([['Try again', () => location.reload(), 'gold']]);
   throw e;
 });
@@ -93,10 +94,12 @@ const DID = { fold: ['folds', 'Folded'], check: ['checks', 'Checked'], call: ['c
 // Whatever goes wrong, the table must never freeze without a button.
 async function play() {
   if (playing) return; playing = true;
+  const mine = set.chips.you;
   try { await playHand(); } catch (e) {
     console.error(e);
+    set.chips.you = mine; save();                    // a broken hand costs nothing
     playing = false; hand = null; nextDeck = null; turn = -1; later(); draw();
-    say('Something went wrong with that hand. Please deal again.'); dealButton();
+    say('Something went wrong with that hand. You have your chips back. Please deal again.'); dealButton();
   }
 }
 async function playHand() {
@@ -152,10 +155,13 @@ async function playHand() {
 
 // ---------- menus ----------
 const later = () => document.querySelectorAll('[data-later]').forEach(n => { n.hidden = !playing; });
-for (const d of document.querySelectorAll('dialog')) d.addEventListener('click', e => {
-  const r = d.getBoundingClientRect(), outside = e.target === d && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom);
-  if (outside || e.target.closest('[data-close]')) d.close();
-});
+for (const d of document.querySelectorAll('dialog')) {
+ const outside = e => { const r = d.getBoundingClientRect(); return e.target === d && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom); };
+ let began = false; d.addEventListener('pointerdown', e => { began = outside(e); });      // a drag from inside to outside doesn't count
+ d.addEventListener('click', e => {
+  if ((began && outside(e)) || e.target.closest('[data-close]')) d.close();
+ });
+}
 
 $('openRules').onclick = () => {
   const wild = playing && hand ? hand.wild : set.wild, seven = (playing && hand ? hand.naturalRank > 0 : set.natural) && !wild.ranks.includes('7');
@@ -181,7 +187,8 @@ function drawHouse() {
   const all = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
   pickButtons($('ranks'), all.map(r => [r, set.wild.ranks.includes(r), r]), r => changed({ ...set.wild, ranks: toggle(set.wild.ranks, r) }));
   pickButtons($('singles'), ONE_CARDS.map(([c, t]) => [t, set.wild.cards.includes(c) || set.wild.ranks.includes(rankName(parseCard(c).r)), c]),
-    c => { const r = rankName(parseCard(c).r); if (!set.wild.ranks.includes(r)) changed({ ...set.wild, cards: toggle(set.wild.cards, c) }); else { $('naturalNote').textContent = `All ${rankPlural(parseCard(c).r)} are wild already.`; } });
+    c => { const r = rankName(parseCard(c).r); if (!set.wild.ranks.includes(r)) changed({ ...set.wild, cards: toggle(set.wild.cards, c) }); else { $('singleNote').textContent = `All ${rankPlural(parseCard(c).r)} are wild already.`; } });
+  $('singleNote').textContent = '';
   $('natural').checked = set.natural;
   $('naturalNote').textContent = set.wild.ranks.includes('7') ? '7s are wild now, so a natural pair of 7s is not possible.' : 'Two 7s of your own, no wild card. It beats everything and ends the hand at once.';
 }
