@@ -61,7 +61,7 @@ function nextCard(view) {
     const cat = value(hand, step.slot ? { ...up, [step.slot]: c } : up); if (cat > now) { good.push(c); cats.push(cat); }
   }
   const low = Math.min(...cats), same = cats.every(c => c === low);
-  return { shared: !!step.slot, helps: good.length, unseen: unseen.length, what: good.length ? (low === 10 ? `the natural pair of ${rankPlural(view.naturalRank)}` : CATS[low].toLowerCase() + (same ? '' : ' or better')) : '', cards: good.length ? cardList(good, unseen) : '' };
+  return { shared: !!step.slot, helps: good.length, unseen: unseen.length, what: good.length ? (low === 10 ? `the natural pair of ${rankPlural(view.naturalRank)}` : (['Straight', 'Flush', 'Full house', 'Straight flush'].includes(CATS[low]) ? 'a ' : '') + CATS[low].toLowerCase() + (same ? '' : ' or better')) : '', cards: good.length ? cardList(good, unseen) : '' };
 }
 
 // 'any 3, 9 or King' / 'any heart' / '4♠ or 5♠': the shortest honest way to name these cards
@@ -112,7 +112,7 @@ export function review(notes) {
     } else if (action === 'check') {
       // the count wobbles, so only a clear lead makes a check a missed chance
       good = !legal.bet || n.win < BET_AT / n.live + 2 * CLOSE; say = !good ? 'you could have bet' : best.move === 'bet' ? 'fine, and a bet was fine too' : 'good check';
-    } else { good = above >= 1; say = above >= 1.3 ? `good ${action}` : good ? `a brave ${action}, but you were a little ahead` : 'a bluff, which only works if they fold'; }
+    } else { good = above >= 1 && (!n.toCall || n.win > n.need - CLOSE); say = good && above >= 1.3 ? `good ${action}` : good ? `a brave ${action}, but you were a little ahead` : above >= 1 ? 'the price was too high for that' : 'a bluff, which only works if they fold'; }
     return { round, did: { call: 'called', fold: 'folded', check: 'checked', bet: 'bet', raise: 'raised' }[action], good, text: `${odds}: ${say}.` };
   });
 }

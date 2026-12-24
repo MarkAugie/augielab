@@ -43,7 +43,7 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ ...set, wi
 const coachOn = () => set.coach || !!teaching;
 const picked = () => GAMES.find(g => g.id === set.game);              // the game you chose, for the next hand
 // the rules in force: those of the hand being played (or of a lesson just finished), otherwise the ones you picked
-const handRules = () => hand && (playing || teaching);
+const handRules = () => hand && (playing || teaching || (hand.over && hand.recipe.id !== set.game));
 const rulesNow = (id = handRules() ? hand.recipe.id : set.game) => (handRules() && hand.recipe.id === id ? { recipe: hand.recipe, wild: hand.wild, seven: hand.naturalRank > 0 } : { recipe: GAMES.find(g => g.id === id), wild: set.wilds[id], seven: set.naturals[id] });
 
 // ---------- the hand on the table ----------
@@ -71,8 +71,9 @@ function drawEmpty() {
 function paintWild() {
   const { recipe, wild, seven } = rulesNow();
   $('gameName').textContent = set.choice && !handRules() ? "Dealer's choice" : recipe.name; $('table').dataset.layout = recipe.layout;
-  const follow = hand && (playing || (hand.recipe === recipe && sameWild(hand.wild, wild))) ? hand.follow : 0;     // stays up until you change something
-  $('wildbar').innerHTML = `<b>${follow === 1 ? 'Queen! The next card is wild' : `Wild: ${wildText(wild, follow)}`}</b>${wild.rule ? '<span>The card after a queen is wild</span>' : ''}${seven && !(wild.ranks || []).includes('7') ? '<span>A natural pair of 7s takes the pot</span>' : ''}`;
+  let follow = hand && (playing || (hand.recipe === recipe && sameWild(hand.wild, wild))) ? hand.follow : 0;     // stays up until you change something
+  if (follow === 1 && !playing) follow = 0;                // the last card was a queen: no card like that is wild
+  $('wildbar').innerHTML = `<b>${follow === 1 ? 'Queen! The next card is wild' : `Wild: ${hand?.over && hand.follow === 1 ? wildText(wild).replace(' yet', '') : wildText(wild, follow)}`}</b>${wild.rule ? '<span>The card after a queen is wild</span>' : ''}${seven && !(wild.ranks || []).includes('7') ? '<span>A natural pair of 7s takes the pot</span>' : ''}`;
 }
 function say(text) { $('msg').textContent = text; const li = document.createElement('li'); li.textContent = text; $('log').append(li); }
 
@@ -85,7 +86,7 @@ const SHORT = { 'no-peek': 'No Peek' };
 function dealButton() {
   if (set.chips.you < ANTE) return buttons([[`Rebuy ${START} chips`, () => { set.chips.you += START; save(); hand = null; $('banner').hidden = true; say(`You bought ${START} more play chips.`); draw(); dealButton(); }, 'gold']]);
   if (set.choice && nextDealer() === 'you') { if (!hand) $('msg').textContent = 'You deal, so you pick the game.'; return buttons(GAMES.map(g => ['Deal ' + (SHORT[g.id] || g.name), () => { set.game = g.id; play(); }, 'gold'])); }
-  buttons([[hand ? 'Deal the next hand' : 'Deal', () => play(), 'gold']]);
+  buttons([[!hand ? 'Deal' : !set.choice && hand.recipe.id !== set.game ? `Deal ${SHORT[set.game] || picked().name}` : 'Deal the next hand', () => play(), 'gold']]);
 }
 function ask({ legal, toCall, raiseCost }) {
   const all = n => (n === hand.seats[ME].chips ? ' (all in)' : '');

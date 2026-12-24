@@ -33,7 +33,10 @@ const used = (hand, i) => {
 };
 
 // The line this player's hand really needs: null while their own cards are just as good without it.
-function neededLine(hand, i) { const h = hand.handOf(i); return h.line && (hand.over || h.cat > evaluate(hand.held(i), hand.isWild).cat) ? h.line : null; }
+function neededLine(hand, i) {
+  const h = hand.handOf(i), alone = evaluate(hand.held(i), hand.isWild);
+  return h.line && (hand.over || h.cat > alone.cat || h.tb[0] !== alone.tb[0]) ? h.line : null;
+}
 
 // The shared cards. Your best line so far is marked; at the showdown it is the winner's line, and the elevator rides to it.
 const FLOORS = { 'the top row': -1, 'the bottom row': 1 };
@@ -73,7 +76,7 @@ export function mySeat(hand, me, { status, turn, fresh }) {
 export function lookAt(hand, i, me) {
   const see = visible(hand, i, me), hid = hand.seats[i].cards.length - see.length;
   const end = hand.over && hand.result.hands[i], ev = end || evaluate(see.map(c => c.card), hand.isWild), line = end?.line;
-  return `<div class="cards">${see.map(c => bigCard(c, { wild: hand.isWild(c.card), hit: !!line && ev.cards.includes(c.card) })).join('')}</div>
+  return `<div class="cards">${see.map(c => bigCard(c, { wild: hand.isWild(c.card), hit: !!end && ev.cards.includes(c.card) })).join('')}</div>
     ${line ? `<h3>Cards from the middle: ${line.name}</h3><div class="cards">${line.slots.map(x => hand.shared.find(c => c.slot === x)).map(c => bigCard(c, { wild: hand.isWild(c.card), hit: ev.cards.includes(c.card) })).join('')}</div>` : ''}
     <p>${see.length ? `${hid ? 'Showing' : 'Has'}: <b>${ev.name}</b>` : 'Nothing showing yet.'}${hid ? ` · ${hid} ${hand.seats[i].cards[0].blind ? 'to go' : 'hidden'}` : ''}</p>`;
 }
@@ -92,11 +95,11 @@ export function resultText(hand, names, me) {
   };
   const first = pots[0], w = main.winners;
   let head;
-  if (r.reason === 'natural') head = `${who(w)} ${verb(w, 'has', 'have')} a natural pair of 7s and ${verb(w, 'takes', 'take')} the pot: ${first.amount} chips`;
+  if (r.reason === 'natural') head = `${who(w)} ${verb(w, 'has', 'have')} a natural pair of ${rankPlural(hand.naturalRank)} and ${verb(w, 'takes', 'take')} the pot: ${first.amount} chips`;
   else if (r.reason === 'folds') head = `Everyone else folded. ${say(first)}`;
   else head = `${say(first)}: ${r.hands[w[0]].name}`;
   if (r.reason === 'showdown' && r.hands[w[0]].line) lines.push(`${w.length > 1 ? `${w[0] === me ? 'You' : names[w[0]]} used` : 'With'} ${r.hands[w[0]].line.name}.`);
-  if (r.reason === 'natural' && r.pairs.length > 1) lines.push(`${who(r.pairs.map(p => p.seat))} both had 7s. The highest suit wins: ${SUITS[r.pairs[0].pair.suit]}.`);
+  if (r.reason === 'natural' && r.pairs.length > 1) lines.push(`${who(r.pairs.map(p => p.seat))} both had ${rankPlural(hand.naturalRank)}. The highest suit wins: ${SUITS[r.pairs[0].pair.suit]}.`);
   for (const i of w) if (r.hands[i] && explained(r.hands[i]).length) lines.push(standText(r.hands[i], i === me ? 'Your' : `${names[i]}'s`));
   for (const p of pots.slice(1)) lines.push(say(p, true) + (r.reason === 'showdown' ? `: ${r.hands[p.winners[0]].name}` : '') + '.');
   if (r.reason === 'showdown' && !w.includes(me) && r.hands[me]) lines.push(`Your hand: ${r.hands[me].name}${r.hands[me].line ? `, with ${r.hands[me].line.name}` : ''}.`);

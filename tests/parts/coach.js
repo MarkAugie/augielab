@@ -64,6 +64,7 @@ same(look('call', N(.19, 4, 10, .2)).text, 'You had about 19% and needed 20%: a 
 { // the share of hands that end with my natural 7s counts every hand, also those ended by somebody else's
   let shown = 0, real = 0; for (let g = 0; g < 12; g++) { const h = new Hand({ recipe: ball, players: Array(4).fill({ chips: 500 }), deck: mixed(rnd) }); let e; do e = h.next(); while (e.type !== 'turn' && e.type !== 'end'); if (e.type === 'end') continue; const v = h.viewFor(1); shown += numbers(v, e, { ...opts, tries: 1500 }).natural; let m = 0; const t = playOut(v, { ...opts, tries: 1500 }, (_, x) => { if (x === NATURAL) m++; }); real += m / t; }
   near(shown, real, .25, 'natural 7s'); }
+same(look('raise', N(.26, 4, 20, .3)).good, false, 'a raise is not good at a price that is too high for a call');
 // whoever follows the coach's advice is never told off
 for (let i = 0; i < 3000; i++) { const c = i % 2 ? 10 : 0, n = N(rnd(), 2 + i % 6, c, c ? rnd() * .5 : 0), legal = c ? pay : free, raises = i % 4; const x = review([{ round: 'Round 1', action: advice(n, legal, raises).move, n, legal, raises }])[0]; check(x.good, `the coach contradicts itself: ${JSON.stringify([n, x])}`); }
 done('Known odds, cards that help, pot odds, best move, look back');
