@@ -3,7 +3,8 @@
 import { DECK, SUIT_NAMES, rankPlural, cardName } from '../engine/deck.js';
 import { CATS } from '../engine/evaluate.js';
 import { evaluateWith, scoreWith } from '../engine/use.js';
-import { naturalPair } from '../engine/rules.js';
+import { naturalPair, compileWild } from '../engine/rules.js';
+import { nextFollow, afterFlip } from '../engine/flip.js';
 import { playOut, potOdds, NATURAL, BEATEN_BY_NATURAL } from '../engine/odds.js';
 
 const CAT_SIZE = 15 ** 5, catOf = s => Math.floor(s / CAT_SIZE);      // a score back to 0 (high card) .. 9 (five of a kind)
@@ -12,9 +13,9 @@ export const CLOSE = .025;                                            // the odd
 // view: Hand.viewFor(me). turn: the engine's question { legal, toCall, raiseCost }. Everything returned is plain data.
 export function numbers(view, turn, opts = {}) {
   const live = view.seats.filter(s => !s.folded).length;
-  const atLeast = Array(10).fill(0); let won = 0, natural = 0, counted = 0;
-  const tries = playOut(view, { tries: 3000, maxMs: 150, ...opts }, (share, mine) => {
-    won += share;
+  const atLeast = Array(10).fill(0); let won = 0, natural = 0, counted = 0, beats = 0;
+  const tries = playOut(view, { tries: 3000, maxMs: 150, ...opts }, (share, mine, beat) => {
+    won += share; if (beat) beats++;
     if (mine === BEATEN_BY_NATURAL) return;                           // the hand stopped early, so there is no final hand to count
     counted++;
     if (mine === NATURAL) natural++; else for (let c = catOf(mine); c >= 0; c--) atLeast[c]++;
@@ -23,16 +24,29 @@ export function numbers(view, turn, opts = {}) {
   return {
     win: tries ? won / tries : 1 / live, tries, live, pot, need, toCall: turn.toCall,
     now: nowHand(view), next: nextCard(view), left: cardsToCome(view),
+    flip: view.flip ? flipNow(view, tries ? beats / tries : 0) : null,
     natural: counted ? natural / counted : 0, end: atLeast.map(n => (counted ? n / counted : 0)),
   };
 }
 
-const own = view => view.seats[view.me].cards.map(c => c.card);
+const own = view => view.seats[view.me].cards.map(c => c.card).filter(Boolean);
 const board = view => Object.fromEntries((view.shared || []).filter(c => c.card).map(c => [c.slot, c.card]));
 function nowHand(view) { const e = evaluateWith(view.recipe, own(view), board(view), view.isWild); return { cat: e.cat, name: e.name }; }
 // the steps still to come that bring this player a card: their own, or one turned over in the middle
 const coming = view => view.recipe.steps.slice(view.stepIndex + 1).filter(s => s.type === 'deal' || s.type === 'reveal');
 const cardsToCome = view => coming(view).reduce((t, s) => t + (s.count || 1), 0);
+
+// No Peek: the hand to beat, the cards you have left, and how many cards would beat it right away.
+function flipNow(view, beat) {
+  const { me, flip, seats, follow, wild } = view, up = seats.map(s => s.cards.filter(c => c.up).map(c => c.card)), live = seats.map((_, i) => i).filter(i => !seats[i].folded);
+  const seen = new Set(up.flat().map(c => c.id)), unseen = DECK.filter(c => !seen.has(c.id)), mine = flip.turning && flip.seat === me; let wins = 0;
+  if (mine) for (const c of unseen) { const f = wild?.rule ? nextFollow(follow, c) : follow; if (afterFlip(up.map((u, i) => (i === me ? [...u, c] : u)), live, me, flip.leader, compileWild(wild, f)).done) wins++; }
+  return {
+    mine, beat, next: wins / unseen.length, left: seats[me].cards.filter(c => !c.up).length,
+    leader: flip.leader, target: flip.leader >= 0 ? evaluateWith(view.recipe, up[flip.leader], {}, view.isWild).name : '',
+    queens: wild?.rule ? unseen.filter(c => c.r === 12).length : 0, soon: follow === 1, now: follow > 1 ? rankPlural(follow) : '',
+  };
+}
 
 // Which cards help if one of them comes next? Counts every card the player can't see.
 // Returns null when no more cards come, or { helps, unseen, what, cards, shared }.

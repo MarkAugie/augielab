@@ -1,11 +1,12 @@
 // Runs one hand of any recipe: dealing, betting, the natural pair, side pots and the showdown.
 // The engine holds the truth; the screen only draws it. One call to next() does one small thing and returns
 // an event to show. When a player has to decide, next() returns { type: 'turn', seat, legal } and the
-// answer goes in as next('check' | 'bet' | 'call' | 'raise' | 'fold').
+// answer goes in as next('check' | 'bet' | 'call' | 'raise' | 'fold'), or next('flip') to turn over a No Peek card.
 import { parseRank } from './deck.js';
 import { compileWild, naturalPair, bySuit } from './rules.js';
 import { score } from './evaluate.js';
 import { evaluateWith } from './use.js';
+import { nextFollow, bestShowing, afterFlip, nextToFlip } from './flip.js';
 
 export const MAX_RAISES = 3;
 
@@ -23,11 +24,14 @@ export class Hand {
     this.isWild = compileWild(wild);
     this.naturalRank = natural && recipe.special?.naturalPair ? parseRank(recipe.special.naturalPair) : 0;
     this.extraRanks = (recipe.triggers || []).filter(t => t.when === 'dealt-up' && t.do === 'extra-up-card').map(t => parseRank(t.rank));
-    // cards: [{ card, up }]. inPot: chips put in this hand. inRound: chips put in this betting round.
+    // cards: [{ card, up, blind }], blind = the player may not look at it. inPot: chips put in this hand. inRound: chips put in this betting round.
     this.seats = players.map(p => ({ chips: p.chips, cards: [], folded: false, inPot: 0, inRound: 0 }));
     this.shared = [];        // the cards in the middle: [{ slot, card, up }]
     this.stepIndex = 0;      // which recipe step is being played
-    this.currentBet = 0; this.raises = 0;
+    this.currentBet = 0; this.raises = 0; this.round = 0;    // round: how many betting rounds have started
+    this.follow = 0;         // follow the queen: 0, 1 = the next card is wild, or the wild rank
+    this.leader = -1;        // No Peek: who has the best hand showing
+    this.flip = null;        // No Peek: { seat, turning }, whose turn it is or was
     this.result = null;      // filled in when the hand is over
     this._deck = deck.slice(); this._run = this._play();
     this._waiting = null;
@@ -43,7 +47,8 @@ export class Hand {
   board(all = false) { return Object.fromEntries(this.shared.filter(c => all || c.up).map(c => [c.slot, c.card])); }
   // Player i's hand right now, from their own cards and the shared cards lying face up.
   handOf(i) { return evaluateWith(this.recipe, this.held(i), this.board(), this.isWild); }
-  held(i) { return this.seats[i].cards.map(c => c.card); }
+  // The cards player i holds. A No Peek card counts only once it is turned over.
+  held(i) { return this.seats[i].cards.filter(c => c.up || !c.blind).map(c => c.card); }
 
   next(action) {
     if (this._waiting) {
@@ -59,13 +64,14 @@ export class Hand {
   // What one player can honestly know. The computer players and the coach get this and nothing else.
   viewFor(me) {
     return {
-      me, recipe: this.recipe, stepIndex: this.stepIndex, dealer: this.dealer, wild: this.wild, isWild: this.isWild,
+      me, recipe: this.recipe, stepIndex: this.stepIndex, dealer: this.dealer, wild: this.wild, isWild: this.isWild, follow: this.follow,
+      flip: this.flip && { ...this.flip, leader: this.leader },
       naturalRank: this.naturalRank, extraRanks: this.extraRanks,
       pot: this.pot, bet: this.bet, currentBet: this.currentBet, raises: this.raises,
       shared: this.shared.map(c => ({ slot: c.slot, card: c.up ? c.card : null })),
       seats: this.seats.map((s, i) => ({
         chips: s.chips, folded: s.folded, inPot: s.inPot, inRound: s.inRound,
-        cards: s.cards.map(c => (c.up || i === me ? { card: c.card, up: c.up } : { card: null, up: false })),
+        cards: s.cards.map(c => (c.up || (i === me && !c.blind) ? { card: c.card, up: c.up } : { card: null, up: false })),
       })),
     };
   }
@@ -77,7 +83,7 @@ export class Hand {
       if (step.type === 'ante') {
         for (const s of this.order()) yield { type: 'ante', seat: s, amount: this._pay(s, this.ante) };
       } else if (step.type === 'deal') {
-        for (let k = 0; k < step.count; k++) for (const s of this.order()) if (!this.seats[s].folded) yield* this._deal(s, step.face === 'up');
+        for (let k = 0; k < step.count; k++) for (const s of this.order()) if (!this.seats[s].folded) yield* this._deal(s, step.face === 'up', step.peek === false);
         const pairs = this._naturals();       // checked only after everyone has their card
         if (pairs.length) { yield this._finish('natural', pairs); return; }
       } else if (step.type === 'shared') {
@@ -89,6 +95,8 @@ export class Hand {
       } else if (step.type === 'bet') {
         yield* this._betting(step.first);
         if (this.live().length === 1) { yield this._finish('folds'); return; }
+      } else if (step.type === 'flip-until-beat') {
+        if (yield* this._flipping(step)) return;
       } else if (step.type === 'showdown') {
         yield this._finish('showdown'); return;
       } else throw new Error(`Recipe step not built yet: ${step.type}`);
@@ -96,12 +104,35 @@ export class Hand {
     throw new Error(`${this.recipe.name} has no showdown step`);
   }
 
-  *_deal(seat, up) {
+  *_deal(seat, up, blind) {
     for (let extra = false; ; extra = true) {
       const card = this._take();
-      this.seats[seat].cards.push({ card, up });
+      this.seats[seat].cards.push(blind ? { card, up, blind } : { card, up });
       yield { type: 'deal', seat, card, up, extra };
       if (!up || !this.extraRanks.includes(card.r)) return;
+    }
+  }
+
+  // No Peek. Returns true if the hand ended here.
+  *_flipping(step) {
+    const n = this.seats.length, left = () => this.seats.map(s => s.cards.filter(c => !c.up).length);
+    for (let from = this.dealer; ;) {
+      const seat = nextToFlip(from, n, this.live(), this.leader, left()); if (seat < 0) return false;
+      this.flip = { seat, turning: true };
+      for (let done = false; !done && left()[seat] > 0;) {
+        yield { type: 'turn', seat, legal: { fold: false, check: false, call: false, bet: false, raise: false, flip: true }, toCall: 0, raiseCost: 0 };
+        const c = this.seats[seat].cards.find(x => !x.up), was = this.follow, front = this.leader; c.up = true;
+        if (this.wild?.rule) { this.follow = nextFollow(was, c.card); this.isWild = compileWild(this.wild, this.follow); }
+        ({ leader: this.leader, done } = afterFlip(this.seats.map((_, i) => this.showing(i)), this.live(), seat, front, this.isWild));
+        if (done || !left()[seat]) this.flip = { seat, turning: false };
+        yield { type: 'flip', seat, card: c.card, was, follow: this.follow, front, leader: this.leader, beat: done && front >= 0, last: !left()[seat] };
+        const pairs = this._naturals(); if (pairs.length) { yield this._finish('natural', pairs); return true; }
+      }
+      from = seat;
+      if (nextToFlip(from, n, this.live(), this.leader, left()) < 0) return false;      // nothing left to turn over: no point in betting
+      yield* this._betting(step.first);
+      if (this.live().length === 1) { yield this._finish('folds'); return true; }
+      if (this.seats[this.leader].folded) this.leader = bestShowing(this.seats.map((_, i) => this.showing(i)), this.order().filter(i => !this.seats[i].folded), this.isWild);
     }
   }
 
@@ -122,6 +153,7 @@ export class Hand {
   firstToBet(rule) {
     const order = this.order().filter(i => !this.seats[i].folded);
     if (rule !== 'best-showing') return order[0];
+    if (this.leader >= 0) return this.leader;
     let best = order[0], top = -Infinity;
     for (const i of order) { const v = score(this.showing(i), this.isWild); if (v > top) { top = v; best = i; } }
     return best;
@@ -130,7 +162,7 @@ export class Hand {
   *_betting(rule) {
     const S = this.seats;
     for (const s of S) s.inRound = 0;
-    this.currentBet = 0; this.raises = 0;
+    this.currentBet = 0; this.raises = 0; this.round++;
     const canAct = i => !S[i].folded && S[i].chips > 0;
     if (S.filter((_, i) => canAct(i)).length < 2) return;      // everyone else is all in: nothing to bet for
     let queue = this.order(this.firstToBet(rule)).filter(canAct);
@@ -171,8 +203,8 @@ export class Hand {
     const winnersOf = able => {
       if (able.length === 1) return able;
       if (reason === 'natural') { const p = pairs.find(x => able.includes(x.seat)); return p ? [p.seat] : able; }
-      const best = Math.max(...able.map(i => hands[i].score));
-      return able.filter(i => hands[i].score === best);
+      const best = Math.max(...able.map(i => hands[i].score)), top = able.filter(i => hands[i].score === best);
+      return top.includes(this.leader) ? [this.leader] : top;      // No Peek: a tie doesn't beat the player in front
     };
     const levels = [...new Set(live.map(i => put[i]))].sort((a, b) => a - b);
     let floor = 0;

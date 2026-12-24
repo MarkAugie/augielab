@@ -40,6 +40,7 @@ h1 { font: 400 clamp(1.65rem, 6.4vw, 3rem)/1.05 "Alfa Slab One", serif; text-wra
 .E { grid-area: 1 / 2 / 4 / 2; align-self: stretch; display: grid; align-content: center; border-radius: 9px; background: repeating-linear-gradient(0deg, rgba(255,255,255,.13) 0 2px, transparent 2px 12px); } .E .card { transition: transform .8s ease-in-out; }
 .E[data-floor="-1"] .card { transform: translateY(calc(-100% - 8px)); } .E[data-floor="1"] .card { transform: translateY(calc(100% + 8px)); }
 .card.back { background: repeating-linear-gradient(45deg, #24476B 0 8px, #1B3854 8px 16px); border: 3px solid #fff; } .card .lift { position: static; display: grid; place-items: center; height: 100%; color: var(--gold); }
+.card.next { box-shadow: 0 0 0 4px var(--gold); cursor: pointer; } .crown { font-size: 17px; }
 .online:not(.E) .card, .online .card { box-shadow: 0 0 0 3px #9FE8FF; } .online .card.hit { box-shadow: 0 0 0 4px var(--good); }
 .middle { text-align: center; margin: 10px 0; min-height: 5.2rem; }
 .pot { font-size: 1.15rem; color: var(--gold); min-height: 1.7rem; } .pot b { font: 400 1.4rem "Alfa Slab One", serif; color: #fff; }

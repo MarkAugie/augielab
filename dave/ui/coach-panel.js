@@ -26,23 +26,34 @@ export function countOdds(view, turn) {
 // ---------- the strip under your cards ----------
 export const WORDS = { check: 'Check', bet: 'Bet', call: 'Call', raise: 'Raise', fold: 'Fold' };
 export const idle = text => `<p class="cidle">${text}</p>`;
+const MORE = '<button type="button" class="plain" id="coachMore">Tell me more</button>';
+// No Peek, while you turn cards over: nothing to decide, so just the chances
+function flipTip(f) {
+  if (f.leader < 0) return 'You go first. Whatever you turn over is the hand to beat.';
+  if (f.soon) return "A queen was just turned over. If the next card isn't another queen, it is wild, and so are all the cards like it.";
+  if (f.now) return `${f.now} are wild for now. The next queen ends that. ${f.queens === 1 ? '1 queen is' : `${f.queens} queens are`} still hiding.`;
+  return `You need to beat ${f.target}. You have ${f.left} card${f.left === 1 ? '' : 's'} to go.`;
+}
 export function strip(n, a) {
+  if (!a) return `<div class="cnums"><span>Win the hand <b>${pct(n.win)}</b></span>${n.flip.leader < 0 ? '' : `<span>Beat it this turn <b>${pct(n.flip.beat)}</b></span><span>With the next card <b>${pct(n.flip.next)}</b></span>`}</div><p>${flipTip(n.flip)}</p>${MORE}`;
   return `<div class="cnums"><span>Chance to win <b>${pct(n.win)}</b></span>${n.toCall ? `<span>You need <b>${pct(n.need)}</b></span>` : `<span>Fair share <b>${pct(1 / n.live)}</b></span>`}<span>${a.close ? 'Close call' : 'Best move'} <b class="move">${WORDS[a.move]}</b></span></div>
-    <p>${a.why}</p><button type="button" class="plain" id="coachMore">Tell me more</button>`;
+    <p>${a.why}</p>${MORE}`;
 }
 
 export function more(n, a) {
   const bars = [];
   if (n.natural > 0) bars.push(['Natural pair of 7s', n.natural]);
   for (let c = 9; c > Math.max(0, n.now.cat); c--) if (n.end[c] >= .005) bars.push([CATS[c] + (c === 9 ? '' : ' or better'), n.end[c]]);
-  const next = n.next;
-  return `<h3>Best move: ${WORDS[a.move]}</h3><p>${a.why}</p>
-    ${n.toCall ? `<h3>The price</h3><p>You pay ${n.toCall} to win the ${n.pot} chips you can win. That is ${n.toCall} out of ${n.pot + n.toCall}, so you need to win ${pct(n.need)} of the time just to break even. This is called the pot odds.</p>` : `<h3>Your fair share</h3><p>With ${n.live} players left, an average hand wins ${pct(1 / n.live)} of the time. Bet when you are well above that.</p>`}
+  const next = n.next, f = n.flip, left = f ? f.left : n.left;
+  const list = left && bars.length ? `<p>${f ? `When the hand is over,` : 'If you stay to the end,'} your chance of ending with:</p><ul class="bars">${bars.map(([t, p]) => `<li><span>${t}</span><b>${pct(p)}</b><i style="width:${Math.max(1, Math.round(p * 100))}%"></i></li>`).join('')}</ul>` : '';
+  const price = !a ? '' : n.toCall ? `<h3>The price</h3><p>You pay ${n.toCall} to win the ${n.pot} chips you can win. That is ${n.toCall} out of ${n.pot + n.toCall}, so you need to win ${pct(n.need)} of the time just to break even. This is called the pot odds.</p>` : `<h3>Your fair share</h3><p>With ${n.live} players left, an average hand wins ${pct(1 / n.live)} of the time. Bet when you are well above that.</p>`;
+  const better = f ? `<p>${f.left ? `You have ${f.left} card${f.left === 1 ? '' : 's'} left to turn over.` : 'You have no cards left to turn over.'}${f.leader >= 0 ? ` The best hand showing is <b>${f.target}</b>.` : ''}</p>${f.queens ? `<p>${f.queens === 1 ? '1 queen is' : `${f.queens} queens are`} still hiding, and each one changes the wild card. That can wreck the best hand, or put somebody else in front.</p>` : ''}`
+    : !next ? '<p>No more cards are coming.</p>' : next.helps ? `<p>${next.shared ? 'Next card in the middle' : 'Next card'}: ${next.cards} gives you <b>${next.what}</b>. That is ${next.helps} of the ${next.unseen} cards you can't see, or ${Math.round(next.helps / next.unseen * 100)}%.${next.shared ? ' The middle cards can help the others too.' : ''}</p>` : '<p>No single card makes a better kind of hand next time.</p>';
+  return `${a ? `<h3>Best move: ${WORDS[a.move]}</h3><p>${a.why}</p>` : `<h3>Your chances</h3><p>You win the whole hand ${pct(n.win)} of the time.${f.leader < 0 ? '' : ` You beat the best hand in this turn ${pct(f.beat)} of the time.`} In No Peek the cards decide. Your choices come when you bet.</p>`}
+    ${price}
     <h3>What could improve your hand</h3>
-    <p>You have now: <b>${n.now.name}</b>.</p>
-    ${!next ? '<p>No more cards are coming.</p>' : next.helps ? `<p>${next.shared ? 'Next card in the middle' : 'Next card'}: ${next.cards} gives you <b>${next.what}</b>. That is ${next.helps} of the ${next.unseen} cards you can't see, or ${Math.round(next.helps / next.unseen * 100)}%.${next.shared ? ' The middle cards can help the others too.' : ''}</p>` : '<p>No single card makes a better kind of hand next time.</p>'}
-    ${next && bars.length ? `<p>If you stay to the end, your chance of ending with:</p><ul class="bars">${bars.map(([t, p]) => `<li><span>${t}</span><b>${pct(p)}</b><i style="width:${Math.max(1, Math.round(p * 100))}%"></i></li>`).join('')}</ul>` : ''}
-    <h3>What the coach can't see</h3><p>It deals out the cards you can't see up to 3,000 times and counts how often you win, so the numbers are close, not exact. It doesn't read people. If Careful Carl raises, he probably has something, so be a bit more careful than the numbers say.</p>`;
+    ${n.now.cat < 0 ? '' : `<p>You have now: <b>${n.now.name}</b>.</p>`}${better}${list}
+    <h3>What the coach can't see</h3><p>It deals out the cards you can't see up to 3,000 times and counts how often you win, so the numbers are close, not exact. It takes it that nobody folds. It doesn't read people either. If Careful Carl raises, he probably has something, so be a bit more careful than the numbers say.</p>`;
 }
 
 export const reviewList = list => `<ul class="review">${list.map(x => `<li class="${x.good ? 'good' : 'bad'}"><b><span aria-hidden="true">${x.good ? '✓' : '✗'}</span> ${x.round}: you ${x.did}</b>${x.text}</li>`).join('')}</ul>`;

@@ -24,7 +24,7 @@ const mini = (c, o) => `<span class="mini${red(c)}${o.wild ? ' wild' : ''}${o.hi
 // Cards the viewer may see for seat i: all of them at a showdown, otherwise only the face-up ones.
 export function visible(hand, i, me) {
   const shown = i === me || (hand.over && (hand.result.hands[i] || hand.result.pairs.some(p => p.seat === i)));
-  return hand.seats[i].cards.filter(c => c.up || shown);
+  return hand.seats[i].cards.filter(c => c.up || (shown && !c.blind));
 }
 const used = (hand, i) => {
   if (!hand.over) return [];
@@ -46,22 +46,26 @@ export function boardHtml(hand, me, fresh) {
   }).join('');
 }
 
+// No Peek: a crown for the best hand showing
+const front = (hand, i) => (!hand.over && hand.leader === i ? ' <span class="crown" role="img" aria-label="Best hand showing">👑</span>' : '');
+
 export function otherSeat(hand, i, who, { status, turn, fresh, me }) {
   const s = hand.seats[i], see = visible(hand, i, me), hid = s.cards.length - see.length, hit = used(hand, i);
   const won = hand.over && hand.result.payout[i] > 0, name = hand.over && hand.result.hands[i]?.name;
   return `<button type="button" class="seat${turn ? ' turn' : ''}${s.folded ? ' folded' : ''}${won ? ' won' : ''}" data-seat="${i}" aria-label="${who.title}, ${s.chips} chips. See the cards big.">
-    <span class="who"><span aria-hidden="true">${who.face}</span> ${who.name}${hand.dealer === i ? ' <span class="dealer" title="Dealer">D</span>' : ''}</span>
+    <span class="who"><span aria-hidden="true">${who.face}</span> ${who.name}${hand.dealer === i ? ' <span class="dealer" title="Dealer">D</span>' : ''}${front(hand, i)}</span>
     <span class="chips">${s.chips} chips</span>
     <span class="minis">${see.map(c => mini(c.card, { wild: hand.isWild(c.card), hit: hit.includes(c.card), fresh: fresh === c })).join('')}</span>
-    ${hid ? `<span class="hid">${hid} hidden</span>` : ''}
+    ${hid ? `<span class="hid">${hid} ${hand.flip || s.cards[0]?.blind ? 'to go' : 'hidden'}</span>` : ''}
     <span class="status">${name || status || '&nbsp;'}</span></button>`;
 }
 
 export function mySeat(hand, me, { status, turn, fresh }) {
   const s = hand.seats[me], ev = hand.handOf(me), line = s.cards.length && hand.shared.length ? neededLine(hand, me) : null, hit = used(hand, me), open = hand.recipe.steps.some(x => x.face === 'up');
-  const text = !s.cards.length ? '' : `You have: <b>${ev.name}</b>${line ? `, with ${line.name}` : ''}${explained(ev).length ? `<span class="stands">${standText(ev)}</span>` : ''}`;
-  return `<div class="mehead${turn ? ' turn' : ''}"><span class="who">You${hand.dealer === me ? ' <span class="dealer" title="Dealer">D</span>' : ''}</span><span class="chips">${s.chips} chips</span><span class="status">${s.folded ? 'Folded' : status || ''}</span></div>
-    <div class="cards${s.folded ? ' folded' : ''}">${s.cards.map(c => bigCard(c, { wild: hand.isWild(c.card), hit: hit.includes(c.card), fresh: fresh === c, tagDown: open && !hand.over })).join('')}</div>
+  const nextUp = turn && hand.flip?.turning && hand.flip.seat === me ? s.cards.find(c => !c.up) : null;
+  const text = !hand.held(me).length ? '' : `You have: <b>${ev.name}</b>${line ? `, with ${line.name}` : ''}${explained(ev).length ? `<span class="stands">${standText(ev)}</span>` : ''}`;
+  return `<div class="mehead${turn ? ' turn' : ''}"><span class="who">You${hand.dealer === me ? ' <span class="dealer" title="Dealer">D</span>' : ''}${front(hand, me)}</span><span class="chips">${s.chips} chips</span><span class="status">${s.folded ? 'Folded' : status || ''}</span></div>
+    <div class="cards${s.folded ? ' folded' : ''}">${s.cards.map(c => (c.blind && !c.up ? `<span class="card back${c === nextUp ? ' next' : ''}" role="img" aria-label="Face-down card"></span>` : bigCard(c, { wild: hand.isWild(c.card), hit: hit.includes(c.card), fresh: fresh === c, tagDown: open && !hand.over }))).join('')}</div>
     <p class="have">${text}</p>`;
 }
 
@@ -71,7 +75,7 @@ export function lookAt(hand, i, me) {
   const end = hand.over && hand.result.hands[i], ev = end || evaluate(see.map(c => c.card), hand.isWild), line = end?.line;
   return `<div class="cards">${see.map(c => bigCard(c, { wild: hand.isWild(c.card), hit: !!line && ev.cards.includes(c.card) })).join('')}</div>
     ${line ? `<h3>Cards from the middle: ${line.name}</h3><div class="cards">${line.slots.map(x => hand.shared.find(c => c.slot === x)).map(c => bigCard(c, { wild: hand.isWild(c.card), hit: ev.cards.includes(c.card) })).join('')}</div>` : ''}
-    <p>${see.length ? `${hid ? 'Showing' : 'Has'}: <b>${ev.name}</b>` : 'Nothing showing yet.'}${hid ? ` · ${hid} hidden` : ''}</p>`;
+    <p>${see.length ? `${hid ? 'Showing' : 'Has'}: <b>${ev.name}</b>` : 'Nothing showing yet.'}${hid ? ` · ${hid} ${hand.seats[i].cards[0].blind ? 'to go' : 'hidden'}` : ''}</p>`;
 }
 
 const join = a => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a.at(-1));

@@ -19,12 +19,13 @@ export const PLAYERS = [
 
 // legal, toCall and raiseCost come from the engine's 'turn' event.
 export function decide(player, view, { legal, toCall }, { random = Math.random, tries = 250, maxMs = 60 } = {}) {
+  if (legal.flip) return 'flip';                           // No Peek: nothing to decide
   const { win } = chanceToWin(view, { tries, random, maxMs });
   const live = view.seats.filter(s => !s.folded).length;
   const strength = win * live;                             // 1 = an average hand at this table
   const wobble = 1 + (random() - .5) * .16;                // nobody plays exactly the same every time
   const good = strength * wobble >= player.value + view.raises * .2 && random() >= player.shy;
-  const bluff = random() < player.bluff;
+  const bluff = random() < player.bluff && win > .02;      // no point if everyone can see it's lost
   if (legal.check) return legal.bet && (good || bluff) ? 'bet' : 'check';
   if (legal.raise && (good || (bluff && view.raises === 0))) return 'raise';
   return win * wobble >= potOdds(view, toCall).need * player.call ? 'call' : 'fold';
