@@ -202,7 +202,7 @@ async function playHand(lesson) {
     } else if (e.type === 'flip') {
       const mine = e.seat === ME, name = mine ? 'You' : who[e.seat].name, now = hand.handOf(e.seat).name, out = !e.beat && e.last && e.front >= 0;
       fresh = hand.seats[e.seat].cards.filter(c => c.up).at(-1); turn = e.beat || e.last || e.front < 0 ? -1 : e.seat;
-      const text = wildNews(hand.wild, e.was, e.follow, e.card), news = text && ' ' + text;
+      const text = e.ends && e.card.r === 12 ? '' : wildNews(hand.wild, e.was, e.follow, e.card), news = text && ' ' + text;
       const front = i => (i === ME ? 'you' : who[i].name), moved = !e.beat && e.front >= 0 && e.leader !== e.front && hand.leader >= 0 ? ` That puts ${front(e.leader)} in front.` : '';
       status[e.seat] = e.beat ? 'Took the lead' : out ? 'Out of cards' : '';
       say(`${name} ${mine ? 'turn' : 'turns'} over ${cardName(e.card)}: ${now}.${e.beat ? ` ${mine ? 'You beat' : 'That beats'} ${front(e.front)}!` : e.front < 0 ? ' That is the hand to beat.' : out ? ' Out of cards.' : ''}${news}${moved}`);
@@ -288,7 +288,7 @@ function drawHouse() {
   $('naturalNote').textContent = wild.ranks.includes('7') ? '7s are wild now, so a natural pair of 7s is not possible.' : 'Two 7s of your own, no wild card. It beats everything and ends the hand at once.';
 }
 $('natural').onchange = () => { set.naturals[houseGame] = $('natural').checked; save(); draw(); };
-$('openHouse').onclick = () => { houseGame = set.game; drawHouse(); $('house').showModal(); $('house').scrollTop = 0; };
+$('openHouse').onclick = () => { houseGame = rulesNow().recipe.id; drawHouse(); $('house').showModal(); $('house').scrollTop = 0; };
 
 function drawGames() {
   const list = [...GAMES.map(g => ({ name: g.name, text: g.short, on: !set.choice && g.id === set.game, pick: () => { set.choice = false; set.game = g.id; } })),

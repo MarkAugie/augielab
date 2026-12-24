@@ -1,6 +1,7 @@
 // Elevator with stacked decks: the lines through the elevator card, the order of the cards, the 7s, the coach.
 import { Hand } from '../../dave/engine/game.js';
 import { evaluateWith, scoreWith } from '../../dave/engine/use.js';
+import { neededLine } from '../../dave/ui/table.js';
 import { chanceToWin } from '../../dave/engine/odds.js';
 import { numbers } from '../../dave/coach/coach.js';
 import { slowBest, compare } from '../slow-checker.js';
@@ -36,6 +37,9 @@ for (let i = 0; i < 3000; i++) {
   check(compare([e.cat, ...e.tb], truth) === 0 && e.score === scoreWith(lift, own, b, w), `elevator hand: ${[e.cat, ...e.tb]} against ${truth}`);
   check(e.cards.every(c => own.includes(c) || e.line.slots.some(s => b[s] === c)), 'only cards from the hand and the line are used');
 }
+// ---- the line that helps you is marked, also when only the second pair changes ----
+g = play('2C KS 3D KH 4H 5S 8C 5D 6C 9H 10D JC 9S 2D AS', { me: 0, stop: 5, natural: false }); same([g.h.handOf(0).name, neededLine(g.h, 0)?.name], ['Two pair, Kings and 9s', 'the middle row'], 'where the 9s come from');
+g = play('2C KS 3D KH 4H 5S 8C 5D 6C JH 10D JC 9S 2D AS', { me: 0, stop: 2, natural: false }); same(neededLine(g.h, 0), null, 'a card that only fills up the hand is not marked');
 // ---- odds and coach ----
 g = play('KS 2H KH 4D KD 6D 3C 9S  KC 5D 6C 8H 9C JD AC', { stop: 1 });
 let n = numbers(g.view, g.e, opts); check(n.win > .7 && n.now.name === 'Three Kings' && n.next.shared, `three Kings in the hand, got ${n.win}`);

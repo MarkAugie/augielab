@@ -125,7 +125,8 @@ export class Hand {
         if (this.wild?.rule) { this.follow = nextFollow(was, c.card); this.isWild = compileWild(this.wild, this.follow); }
         ({ leader: this.leader, done } = afterFlip(this.seats.map((_, i) => this.showing(i)), this.order().filter(i => !this.seats[i].folded), seat, front, this.isWild));
         if (done || !left()[seat]) this.flip = { seat, turning: false };
-        yield { type: 'flip', seat, card: c.card, was, follow: this.follow, front, leader: this.leader, beat: done && front >= 0, last: !left()[seat] };
+        yield { type: 'flip', seat, card: c.card, was, follow: this.follow, front, leader: this.leader, beat: done && front >= 0, last: !left()[seat],
+          ends: !this.flip.turning && nextToFlip(seat, n, this.live(), this.leader, left()) < 0 };
         const pairs = this._naturals(); if (pairs.length) { yield this._finish('natural', pairs); return true; }
       }
       from = seat;

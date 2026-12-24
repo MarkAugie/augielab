@@ -33,9 +33,9 @@ const used = (hand, i) => {
 };
 
 // The line this player's hand really needs: null while their own cards are just as good without it.
-function neededLine(hand, i) {
+export function neededLine(hand, i) {
   const h = hand.handOf(i), alone = evaluate(hand.held(i), hand.isWild);
-  return h.line && (hand.over || h.cat > alone.cat || h.tb[0] !== alone.tb[0]) ? h.line : null;
+  return h.line && (hand.over || h.cat > alone.cat || h.tb[0] !== alone.tb[0] || ([2, 6].includes(h.cat) && h.tb[1] !== alone.tb[1])) ? h.line : null;
 }
 
 // The shared cards. Your best line so far is marked; at the showdown it is the winner's line, and the elevator rides to it.
@@ -49,6 +49,7 @@ export function boardHtml(hand, me, fresh) {
   }).join('');
 }
 
+const unturned = (hand, i) => (!hand.seats[i].cards[0].blind ? 'hidden' : hand.seats[i].folded || hand.over ? 'not turned' : 'to go');
 // No Peek: a crown for the best hand showing
 const front = (hand, i) => (!hand.over && hand.leader === i ? ' <span class="crown" role="img" aria-label="Best hand showing">👑</span>' : '');
 
@@ -59,7 +60,7 @@ export function otherSeat(hand, i, who, { status, turn, fresh, me }) {
     <span class="who"><span aria-hidden="true">${who.face}</span> ${who.name}${hand.dealer === i ? ' <span class="dealer" title="Dealer">D</span>' : ''}${front(hand, i)}</span>
     <span class="chips">${s.chips} chips</span>
     <span class="minis">${see.map(c => mini(c.card, { wild: hand.isWild(c.card), hit: hit.includes(c.card), fresh: fresh === c })).join('')}</span>
-    ${hid ? `<span class="hid">${hid} ${s.cards[0]?.blind ? (s.folded || hand.over ? 'not turned' : 'to go') : 'hidden'}</span>` : ''}
+    ${hid ? `<span class="hid">${hid} ${unturned(hand, i)}</span>` : ''}
     <span class="status">${name || status || '&nbsp;'}</span></button>`;
 }
 
@@ -76,9 +77,9 @@ export function mySeat(hand, me, { status, turn, fresh }) {
 export function lookAt(hand, i, me) {
   const see = visible(hand, i, me), hid = hand.seats[i].cards.length - see.length;
   const end = hand.over && hand.result.hands[i], ev = end || evaluate(see.map(c => c.card), hand.isWild), line = end?.line;
-  return `<div class="cards">${see.map(c => bigCard(c, { wild: hand.isWild(c.card), hit: !!end && ev.cards.includes(c.card) })).join('')}</div>
+  return `<div class="cards">${see.map(c => bigCard(c, { wild: hand.isWild(c.card), hit: used(hand, i).includes(c.card) })).join('')}</div>
     ${line ? `<h3>Cards from the middle: ${line.name}</h3><div class="cards">${line.slots.map(x => hand.shared.find(c => c.slot === x)).map(c => bigCard(c, { wild: hand.isWild(c.card), hit: ev.cards.includes(c.card) })).join('')}</div>` : ''}
-    <p>${see.length ? `${hid ? 'Showing' : 'Has'}: <b>${ev.name}</b>` : 'Nothing showing yet.'}${hid ? ` · ${hid} ${hand.seats[i].cards[0].blind ? 'to go' : 'hidden'}` : ''}</p>`;
+    <p>${see.length ? `${hid ? 'Showing' : 'Has'}: <b>${ev.name}</b>` : 'Nothing showing yet.'}${hid ? ` · ${hid} ${unturned(hand, i)}` : ''}</p>`;
 }
 
 const join = a => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a.at(-1));
@@ -101,6 +102,8 @@ export function resultText(hand, names, me) {
   if (r.reason === 'showdown' && r.hands[w[0]].line) lines.push(`${w.length > 1 ? `${w[0] === me ? 'You' : names[w[0]]} used` : 'With'} ${r.hands[w[0]].line.name}.`);
   if (r.reason === 'natural' && r.pairs.length > 1) lines.push(`${who(r.pairs.map(p => p.seat))} both had ${rankPlural(hand.naturalRank)}. The highest suit wins: ${SUITS[r.pairs[0].pair.suit]}.`);
   for (const i of w) if (r.hands[i] && explained(r.hands[i]).length) lines.push(standText(r.hands[i], i === me ? 'Your' : `${names[i]}'s`));
+  const level = hand.leader >= 0 && r.reason === 'showdown' ? main.able.filter(i => i !== w[0] && r.hands[i].score === r.hands[w[0]].score) : [];
+  if (level.length) lines.push(`${who(level)} matched it, but a tie doesn't beat the player in front.`);
   for (const p of pots.slice(1)) lines.push(say(p, true) + (r.reason === 'showdown' ? `: ${r.hands[p.winners[0]].name}` : '') + '.');
   if (r.reason === 'showdown' && !w.includes(me) && r.hands[me]) lines.push(`Your hand: ${r.hands[me].name}${r.hands[me].line ? `, with ${r.hands[me].line.name}` : ''}.`);
   r.refund.forEach((n, i) => { if (n) lines.push(`${n} chips nobody matched went back to ${i === me ? 'you' : names[i]}.`); });

@@ -102,7 +102,7 @@ export function advice(n, legal, raises = 0) {
 // What was good or not so good, using what the player could know at the time. notes: [{ round, action, n }]
 export function review(notes) {
   return notes.map(({ round, action, n, legal, raises }) => {
-    const best = advice(n, legal, raises), up = action === 'bet' || action === 'raise', odds = n.toCall && !up ? `You had ${about(n.win)} and needed ${pct(n.need)}` : `You had ${about(n.win)}, and a fair share was ${pct(1 / n.live)}`;
+    const best = advice(n, legal, raises), up = action === 'bet' || action === 'raise', dear = up && n.toCall && n.win <= n.need - CLOSE, odds = n.toCall && (!up || dear) ? `You had ${about(n.win)} and needed ${pct(n.need)}` : `You had ${about(n.win)}, and a fair share was ${pct(1 / n.live)}`;
     const near = n.toCall && Math.abs(n.win - n.need) < CLOSE, above = n.win * n.live;
     let good = true, say;
     if (action === 'call' || action === 'fold') {
@@ -112,7 +112,7 @@ export function review(notes) {
     } else if (action === 'check') {
       // the count wobbles, so only a clear lead makes a check a missed chance
       good = !legal.bet || n.win < BET_AT / n.live + 2 * CLOSE; say = !good ? 'you could have bet' : best.move === 'bet' ? 'fine, and a bet was fine too' : 'good check';
-    } else { good = above >= 1 && (!n.toCall || n.win > n.need - CLOSE); say = good && above >= 1.3 ? `good ${action}` : good ? `a brave ${action}, but you were a little ahead` : above >= 1 ? 'the price was too high for that' : 'a bluff, which only works if they fold'; }
+    } else { good = above >= 1 && !dear; say = good && above >= 1.3 ? `good ${action}` : good ? `a brave ${action}, but you were a little ahead` : above >= 1 ? 'the price was too high for that' : 'a bluff, which only works if they fold'; }
     return { round, did: { call: 'called', fold: 'folded', check: 'checked', bet: 'bet', raise: 'raised' }[action], good, text: `${odds}: ${say}.` };
   });
 }

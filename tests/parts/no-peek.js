@@ -2,6 +2,7 @@
 import { Hand } from '../../dave/engine/game.js';
 import { compileWild, wildText, wildNews } from '../../dave/engine/rules.js';
 import { chanceToWin } from '../../dave/engine/odds.js';
+import { afterFlip } from '../../dave/engine/flip.js';
 import { strip } from '../../dave/ui/coach-panel.js';
 import { numbers } from '../../dave/coach/coach.js';
 import { recipe, seeded, mixed, stacked, check, same, done } from '../helpers.js';
@@ -24,6 +25,9 @@ same([wildText(DAVE), wildText(DAVE, 1), wildText(DAVE, 9), wildText(DON, 9), wi
 const Q = { r: 12 }, C9 = { r: 9 };
 same([wildNews(PLAIN, 0, 0, Q), wildNews({ ranks: ['2', 'J'], cards: ['KD'] }, 0, 0, Q), wildNews(DAVE, 0, 0, C9)], ['', '', ''], 'nothing to say');
 same([wildNews(DAVE, 0, 1, Q), wildNews(DAVE, 9, 1, Q), wildNews(DON, 1, 1, Q), wildNews(DAVE, 1, 9, C9)], ['The next card is wild.', '9s are not wild any more. The next card is wild.', 'The next card is wild too.', 'All 9s are wild now!'], 'news about the wild card');
+same(wildNews({ rule: 'follow-the-queen', ranks: ['9'], cards: [] }, 9, 1, Q), 'The next card is wild.', 'a rank that is always wild stays wild');
+{ // a tie for the lead goes to the first player left of the dealer, in the game as in the odds
+  const up = [[C9, { r: 4 }], [], [C9, { r: 4 }], [{ r: 2 }]].map(u => u.map((c, i) => ({ s: 0, id: i, ...c }))); same([afterFlip(up, [2, 3, 0, 1], 3, 1, () => false).leader, afterFlip(up, [0, 1, 2, 3], 3, 1, () => false).leader], [2, 0], 'seat order settles a tie'); }
 check(/for the rest of the hand/.test(strip({ win: .2, flip: { leader: 1, beat: .5, next: .1, left: 3, target: 'Pair of Kings', queens: 0, soon: false, now: '9s', mine: true } }, null)), 'no queens left');
 // ---- nobody looks ----
 { const h = new Hand({ recipe: game, players: [{ chips: 9 }, { chips: 9 }], deck: mixed(rnd) }); let e; do e = h.next(); while (e.type !== 'turn'); const v = h.viewFor(1); check(v.seats.every(s => s.cards.length === 7 && s.cards.every(c => c.card === null)), 'your own cards are hidden from you too'); same(h.held(1), [], 'and they do not count yet'); }

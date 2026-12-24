@@ -32,7 +32,7 @@ export function wildText(wild, follow = 0) {
 // What a turned-over No Peek card changes about the wild cards, in words ('' if nothing). was, follow: see flip.js.
 export function wildNews(wild, was, follow, card) {
   if (!wild?.rule || (follow === was && card.r !== 12)) return '';
-  if (follow === 1) return `${was > 1 ? `${rankPlural(was)} are not wild any more. ` : ''}The next card is wild${queensToo(wild)}.`;
+  if (follow === 1) return `${was > 1 && !(wild.ranks || []).some(r => parseRank(r) === was) ? `${rankPlural(was)} are not wild any more. ` : ''}The next card is wild${queensToo(wild)}.`;
   return `All ${rankPlural(follow)} are wild now!`;
 }
 export const queensToo = wild => ((wild.ranks || []).includes('Q') ? ' too' : '');

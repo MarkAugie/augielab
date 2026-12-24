@@ -122,6 +122,8 @@ dialog .btn { display: block; width: 100%; margin-top: 18px; position: sticky; b
   .play:has(.board:not([hidden])) > * { grid-column: 2; min-width: 0; } .play:has(.board:not([hidden])) > .wildbar, .play:has(.board:not([hidden])) > .others { grid-column: 1 / -1; } .play > .board:not([hidden]) { grid-column: 1; grid-row: 3 / 8; align-self: start; }
 }
 @media (min-width: 600px) and (max-height: 500px) and (orientation: landscape) { [data-layout="elevator"] .seat .status { min-height: 0; } [data-layout="elevator"] .cards { grid-template-columns: repeat(4, minmax(0, 78px)); } [data-layout="elevator"] .card { aspect-ratio: 1 / 1; } .middle { min-height: 0; margin: 4px 0; } .msg { min-height: 1.4em; }
-  .coach { min-height: 98px; display: flex; align-items: center; justify-content: center; gap: 14px; padding: 4px 10px; } .coach:has(.cnums) > p { display: none; } .coach .plain { margin: 0; flex: none; padding: 4px 10px; } .cnums { flex-direction: column; gap: 0; } .cnums span { white-space: nowrap; } .actions { min-height: 0; padding: 6px; } }
+  .coach { min-height: 98px; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 4px 8px; } .coach:has(.cnums) > p { display: none; } .coach .plain { margin: 0; padding: 4px 10px; }
+  .board { grid-template-columns: repeat(3, 74px); gap: 6px 12px; padding: 6px; } .E[data-floor="-1"] .card { transform: translateY(calc(-100% - 6px)); } .E[data-floor="1"] .card { transform: translateY(calc(100% + 6px)); }
+  .cnums { min-width: 0; flex-direction: column; gap: 0; } .cnums span { white-space: nowrap; } .actions { min-height: 0; padding: 6px; } }
 @media (prefers-reduced-motion: reduce) { .E .card { transition: none; } }
 @media (prefers-reduced-motion: no-preference) { .fresh { animation: drop .25s ease-out; } @keyframes drop { from { transform: translateY(-14px); opacity: 0; } } }
