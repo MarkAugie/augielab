@@ -31,7 +31,7 @@
       "0": "First everyone puts in an ante of 5 chips. That makes the pot.",
       "1": "Now 2 cards for everyone. In a real game these two are face down, and only you see yours.",
       "2": "Next a card for everyone, face up. In Baseball a face-up 4 gets you an extra card.",
-      "3": "Time to bet. The best hand showing goes first. Check costs nothing, a bet costs 10, and the others must pay to stay in. The coach under your cards shows your chances.",
+      "3": "Time to bet. The best hand showing goes first. Check costs nothing, a bet costs 10, and the others must pay to stay in. The coach under your cards shows your chances, counting only what you could see in a real game.",
       "4": "Another face-up card. Watch for 3s and 9s: they are wild and can be any card you like.",
       "6": "A third face-up card. Your best 5 cards count, so you can start to see what your hand wants to be.",
       "8": "The fourth and last face-up card.",
