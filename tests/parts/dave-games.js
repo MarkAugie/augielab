@@ -50,7 +50,7 @@ h = make('criss-cross', `${hands} KS 6H 7H 2D 9S`); const order = [];
 e = run(h, (x, ev) => { if (ev.type === 'reveal') order.push([ev.slot, x.isWild(ev.card)]); });
 same(order, [['up', false], ['lf', false], ['rt', false], ['dn', false], ['mid', true]], 'the middle card comes last and is wild');
 same(e.hands.map(x => x.name), ['Three 6s', 'Three Aces', 'Straight flush, 8 high'], 'only two of the four aces count: three with the wild card, not five');
-same([e.pots[0].winners, e.hands[2].line.name, h.round], [[2], 'the line left to right', 5], 'five rounds of betting');
+same([e.pots[0].winners, e.hands[2].line.name, h.round], [[2], 'the row', 5], 'five rounds of betting');
 // the wild card: only the card, or its whole rank
 check(!h.isWild(cards('9C')[0]) && h.isWild(cards('9S')[0]), 'only the middle card itself is wild');
 const byRank = { ...recipe('criss-cross'), wild: { ranks: [], cards: [], middle: 'rank' } };
@@ -90,6 +90,8 @@ for (const [id, at, opts] of [['holdem', round(1)], ['holdem', round(3)], ['cris
 h = make('criss-cross', `${hands} KS 6H 7H 2D 9S`); e = run(h, (x, ev) => ev.type === 'turn' && x.round === 4); let v = h.viewFor(1), c = numbers(v, e, { tries: 50 });
 same([c.next.helps, c.next.unseen, c.next.cards, c.next.what, c.left, c.now.name], [43, 43, 'any card', 'three of a kind', 1, 'Pair of Aces'], 'any middle card is wild, so any card helps');
 h = make('holdem', '2C 3C AH 7D 8D KD AS KS 4C 9D 9H'); e = run(h, (x, ev) => ev.type === 'turn' && x.round === 1 && ev.seat === 0); c = numbers(h.viewFor(0), e, { tries: 50 }); same([c.next.many, c.next.cards, c.next.what, c.left], [3, 'any Ace or King', 'one pair', 5], "Hold'em before the flop");
+h = make('showdown-7', ''); e = run(h, (x, ev) => ev.type === 'turn' && ev.seat === 1); c = numbers(h.viewFor(1), e, { tries: 50 }); same([c.next, c.left], [null, 7], 'no card yet: nothing to improve');
+
 // ---- words: a split names no suit, an even bet is not "ahead" ----
 h = make('holdem', '2C 3C AH 7D 8D KD AS KS QS JS 10S'); run(h); same(resultText(h, ['You', 'Betty', 'Sam'], 0).head, 'You, Betty and Sam split 3 chips: Royal flush.', 'split headline');
 check(/about an even one/.test(review([{ round: 'Round 1', action: 'bet', legal: { bet: true }, raises: 0, n: { win: .2, live: 5, need: 0, toCall: 0 } }])[0].text), 'a bet at exactly a fair share');

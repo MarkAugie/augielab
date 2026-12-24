@@ -38,7 +38,7 @@ export function playOut(view, { tries = 300, random = Math.random, maxMs = 150 }
     for (const i of live) hands[i] = seats[i].cards.map(c => c.card || draw());
     if (hidden && !blind && pairs(hands).length) continue;  // impossible: the hand would already be over
     let natural = [];
-    if (blind && naturalRank) for (let k = Math.max(1, rounds); k <= 7 && !natural.length; k++) natural = pairs(hands.map(h => h.slice(0, k)));
+    if (blind && naturalRank) for (let k = Math.max(1, rounds); k <= seats[me].cards.length && !natural.length; k++) natural = pairs(hands.map(h => h.slice(0, k)));
     for (const step of deals) {
       for (let k = 0; k < step.count; k++) for (const i of order) {
         let c; do { c = draw(); hands[i].push(c); } while (step.face === 'up' && extraRanks.includes(c.r) && left > 0);

@@ -54,7 +54,8 @@ function flipNow(view, beat) {
 function nextCard(view) {
   const step = hiding(view) ? { type: 'deal' } : coming(view)[0]; if (!step) return null;
   const slot = step.type === 'reveal' ? step.slots?.[0] || step.slot : null;
-  const mine = own(view), up = board(view), value = (h, b, w = view.isWild) => catOf(scoreWith(view.recipe, h, b, w)), now = value(mine, up);
+  const mine = own(view); if (!mine.length) return null;       // nothing to improve yet
+  const up = board(view), value = (h, b, w = view.isWild) => catOf(scoreWith(view.recipe, h, b, w)), now = value(mine, up);
   const seen = new Set([...view.seats.flatMap(s => s.cards), ...(view.shared || [])].filter(c => c.card).map(c => c.card.id)), unseen = DECK.filter(c => !seen.has(c.id));
   const good = [], cats = [];
   for (const c of unseen) {

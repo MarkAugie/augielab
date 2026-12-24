@@ -157,7 +157,7 @@ async function coachReview() {
   const mine = notes, h = hand; await Promise.all(mine.map(x => x.q.ready));
   if (hand !== h || notes !== mine || !hand?.over || !coachOn()) return;                  // the next hand has started
   const list = review(mine.filter(x => x.q.n).map(x => ({ ...x, n: x.q.n })));
-  if (!list.length) { $('coach').innerHTML = idle('No choices to look back at in this hand.'); return; }
+  if (!list.length) { $('coach').innerHTML = idle(hand.recipe.steps.some(s => s.type === 'turn-up') ? 'No choices to look back at: this game is all luck.' : 'No choices to look back at in this hand.'); return; }
   const good = list.filter(x => x.good).length;
   $('coach').innerHTML = `<p><b>Looking back:</b> ${good} of your ${list.length === 1 ? '1 choice was' : `${list.length} choices were`} good, by the odds you had at the time.</p><button type="button" class="plain" id="coachMore">See each choice</button>`;
   $('coachMore').onclick = () => { $('coachTitle').textContent = 'Looking back'; $('coachBody').innerHTML = `<p>This is about the odds you had when you chose, not about who won. A good choice can still lose.</p>${reviewList(list)}`; $('coachBox').showModal(); $('coachBox').scrollTop = 0; };
@@ -313,7 +313,7 @@ function drawHouse() {
   pickButtons($('ranks'), all.map(r => [r, wild.ranks.includes(r), r]), r => changed({ ...wild, ranks: toggle(wild.ranks, r) }));
   pickButtons($('singles'), ONE_CARDS.map(([c, t]) => [t, wild.cards.includes(c) || wild.ranks.includes(rankName(parseCard(c).r)), c]),
     c => { const r = rankName(parseCard(c).r); if (!wild.ranks.includes(r)) changed({ ...wild, cards: toggle(wild.cards, c) }); else { $('singleNote').textContent = `All ${rankPlural(parseCard(c).r)} are wild already.`; } });
-  $('singleNote').textContent = recipe.wild.rule && !wild.rule ? 'With this set, the card after a queen is not wild.' : '';
+  $('singleNote').textContent = recipe.wild.rule && !wild.rule ? 'With this set, the card after a queen is not wild.' : recipe.wild.middle && !wild.middle ? 'With this set, the middle card is not wild.' : '';
   const four = recipe.triggers?.[0]; $('payBox').hidden = !four; $('payFor4').checked = set.payFor4; if (four) $('payText').textContent = `The extra card for a ${four.rank} costs ${four.otherPrice} chips`;
   $('natural').checked = set.naturals[recipe.id];
   $('naturalNote').textContent = wild.ranks.includes('7') ? '7s are wild now, so a natural pair of 7s is not possible.' : 'Two 7s of your own, no wild card. It beats everything and ends the hand at once.';

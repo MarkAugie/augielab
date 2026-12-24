@@ -20,11 +20,11 @@
     "fromHand": 2,
     "lines": [
       {
-        "name": "the line up and down",
+        "name": "the column",
         "slots": ["up", "mid", "dn"]
       },
       {
-        "name": "the line left to right",
+        "name": "the row",
         "slots": ["lf", "mid", "rt"]
       }
     ]
@@ -50,7 +50,7 @@
     "Everyone puts in an ante, then gets {hand} cards face down. Only you can see yours.",
     "5 more cards go face down in the middle in a cross, for everybody to share.",
     "The cards of the cross are turned over one at a time, with betting after each one. The middle card is turned over last. That makes 5 rounds of betting.",
-    "Your hand is exactly 2 cards from your hand plus one line of 3 from the cross: up and down, or left to right. The page finds your best hand for you.",
+    "Your hand is exactly 2 cards from your hand plus one line of 3 from the cross: up and down (the column), or left to right (the row). The page finds your best hand for you.",
     "The middle card is in both lines, so everybody uses it.",
     "The player to the left of the dealer bets first."
   ],
@@ -62,7 +62,7 @@
       "2": "5 cards go face down in a cross. They belong to everybody.",
       "3": "The cross turns over one card at a time, with betting after each one.",
       "4": "Time to bet. The player to the left of the dealer goes first. Check costs nothing, and a bet can be 1, 5, 10 or 25 chips. The coach under your cards shows your chances, counting only what you could see in a real game.",
-      "5": "Your hand will be 2 cards of your own plus one line of 3: up and down, or left to right. The blue marks show the line that helps you most so far.",
+      "5": "Your hand will be 2 cards of your own plus one line of 3: up and down (the column), or left to right (the row). When a line helps you, blue marks show it.",
       "11": "The middle card comes last. It is in both lines and it is wild, so everybody gets better.",
       "12": "The last round of betting. All the cards are out.",
       "13": "The showdown: 2 from the hand plus one line, for everyone. The page finds the best choice."
