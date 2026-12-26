@@ -34,7 +34,7 @@ for (const id of games) for (let g = 0; g < 9; g++) {
       const was = hidden.map(([o, k]) => o[k]), order = was.slice(); for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
       hidden.forEach(([o, k], i) => { o[k] = order[i]; }); const two = said(h, before); hidden.forEach(([o, k], i) => { o[k] = was[i]; });
       check(one.text === two.text, `${id} hand ${g}: the coach changed its words when hidden cards were swapped`); looks++;
-      check(!/undefined|NaN|null,"text|Infinity/.test(one.text), `${id}: ${one.text.slice(0, 300)}`); before = one.now;
+      check(!/undefined|NaN|null,"text|Infinity|\b[01]s\b/.test(one.text), `${id}: ${one.text.slice(0, 300)}`); before = one.now;
     }
     a = e.seat ? move(e, rnd) : e.legal.flip ? 'flip' : e.legal.check ? 'check' : 'call';
   }
@@ -95,6 +95,9 @@ same(whyDown(at(.48, '8S 8D', .5), at(.3, '8S 8D 2C', .5), chuck), "the others' 
 same(readMiddle(mid('holdem', '2H JS KD 2S', 'AS 4D', dave)).text, '4 wild cards in the middle: five of a kind for all', 'four wild cards'); same(readMiddle(mid('holdem', 'KS KD 8S 8D 2C', 'AS 4D')).text, 'Two pair in the middle: full house possible', 'two pair');
 same([says('3D', { wild: ball })[0], says('3D 9C', { wild: ball })[0]], ['1 wild card', '2 wild cards'], 'only wild cards showing');
 { const v = (w, o, follow) => { const x = at(w, '2C 4C 3C QC 9H', o); x.view.follow = follow; x.view.isWild = c => follow > 1 && c.r === follow; return x; }; same(whyDown(v(.18, .23, 9), v(.08, .39, 1), chuck), '9s are not wild any more', 'a queen ended the wild card'); }
+// the third review's example (47911a4): a queen was just turned over, so no rank is wild yet
+{ const b = at(.25, '9H', .2), a = at(.15, '9H', .3); a.view.follow = 1; b.view.follow = 0; same(whyDown(b, a, chuck), "the others' new cards help them more", 'a queen just came'); }
+{ let drops = 0; for (let g = 0; g < 500; g++) { const h = start('no-peek', 4, mixed(rnd)); let e, a, before = null; for (;;) { e = h.next(a); a = undefined; if (e.type === 'end') break; if (e.type !== 'turn') continue; if (e.seat === 0) { const view = h.viewFor(0), n = numbers(view, e, { tries: 60, random: rnd, maxMs: 1e9 }), now = { win: n.win, others: n.others, view }, why = before && whyDown(before, now, names); if (why) { drops++; check(!/\b[01]s\b|undefined|NaN/.test(why), `No Peek: ${why}`); } before = now; } a = e.legal.flip ? 'flip' : e.legal.check ? 'check' : 'call'; } } check(drops > 200, `enough drops: ${drops}`); }
 // what the coach says everybody has, everybody has: all the worst hands tried
 for (const id of ['holdem', 'criss-cross']) for (let g = 0; g < 3000; g++) { const d = mixed(rnd), n = c => ['', '', 2, 3, 4, 5, 6, 7, 8, 9, 10, 'J', 'Q', 'K', 'A'][c.r] + 'SHDC'[c.s], v = mid(id, d.slice(0, 5).map(n).join(' '), d.slice(5, 7).map(n).join(' '), { ...recipe(id).wild, ...dave }), m = readMiddle(v).text.match(/(three|four|five).* for all|^(Three|Four).* for everybody/i); if (!m) continue; const want = { three: 3, four: 7, five: 9 }[(m[1] || m[2]).toLowerCase()], board = Object.fromEntries(v.shared.map(c => [c.slot, c.card])), rest = d.slice(5); for (let i = 0; i < 40; i += 2) check(scoreWith(v.recipe, [rest[i], rest[i + 1]], board, v.isWild) / 15 ** 5 >= want, `${id}: not for all: ${m.input}`); }
 

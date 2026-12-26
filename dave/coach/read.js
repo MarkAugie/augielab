@@ -89,7 +89,7 @@ export function whyDown(before, now, names) {
   const gains = b.seats.map((s, i) => ({ i, up: s.folded || i === b.me ? 0 : now.others[i].win - before.others[i].win })).filter(x => x.up >= .03).sort((x, y) => y.up - x.up);
   for (const { i } of gains) {
     const x = readSeat(a, i), y = readSeat(b, i), fresh = upCards(b, i).slice(upCards(a, i).length);
-    if (!fresh.length) { if (b.follow !== a.follow) return a.follow > 1 ? `${rankPlural(a.follow)} are not wild any more` : `${rankPlural(b.follow)} are wild now`; continue; }      // the wild card changed, not this player's cards
+    if (!fresh.length) { if (b.follow !== a.follow && (a.follow > 1 || b.follow > 1)) return a.follow > 1 ? `${rankPlural(a.follow)} are not wild any more` : `${rankPlural(b.follow)} are wild now`; continue; }      // the wild card changed, not this player's cards
     if (y.says && (y.says !== x.says)) return `${names[i]} now shows ${y.says}`;
     const wild = fresh.find(b.isWild); if (wild) return `${names[i]} now shows a wild ${rankWord(wild.r)}`;
   }
