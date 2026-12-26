@@ -9,6 +9,7 @@ import { countOdds, strip, more, reviewList, idle, resting, seatMore, middleMore
 import { scoresHtml, readChart } from './ui/scores.js';
 import { otherSeat, mySeat, boardHtml, lookAt, resultText, tipList, middleHtml } from './ui/table.js';
 
+document.fonts?.load('600 17px "IBM Plex Sans Condensed"').catch(() => {});      // here before the coach's first line, so nothing moves
 const $ = id => document.getElementById(id);
 const ME = 0;
 const SPEEDS = { slow: ['Relaxed', 1.7], normal: ['Normal', 1], fast: ['Fast', .35] };
@@ -282,7 +283,7 @@ async function playHand(lesson) {
     } else if (e.type === 'turn') {
       turn = e.seat; fresh = null;
       if (e.seat === ME) { $('msg').textContent = e.legal.flip ? (hand.turnUp === ME ? 'Your turn. Turn over a card.' : hand.leader < 0 ? 'You start. Turn over a card.' : `Your turn. Beat ${who[hand.leader].name}: ${hand.handOf(hand.leader).name}.`) : e.legal.buy ? `You got a 4! Pay ${e.toCall} for an extra card?` : e.toCall ? `Your turn. It costs ${e.toCall} to stay in.` : hand.recipe.layout === 'no-peek' ? 'Your turn to bet or check.' : 'Your turn.'; draw(); turnNow = e; coachTurn(e); move = await ask(e); turnNow = null; coachDone(move[0]); }
-      else { if (!e.legal.buy) countOthers(true); draw(); await wait(e.legal.flip ? 250 : 450); const view = hand.viewFor(e.seat); let a = decide(who[e.seat], view, e); if (lesson && a === 'fold') a = 'call'; move = [a, ['bet', 'raise'].includes(a) ? betAmount(who[e.seat], view, e.max, HOUSE.amounts) : undefined]; }      // nobody leaves a lesson
+      else { if (!e.legal.buy) countOthers(); draw(); await wait(e.legal.flip ? 250 : 450); const view = hand.viewFor(e.seat); let a = decide(who[e.seat], view, e); if (lesson && a === 'fold') a = 'call'; move = [a, ['bet', 'raise'].includes(a) ? betAmount(who[e.seat], view, e.max, HOUSE.amounts) : undefined]; }      // nobody leaves a lesson
     } else if (e.type === 'action') {
       const p = who[e.seat], [does, did] = DID[e.action], cost = e.paid ? ' ' + e.paid : '';
       status[e.seat] = e.allIn ? 'All in' : did + cost; turn = -1;

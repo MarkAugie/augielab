@@ -29,7 +29,7 @@ h1 { font: 400 clamp(1.65rem, 6.4vw, 3rem)/1.05 "Alfa Slab One", serif; text-wra
 .read, .midnote, .tips { font: 600 17px/1.3 "IBM Plex Sans Condensed", sans-serif; } .read { min-height: 1.3em; } .odds { display: inline-block; min-width: 2.1em; color: var(--gold); } .warn { color: #FFB26B; } .best { color: var(--gold); }
 .middle:has(.midnote:not([hidden])) { display: flex; flex-direction: column; } .midnote { order: -1; min-height: 1.4em; } .down { display: none; color: #FFD9A8; } .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .tips { display: none; list-style: none; margin-top: 6px; } .tips li { display: flex; gap: 6px; } .tips .out { color: var(--dim); } .tips li > span:last-child { margin-left: auto; text-align: right; }
-@media (min-width: 601px) { [data-tips="rows"] .others, [data-tips="list"] .others { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); } }
+@media (min-width: 601px) { [data-tips="rows"] .others, [data-tips="list"] .others { grid-template-columns: repeat(auto-fit, minmax(232px, 1fr)); } .read { white-space: nowrap; } }
 .status { font-weight: 600; overflow-wrap: anywhere; line-height: 1.2; }
 .dealer { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #fff; color: #14181D; font: 700 17px/1 "IBM Plex Sans", sans-serif; }
 .minis { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; min-height: 45px; }
@@ -123,7 +123,7 @@ dialog ol { padding-left: 1.6rem; } dialog li { margin-bottom: 6px; } .ranking l
   .others { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; } .seat { padding: 5px 3px; }
   /* coach on: a row for each player, so the line fits next to the name */
   [data-tips="rows"] .others { grid-template-columns: minmax(0, 1fr); } [data-tips="rows"] .seat { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: 22px 22px auto; gap: 1px 8px; padding: 4px 8px; min-height: 83px; align-content: start; }
-  [data-tips="rows"] .who { grid-area: 1 / 1; line-height: 22px; } [data-tips="rows"] .dealer { width: 21px; height: 21px; } [data-tips="rows"] .read { grid-area: 1 / 2 / 2 / 4; text-align: right; line-height: 22px; white-space: nowrap; justify-self: end; }
+  [data-tips="rows"] .who { grid-area: 1 / 1; line-height: 22px; } [data-tips="rows"] .dealer { width: 21px; height: 21px; } [data-tips="rows"] .read { grid-area: 1 / 2 / 2 / 4; text-align: right; line-height: 22px; white-space: nowrap; justify-self: end; letter-spacing: -.01em; } [data-tips="rows"] .read .opt { display: none; }
   [data-tips="rows"] .minis { grid-area: 2 / 1 / 4 / 4; justify-self: start; justify-content: start; } [data-tips="rows"] .minis:has(:nth-child(5)) { gap: 0; } [data-tips="rows"] .minis:has(:nth-child(5)) .mini:not(:first-child) { margin-left: -6px; box-shadow: -1px 0 2px rgba(0,0,0,.55); }      /* 5 cards or more lie over each other a little, so the chips next to them stay free */
   [data-tips="rows"] :is(.seat .chips, .hid, .status) { font: 600 17px/22px "IBM Plex Sans Condensed", sans-serif; text-align: right; } [data-tips="rows"] .hid { grid-area: 2 / 2; } [data-tips="rows"] .seat .chips { grid-area: 2 / 3; } [data-tips="rows"] .status { grid-area: 3 / 2 / 4 / 4; justify-self: end; }
   /* the other layout: the seats stay as they are, and the lines stand together above the coach */

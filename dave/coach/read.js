@@ -30,6 +30,7 @@ export function readSeat(view, i) {
   const up = upCards(view, i), e = evaluate(up, view.isWild), left = toCome(view, i), more = [];
   if (!up.length) return { cat: -1, name: '', text: 'Nothing showing', danger: false, says: '', more };
   const { wilds, suit, suited, ranks, natural } = count(up, view.isWild), withWild = wilds ? `, counting ${wilds === 1 ? 'a wild card' : `${wilds} wild cards`}` : '';
+  const only = natural.length ? '' : `${wilds} wild card${wilds === 1 ? '' : 's'}`;      // 'Ace high' would be odd for a lone wild 3
   const made = e.cat >= 3, suit4 = e.cat < 5 && left > 0 && suited + wilds >= 4;
   const line4 = e.cat < 4 && left > 0 && up.length >= 4 && STRAIGHTS.some(m => bits(m & ranks) + wilds >= 4);
   if (made) more.push(`${e.name} already${withWild}.${e.cat >= 8 ? '' : ' You need something better to win.'}`);
@@ -37,8 +38,8 @@ export function readSeat(view, i) {
   if (line4) more.push(`4 cards to a straight${withWild}: one more can fill it in.`);
   const seven = view.naturalRank && left > 0 && natural.filter(c => c.r === view.naturalRank).length === 1;
   if (seven) more.push(`One ${rankPlural(view.naturalRank).slice(0, -1)} is showing. A second one takes the pot at once.`);
-  const text = made ? shortName(e) : suit4 ? `4 ${SUIT_NAMES[suit]} showing` : line4 ? '4 to a straight' : shortName(e);
-  return { cat: e.cat, name: e.name, text, danger: made || suit4 || line4, says: made ? spoken(e) : suit4 ? `4 ${SUIT_NAMES[suit]}` : line4 ? '4 cards to a straight' : e.cat > 0 ? spoken(e) : '', more };
+  const text = made ? shortName(e) : suit4 ? `4 ${SUIT_NAMES[suit]} showing` : line4 ? '4 to a straight' : only ? only : shortName(e);
+  return { cat: e.cat, name: e.name, text, danger: made || suit4 || line4, says: made ? spoken(e) : suit4 ? `4 ${SUIT_NAMES[suit]}` : line4 ? '4 cards to a straight' : only ? only.replace('1', 'a') : e.cat > 0 ? spoken(e) : '', more };
 }
 
 // The cards in the middle, for the games where the others show nothing. Returns { text, danger }.
@@ -59,11 +60,12 @@ export function readMiddle(view) {
     const same = Math.max(0, ...natural.map(c => natural.filter(x => x.r === c.r).length)), top = Math.max(0, ...natural.filter(c => natural.filter(x => x.r === c.r).length === same).map(c => c.r));
     if (cards.length >= 5 && e.cat >= 4) { found.push([10, `${shortName(e)}${where}, for everybody`]); continue; }
     const all = Math.min(5, same + wilds), many = n => ['', '', 'Two', 'Three', 'Four', 'Five'][n];
-    if (all >= 3) found.push([8, !same ? `${wilds} wild cards${where}: ${lower(many(all))} of a kind for all` : wilds ? `${same === 1 ? rankWord(top) : `${many(same)} ${rankPlural(top)}`}${plus}${where}: ${lower(many(all))} ${rankPlural(top)} for all` : `${many(same)} ${rankPlural(top)}${where}, for everybody`]);
+    if (all >= 3) found.push([8, !same ? `${wilds} wild cards${where}: ${lower(many(Math.min(5, wilds + 1)))} of a kind for all` : wilds ? `${same === 1 ? rankWord(top) : `${many(same)} ${rankPlural(top)}`}${plus}${where}: ${lower(many(all))} ${rankPlural(top)} for all` : `${many(same)} ${rankPlural(top)}${where}, for everybody`]);
     const flush = 5 - suited - wilds;
     if (suited >= 2 && suited + wilds >= 3 && flush <= own && unseen.filter(c => c.s === suit && !isWild(c)).length + spare >= flush) found.push([flush <= 1 ? 7 : 5, `${suited} ${SUIT_NAMES[suit]}${plus}${where}: ${flush <= 1 ? 'one more is a flush' : may('flush')}`]);
     let gap = 9; for (const m of STRAIGHTS) { const has = bits(m & ranks), missing = m & ~ranks; if (!m || has + wilds < 3) continue; const open = [...Array(15).keys()].filter(r => missing >> r & 1 && unseen.some(c => c.r === r && !isWild(c))).length; if (bits(missing) - wilds <= own && open + spare + wilds >= bits(missing)) gap = Math.min(gap, 5 - has - wilds); }
     if (gap < 9) found.push([gap <= 1 ? 6 : 3, `${5 - gap} to a straight ${one ? 'in the middle' : /diagonal/.test(name) ? 'on a diagonal' : `in ${name}`}`]);
+    if (!wilds && new Set(natural.filter(c => natural.some(x => x !== c && x.r === c.r)).map(c => c.r)).size > 1) found.push([5.5, `Two pair${where}: full house possible`]);
     if (same === 2 && !wilds && unseen.some(c => c.r === top)) found.push([4, `Two ${rankPlural(top)}${where}: watch for three`]);
   }
   found.sort((a, b) => b[0] - a[0]);
@@ -87,7 +89,7 @@ export function whyDown(before, now, names) {
   const gains = b.seats.map((s, i) => ({ i, up: s.folded || i === b.me ? 0 : now.others[i].win - before.others[i].win })).filter(x => x.up >= .03).sort((x, y) => y.up - x.up);
   for (const { i } of gains) {
     const x = readSeat(a, i), y = readSeat(b, i), fresh = upCards(b, i).slice(upCards(a, i).length);
-    if (!fresh.length && b.follow > 1 && b.follow !== a.follow) return `${rankPlural(b.follow)} are wild now`;
+    if (!fresh.length) { if (b.follow !== a.follow) return a.follow > 1 ? `${rankPlural(a.follow)} are not wild any more` : `${rankPlural(b.follow)} are wild now`; continue; }      // the wild card changed, not this player's cards
     if (y.says && (y.says !== x.says)) return `${names[i]} now shows ${y.says}`;
     const wild = fresh.find(b.isWild); if (wild) return `${names[i]} now shows a wild ${rankWord(wild.r)}`;
   }
