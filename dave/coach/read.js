@@ -1,6 +1,6 @@
 // Reads the table in a few words: what the others show, what is dangerous, and why your chance dropped.
 // Like the rest of the coach it only gets the player's own view, so it can't know or hint at a hidden card.
-import { DECK, SUIT_NAMES, rankPlural, rankWord, cardName } from '../engine/deck.js';
+import { DECK, SUIT_NAMES, rankPlural, rankWord, cardName, parseRank } from '../engine/deck.js';
 import { evaluate, STRAIGHTS } from '../engine/evaluate.js';
 import { evaluateWith } from '../engine/use.js';
 
@@ -85,11 +85,12 @@ export function whyDown(before, now, names) {
     return fresh.length > 1 ? 'the new cards hurt you' : `the ${cardName(fresh[0].card)} hurts you`;
   }
   // a wild card that stopped being wild, in No Peek
-  if (a.follow > 1 && b.follow !== a.follow && is.cat < was.cat) return `${rankPlural(a.follow)} are not wild any more`;
+  const moved = r => r > 1 && b.follow !== a.follow && !(b.wild?.ranks || []).some(x => parseRank(x) === r);      // not for a rank that is always wild by the house rules
+  if (moved(a.follow) && is.cat < was.cat) return `${rankPlural(a.follow)} are not wild any more`;
   const gains = b.seats.map((s, i) => ({ i, up: s.folded || i === b.me ? 0 : now.others[i].win - before.others[i].win })).filter(x => x.up >= .03).sort((x, y) => y.up - x.up);
   for (const { i } of gains) {
     const x = readSeat(a, i), y = readSeat(b, i), fresh = upCards(b, i).slice(upCards(a, i).length);
-    if (!fresh.length) { if (b.follow !== a.follow && (a.follow > 1 || b.follow > 1)) return a.follow > 1 ? `${rankPlural(a.follow)} are not wild any more` : `${rankPlural(b.follow)} are wild now`; continue; }      // the wild card changed, not this player's cards
+    if (!fresh.length) { if (moved(a.follow) || moved(b.follow)) return moved(a.follow) ? `${rankPlural(a.follow)} are not wild any more` : `${rankPlural(b.follow)} are wild now`; continue; }      // the wild card changed, not this player's cards
     if (y.says && (y.says !== x.says)) return `${names[i]} now shows ${y.says}`;
     const wild = fresh.find(b.isWild); if (wild) return `${names[i]} now shows a wild ${rankWord(wild.r)}`;
   }
