@@ -57,7 +57,7 @@ const front = (hand, i) => (!hand.over && hand.leader === i ? ' <span class="cro
 
 // The coach's line about one player: what they show and their chance. tip: { text, danger, pct, best }, or null when the coach is off.
 const WARN = '<span class="warn" aria-hidden="true">⚠\uFE0E</span> ';
-export const tipHtml = t => `${t.danger ? WARN : ''}${t.text.replace(/^(\d \w+) showing$/, '$1<span class="opt"> showing</span>')}${t.pct ? ` · <b class="odds">${t.pct.replace('under ', '&lt;').replace('over ', '&gt;')}</b>` : ''}${t.best ? ' <span class="best" aria-hidden="true">★</span>' : ''}`;
+export const tipHtml = t => `${t.danger ? WARN : ''}${t.text}${t.pct ? ` · <b class="odds">${t.pct.replace('under ', '&lt;').replace('over ', '&gt;')}</b>` : ''}${t.best ? ' <span class="best" aria-hidden="true">★</span>' : ''}`;
 const tipWords = t => ` ${t.danger ? 'Careful: ' : ''}${t.text}${/\d/.test(t.pct) ? `, chance to win ${t.pct}` : ''}${t.best ? ', the best chance' : ''}.`;
 export const middleHtml = m => `${m.danger ? `${WARN}<span class="sr">Careful: </span>` : ''}${m.text}`;
 // The same lines as a list, for the phone. A folded player keeps the line, so nothing moves.

@@ -170,9 +170,8 @@ function tipsNow() {
 }
 let down = '';                                         // the 'Down from 48% to 15%' line of this turn
 function drawMiddle() { $('table').toggleAttribute('data-mine', turn === ME && !hand.over); $('midnote').innerHTML = coachOn() && !showsCards(hand) ? `<span class="mid">${middleHtml(readMiddle(hand.viewFor(ME)))}</span>${down && turn === ME ? `<span class="down">${down}</span>` : ''}` : ''; }
-// Two phone layouts to choose from: the lines in a list between your cards and the coach, or (?tips=rows) a row for each player at the top.
-const TIPS = new URLSearchParams(location.search).get('tips') === 'rows' ? 'rows' : 'list';
-function tipLayout(recipe) { const on = coachOn() && !(set.choice && !handRules()), cards = showsCards({ recipe }); $('table').dataset.tips = on && cards ? TIPS : ''; $('midnote').hidden = !(on && !cards && hand); }
+// data-tips: the coach has a line for each player. On a phone they stand in a list, on a wider screen under each player.
+function tipLayout(recipe) { const on = coachOn() && !(set.choice && !handRules()), cards = showsCards({ recipe }); $('table').toggleAttribute('data-tips', on && cards); $('midnote').hidden = !(on && !cards && hand); }
 // Between your turns the coach shows only your own chance. Not read out loud each time it changes.
 function rest(text) { if (text !== undefined) waiting = text; if (coachOn()) $('coach').setAttribute('aria-live', waiting ? 'off' : 'polite'); if (waiting && coachOn()) $('coach').innerHTML = resting(hand && numbersNow(hand.viewFor(ME)), waiting); }
 
