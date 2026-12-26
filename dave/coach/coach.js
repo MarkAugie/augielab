@@ -5,6 +5,7 @@ import { CATS } from '../engine/evaluate.js';
 import { evaluateWith, scoreWith } from '../engine/use.js';
 import { naturalPair, compileWild } from '../engine/rules.js';
 import { nextFollow, afterFlip } from '../engine/flip.js';
+import { showsCards } from './read.js';
 import { playOut, potOdds, NATURAL, BEATEN_BY_NATURAL } from '../engine/odds.js';
 
 const CAT_SIZE = 15 ** 5, catOf = s => Math.floor(s / CAT_SIZE);      // a score back to 0 (high card) .. 9 (five of a kind)
@@ -15,19 +16,25 @@ export const CLOSE = .025;                                            // the odd
 export function numbers(view, turn, opts = {}) {
   const live = view.seats.filter(s => !s.folded).length;
   const atLeast = Array(10).fill(0); let won = 0, natural = 0, beats = 0;
-  const tries = playOut(view, { tries: 3000, maxMs: 150, ...opts }, (share, mine, beat) => {
+  const all = showsCards(view), rivals = view.seats.map((s, i) => (all && !s.folded && i !== view.me ? { win: 0, natural: 0, end: Array(10).fill(0) } : null));
+  const tries = playOut(view, { tries: 3000, maxMs: 150, ...opts, all }, (share, mine, beat, table) => {
+    if (all) rivals.forEach((o, i) => { if (!o) return; o.win += table.shares[i]; const v = table.scores[i]; if (v === NATURAL) o.natural++; else if (v !== BEATEN_BY_NATURAL) for (let c = catOf(v); c >= 0; c--) o.end[c]++; });
     won += share; if (beat) beats++;
     if (mine === BEATEN_BY_NATURAL) return;                           // somebody's 7s ended the hand first: no final hand
     if (mine === NATURAL) natural++; else for (let c = catOf(mine); c >= 0; c--) atLeast[c]++;
   });
-  const { pot, need } = potOdds(view, turn.toCall);
+  for (const o of rivals) if (o) { o.win = tries ? o.win / tries : 1 / live; o.natural /= tries || 1; o.end = o.end.map(n => n / (tries || 1)); }
   return {
-    win: tries ? won / tries : 1 / live, tries, live, pot, need, toCall: turn.toCall,
+    win: tries ? won / tries : 1 / live, tries, live, ...price(view, turn),
+    others: all ? rivals : null,                                      // the other players' chances, counted in the same run (null when nobody shows cards)
     now: nowHand(view), next: nextCard(view), left: cardsToCome(view),
     flip: view.flip ? flipNow(view, tries ? beats / tries : 0) : null,
     natural: tries ? natural / tries : 0, end: atLeast.map(n => (tries ? n / tries : 0)), pair: view.naturalRank ? rankPlural(view.naturalRank) : '',
   };
 }
+
+// What it costs to stay in. Quick, so a count made a moment ago can be used again when it is your turn.
+export function price(view, turn) { const { pot, need } = potOdds(view, turn.toCall); return { pot, need, toCall: turn.toCall }; }
 
 const own = view => view.seats[view.me].cards.map(c => c.card).filter(Boolean);
 const board = view => Object.fromEntries((view.shared || []).filter(c => c.card).map(c => [c.slot, c.card]));

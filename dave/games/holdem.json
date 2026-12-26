@@ -49,7 +49,7 @@
       "0": "First everyone puts in one white chip, the ante. That makes the pot.",
       "1": "Now 2 cards for everyone. In a real game you only see your own.",
       "2": "5 cards go face down in the middle. They belong to everybody.",
-      "3": "Time to bet. The player to the left of the dealer goes first. Check costs nothing, and a bet can be 1, 5, 10 or 25 chips. The coach under your cards shows your chances, counting only what you could see in a real game.",
+      "3": "Time to bet. The player to the left of the dealer goes first. Check costs nothing, and a bet can be 1, 5, 10 or 25 chips. The coach under your cards shows your chances, counting only what you could see in a real game. It also reads the cards in the middle for you: ⚠ means look out, like 3 hearts that make a flush possible.",
       "4": "3 cards in the middle turn over at once. This is called the flop.",
       "6": "One more card, the turn. Everybody can use it, so what helps you may help them too.",
       "8": "The last card, called the river.",

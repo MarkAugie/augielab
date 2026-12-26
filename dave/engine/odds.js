@@ -11,9 +11,11 @@ import { nextFollow, afterFlip, nextToFlip } from './flip.js';
 // share = the part of the pot this player won (a two-way tie is a half), myScore = the final hand,
 // or NATURAL / BEATEN_BY_NATURAL when a natural pair of 7s ended it.
 // In No Peek there is a third one: beat = this player took the lead in the turn being played now.
+// With all: true there is a fourth one, table = { shares, scores }: the same two things for every seat, from the same deal,
+// so the chances of all the players add up to 1. It is one object, filled in again for each deal.
 export const NATURAL = Infinity, BEATEN_BY_NATURAL = -Infinity;
-export function playOut(view, { tries = 300, random = Math.random, maxMs = 150 } = {}, each) {
-  if (view.flip) return flipOut(view, { tries, random, maxMs }, each);
+export function playOut(view, { tries = 300, random = Math.random, maxMs = 150, all = false } = {}, each) {
+  if (view.flip) return flipOut(view, { tries, random, maxMs, all }, each);
   // Showdown 7: nobody knows their own face-down cards. They turn up one round at a time, and a natural pair ends the hand after a round.
   const { recipe } = view, blind = recipe.steps.some(s => s.type === 'turn-up'), rounds = blind ? Math.max(...view.seats.map(s => s.cards.filter(c => c.up).length)) : 0;
   const middle = view.wild?.middle && !view.middle ? recipe.middle : null;      // a wild card that is still face down
@@ -29,6 +31,7 @@ export function playOut(view, { tries = 300, random = Math.random, maxMs = 150 }
   const order = live.slice().sort((a, b) => ((a - view.dealer - 1 + seats.length) % seats.length) - ((b - view.dealer - 1 + seats.length) % seats.length));
   const pairs = (hands, isWild = view.isWild) => (naturalRank ? live.map(seat => ({ seat, pair: naturalPair(hands[seat], naturalRank, isWild) })).filter(x => x.pair).sort(bySuit) : []);
 
+  const table = all ? { shares: seats.map(() => 0), scores: seats.map(() => 0) } : undefined;
   const started = Date.now(); let done = 0;
   for (let guard = tries * 4; done < tries && guard > 0; guard--) {
     if ((guard & 15) === 0 && done >= 30 && Date.now() - started > maxMs) break;
@@ -46,9 +49,14 @@ export function playOut(view, { tries = 300, random = Math.random, maxMs = 150 }
       if (!step.more && (natural = pairs(hands)).length) break;
     }
     done++;
-    if (natural.length) { const mine = natural[0].seat === me; each(mine ? 1 : 0, mine ? NATURAL : BEATEN_BY_NATURAL); continue; }
+    if (natural.length) { const mine = natural[0].seat === me; if (all) onlyWinner(table, natural[0].seat); each(mine ? 1 : 0, mine ? NATURAL : BEATEN_BY_NATURAL, undefined, table); continue; }
     const board = {}; for (const s of slots) board[s] = up[s] || draw();
     const isWild = middle ? compileWild(view.wild, view.follow, board[middle]) : view.isWild;
+    if (all) {
+      let top = -1, ties = 0; for (const i of live) { const v = table.scores[i] = scoreWith(recipe, hands[i], board, isWild); if (v > top) { top = v; ties = 1; } else if (v === top) ties++; }
+      for (const i of live) table.shares[i] = table.scores[i] === top ? 1 / ties : 0;
+      each(table.shares[me], table.scores[me], undefined, table); continue;
+    }
     const mine = scoreWith(recipe, hands[me], board, isWild); let ties = 1, beaten = false;
     for (const i of live) if (i !== me) { const v = scoreWith(recipe, hands[i], board, isWild); if (v > mine) { beaten = true; break; } if (v === mine) ties++; }
     each(beaten ? 0 : 1 / ties, mine);
@@ -56,12 +64,16 @@ export function playOut(view, { tries = 300, random = Math.random, maxMs = 150 }
   return done;
 }
 
+// One seat takes everything: a natural pair, or the player in front in No Peek.
+function onlyWinner(table, seat) { table.shares.fill(0); table.shares[seat] = 1; table.scores.fill(BEATEN_BY_NATURAL); table.scores[seat] = NATURAL; }
+
 // The same for No Peek: everyone turns cards over until nobody can beat the best hand showing.
-function flipOut(view, { tries, random, maxMs }, each) {
+function flipOut(view, { tries, random, maxMs, all }, each) {
   const { me, wild, naturalRank, seats, flip, dealer } = view, n = seats.length;
   const live = seats.map((_, i) => (dealer + 1 + i) % n).filter(i => !seats[i].folded), up0 = seats.map(s => s.cards.filter(c => c.up).map(c => c.card)), left0 = seats.map(s => s.cards.filter(c => !c.up).length);
   const seen = new Set(up0.flat().map(c => c.id)), rest = DECK.filter(c => !seen.has(c.id));
   const tests = Array.from({ length: 15 }, (_, f) => (wild?.rule || !f ? compileWild(wild, f) : null));      // one for every wild card there can be
+  const table = all ? { shares: seats.map(() => 0), scores: seats.map(() => 0) } : undefined;
   const started = Date.now(); let done = 0;
   for (; done < tries; done++) {
     if ((done & 15) === 0 && done >= 30 && Date.now() - started > maxMs) break;
@@ -76,8 +88,9 @@ function flipOut(view, { tries, random, maxMs }, each) {
       if (first) { beat = leader === me; first = false; }
       seat = nextToFlip(seat, n, live, leader, left);
     }
-    if (natural) { const mine = natural.seat === me; each(mine ? 1 : 0, mine ? NATURAL : BEATEN_BY_NATURAL, beat); continue; }
-    each(leader === me ? 1 : 0, score(up[me], tests[follow]), beat);
+    if (natural) { const mine = natural.seat === me; if (all) onlyWinner(table, natural.seat); each(mine ? 1 : 0, mine ? NATURAL : BEATEN_BY_NATURAL, beat, table); continue; }
+    if (all) { onlyWinner(table, leader); for (const i of live) table.scores[i] = score(up[i], tests[follow]); }
+    each(leader === me ? 1 : 0, score(up[me], tests[follow]), beat, table);
   }
   return done;
 }

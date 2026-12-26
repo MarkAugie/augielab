@@ -61,7 +61,7 @@
       "1": "Now {hand} cards for everyone. In a real game you only see your own. In the end you use just 2 of them.",
       "2": "5 cards go face down in a cross. They belong to everybody.",
       "3": "The cross turns over one card at a time, with betting after each one.",
-      "4": "Time to bet. The player to the left of the dealer goes first. Check costs nothing, and a bet can be 1, 5, 10 or 25 chips. The coach under your cards shows your chances, counting only what you could see in a real game.",
+      "4": "Time to bet. The player to the left of the dealer goes first. Check costs nothing, and a bet can be 1, 5, 10 or 25 chips. The coach under your cards shows your chances, counting only what you could see in a real game. It also reads the cards in the middle for you: ⚠ means look out, like 3 hearts that make a flush possible.",
       "5": "Your hand will be 2 cards of your own plus one line of 3: up and down (the column), or left to right (the row). When a line helps you, blue marks show it.",
       "11": "The middle card comes last. It is in both lines and it is wild, so everybody gets better.",
       "12": "The last round of betting. All the cards are out.",

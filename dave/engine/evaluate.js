@@ -8,7 +8,7 @@ import { rankWord, rankPlural, SUIT_NAMES } from './deck.js';
 export const CATS = ['High card', 'One pair', 'Two pair', 'Three of a kind', 'Straight', 'Flush', 'Full house', 'Four of a kind', 'Straight flush', 'Five of a kind'];
 
 // Rank sets are bit masks: bit r is on when rank r is there. STRAIGHTS[h] = the five ranks of a straight up to h.
-const STRAIGHTS = [];
+export const STRAIGHTS = [];
 for (let h = 6; h <= 14; h++) STRAIGHTS[h] = 0b11111 << (h - 4);
 STRAIGHTS[5] = (0b1111 << 2) | (1 << 14);      // 5 4 3 2 A
 const bits = m => { let n = 0; while (m) { m &= m - 1; n++; } return n; };

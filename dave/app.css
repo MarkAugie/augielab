@@ -25,13 +25,18 @@ h1 { font: 400 clamp(1.65rem, 6.4vw, 3rem)/1.05 "Alfa Slab One", serif; text-wra
 .who { font: 700 1.05rem "IBM Plex Sans Condensed", sans-serif; }
 .chips { color: var(--gold); font-weight: 600; }
 .hid { color: var(--dim); }
+/* the coach's line at each player, and the one under the cards in the middle */
+.read, .midnote, .tips { font: 600 17px/1.3 "IBM Plex Sans Condensed", sans-serif; } .read { min-height: 1.3em; } .odds { display: inline-block; min-width: 2.1em; color: var(--gold); } .warn { color: #FFB26B; } .best { color: var(--gold); }
+.middle:has(.midnote:not([hidden])) { display: flex; flex-direction: column; } .midnote { order: -1; min-height: 1.4em; } .down { display: none; color: #FFD9A8; } .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.tips { display: none; list-style: none; margin-top: 6px; } .tips li { display: flex; gap: 6px; } .tips li > span:last-child { margin-left: auto; text-align: right; }
+@media (min-width: 601px) { [data-tips="rows"] .others, [data-tips="list"] .others { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); } }
 .status { font-weight: 600; overflow-wrap: anywhere; line-height: 1.2; }
 .dealer { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #fff; color: #14181D; font: 700 17px/1 "IBM Plex Sans", sans-serif; }
 .minis { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; min-height: 45px; }
 .mini { width: 28px; height: 45px; border-radius: 5px; background: #fff; color: var(--ink); display: grid; align-content: center; justify-items: center; font: 700 17px/1.1 "IBM Plex Sans Condensed", sans-serif; }
 .mini b { letter-spacing: -.04em; } .mini i { font-style: normal; }
 .mini.red, .card.red { color: var(--red); }
-.mini.wild { background: #FFE08A; }
+.mini.wild { background: #FFE08A; } .mini.down { opacity: .6; }      /* a lesson: face down in a real game */
 .mini.hit { box-shadow: 0 0 0 3px var(--good); }
 
 .board { display: grid; grid-template: repeat(3, auto) / repeat(3, 92px); justify-content: center; gap: 8px 22px; margin: 12px auto 0; padding: 10px; border-radius: 14px; background: rgba(0,0,0,.2); width: max-content; max-width: 100%; }
@@ -71,7 +76,7 @@ h1 { font: 400 clamp(1.65rem, 6.4vw, 3rem)/1.05 "Alfa Slab One", serif; text-wra
 .menu button[aria-pressed="true"] { background: var(--gold); border-color: var(--gold); color: #3A2400; }
 .coach { display: grid; align-content: center; min-height: 8.2rem; margin-top: 8px; padding: 8px 12px; border-radius: 12px; background: #0A2A1F; border: 2px solid rgba(159,232,255,.55); text-align: center; line-height: 1.3; }
 .cnums { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 16px; } .cnums b { color: var(--gold); font-size: 1.15rem; } .cnums .move { color: #9FE8FF; }
-.coach .plain { justify-self: center; margin-top: 6px; min-height: 44px; } .cidle { color: var(--dim); }
+.coach .plain { justify-self: center; margin-top: 6px; min-height: 44px; } .cidle { color: var(--dim); } .drop { font-weight: 600; color: #FFD9A8; }
 #learn { width: 100%; }
 .lesson { margin: 8px 0 0; padding: 10px 14px; border-radius: 12px; color: #3A2400; background: #FFF3C9; font-weight: 600; line-height: 1.3; }
 .tally { list-style: none; } .tally li { display: flex; justify-content: space-between; gap: 12px; margin: 0; padding: 4px 0; border-bottom: 1px solid rgba(255,255,255,.14); }
@@ -116,12 +121,19 @@ dialog ol { padding-left: 1.6rem; } dialog li { margin-bottom: 6px; } .ranking l
   html { font-size: 17px; } body { padding: 4px 6px 30px; }
   .table { border-width: 5px; padding: 8px; border-radius: 16px; }
   .others { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; } .seat { padding: 5px 3px; }
+  /* coach on: a row for each player, so the line fits next to the name */
+  [data-tips="rows"] .others { grid-template-columns: minmax(0, 1fr); } [data-tips="rows"] .seat { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: 22px 22px auto; gap: 1px 8px; padding: 4px 8px; min-height: 83px; align-content: start; }
+  [data-tips="rows"] .who { grid-area: 1 / 1; line-height: 22px; } [data-tips="rows"] .dealer { width: 21px; height: 21px; } [data-tips="rows"] .read { grid-area: 1 / 2 / 2 / 4; text-align: right; line-height: 22px; white-space: nowrap; justify-self: end; }
+  [data-tips="rows"] .minis { grid-area: 2 / 1 / 4 / 4; justify-self: start; justify-content: start; max-width: 222px; }      /* lies next to the chips: 7 small cards still leave them room */
+  [data-tips="rows"] :is(.seat .chips, .hid, .status) { font: 600 17px/22px "IBM Plex Sans Condensed", sans-serif; text-align: right; } [data-tips="rows"] .hid { grid-area: 2 / 2; } [data-tips="rows"] .seat .chips { grid-area: 2 / 3; } [data-tips="rows"] .status { grid-area: 3 / 2 / 4 / 4; justify-self: end; } [data-tips="rows"] .minis:has(:nth-child(7 of .mini)) ~ .status { max-width: 82px; }
+  /* the other layout: the seats stay as they are, and the lines stand together above the coach */
+  [data-tips="list"] .others { grid-template-columns: repeat(3, minmax(0, 1fr)); } [data-tips="list"] .read { display: none; } [data-tips="list"] .tips { display: block; }
   .menu { margin: 8px 0; } .menu button { padding: 6px 13px; }
   .middle { margin: 6px 0; min-height: 0; } .msg { min-height: 2.8em; line-height: 1.3; } .wildbar { padding: 3px 8px; line-height: 1.3; }
   .card { aspect-ratio: 1 / 1; } .card b { font-size: 1.6rem; } .card i { font-size: 1.6rem; } .card em { top: 44%; } .card small { padding: 1px 0; } .have { margin-top: 5px; }
   .cards { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
   [data-layout="cross"] .play .cards .card b { font-size: 1.35rem; letter-spacing: -.05em; left: 6%; } [data-layout="cross"] .play .cards .card i { font-size: 1.3rem; right: 5%; }
-  .coach { min-height: 12.8rem; } [data-shared] .coach { min-height: 7.6rem; } [data-shared] .coach:has(.cnums) > p { display: none; }     /* shared cards need the room; Tell me more has the reason */
+  .coach { min-height: 12.8rem; } [data-shared] .coach { min-height: 7.6rem; } [data-shared] .coach:has(.cnums) > p:not(.drop) { display: none; }     /* shared cards need the room; Tell me more has the reason */
       /* always the same room, so the buttons don't jump when the advice arrives */
   .board { grid-template-columns: repeat(3, 74px); gap: 6px 14px; padding: 6px; margin-top: 6px; }
   [data-layout="row"] .board { grid-template-columns: repeat(5, minmax(0, 62px)); gap: 5px; }
@@ -136,18 +148,23 @@ dialog ol { padding-left: 1.6rem; } dialog li { margin-bottom: 6px; } .ranking l
 }
 @media (min-width: 600px) and (max-height: 500px) and (orientation: landscape) { [data-shared] .seat .status { min-height: 0; } [data-shared] .cards { grid-template-columns: repeat(4, minmax(0, 78px)); } [data-shared] .card { aspect-ratio: 1 / 1; } .middle { min-height: 0; margin: 4px 0; } .msg { min-height: 1.4em; }
   .table[data-shared] .play .cards { grid-template-columns: repeat(auto-fill, minmax(70px, 78px)); justify-content: start; } .amounts { flex: 0 0 auto; gap: 8px; }
-  .coach { min-height: 98px; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 4px 8px; } .coach:has(.cnums) > p { display: none; } .coach .plain { margin: 0; padding: 4px 10px; }
+  .coach { min-height: 98px; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 4px 8px; } .coach:has(.cnums) > p:not(.drop) { display: none; } .coach .plain { margin: 0; padding: 4px 10px; }
   .board, [data-layout="row"] .board { grid-template-columns: repeat(3, 74px); gap: 6px 12px; padding: 6px; } .E[data-floor="-1"] .card { transform: translateY(calc(-100% - 6px)); } .E[data-floor="1"] .card { transform: translateY(calc(100% + 6px)); }
-  .cnums { min-width: 0; flex-direction: column; gap: 0; } .cnums span { white-space: nowrap; } .actions { min-height: 0; padding: 6px; } }
+  .midnote { order: 0; margin: 0; min-height: 1.4em; } #table:not([data-mine]) .midnote { display: none; } #table[data-mine] .middle:has(.midnote:not([hidden])) .msg { position: absolute; width: 1px; height: 1px; min-height: 0; overflow: hidden; clip-path: inset(50%); } .midnote:has(.down) .mid, [data-shared] .coach .drop { display: none; } .down { display: inline; }
+  .cnums { flex: none; flex-direction: column; gap: 0; } .cnums span { white-space: nowrap; } .drop { flex: 0 1 auto; line-height: 1.2; } .actions { min-height: 0; padding: 6px; } }
 @media (prefers-reduced-motion: reduce) { .E .card { transition: none; } }
 @media (prefers-reduced-motion: no-preference) { .fresh { animation: drop .25s ease-out; } @keyframes drop { from { transform: translateY(-14px); opacity: 0; } } }
 @media (max-height: 500px) { dialog { max-height: 98vh; max-height: 98dvh; padding: 10px 14px 0; } .foot { position: static; margin: 12px 0 0; padding: 0 0 12px; } }      /* a phone on its side: all the room for reading */
-@media (max-width: 600px) and (max-height: 780px) and (orientation: portrait) { [data-layout="cross"] .middle { margin: 3px 0; } [data-layout="cross"] .have { margin-top: 3px; line-height: 1.25; } [data-layout="cross"] .board { grid-template-columns: repeat(3, 62px); gap: 4px; padding: 4px; } [data-layout="cross"] .slot .card { aspect-ratio: 3 / 2; } [data-layout="cross"] .slot .card b, [data-layout="cross"] .slot .card i { font-size: 1.25rem; } [data-layout="cross"] .slot .card em { top: auto; bottom: 1px; } [data-layout="cross"] .msg { min-height: 1.4em; } [data-layout="cross"] .coach { min-height: 6.4rem; padding: 4px 8px; } }      /* a short phone: keep the whole cross in view */
+@media (max-width: 600px) and (max-height: 780px) and (orientation: portrait) { 
+  /* the line about the middle cards takes the place of the message on your turn: no extra room, no jump */
+  .midnote { order: 0; margin: 0; min-height: 2.8em; letter-spacing: -.02em; } :is([data-layout="cross"], [data-layout="elevator"]) .midnote { min-height: 1.4em; } #table:not([data-mine]) .midnote { display: none; } #table[data-mine] .middle:has(.midnote:not([hidden])) .msg { position: absolute; width: 1px; height: 1px; min-height: 0; overflow: hidden; clip-path: inset(50%); }
+  .midnote:has(.down) .mid, [data-shared] .coach .drop { display: none; } .down { display: inline; } [data-layout="elevator"] .msg { min-height: 1.4em; }
+  [data-layout="cross"] .middle { margin: 3px 0; } [data-layout="cross"] .have { margin-top: 3px; line-height: 1.25; } [data-layout="cross"] .board { grid-template-columns: repeat(3, 62px); gap: 4px; padding: 4px; } [data-layout="cross"] .slot .card { aspect-ratio: 3 / 2; } [data-layout="cross"] .slot .card b, [data-layout="cross"] .slot .card i { font-size: 1.25rem; } [data-layout="cross"] .slot .card em { top: auto; bottom: 1px; } [data-layout="cross"] .msg { min-height: 1.4em; } [data-layout="cross"] .coach { min-height: 6.4rem; padding: 4px 8px; } }      /* a short phone: keep the whole cross in view */
 @media (max-width: 600px) and (max-height: 720px) and (orientation: portrait) {      /* the same for the Elevator: three floors in view */
   [data-layout="elevator"] .middle { margin: 3px 0; } [data-layout="elevator"] .msg { min-height: 1.4em; } [data-layout="elevator"] .have { margin-top: 3px; line-height: 1.25; }
   [data-layout="elevator"] .slot .card { aspect-ratio: 2 / 1; } [data-layout="elevator"] .slot .card b, [data-layout="elevator"] .slot .card i { font-size: 1.25rem; } [data-layout="elevator"] .board { padding: 4px; margin-top: 4px; row-gap: 5px; } [data-layout="elevator"] .slot .card em { top: auto; bottom: 1px; } }
 @media (max-width: 600px) and (max-height: 660px) and (orientation: portrait) { [data-layout="cross"] .play .have .stands { display: none; } [data-layout="cross"] .chip { width: 44px; height: 44px; } }
 @media (max-width: 600px) and (max-height: 620px) and (orientation: portrait) {      /* very short: a small phone with the browser bars showing. Keep after the two rules above */
-  [data-layout] .coach { min-height: 80px; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 4px 8px; margin-top: 4px; } [data-layout] .coach:has(.cnums) > p { display: none; } [data-layout] .coach .plain { margin: 0; padding: 4px 10px; } [data-layout] .cnums { flex-direction: column; gap: 0; line-height: 1.2; }
-  [data-layout] .actions { gap: 5px; padding: 5px; min-height: 0; } [data-layout] .actions .btn { min-height: 46px; padding: 4px 10px; letter-spacing: -.02em; } [data-layout] .chip { width: 44px; height: 44px; } [data-layout] .middle { margin: 3px 0; } [data-layout] .msg { min-height: 1.4em; } [data-layout] .have { margin-top: 3px; line-height: 1.25; }
+  [data-layout] .coach { min-height: 80px; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 4px 8px; margin-top: 4px; } [data-layout] .coach:has(.cnums) > p:not(.drop) { display: none; } [data-layout] .coach .plain { margin: 0; padding: 4px 10px; } [data-layout] .cnums { flex-direction: column; gap: 0; line-height: 1.2; }
+  [data-layout] .actions { gap: 5px; padding: 5px; min-height: 0; } [data-layout] .actions .btn { min-height: 46px; padding: 4px 10px; letter-spacing: -.02em; } [data-layout] .chip { width: 44px; height: 44px; } [data-layout] .middle { margin: 3px 0; } [data-layout] .msg { min-height: 1.4em; } [data-layout] .midnote { min-height: 1.4em; } [data-layout] .have { margin-top: 3px; line-height: 1.25; }
   [data-shared] .play .cards .card { aspect-ratio: 5 / 4; } [data-layout="cross"] .slot .card { aspect-ratio: 9 / 5; } }

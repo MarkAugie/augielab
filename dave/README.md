@@ -32,7 +32,7 @@ More of Dave's games are coming.
 
 - **Games are recipe files.** Each game is a small file in [`games/`](games) that says how to deal, when to bet and what is wild. The betting rules they all share are in [`house.json`](games/house.json).
 - **One engine plays them all.** The code in [`engine/`](engine) deals, takes bets and finds the winner for every game.
-- **The coach plays out the hand.** It uses only what you can see. It deals the rest of the cards up to 3,000 times, counts how often you win, and tells you what it would do.
+- **The coach plays out the hand.** It uses only what you can see. It deals the rest of the cards up to 3,000 times, counts how often you win, and tells you what it would do. From the same count it shows each other player's chance, warns you about dangerous face-up cards, and says why when your own chance drops.
 
 ## Run the tests
 
