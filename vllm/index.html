@@ -107,6 +107,7 @@
       <p class="note" id="phint">Pick up to 3 machines to color. You can also click a line.</p>
       <div class="picks" id="picks" role="group" aria-labelledby="phint"></div>
       <div class="plot" id="plot"></div>
+      <p class="note" id="cskip" hidden>1 user is left out here: it costs far more and would flatten the rest.</p>
       <p class="note" id="cnote"></p>
     </section>
     <section class="card">
@@ -151,14 +152,13 @@ cd vllm-bench
   const $ = id => document.getElementById(id);
   const MAX_MACHINES = 8, TIE = .05;
   const COLORS = ['#338ced', '#e76624', '#00a888'], GRAY = '#7D8DA0';   // 3 machines in color at most
-  const PATH = { native: 'native, stored and calculated in 4 bits', marlin: 'Marlin, stored in 4 bits and calculated in 16', emulation: 'emulation, a slow fallback' };
-  const KERNEL = { HummingNvFp4LinearKernel: 'Humming, stored in 4 bits; vLLM\'s log says it runs the activations "as unquantized"' };
+  const PATH = { native: 'native, stored and calculated in 4 bits', marlin: 'Marlin, stored in 4 bits and calculated in 16', humming: 'Humming, stored in 4 bits; vLLM\'s log says it runs the activations "as unquantized"', emulation: 'emulation, a slow fallback' };
   const USERS = [1, 10, 25, 50, 100];
   const PROF = { chat: 'Chat users', agent: 'Agents' };
   const one = v => v.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   // b: button, t: title, n: note, f: number as text, low: lower is better, why: the reason in words
   const MET = {
-    usd_per_million_output_tokens: { b: 'Lowest cost', t: 'Dollars per million tokens written', low: true, f: v => '$' + v.toFixed(2), why: v => `it costs the least, ${v} per million tokens written`,
+    usd_per_million_output_tokens: { b: 'Lowest cost', t: 'Dollars per million tokens written', low: true, skip1: true, f: v => '$' + v.toFixed(2), ax: v => '$' + (v % 1 ? v.toFixed(2) : v), why: v => `it costs the least, ${v} per million tokens written`,
       n: 'Lower is better. The hourly price on the day, divided by the tokens written, as if the machine were this busy the whole hour. Leaves out start-up, downloads, idle time and tax. Rented machines only.' },
     tokens_per_s_per_user: { b: 'Fastest for each user', t: 'Tokens per second for one user', f: one, why: v => `answers come fastest, ${v} tokens per second for each user`,
       n: 'Higher is better. A token is about three quarters of a word. People read at about 5 tokens per second.' },
@@ -197,7 +197,7 @@ cd vllm-bench
   }
   function draw() {
     document.querySelectorAll('.seg button').forEach(b => b._on());
-    const rank = ranking(); answer(rank); bars(rank); chartCard(); table();
+    const rank = ranking(); answer(rank); bars(rank); keepWinner(rank.ok); chartCard(); table();
   }
   function answer({ ok, out }) {
     const M = MET[met], best = ok.filter(x => x.place === 1), next = ok.find(x => x.place > 1), box = $('answer'), cap = t => t[0].toUpperCase() + t.slice(1);
@@ -221,15 +221,30 @@ cd vllm-bench
     $('bnote').textContent = `Best at the top. ${M.low ? 'Here a shorter bar is better.' : 'Here a longer bar is better.'}${ok.some(x => x.tie) ? ' "=" means a tie, within 5%.' : ''}`;
   }
 
+  // With more machines than colors, the winner (or the tied winners) is always one of the colored lines.
+  let winners = [], auto = [];       // auto: machines colored only because they won, first to give up their color
+  function color(s) {
+    if (picks.length === COLORS.length) {
+      const out = picks.find(p => auto.includes(p.s) && !winners.includes(p.s)) || picks.find(p => !winners.includes(p.s));   // else the oldest pick
+      if (!out) return false;
+      picks = picks.filter(p => p !== out); auto = auto.filter(x => x !== out.s);
+    }
+    picks.push({ s, c: COLORS.find(c => !picks.some(p => p.c === c)) }); return true;
+  }
+  function keepWinner(ok) {
+    if (sets.length <= COLORS.length) return;
+    winners = ok.filter(x => x.place === 1).slice(0, COLORS.length).map(x => x.s);
+    winners.forEach(s => { if (!colorOf(s) && color(s)) auto.push(s); });
+  }
   function toggle(s) {
-    if (colorOf(s)) picks = picks.filter(p => p.s !== s);
-    else { if (picks.length === COLORS.length) picks.shift(); picks.push({ s, c: COLORS.find(c => !picks.some(p => p.c === c)) }); }   // a 4th pick replaces the oldest
+    if (!colorOf(s)) color(s);
+    else if (!winners.includes(s)) { picks = picks.filter(p => p.s !== s); auto = auto.filter(x => x !== s); }
     chartCard();
   }
   function chartCard() {
-    const M = MET[met]; $('ctitle').textContent = M.t + ', as more ' + (prof === 'chat' ? 'people' : 'agents') + ' join'; $('cnote').textContent = M.n;
+    const M = MET[met]; $('ctitle').textContent = M.t + ', as more ' + (prof === 'chat' ? 'people' : 'agents') + ' join'; $('cnote').textContent = M.n; $('cskip').hidden = !M.skip1;
     [...$('picks').children].forEach((b, i) => { const c = colorOf(sets[i]); b.setAttribute('aria-pressed', !!c); b.firstChild.style.background = c || GRAY; });
-    chart(sets.map(s => ({ s, c: colorOf(s), pts: s.runs.filter(r => r.profile === prof && has(r[met])).sort((a, b) => a.users - b.users) })).filter(x => x.pts.length), M);
+    chart(sets.map(s => ({ s, c: colorOf(s), pts: s.runs.filter(r => r.profile === prof && has(r[met]) && !(M.skip1 && r.users === 1)).sort((a, b) => a.users - b.users) })).filter(x => x.pts.length), M);
   }
   function chart(shown, M) {
     const box = $('plot'); box.replaceChildren();
@@ -237,14 +252,14 @@ cd vllm-bench
     const W = Math.max(280, Math.min(1040, box.clientWidth)), H = 400, L = 74, R = 20, T = 34, B = 58;
     const us = [...new Set(shown.flatMap(x => x.pts.map(p => p.users)))].sort((a, b) => a - b);
     const top = Math.max(...shown.flatMap(x => x.pts.map(p => p[met]))) || 1;
-    const mag = 10 ** Math.floor(Math.log10(top / 4)), step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => s * 4 >= top), max = step * 4;
+    const mag = 10 ** Math.floor(Math.log10(top / 4)), step = [1, 2, 2.5, 5, 7.5, 10].map(m => m * mag).find(s => s * 4 >= top), max = step * 4;
     const X = u => us.length === 1 ? (L + W - R) / 2 : L + 24 + us.indexOf(u) * (W - L - R - 48) / (us.length - 1), Y = v => H - B - v / max * (H - T - B);
     const NS = 'http://www.w3.org/2000/svg';
     const add = (p, tag, at, txt) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); if (txt != null) e.textContent = txt; p.append(e); return e; };
     const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', M.t + ', by number of users. The table below has every number.');
     for (let i = 0; i <= 4; i++) {
       add(svg, 'line', { x1: L, x2: W - R, y1: Y(step * i), y2: Y(step * i), stroke: i ? '#1E2935' : '#45566A' });
-      add(svg, 'text', { x: L - 10, y: Y(step * i) + 6, 'text-anchor': 'end' }, M.ax ? M.ax(step * i) : (met.startsWith('usd') ? '$' : '') + (+(step * i).toFixed(2)).toLocaleString('en-US'));
+      add(svg, 'text', { x: L - 10, y: Y(step * i) + 6, 'text-anchor': 'end' }, M.ax ? M.ax(step * i) : (+(step * i).toFixed(2)).toLocaleString('en-US'));
     }
     us.forEach(u => add(svg, 'text', { x: X(u), y: H - B + 24, 'text-anchor': 'middle' }, u));
     add(svg, 'text', { x: (L + W - R) / 2, y: H - 8, 'text-anchor': 'middle' }, PROF[prof] + ' at the same time');
@@ -287,7 +302,7 @@ cd vllm-bench
     // bench.sh lets vLLM work on 64 requests at a time, or on as many as the most users tested, if that's more
     $('setup').replaceChildren(...[...sets.flatMap(s => [
       `${s.label}: ${s.gpus}x ${s.gpu}, driver ${s.driver}, ${s.date}${s.usd_per_hour ? `, $${s.usd_per_hour.toFixed(2)} an hour` : ''}.`,
-      `4-bit math: ${PATH[s.math_path] || (s.math_kernels || []).map(k => KERNEL[k] || k).join(', ') || 'not known'}. Up to ${Math.max(64, ...s.runs.map(r => r.users))} requests at a time.`,
+      `4-bit math: ${PATH[s.math_path] || 'not known'}. Up to ${Math.max(64, ...s.runs.map(r => r.users))} requests at a time.`,
     ]), ...[...new Set(sets.map(s => `Model: ${s.model}. vLLM image: ${s.image}.`))], 'Settings: up to 16,384 tokens per request, 90% of GPU memory for vLLM. One run per point.'].map(t => el('p', t)));
   }
   function show(all) {
@@ -296,7 +311,9 @@ cd vllm-bench
     const short = s => s.label.replace(/^Lambda /, '').replace(/ \(.*\)$/, '');
     sets.forEach(s => s.short = sets.filter(t => short(t) === short(s)).length > 1 ? s.label.replace(/^Lambda /, '') : short(s));
     const peak = s => Math.max(...s.runs.map(r => r.tokens_per_s));
-    [sets.reduce((a, b) => peak(b) > peak(a) ? b : a), sets.find(s => /A100/.test(s.label))].forEach(s => { if (s && !colorOf(s)) picks.push({ s, c: COLORS[picks.length] }); });
+    // 3 machines or fewer: all in color. More: the fastest and the A100, and draw() adds the winner.
+    (sets.length <= COLORS.length ? sets : [sets.reduce((a, b) => peak(b) > peak(a) ? b : a), sets.find(s => /A100/.test(s.label))]).forEach(s => { if (s && !colorOf(s)) color(s); });
+    if (sets.length > COLORS.length) $('phint').textContent += ' The current winner always keeps a color.';
     buttons('users', USERS.map(u => [u, u]), () => users, v => users = v);
     buttons('met', Object.entries(MET).map(([k, v]) => [k, v.b]), () => met, v => met = v);
     buttons('prof', Object.entries(PROF), () => prof, v => prof = v);

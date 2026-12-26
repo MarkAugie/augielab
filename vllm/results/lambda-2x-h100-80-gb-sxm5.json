@@ -9,7 +9,7 @@
  "model": "meta-models/Muse-Glimmer-1.5-30B-NVFP4",
  "image": "vllm/vllm-openai@sha256:7c2f42c2f79cecbca77046bd57f0c61c43295b1d7d48cf63148d7b190f49940f",
  "quick": false,
- "math_path": null,
+ "math_path": "humming",
  "math_kernels": [
   "HummingNvFp4LinearKernel"
  ],
