@@ -75,6 +75,7 @@
   th { color: var(--dim); font-weight: 600; white-space: normal; vertical-align: bottom; }
   /* the floating button would cover the first column, so it goes to the end of the page unless there's room beside it */
   @media (max-width: 1540px) { body .lab-why { position: static !important; display: block; margin: 24px auto 0; } }
+  body .lab-why { font-size: 17px; }
   .pre { font: 500 17px/1.6 "IBM Plex Mono", monospace; background: #070B10; border: 1px solid var(--line); border-radius: 10px; padding: 14px; white-space: pre; overflow-x: auto; margin-top: 10px; color: #C8D4E2; }
   ol { padding-left: 1.4em; } li { margin-top: 6px; }
 </style>
@@ -140,9 +141,9 @@ cd vllm-bench
   <h3>How is the best machine chosen?</h3>
   <p>Only by numbers measured here, for the number of users you pick. Nothing is estimated. A machine that wasn't tested with that many users is left out. Results within 5% of each other count as a tie.</p>
   <h3>Why aren't two H100s twice as fast?</h3>
-  <p>The model is split across both cards, and they have to swap results for every word. In these tests, two cards did 1.2 to 1.6 times the work of one, for about twice the price. People get faster answers, but each word costs more. This test splits one model over both cards. For this model, vLLM's own recipe runs a separate copy on each card instead. That wasn't tested here, and it may do much better.</p>
+  <p>The model is split across both cards, and they have to swap results for every word. In these tests, two cards did 1.2 to 1.6 times the work of one, for about twice the price. People get faster answers, but each word costs more. This test splits one model over both cards. This model fits on one card, so <a href="https://recipes.vllm.ai/meta-models/Muse-Glimmer-1.5-30B">vLLM's own recipe</a> runs a separate copy on each card instead. That wasn't tested here, and it may do much better.</p>
   <h3>Is this each card at its best?</h3>
-  <p>Not necessarily. Every machine gets the same model file, not the one that suits it best. This file is in a 4-bit format (NVFP4) made for NVIDIA's newer Blackwell cards, which can calculate with it directly. The A100 and H100 can't. On the A100, vLLM used its Marlin code, which stores the model in 4 bits and does the math in 16. On the H100s it chose other code, called Humming. vLLM's log says that part of the math there runs "as unquantized", so it isn't full 4-bit math either.</p>
+  <p>Not necessarily. Every machine gets the same model file, not the one that suits it best. This file is in a 4-bit format (NVFP4) made for NVIDIA's newer Blackwell cards, which can calculate with it directly. The A100 and H100 can't. On the A100, vLLM used its Marlin code, which stores the model in 4 bits and does the math in 16. On the H100s it chose other code, called Humming. For both, vLLM's log says that part of the math runs "as unquantized", so neither is full 4-bit math.</p>
   <h3>Limits</h3>
   <p>The prompts are random words of a fixed length, which is good for comparing machines but isn't real conversation. Draft-model speed-ups are switched off. Everyone starts at the same moment, so with 10 or more users the slowest waits are mostly that first rush. Each point is one run.</p>
 </template>
@@ -152,7 +153,7 @@ cd vllm-bench
   const $ = id => document.getElementById(id);
   const MAX_MACHINES = 8, TIE = .05;
   const COLORS = ['#338ced', '#e76624', '#00a888'], GRAY = '#7D8DA0';   // 3 machines in color at most
-  const PATH = { native: 'native, stored and calculated in 4 bits', marlin: 'Marlin, stored in 4 bits and calculated in 16', humming: 'Humming, stored in 4 bits; vLLM\'s log says it runs the activations "as unquantized"', emulation: 'emulation, a slow fallback' };
+  const PATH = { native: 'native, stored and calculated in 4 bits', marlin: 'Marlin, stored in 4 bits but not fully calculated in 4 bits', humming: 'Humming, stored in 4 bits but not fully calculated in 4 bits', emulation: 'emulation, a slow fallback' };
   const USERS = [1, 10, 25, 50, 100];
   const PROF = { chat: 'Chat users', agent: 'Agents' };
   const one = v => v.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -160,8 +161,8 @@ cd vllm-bench
   const MET = {
     usd_per_million_output_tokens: { b: 'Lowest cost per token', t: 'Dollars per million tokens written', low: true, skip1: true, f: v => '$' + v.toFixed(2), ax: v => '$' + (v % 1 ? v.toFixed(2) : v), why: v => `each token costs the least, ${v} per million written`,
       n: 'Lower is better. The hourly price on the day, divided by the tokens written, as if the machine were this busy the whole hour. Leaves out start-up, downloads, idle time and tax. Rented machines only.' },
-    tokens_per_s_per_user: { b: 'Fastest for each user', t: 'Tokens per second for one user', f: one, why: v => `answers come fastest, ${v} tokens per second for each user`,
-      n: 'Higher is better. A token is about three quarters of a word. People read at about 5 tokens per second.' },
+    tokens_per_s_per_user: { b: 'Fastest for each user', t: 'Tokens per second for one user', f: one, why: v => `answers come fastest, ${v} tokens per second for each ${prof === 'chat' ? 'user' : 'agent'}`,
+      n: 'Higher is better. The speed once an answer has started: the wait for the first word isn\'t counted. A token is about three quarters of a word. People read at about 5 tokens per second.' },
     ttft_ms_p50: { b: 'Shortest wait for the first word', t: 'Seconds until the first word (typical user)', low: true, f: v => (v / 1000).toFixed(2) + ' s', ax: v => +(v / 1000).toFixed(2) + ' s', why: v => `the first word comes soonest, typically after ${v}`,
       n: 'Lower is better. Half of the users wait less than this, half wait longer. The table also has the slowest 5%.' },
     tokens_per_s: { b: 'Most total work', t: 'Tokens per second, everyone together', f: one, why: v => `it gets the most done, ${v} tokens per second for everyone together`,
@@ -200,11 +201,11 @@ cd vllm-bench
     const rank = ranking(); answer(rank); bars(rank); keepWinner(rank.ok); chartCard(); table();
   }
   function answer({ ok, out }) {
-    const M = MET[met], best = ok.filter(x => x.place === 1), next = ok.find(x => x.place > 1), box = $('answer'), cap = t => t[0].toUpperCase() + t.slice(1);
+    const M = MET[met], best = ok.filter(x => x.place === 1), next = ok.filter(x => x.place === (ok.find(y => y.place > 1) || {}).place), box = $('answer'), cap = t => t[0].toUpperCase() + t.slice(1);
     let win, why;
     if (!ok.length) { win = 'No answer'; why = `No machine here has this number for ${who()}.`; }
     else if (best.length > 1) { win = 'Tie: ' + list(best.map(x => x.s.short)); why = `With ${who()}, they're within 5% of the best: ${list(best.map(x => `${M.f(x.v)} for the ${x.s.short}`))} (${M.t.toLowerCase()}).`; }
-    else { win = best[0].s.short; why = `With ${who()}, ${M.why(M.f(best[0].v))}${next ? `, against ${M.f(next.v)} for the ${next.s.short}` : ''}.`; }
+    else { win = best[0].s.short; why = `With ${who()}, ${M.why(M.f(best[0].v))}${next.length ? `, against ${list(next.map(x => `${M.f(x.v)} for the ${x.s.short}`))}` : ''}.`; }
     box.replaceChildren(el('div', win, 'win'), el('p', why));
     // Cost per token isn't the bill: also give the hourly price of every machine in the ranking.
     if (met.startsWith('usd') && ok.length) box.append(el('p', `Rent per hour: ${list(ok.map(x => x.s).sort((a, b) => a.usd_per_hour - b.usd_per_hour).map(s => `$${s.usd_per_hour.toFixed(2)} for the ${s.short}`))}. The cost per token only holds while the machine stays this busy.`, 'out'));
@@ -264,7 +265,7 @@ cd vllm-bench
       add(svg, 'text', { x: L - 10, y: Y(step * i) + 6, 'text-anchor': 'end' }, M.ax ? M.ax(step * i) : (+(step * i).toFixed(2)).toLocaleString('en-US'));
     }
     us.forEach(u => add(svg, 'text', { x: X(u), y: H - B + 24, 'text-anchor': 'middle' }, u));
-    add(svg, 'text', { x: (L + W - R) / 2, y: H - 8, 'text-anchor': 'middle' }, PROF[prof] + ' at the same time');
+    add(svg, 'text', { x: (L + W - R) / 2, y: H - 8, 'text-anchor': 'middle' }, PROF[prof] + (W < 300 ? ' at once' : ' at the same time'));
     const cross = add(svg, 'line', { y1: T, y2: H - B, stroke: '#7D8DA0', visibility: 'hidden' });
     [...shown].sort((a, b) => !!a.c - !!b.c).forEach(x => {        // colored lines on top
       const points = x.pts.map(p => X(p.users) + ',' + Y(p[met])).join(' '), c = x.c || GRAY;
@@ -273,13 +274,14 @@ cd vllm-bench
       add(svg, 'polyline', { points, fill: 'none', stroke: 'transparent', 'stroke-width': 22, class: 'hit', 'pointer-events': 'stroke' }).addEventListener('click', () => toggle(x.s));
     });
     // Names go next to the start (falling lines) or the end (rising lines), at least 22 apart.
-    const used = [];
+    const used = []; box.append(svg);       // on the page already, so the names can be measured
     shown.filter(x => x.c).map(x => { const a = x.pts[0], z = x.pts[x.pts.length - 1], p = a[met] > z[met] ? a : z; return { x, p, y: Y(p[met]) - 14 }; }).sort((a, b) => b.y - a.y).forEach(n => {
       while (used.some(y => Math.abs(y - n.y) < 22)) n.y -= 1;
       if (n.y < 16) { n.y = 16; while (used.some(y => Math.abs(y - n.y) < 22)) n.y += 1; }
       used.push(n.y); const px = X(n.p.users), start = px < (L + W - R) / 2;
-      add(svg, 'circle', { cx: start ? px + 14 : px - 4, cy: n.y - 6, r: 5, fill: n.x.c });
-      add(svg, 'text', { x: start ? px + 24 : px - 14, y: n.y, 'text-anchor': start ? 'start' : 'end', class: 'name' }, n.x.s.short);
+      const name = add(svg, 'text', { y: n.y, class: 'name' }, n.x.s.short), len = name.getComputedTextLength();
+      const x = Math.max(14, Math.min(W - len - 2, start ? px + 24 : px - 14 - len));        // never past the edge of the chart
+      name.setAttribute('x', x); add(svg, 'circle', { cx: start ? x - 10 : x + len + 10, cy: n.y - 6, r: 5, fill: n.x.c });
     });
     const tip = el('div', null, 'tip'); tip.hidden = true;
     const move = e => {
