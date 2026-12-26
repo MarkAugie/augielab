@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>vLLM Bench: one AI model, many users, one GPU · AugieLab</title>
+<title>vLLM Bench: one AI model, many users, which GPU? · AugieLab</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.ico" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<meta name="description" content="A 30B model served with vLLM on a rented NVIDIA A100, measured with 1, 10, 25 and 50 users at once. Speed, wait time, heat and cost.">
-<meta property="og:title" content="vLLM Bench: one AI model, many users, one GPU">
-<meta property="og:description" content="What happens to speed, wait time and cost as more people and agents share one GPU.">
+<meta name="description" content="A 30B model served with vLLM on a rented NVIDIA A100, an H100 and a pair of H100s, measured with up to 100 users at once. Pick what matters most and see which machine wins.">
+<meta property="og:title" content="vLLM Bench: one AI model, many users, which GPU?">
+<meta property="og:description" content="A100, H100 or two H100s? Speed, wait time and cost as more people and agents share the machine.">
 <meta property="og:url" content="https://augielab.dev/vllm/">
 <meta name="theme-color" content="#0A0E13">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -30,7 +30,6 @@
   h2 { font: 700 1.25rem "IBM Plex Sans Condensed", sans-serif; margin-bottom: 8px; }
   .note { color: #B4C1CF; margin-top: 8px; max-width: 75ch; }
   .banner { margin-top: 16px; padding: 14px 16px; border-radius: 12px; border: 2px solid #FFB224; background: rgba(255,178,36,.1); color: #FFE0A6; }
-  .banner b { color: #fff; }
   .filters { display: flex; flex-wrap: wrap; gap: 16px 28px; margin-top: 16px; }
   .filters span.l { display: block; color: var(--dim); font-weight: 600; margin-bottom: 6px; }
   .seg { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -38,9 +37,30 @@
   button.b:hover { border-color: var(--acc); }
   button.b[aria-pressed=true] { background: #1E2F45; border-color: var(--acc); box-shadow: inset 0 0 0 1px var(--acc); color: #fff; }
   button.b:focus-visible, .pre:focus-visible { outline: 3px solid #FFD36E; outline-offset: 2px; }
-  .legend { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 6px 0; }
-  .legend span { display: inline-flex; align-items: center; gap: 8px; }
-  .legend i { width: 22px; height: 4px; border-radius: 2px; }
+  .answer { margin-top: 18px; padding: 16px 18px; border-radius: 12px; background: #15283B; border: 1px solid var(--acc); }
+  .answer .win { font: 700 clamp(1.5rem, 3.4vw, 2rem)/1.2 "IBM Plex Sans Condensed", sans-serif; color: #fff; }
+  .answer p { font-size: 1.1rem; margin-top: 6px; }
+  .answer .out { font-size: 1rem; color: #C3CFDC; }
+  .bars { list-style: none; padding: 0; }
+  .bars li { display: grid; grid-template-columns: 2.6em 10.5em 1fr 6.2em; gap: 4px 12px; align-items: center; min-height: 48px; margin: 0; }
+  .bars .rank { color: var(--dim); font-weight: 600; }
+  .bars .track { height: 20px; border-left: 1px solid #45566A; }
+  .bars .fill { height: 100%; min-width: 2px; border-radius: 0 4px 4px 0; background: #6F8196; }
+  .bars .val { text-align: right; font: 600 1rem "IBM Plex Mono", monospace; }
+  .bars .best .name, .bars .best .val { color: #fff; font-weight: 700; }
+  .bars .best .fill { background: #E8EEF5; }   /* not a line color: those belong to machines */
+  .bars .none { color: #B4C1CF; grid-column: 3 / -1; }
+  .picks { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+  .picks button { display: inline-flex; align-items: center; gap: 10px; }
+  .picks i { width: 22px; height: 4px; border-radius: 2px; flex: none; }
+  .hit { cursor: pointer; }
+  svg text.name { fill: var(--ink); font-weight: 600; paint-order: stroke; stroke: var(--panel); stroke-width: 5px; stroke-linejoin: round; }
+  @media (max-width: 640px) {
+    .card { padding: 16px 14px; }
+    .bars li { grid-template-columns: 2.4em 1fr auto; padding: 6px 0; }
+    .bars .track { grid-column: 1 / -1; grid-row: 2; }
+    .bars .none { grid-column: 3; }
+  }
   .plot { position: relative; }
   svg { display: block; width: 100%; height: auto; touch-action: pan-y; }
   svg text { font: 500 17px "IBM Plex Sans", sans-serif; fill: #B4C1CF; }
@@ -52,7 +72,9 @@
   table { width: 100%; border-collapse: collapse; margin-top: 8px; font-variant-numeric: tabular-nums; }
   th, td { text-align: right; padding: 10px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
   th:first-child, td:first-child { text-align: left; }
-  th { color: var(--dim); font-weight: 600; }
+  th { color: var(--dim); font-weight: 600; white-space: normal; vertical-align: bottom; }
+  /* the floating button would cover the first column, so it goes to the end of the page unless there's room beside it */
+  @media (max-width: 1540px) { body .lab-why { position: static !important; display: block; margin: 24px auto 0; } }
   .pre { font: 500 17px/1.6 "IBM Plex Mono", monospace; background: #070B10; border: 1px solid var(--line); border-radius: 10px; padding: 14px; white-space: pre; overflow-x: auto; margin-top: 10px; color: #C8D4E2; }
   ol { padding-left: 1.4em; } li { margin-top: 6px; }
 </style>
@@ -61,26 +83,36 @@
 <div class="wrap">
   <a class="home" href="/">← AugieLab</a>
   <h1>vLLM Bench</h1>
-  <p class="sub">One AI model on a rented NVIDIA A100, and more and more people using it at once. How fast does it answer, how long do people wait, and what does it cost?</p>
+  <p class="sub">One AI model on three rented machines: an NVIDIA A100, an H100, and two H100s working together. More and more people use it at once. Which machine should you pick?</p>
 
-  <div class="banner" id="wait" hidden><b>First real run coming soon.</b> The A100 goes first. Until then you can look at the page with made-up numbers. <div style="margin-top:10px"><button class="b" id="showex" type="button">Show the made-up example</button></div></div>
-  <div class="banner" id="fake" hidden><b>EXAMPLE: these numbers are made up.</b> "Card A" and "Card B" aren't real GPUs. They only show how the page works.</div>
+  <div class="banner" id="wait" hidden><b>The results didn't load.</b> Please reload the page.</div>
 
   <div id="data" hidden>
-    <div class="filters">
-      <div><span class="l">Who is using it</span><div class="seg" id="prof"></div></div>
-      <div><span class="l">What to compare</span><div class="seg" id="met"></div></div>
-    </div>
+    <section class="card" aria-label="Which machine is best?">
+      <div class="filters" style="margin-top:0">
+        <div role="group" aria-labelledby="l-users"><span class="l" id="l-users">How many users?</span><div class="seg" id="users"></div></div>
+        <div role="group" aria-labelledby="l-met"><span class="l" id="l-met">What matters most?</span><div class="seg" id="met"></div></div>
+        <div role="group" aria-labelledby="l-prof"><span class="l" id="l-prof">Who is using it?</span><div class="seg" id="prof"></div></div>
+      </div>
+      <div class="answer" id="answer" aria-live="polite"></div>
+      <p class="note">These buttons also change the bars and the chart below.</p>
+    </section>
+    <section class="card">
+      <h2 id="btitle"></h2>
+      <ol class="bars" id="bars"></ol>
+      <p class="note" id="bnote"></p>
+    </section>
     <section class="card">
       <h2 id="ctitle"></h2>
-      <div class="legend" id="legend"></div>
+      <p class="note" id="phint">Pick up to 3 machines to color. You can also click a line.</p>
+      <div class="picks" id="picks" role="group" aria-labelledby="phint"></div>
       <div class="plot" id="plot"></div>
       <p class="note" id="cnote"></p>
     </section>
     <section class="card">
-      <h2>All the numbers</h2>
-      <div class="scroll" tabindex="0" role="region" aria-label="All the numbers"><table id="tbl"></table></div>
-      <p class="note">Memory reserved is what vLLM claims for itself: about 90% of the card, whatever the load. It isn't what the model needs.</p>
+      <h2 id="ttitle"></h2>
+      <div class="scroll" tabindex="0" role="region" aria-labelledby="ttitle"><table id="tbl"></table></div>
+      <p class="note">Memory reserved is what vLLM claims for itself: about 90% of each card, whatever the load. It isn't what the model needs. For two cards, it's both added up.</p>
       <div class="note" id="setup" style="overflow-wrap:anywhere"></div>
     </section>
   </div>
@@ -93,7 +125,7 @@ cd vllm-bench
 ./bench.sh --label "My GPU" 1 10 25 50</div>
     <p style="margin-top:14px">On a rented Lambda Cloud GPU. It asks before it spends money, and terminates the machine when it's done:</p>
     <div class="pre" tabindex="0">./lambda.sh list
-./lambda.sh run --type gpu_1x_a100_sxm4 1 10 25 50</div>
+./lambda.sh run --type gpu_1x_h100_sxm5 1 10 25 50 100</div>
     <p class="note">Not affiliated with Lambda, Meta or the vLLM project.</p>
   </section>
 </div>
@@ -101,11 +133,15 @@ cd vllm-bench
 <template id="explain">
   <h2>What's happening here?</h2>
   <h3>The idea</h3>
-  <p>An AI model on a GPU can serve many people at once. The server, called vLLM, works on everyone's next word together. One person alone gets the fastest answers but wastes most of the GPU. Fifty people keep it busy, but each one waits longer.</p>
+  <p>An AI model on a GPU can serve many people at once. The server, called vLLM, works on everyone's next word together. One person alone gets the fastest answers but wastes most of the GPU. A crowd keeps it busy, but each person gets slower answers.</p>
   <h3>Chat users and agents</h3>
   <p>A chat user sends about 1,000 tokens (roughly 750 words) and gets 250 back. An agent sends about 8,000, because it carries its instructions and tools along every time, and gets 400 back. The first 6,000 are the same for every agent, so vLLM can reuse that work.</p>
-  <h3>Is this the A100 at its best?</h3>
-  <p>Not necessarily. The test uses one model file with fixed settings, so any card added later gets the same file and not the one that suits it best. This file is in a 4-bit format (NVFP4) that is listed only for NVIDIA's newer Blackwell cards, which can calculate with it directly. The A100 can't. There, vLLM used its Marlin code, which stores the model in 4 bits and does the math in 16.</p>
+  <h3>How is the best machine chosen?</h3>
+  <p>Only by numbers measured here, for the number of users you pick. Nothing is estimated. A machine that wasn't tested with that many users is left out. Results within 5% of each other count as a tie.</p>
+  <h3>Why aren't two H100s twice as fast?</h3>
+  <p>The model is split across both cards, and they have to swap results for every word. In these tests, two cards did 1.2 to 1.6 times the work of one, for about twice the price. People get faster answers, but each word costs more.</p>
+  <h3>Is this each card at its best?</h3>
+  <p>Not necessarily. Every machine gets the same model file, not the one that suits it best. This file is in a 4-bit format (NVFP4) made for NVIDIA's newer Blackwell cards, which can calculate with it directly. The A100 and H100 can't. On the A100, vLLM used its Marlin code, which stores the model in 4 bits and does the math in 16. On the H100s it chose other code, called Humming. vLLM's log says that part of the math there runs "as unquantized", so it isn't full 4-bit math either.</p>
   <h3>Limits</h3>
   <p>The prompts are random words of a fixed length, which is good for comparing machines but isn't real conversation. Draft-model speed-ups are switched off. Everyone starts at the same moment, so with 10 or more users the slowest waits are mostly that first rush. Each point is one run.</p>
 </template>
@@ -113,71 +149,126 @@ cd vllm-bench
 <script>
 (() => {
   const $ = id => document.getElementById(id);
-  const COLORS = ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b'];
+  const MAX_MACHINES = 8, TIE = .05;
+  const COLORS = ['#338ced', '#e76624', '#00a888'], GRAY = '#7D8DA0';   // 3 machines in color at most
   const PATH = { native: 'native, stored and calculated in 4 bits', marlin: 'Marlin, stored in 4 bits and calculated in 16', emulation: 'emulation, a slow fallback' };
+  const KERNEL = { HummingNvFp4LinearKernel: 'Humming, stored in 4 bits; vLLM\'s log says it runs the activations "as unquantized"' };
+  const USERS = [1, 10, 25, 50, 100];
   const PROF = { chat: 'Chat users', agent: 'Agents' };
+  const one = v => v.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  // b: button, t: title, n: note, f: number as text, low: lower is better, why: the reason in words
   const MET = {
-    tokens_per_s: { b: 'Total speed', t: 'Tokens per second, everyone together', n: 'Higher is better. A token is about three quarters of a word.', f: v => Math.round(v).toLocaleString() },
-    tokens_per_s_per_user: { b: 'Speed for each user', t: 'Tokens per second for one user', n: 'Higher is better. People read at about 5 tokens per second.', f: v => v.toFixed(v < 10 ? 1 : 0) },
-    ttft_ms_p50: { b: 'Wait for first word', t: 'Seconds until the first word (typical user)', n: 'Lower is better.', f: v => (v / 1000).toFixed(2) + ' s', ax: v => +(v / 1000).toFixed(2) + ' s' },
-    usd_per_million_output_tokens: { b: 'Cost', t: 'Dollars per million tokens written', n: 'Lower is better. The hourly price on the day, divided by the tokens written, as if the machine were this busy the whole hour. Leaves out start-up, downloads, idle time and tax. Rented machines only.', f: v => '$' + v.toFixed(2) },
+    usd_per_million_output_tokens: { b: 'Lowest cost', t: 'Dollars per million tokens written', low: true, f: v => '$' + v.toFixed(2), why: v => `it costs the least, ${v} per million tokens written`,
+      n: 'Lower is better. The hourly price on the day, divided by the tokens written, as if the machine were this busy the whole hour. Leaves out start-up, downloads, idle time and tax. Rented machines only.' },
+    tokens_per_s_per_user: { b: 'Fastest for each user', t: 'Tokens per second for one user', f: one, why: v => `answers come fastest, ${v} tokens per second for each user`,
+      n: 'Higher is better. A token is about three quarters of a word. People read at about 5 tokens per second.' },
+    ttft_ms_p50: { b: 'Shortest wait for the first word', t: 'Seconds until the first word (typical user)', low: true, f: v => (v / 1000).toFixed(2) + ' s', ax: v => +(v / 1000).toFixed(2) + ' s', why: v => `the first word comes soonest, typically after ${v}`,
+      n: 'Lower is better. Half of the users wait less than this, half wait longer. The table also has the slowest 5%.' },
+    tokens_per_s: { b: 'Most total work', t: 'Tokens per second, everyone together', f: one, why: v => `it gets the most done, ${v} tokens per second for everyone together`,
+      n: 'Higher is better. A token is about three quarters of a word.' },
   };
-  const ex = (label, k, usd) => ({ label, date: 'example', runs: ['chat', 'agent'].flatMap(p => [1, 10, 25, 50].map((u, i) => {
-    const s = p === 'agent' ? .7 : 1, all = [50, 400, 760, 1050][i] * k * s;
-    return { profile: p, users: u, tokens_per_s: all, tokens_per_s_per_user: all / u * 1.1, ttft_ms_p50: [120, 300, 700, 1500][i] / k / s, ttft_ms_p95: [150, 600, 1500, 3200][i] / k / s,
-      peak_mem_gb: 28, max_temp_c: 60 + i * 4, failed: 0, ...(usd ? { usd_per_million_output_tokens: usd / 3600 / all * 1e6 } : {}) };
-  })) });
-  const EXAMPLE = [ex('Card A (made up)', 1, 2), ex('Card B (made up)', 1.6, 0)];
 
-  let sets = [], prof = 'chat', met = 'tokens_per_s';
+  let sets = [], prof = 'chat', met = 'usd_per_million_output_tokens', users = 50, picks = [];   // picks: {s, c}
   const el = (tag, txt, cls) => { const e = document.createElement(tag); if (txt != null) e.textContent = txt; if (cls) e.className = cls; return e; };
-  const rowsOf = s => s.runs.filter(r => r.profile === prof);
   const has = v => typeof v === 'number' && isFinite(v);
+  const runOf = (s, u) => s.runs.find(r => r.profile === prof && r.users === u);
+  const who = () => (users === 1 ? 'one ' : users + ' ') + (prof === 'chat' ? 'chat user' : 'agent') + (users === 1 ? '' : 's');
+  const list = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
+  const colorOf = s => (picks.find(p => p.s === s) || {}).c;
 
+  // Every machine for the chosen users and measurement: tested ones in order, the rest with the reason they're left out.
+  // Machines within 5% of the first one in their group share its place.
+  function ranking() {
+    const M = MET[met], ok = [], out = [];
+    sets.forEach(s => { const r = runOf(s, users);
+      if (!r) out.push({ s, why: 'not tested' });
+      else if (!has(r[met])) out.push({ s, why: met.startsWith('usd') ? 'no rental price' : 'not measured' });
+      else ok.push({ s, v: r[met] }); });
+    ok.sort((a, b) => M.low ? a.v - b.v : b.v - a.v);
+    let lead = null;
+    ok.forEach((x, i) => { if (!lead || Math.abs(x.v - lead.v) / lead.v > TIE) lead = { v: x.v, place: i + 1 }; x.place = lead.place; });
+    ok.forEach(x => x.tie = ok.filter(y => y.place === x.place).length > 1);
+    return { ok, out };
+  }
   function buttons(id, items, get, set) {
-    $(id).replaceChildren(...Object.entries(items).map(([k, label]) => {
-      const b = el('button', label, 'b'); b.type = 'button'; b.setAttribute('aria-pressed', get() === k);
-      b.onclick = () => { set(k); draw(); $(id).children[Object.keys(items).indexOf(k)].focus(); };
-      return b;
+    $(id).replaceChildren(...items.map(([k, label]) => {
+      const b = el('button', label, 'b'); b.type = 'button'; b.onclick = () => { set(k); draw(); }; b._on = () => b.setAttribute('aria-pressed', get() === k); return b;
     }));
   }
   function draw() {
-    const M = MET[met];
-    buttons('prof', PROF, () => prof, v => prof = v);
-    buttons('met', Object.fromEntries(Object.entries(MET).map(([k, v]) => [k, v.b])), () => met, v => met = v);
-    $('ctitle').textContent = M.t; $('cnote').textContent = M.n;
-    // color belongs to the machine: its place in the list, whatever is filtered
-    const shown = sets.map((s, i) => ({ s, c: COLORS[i], pts: rowsOf(s).filter(r => has(r[met])) })).filter(x => x.pts.length);
-    $('legend').replaceChildren(...shown.map(x => { const d = el('span'), i = el('i'); i.style.background = x.c; d.append(i, x.s.label); return d; }));
-    chart(shown, M); table();
+    document.querySelectorAll('.seg button').forEach(b => b._on());
+    const rank = ranking(); answer(rank); bars(rank); chartCard(); table();
+  }
+  function answer({ ok, out }) {
+    const M = MET[met], best = ok.filter(x => x.place === 1), next = ok.find(x => x.place > 1), box = $('answer'), cap = t => t[0].toUpperCase() + t.slice(1);
+    let win, why;
+    if (!ok.length) { win = 'No answer'; why = `No machine here has this number for ${who()}.`; }
+    else if (best.length > 1) { win = 'Tie: ' + list(best.map(x => x.s.short)); why = `With ${who()}, they're within 5% of the best: ${list(best.map(x => `${M.f(x.v)} for the ${x.s.short}`))} (${M.t.toLowerCase()}).`; }
+    else { win = best[0].s.short; why = `With ${who()}, ${M.why(M.f(best[0].v))}${next ? `, against ${M.f(next.v)} for the ${next.s.short}` : ''}.`; }
+    box.replaceChildren(el('div', win, 'win'), el('p', why));
+    const groups = {}; out.forEach(x => (groups[x.why] ||= []).push(x.s.short));
+    if (ok.length === 1) box.append(el('p', 'It is the only machine with this number, so there is nothing to compare it with.', 'out'));
+    Object.entries(groups).forEach(([w, names]) => box.append(el('p', `${cap(w)}${w === 'not tested' ? ` with ${who()}` : ''}, so left out: ${list(names)}.`, 'out')));
+  }
+  function bars({ ok, out }) {
+    const M = MET[met], top = Math.max(...ok.map(x => x.v), 0) || 1;
+    $('btitle').textContent = `${M.t}, ${who()}`;
+    $('bars').replaceChildren(...ok.map(x => {
+      const li = el('li', null, x.place === 1 ? 'best' : ''), track = el('span', null, 'track'), fill = el('div', null, 'fill');
+      fill.style.width = x.v / top * 100 + '%'; track.append(fill);
+      li.append(el('span', x.place + (x.tie ? '=' : '.'), 'rank'), el('span', x.s.short, 'name'), track, el('span', M.f(x.v), 'val')); return li;
+    }), ...out.map(x => { const li = el('li'); li.append(el('span', '–', 'rank'), el('span', x.s.short, 'name'), el('span', x.why, 'none')); return li; }));
+    $('bnote').textContent = `Best at the top. ${M.low ? 'Here a shorter bar is better.' : 'Here a longer bar is better.'}${ok.some(x => x.tie) ? ' "=" means a tie, within 5%.' : ''}`;
+  }
+
+  function toggle(s) {
+    if (colorOf(s)) picks = picks.filter(p => p.s !== s);
+    else { if (picks.length === COLORS.length) picks.shift(); picks.push({ s, c: COLORS.find(c => !picks.some(p => p.c === c)) }); }   // a 4th pick replaces the oldest
+    chartCard();
+  }
+  function chartCard() {
+    const M = MET[met]; $('ctitle').textContent = M.t + ', as more ' + (prof === 'chat' ? 'people' : 'agents') + ' join'; $('cnote').textContent = M.n;
+    [...$('picks').children].forEach((b, i) => { const c = colorOf(sets[i]); b.setAttribute('aria-pressed', !!c); b.firstChild.style.background = c || GRAY; });
+    chart(sets.map(s => ({ s, c: colorOf(s), pts: s.runs.filter(r => r.profile === prof && has(r[met])).sort((a, b) => a.users - b.users) })).filter(x => x.pts.length), M);
   }
   function chart(shown, M) {
     const box = $('plot'); box.replaceChildren();
     if (!shown.length) { box.append(el('p', 'No machine here has this number.', 'note')); return; }
-    const W = Math.max(320, Math.min(1040, box.clientWidth)), H = 380, L = 74, R = 20, T = 16, B = 58;
-    const users = [...new Set(shown.flatMap(x => x.pts.map(p => p.users)))].sort((a, b) => a - b);
+    const W = Math.max(280, Math.min(1040, box.clientWidth)), H = 400, L = 74, R = 20, T = 34, B = 58;
+    const us = [...new Set(shown.flatMap(x => x.pts.map(p => p.users)))].sort((a, b) => a - b);
     const top = Math.max(...shown.flatMap(x => x.pts.map(p => p[met]))) || 1;
     const mag = 10 ** Math.floor(Math.log10(top / 4)), step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => s * 4 >= top), max = step * 4;
-    const X = u => users.length === 1 ? (L + W - R) / 2 : L + 24 + users.indexOf(u) * (W - L - R - 48) / (users.length - 1), Y = v => H - B - v / max * (H - T - B);
+    const X = u => us.length === 1 ? (L + W - R) / 2 : L + 24 + us.indexOf(u) * (W - L - R - 48) / (us.length - 1), Y = v => H - B - v / max * (H - T - B);
     const NS = 'http://www.w3.org/2000/svg';
     const add = (p, tag, at, txt) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); if (txt != null) e.textContent = txt; p.append(e); return e; };
     const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', M.t + ', by number of users. The table below has every number.');
     for (let i = 0; i <= 4; i++) {
       add(svg, 'line', { x1: L, x2: W - R, y1: Y(step * i), y2: Y(step * i), stroke: i ? '#1E2935' : '#45566A' });
-      add(svg, 'text', { x: L - 10, y: Y(step * i) + 6, 'text-anchor': 'end' }, M.ax ? M.ax(step * i) : (met.startsWith('usd') ? '$' : '') + (+(step * i).toFixed(2)).toLocaleString());
+      add(svg, 'text', { x: L - 10, y: Y(step * i) + 6, 'text-anchor': 'end' }, M.ax ? M.ax(step * i) : (met.startsWith('usd') ? '$' : '') + (+(step * i).toFixed(2)).toLocaleString('en-US'));
     }
-    users.forEach(u => add(svg, 'text', { x: X(u), y: H - B + 24, 'text-anchor': 'middle' }, u));
-    add(svg, 'text', { x: (L + W - R) / 2, y: H - 8, 'text-anchor': 'middle' }, (prof === 'chat' ? 'Chat users' : 'Agents') + ' at the same time');
+    us.forEach(u => add(svg, 'text', { x: X(u), y: H - B + 24, 'text-anchor': 'middle' }, u));
+    add(svg, 'text', { x: (L + W - R) / 2, y: H - 8, 'text-anchor': 'middle' }, PROF[prof] + ' at the same time');
     const cross = add(svg, 'line', { y1: T, y2: H - B, stroke: '#7D8DA0', visibility: 'hidden' });
-    shown.forEach(x => {
-      add(svg, 'polyline', { points: x.pts.map(p => X(p.users) + ',' + Y(p[met])).join(' '), fill: 'none', stroke: x.c, 'stroke-width': 2.5, 'stroke-linejoin': 'round' });
-      x.pts.forEach(p => add(svg, 'circle', { cx: X(p.users), cy: Y(p[met]), r: 5.5, fill: x.c, stroke: '#111821', 'stroke-width': 2 }));
+    [...shown].sort((a, b) => !!a.c - !!b.c).forEach(x => {        // colored lines on top
+      const points = x.pts.map(p => X(p.users) + ',' + Y(p[met])).join(' '), c = x.c || GRAY;
+      add(svg, 'polyline', { points, fill: 'none', stroke: c, 'stroke-width': x.c ? 2.5 : 2, 'stroke-linejoin': 'round' });
+      x.pts.forEach(p => add(svg, 'circle', { cx: X(p.users), cy: Y(p[met]), r: x.c ? 5.5 : 4, fill: c, stroke: '#111821', 'stroke-width': 2 }));
+      add(svg, 'polyline', { points, fill: 'none', stroke: 'transparent', 'stroke-width': 22, class: 'hit', 'pointer-events': 'stroke' }).addEventListener('click', () => toggle(x.s));
+    });
+    // Names go next to the start (falling lines) or the end (rising lines), at least 22 apart.
+    const used = [];
+    shown.filter(x => x.c).map(x => { const a = x.pts[0], z = x.pts[x.pts.length - 1], p = a[met] > z[met] ? a : z; return { x, p, y: Y(p[met]) - 14 }; }).sort((a, b) => b.y - a.y).forEach(n => {
+      while (used.some(y => Math.abs(y - n.y) < 22)) n.y -= 1;
+      if (n.y < 16) { n.y = 16; while (used.some(y => Math.abs(y - n.y) < 22)) n.y += 1; }
+      used.push(n.y); const px = X(n.p.users), start = px < (L + W - R) / 2;
+      add(svg, 'circle', { cx: start ? px + 14 : px - 4, cy: n.y - 6, r: 5, fill: n.x.c });
+      add(svg, 'text', { x: start ? px + 24 : px - 14, y: n.y, 'text-anchor': start ? 'start' : 'end', class: 'name' }, n.x.s.short);
     });
     const tip = el('div', null, 'tip'); tip.hidden = true;
     const move = e => {
-      const r = svg.getBoundingClientRect(), mx = (e.clientX - r.left) * W / r.width, u = users.reduce((a, b) => Math.abs(X(b) - mx) < Math.abs(X(a) - mx) ? b : a);
+      const r = svg.getBoundingClientRect(), mx = (e.clientX - r.left) * W / r.width, u = us.reduce((a, b) => Math.abs(X(b) - mx) < Math.abs(X(a) - mx) ? b : a);
       cross.setAttribute('x1', X(u)); cross.setAttribute('x2', X(u)); cross.setAttribute('visibility', 'visible');
-      tip.replaceChildren(el('strong', u + ' at once'), ...shown.flatMap(x => { const p = x.pts.find(q => q.users === u); if (!p) return []; const d = el('div'), i = el('i'); i.style.background = x.c; d.append(i, el('span', x.s.label), el('b', M.f(p[met]))); return [d]; }));
+      tip.replaceChildren(el('strong', u + ' at once'), ...shown.map(x => { const p = x.pts.find(q => q.users === u), d = el('div'), i = el('i'); i.style.background = x.c || GRAY; d.append(i, el('span', x.s.short), el('b', p ? M.f(p[met]) : 'not tested')); return d; }));
       tip.hidden = false; const px = X(u) / W * r.width; tip.style.left = Math.max(0, Math.min(r.width - tip.offsetWidth, px < r.width / 2 ? px + 14 : px - tip.offsetWidth - 14)) + 'px';
     };
     svg.addEventListener('pointermove', move); svg.addEventListener('pointerdown', move);
@@ -185,25 +276,39 @@ cd vllm-bench
     box.append(svg, tip);
   }
   function table() {
-    const cell = (v, f) => has(v) ? f(v) : '–';
-    const t = $('tbl'), hr = el('tr'); ['Machine', 'Users', 'Tokens/s, all', 'Tokens/s, each', 'First word', 'First word, slowest 5%', 'Memory reserved', 'Hottest', '$ per million', 'Failed'].forEach(h => { const th = el('th', h); th.scope = 'col'; hr.append(th); });
-    t.replaceChildren(hr, ...sets.flatMap(s => rowsOf(s).map(r => { const tr = el('tr');
-      [s.label, r.users, cell(r.tokens_per_s, MET.tokens_per_s.f), cell(r.tokens_per_s_per_user, MET.tokens_per_s_per_user.f), cell(r.ttft_ms_p50, MET.ttft_ms_p50.f), cell(r.ttft_ms_p95, MET.ttft_ms_p50.f),
-       cell(r.peak_mem_gb, v => v + ' GB'), cell(r.max_temp_c, v => v + ' °C'), cell(r.usd_per_million_output_tokens, MET.usd_per_million_output_tokens.f), r.failed].forEach(v => tr.append(el('td', v))); return tr; })));
-    $('setup').replaceChildren(...sets.filter(s => s.gpu).flatMap(s => [
-      `${s.label}: ${s.gpus}x ${s.gpu}, driver ${s.driver}, ${s.date}.`,
-      `4-bit math: ${PATH[s.math_path] || 'not known'}.`,
-      `Model: ${s.model}. vLLM image: ${s.image}.`,
-    ]).concat(sets.some(s => s.gpu) ? ['Settings: up to 16,384 tokens per request, up to 64 requests at a time, 90% of GPU memory for vLLM.'] : []).map(t => el('p', t)));
+    const cell = (v, f) => has(v) ? f(v) : '–', F = k => MET[k].f;
+    $('ttitle').textContent = 'All the numbers: ' + PROF[prof].toLowerCase();
+    const heads = ['Machine', 'Users', 'Tokens/s, all', 'Tokens/s, each', 'First word', 'First word, slowest 5%', 'Memory reserved', 'Hottest', '$ per million', 'Failed'];
+    const hr = el('tr'); heads.forEach(h => { const th = el('th', h); th.scope = 'col'; hr.append(th); });
+    $('tbl').replaceChildren(hr, ...sets.flatMap(s => USERS.map(u => { const tr = el('tr'), r = runOf(s, u);
+      if (!r) { const td = el('td', 'not tested'); td.colSpan = heads.length - 2; td.style.textAlign = 'left'; td.style.color = '#B4C1CF'; tr.append(el('td', s.short), el('td', u), td); return tr; }
+      [s.short, u, cell(r.tokens_per_s, F('tokens_per_s')), cell(r.tokens_per_s_per_user, F('tokens_per_s_per_user')), cell(r.ttft_ms_p50, F('ttft_ms_p50')), cell(r.ttft_ms_p95, F('ttft_ms_p50')),
+       cell(r.peak_mem_gb, v => v + ' GB'), cell(r.max_temp_c, v => v + ' °C'), cell(r.usd_per_million_output_tokens, F('usd_per_million_output_tokens')), r.failed].forEach(v => tr.append(el('td', v))); return tr; })));
+    // bench.sh lets vLLM work on 64 requests at a time, or on as many as the most users tested, if that's more
+    $('setup').replaceChildren(...[...sets.flatMap(s => [
+      `${s.label}: ${s.gpus}x ${s.gpu}, driver ${s.driver}, ${s.date}${s.usd_per_hour ? `, $${s.usd_per_hour.toFixed(2)} an hour` : ''}.`,
+      `4-bit math: ${PATH[s.math_path] || (s.math_kernels || []).map(k => KERNEL[k] || k).join(', ') || 'not known'}. Up to ${Math.max(64, ...s.runs.map(r => r.users))} requests at a time.`,
+    ]), ...[...new Set(sets.map(s => `Model: ${s.model}. vLLM image: ${s.image}.`))], 'Settings: up to 16,384 tokens per request, 90% of GPU memory for vLLM. One run per point.'].map(t => el('p', t)));
   }
-  function show(list, fake) { sets = list.slice(0, COLORS.length); $('data').hidden = false; $('wait').hidden = true; $('fake').hidden = !fake; draw(); }
-  $('showex').onclick = () => show(EXAMPLE, true);
-  let w = innerWidth; addEventListener('resize', () => { if (innerWidth !== w && !$('data').hidden) { w = innerWidth; draw(); } });
+  function show(all) {
+    sets = all.slice(0, MAX_MACHINES);
+    // "Lambda 1x A100 (40 GB SXM4)" becomes "1x A100", unless two machines would then share a name
+    const short = s => s.label.replace(/^Lambda /, '').replace(/ \(.*\)$/, '');
+    sets.forEach(s => s.short = sets.filter(t => short(t) === short(s)).length > 1 ? s.label.replace(/^Lambda /, '') : short(s));
+    const peak = s => Math.max(...s.runs.map(r => r.tokens_per_s));
+    [sets.reduce((a, b) => peak(b) > peak(a) ? b : a), sets.find(s => /A100/.test(s.label))].forEach(s => { if (s && !colorOf(s)) picks.push({ s, c: COLORS[picks.length] }); });
+    buttons('users', USERS.map(u => [u, u]), () => users, v => users = v);
+    buttons('met', Object.entries(MET).map(([k, v]) => [k, v.b]), () => met, v => met = v);
+    buttons('prof', Object.entries(PROF), () => prof, v => prof = v);
+    $('picks').replaceChildren(...sets.map(s => { const b = el('button', null, 'b'); b.type = 'button'; b.append(el('i'), s.short); b.onclick = () => toggle(s); return b; }));
+    $('data').hidden = false; draw();
+  }
+  let w = innerWidth; addEventListener('resize', () => { if (innerWidth !== w && !$('data').hidden) { w = innerWidth; chartCard(); } });
   (async () => {
     try {
       const get = async f => { const r = await fetch('/vllm/results/' + f, { cache: 'no-cache' }); if (!r.ok) throw 0; return r.json(); };
       const files = await get('index.json'); if (!files.length) throw 0;
-      show(await Promise.all(files.map(get)), false);
+      show(await Promise.all(files.map(get)));
     } catch { $('wait').hidden = false; }
   })();
 })();
