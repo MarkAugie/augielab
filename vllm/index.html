@@ -76,6 +76,7 @@
   /* the floating button would cover the first column, so it goes to the end of the page unless there's room beside it */
   @media (max-width: 1540px) { body .lab-why { position: static !important; display: block; margin: 24px auto 0; } }
   body .lab-why { font-size: 17px; }
+  .lab-box p a { padding: 12px 0; }      /* a finger-size target; the lines don't move */
   .pre { font: 500 17px/1.6 "IBM Plex Mono", monospace; background: #070B10; border: 1px solid var(--line); border-radius: 10px; padding: 14px; white-space: pre; overflow-x: auto; margin-top: 10px; color: #C8D4E2; }
   ol { padding-left: 1.4em; } li { margin-top: 6px; }
 </style>
@@ -161,7 +162,7 @@ cd vllm-bench
   const MET = {
     usd_per_million_output_tokens: { b: 'Lowest cost per token', t: 'Dollars per million tokens written', low: true, skip1: true, f: v => '$' + v.toFixed(2), ax: v => '$' + (v % 1 ? v.toFixed(2) : v), why: v => `each token costs the least, ${v} per million written`,
       n: 'Lower is better. The hourly price on the day, divided by the tokens written, as if the machine were this busy the whole hour. Leaves out start-up, downloads, idle time and tax. Rented machines only.' },
-    tokens_per_s_per_user: { b: 'Fastest for each user', t: 'Tokens per second for one user', f: one, why: v => `answers come fastest, ${v} tokens per second for each ${prof === 'chat' ? 'user' : 'agent'}`,
+    tokens_per_s_per_user: { b: 'Fastest for each user', get t() { return 'Tokens per second for one ' + (prof === 'chat' ? 'user' : 'agent'); }, f: one, why: v => `answers come fastest, ${v} tokens per second for each ${prof === 'chat' ? 'user' : 'agent'}`,
       n: 'Higher is better. The speed once an answer has started: the wait for the first word isn\'t counted. A token is about three quarters of a word. People read at about 5 tokens per second.' },
     ttft_ms_p50: { b: 'Shortest wait for the first word', t: 'Seconds until the first word (typical user)', low: true, f: v => (v / 1000).toFixed(2) + ' s', ax: v => +(v / 1000).toFixed(2) + ' s', why: v => `the first word comes soonest, typically after ${v}`,
       n: 'Lower is better. Half of the users wait less than this, half wait longer. The table also has the slowest 5%.' },
@@ -279,7 +280,9 @@ cd vllm-bench
       while (used.some(y => Math.abs(y - n.y) < 22)) n.y -= 1;
       if (n.y < 16) { n.y = 16; while (used.some(y => Math.abs(y - n.y) < 22)) n.y += 1; }
       used.push(n.y); const px = X(n.p.users), start = px < (L + W - R) / 2;
-      const name = add(svg, 'text', { y: n.y, class: 'name' }, n.x.s.short), len = name.getComputedTextLength();
+      const name = add(svg, 'text', { y: n.y, class: 'name' }, n.x.s.short);
+      for (let t = n.x.s.short; t.length > 4 && name.getComputedTextLength() > W - 30;) { t = t.slice(0, -1); name.textContent = t.trim() + '…'; }
+      const len = name.getComputedTextLength();
       const x = Math.max(14, Math.min(W - len - 2, start ? px + 24 : px - 14 - len));        // never past the edge of the chart
       name.setAttribute('x', x); add(svg, 'circle', { cx: start ? x - 10 : x + len + 10, cy: n.y - 6, r: 5, fill: n.x.c });
     });
@@ -292,7 +295,7 @@ cd vllm-bench
     };
     svg.addEventListener('pointermove', move); svg.addEventListener('pointerdown', move);
     svg.addEventListener('pointerleave', () => { tip.hidden = true; cross.setAttribute('visibility', 'hidden'); });
-    box.append(svg, tip);
+    box.append(tip);
   }
   function table() {
     const cell = (v, f) => has(v) ? f(v) : '–', F = k => MET[k].f;
@@ -323,6 +326,7 @@ cd vllm-bench
     buttons('prof', Object.entries(PROF), () => prof, v => prof = v);
     $('picks').replaceChildren(...sets.map(s => { const b = el('button', null, 'b'); b.type = 'button'; b.append(el('i'), s.short); b.onclick = () => toggle(s); return b; }));
     $('data').hidden = false; draw();
+    document.fonts?.ready.then(chartCard);     // the names are measured, so once more when the font is there
   }
   let w = innerWidth; addEventListener('resize', () => { if (innerWidth !== w && !$('data').hidden) { w = innerWidth; chartCard(); } });
   (async () => {
