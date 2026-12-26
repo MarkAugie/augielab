@@ -60,8 +60,8 @@ const WARN = '<span class="warn" aria-hidden="true">⚠\uFE0E</span> ';
 export const tipHtml = t => `${t.danger ? WARN : ''}${t.text}${t.pct ? ` · <b class="odds">${t.pct}</b>` : ''}${t.best ? ' <span class="best" aria-hidden="true">★</span>' : ''}`;
 const tipWords = t => ` ${t.danger ? 'Careful: ' : ''}${t.text}${/\d/.test(t.pct) ? `, chance to win ${t.pct}` : ''}${t.best ? ', the best chance' : ''}.`;
 export const middleHtml = m => `${m.danger ? `${WARN}<span class="sr">Careful: </span>` : ''}${m.text}`;
-// The same lines as a list, for the other phone layout
-export const tipList = (tips, who) => tips.map((t, i) => (t ? `<li><span aria-hidden="true">${who[i].face}</span> <b>${who[i].name}</b> <span>${tipHtml(t)}</span></li>` : '')).join('');
+// The same lines as a list, for the phone. A folded player keeps the line, so nothing moves.
+export const tipList = (tips, who) => tips.map((t, i) => (t === '' ? `<li class="out"><span aria-hidden="true">${who[i].face}</span> <b>${who[i].name}</b> <span>Folded</span></li>` : t ? `<li><span aria-hidden="true">${who[i].face}</span> <b>${who[i].name}</b> <span>${tipHtml(t)}</span></li>` : '')).join('');
 
 export function otherSeat(hand, i, who, { status, turn, fresh, me, tip = null }) {
   const s = hand.seats[i], see = visible(hand, i, me), hid = s.cards.length - see.length, hit = used(hand, i);

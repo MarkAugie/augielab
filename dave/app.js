@@ -148,8 +148,16 @@ const picture = v => JSON.stringify([v.stepIndex, v.shared, v.flip, v.follow, v.
 function countFor(view, keep = false) {
   const key = picture(view); if (counted?.key === key) return counted.ready;
   const c = { key, n: null, old: keep ? counted && (counted.n || counted.old) : null }; counted = c;
-  c.ready = countOdds(view, { toCall: 0 }).then(n => { c.n = n; if (counted === c && hand && !hand.over && picture(hand.viewFor(ME)) === key) { draw(); rest(); } return n; });
+  c.ready = countOdds(view, { toCall: 0 }).then(n => { c.n = n; if (counted === c && hand && !hand.over && picture(hand.viewFor(ME)) === key) { paintTips(); rest(); } return n; });
   return c.ready;
+}
+// New numbers: change only the coach's lines, so a card that just landed doesn't drop again.
+function paintTips() {
+  const tips = tipsNow(); if (!tips) return;
+  const make = html => { const t = document.createElement('template'); t.innerHTML = html; return t.content; };
+  for (const el of $('others').querySelectorAll('[data-seat]')) { const i = Number(el.dataset.seat), now = make(otherSeat(hand, i, who[i], { me: ME, tip: tips.seats[i] })).firstChild; el.querySelector('.read').innerHTML = now.querySelector('.read').innerHTML; el.setAttribute('aria-label', now.getAttribute('aria-label')); }
+  $('mine').querySelector('.mehead').replaceWith(make(mySeat(hand, ME, { status: status[ME], turn: turn === ME, best: tips.mine })).querySelector('.mehead'));
+  $('tips').innerHTML = tipList(tips.seats, who);
 }
 const countOthers = keep => { if (coachOn() && !hand.seats[ME].folded && hand.live().length > 1) countFor(hand.viewFor(ME), keep); };
 const numbersNow = view => (counted && !hand.seats[ME].folded && counted.key === picture(view) ? counted.n || counted.old : null);
@@ -157,12 +165,12 @@ const numbersNow = view => (counted && !hand.seats[ME].folded && counted.key ===
 function tipsNow() {
   if (!coachOn() || hand.over || !showsCards(hand)) return null;
   const view = hand.viewFor(ME), n = numbersNow(view), all = n && n.others.map((o, i) => (i === ME ? n.win : o ? o.win : 0)).map(p => Math.round(p * 100)), top = all ? Math.max(...all) : 0, best = all && all.filter(p => p === top).length === 1 ? all.indexOf(top) : -1;
-  return { mine: best === ME, seats: hand.seats.map((s, i) => { const r = i === ME ? null : readSeat(view, i); return r ? { ...r, pct: n?.others[i] ? pct(n.others[i].win) : hand.seats[ME].folded ? '' : '…', best: best === i } : ''; }) };
+  return { mine: best === ME, seats: hand.seats.map((s, i) => { const r = i === ME ? null : readSeat(view, i); return i === ME ? null : r ? { ...r, pct: n?.others[i] ? pct(n.others[i].win) : hand.seats[ME].folded ? '' : '…', best: best === i } : ''; }) };
 }
 let down = '';                                         // the 'Down from 48% to 15%' line of this turn
 function drawMiddle() { $('table').toggleAttribute('data-mine', turn === ME && !hand.over); $('midnote').innerHTML = coachOn() && !showsCards(hand) ? `<span class="mid">${middleHtml(readMiddle(hand.viewFor(ME)))}</span>${down && turn === ME ? `<span class="down">${down}</span>` : ''}` : ''; }
-// Two phone layouts to choose from: a row for each player, or (?tips=list) the seats as they were with a list at the coach.
-const TIPS = new URLSearchParams(location.search).get('tips') === 'list' ? 'list' : 'rows';
+// Two phone layouts to choose from: the lines in a list between your cards and the coach, or (?tips=rows) a row for each player at the top.
+const TIPS = new URLSearchParams(location.search).get('tips') === 'rows' ? 'rows' : 'list';
 function tipLayout(recipe) { const on = coachOn() && !(set.choice && !handRules()), cards = showsCards({ recipe }); $('table').dataset.tips = on && cards ? TIPS : ''; $('midnote').hidden = !(on && !cards && hand); }
 // Between your turns the coach shows only your own chance. Not read out loud each time it changes.
 function rest(text) { if (text !== undefined) waiting = text; if (coachOn()) $('coach').setAttribute('aria-live', waiting ? 'off' : 'polite'); if (waiting && coachOn()) $('coach').innerHTML = resting(hand && numbersNow(hand.viewFor(ME)), waiting); }
