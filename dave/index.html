@@ -42,9 +42,11 @@
       <div class="middle">
         <p class="pot" id="pot"></p>
         <p class="msg" id="msg" role="status">Press Deal to start.</p>
+        <p class="midnote" id="midnote" hidden></p>
       </div>
       <div class="banner" id="banner" role="status" hidden></div>
       <section class="mine" id="mine" aria-label="Your hand"></section>
+      <ul class="tips" id="tips"></ul>
       <section class="coach" id="coach" aria-label="The coach" role="status" hidden></section>
     </div>
     <section class="lesson" id="lesson" role="status" aria-label="The lesson" hidden></section>
@@ -107,6 +109,7 @@
   <p>Each one has a style. Careful Carl folds a lot, Bluffing Betty sometimes bets with nothing, and Chasing Chuck hangs on for one more card. Before each decision they deal out the cards they can't see a couple of hundred times, in their heads, to guess their chance of winning. They can't see your hidden cards.</p>
   <h3>The coach</h3>
   <p>Press Coach to learn while you play. On your turn it deals out the cards you can't see up to 3,000 times and counts how often you would win. Then it compares that with the price of staying in: paying 10 to win 40 means 10 out of 50, so you need to win more than 20% of the time. That comparison is called the pot odds. After the hand it looks back at each choice you made. It only knows what you know, so it can't see the other players' hidden cards, and it never plays for you.</p>
+  <p>The coach also reads the table. Next to each player it shows what their face-up cards make and how often they would win, like "Pair of 9s · 22%". All the chances come from the same count, so together they make about 100%. A ⚠ warns you about cards like four hearts or three 8s, and a ★ marks the best chance. Tap a player to read more. In Texas Hold'em, Criss Cross and Elevator the others show no cards, so the coach reads the middle cards instead. If your chance drops 10 points or more between two of your turns, it tells you why.</p>
   <h3>Where the shuffles come from</h3>
   <p>Each deck is shuffled with numbers from this lab's <strong>quantum random number generator</strong>, a small USB stick on a Raspberry Pi in Mark's house that measures tiny, unpredictable particles of light. If it is offline, your browser's own random number maker does the shuffle. The line at the bottom of the page tells you which one you got.</p>
 </template>
