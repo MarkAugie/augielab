@@ -140,7 +140,7 @@ cd vllm-bench
   <h3>How is the best machine chosen?</h3>
   <p>Only by numbers measured here, for the number of users you pick. Nothing is estimated. A machine that wasn't tested with that many users is left out. Results within 5% of each other count as a tie.</p>
   <h3>Why aren't two H100s twice as fast?</h3>
-  <p>The model is split across both cards, and they have to swap results for every word. In these tests, two cards did 1.2 to 1.6 times the work of one, for about twice the price. People get faster answers, but each word costs more.</p>
+  <p>The model is split across both cards, and they have to swap results for every word. In these tests, two cards did 1.2 to 1.6 times the work of one, for about twice the price. People get faster answers, but each word costs more. This test splits one model over both cards. For this model, vLLM's own recipe runs a separate copy on each card instead. That wasn't tested here, and it may do much better.</p>
   <h3>Is this each card at its best?</h3>
   <p>Not necessarily. Every machine gets the same model file, not the one that suits it best. This file is in a 4-bit format (NVFP4) made for NVIDIA's newer Blackwell cards, which can calculate with it directly. The A100 and H100 can't. On the A100, vLLM used its Marlin code, which stores the model in 4 bits and does the math in 16. On the H100s it chose other code, called Humming. vLLM's log says that part of the math there runs "as unquantized", so it isn't full 4-bit math either.</p>
   <h3>Limits</h3>
@@ -158,7 +158,7 @@ cd vllm-bench
   const one = v => v.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   // b: button, t: title, n: note, f: number as text, low: lower is better, why: the reason in words
   const MET = {
-    usd_per_million_output_tokens: { b: 'Lowest cost', t: 'Dollars per million tokens written', low: true, skip1: true, f: v => '$' + v.toFixed(2), ax: v => '$' + (v % 1 ? v.toFixed(2) : v), why: v => `it costs the least, ${v} per million tokens written`,
+    usd_per_million_output_tokens: { b: 'Lowest cost per token', t: 'Dollars per million tokens written', low: true, skip1: true, f: v => '$' + v.toFixed(2), ax: v => '$' + (v % 1 ? v.toFixed(2) : v), why: v => `each token costs the least, ${v} per million written`,
       n: 'Lower is better. The hourly price on the day, divided by the tokens written, as if the machine were this busy the whole hour. Leaves out start-up, downloads, idle time and tax. Rented machines only.' },
     tokens_per_s_per_user: { b: 'Fastest for each user', t: 'Tokens per second for one user', f: one, why: v => `answers come fastest, ${v} tokens per second for each user`,
       n: 'Higher is better. A token is about three quarters of a word. People read at about 5 tokens per second.' },
@@ -206,6 +206,8 @@ cd vllm-bench
     else if (best.length > 1) { win = 'Tie: ' + list(best.map(x => x.s.short)); why = `With ${who()}, they're within 5% of the best: ${list(best.map(x => `${M.f(x.v)} for the ${x.s.short}`))} (${M.t.toLowerCase()}).`; }
     else { win = best[0].s.short; why = `With ${who()}, ${M.why(M.f(best[0].v))}${next ? `, against ${M.f(next.v)} for the ${next.s.short}` : ''}.`; }
     box.replaceChildren(el('div', win, 'win'), el('p', why));
+    // Cost per token isn't the bill: also give the hourly price of every machine in the ranking.
+    if (met.startsWith('usd') && ok.length) box.append(el('p', `Rent per hour: ${list(ok.map(x => x.s).sort((a, b) => a.usd_per_hour - b.usd_per_hour).map(s => `$${s.usd_per_hour.toFixed(2)} for the ${s.short}`))}. The cost per token only holds while the machine stays this busy.`, 'out'));
     const groups = {}; out.forEach(x => (groups[x.why] ||= []).push(x.s.short));
     if (ok.length === 1) box.append(el('p', 'It is the only machine with this number, so there is nothing to compare it with.', 'out'));
     Object.entries(groups).forEach(([w, names]) => box.append(el('p', `${cap(w)}${w === 'not tested' ? ` with ${who()}` : ''}, so left out: ${list(names)}.`, 'out')));
@@ -302,7 +304,7 @@ cd vllm-bench
     // bench.sh lets vLLM work on 64 requests at a time, or on as many as the most users tested, if that's more
     $('setup').replaceChildren(...[...sets.flatMap(s => [
       `${s.label}: ${s.gpus}x ${s.gpu}, driver ${s.driver}, ${s.date}${s.usd_per_hour ? `, $${s.usd_per_hour.toFixed(2)} an hour` : ''}.`,
-      `4-bit math: ${PATH[s.math_path] || 'not known'}. Up to ${Math.max(64, ...s.runs.map(r => r.users))} requests at a time.`,
+      `4-bit math: ${PATH[s.math_path] || 'not known'}. Up to ${Math.max(64, ...s.runs.map(r => r.users))} requests at a time${Math.max(...s.runs.map(r => r.users)) < 64 ? `. It was tested with ${Math.max(...s.runs.map(r => r.users))} users at most, so that limit never came into play` : ''}.`,
     ]), ...[...new Set(sets.map(s => `Model: ${s.model}. vLLM image: ${s.image}.`))], 'Settings: up to 16,384 tokens per request, 90% of GPU memory for vLLM. One run per point.'].map(t => el('p', t)));
   }
   function show(all) {
