@@ -2,5 +2,6 @@
  "lambda-1x-a100-40-gb-sxm4.json",
  "lambda-1x-h100-80-gb-sxm5.json",
  "lambda-2x-h100-80-gb-sxm5.json",
- "lambda-1x-gh200-96-gb.json"
+ "lambda-1x-gh200-96-gb.json",
+ "rtx-5090-on-wsl.json"
 ]
