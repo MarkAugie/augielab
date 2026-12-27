@@ -147,9 +147,10 @@ cd vllm-bench
   <p>One NVIDIA module with a GPU from the same family as the H100 and an Arm processor, instead of the usual Intel or AMD one. The "480GB" in its name is the processor's memory. The GPU has 96 GB of its own. It ran the Arm version of the same vLLM image. In these tests its total speed was within about 4% of one H100, the first word typically took 3 to 6% longer (19% with 10 chat users), and it cost $2.59 an hour on the day, against $4.89. It was one run each, so small differences may partly be chance.</p>
   <h3>How does the RTX 5090 at home do?</h3>
   <p>It's a gaming card with 32 GB of memory, in a Windows PC (through WSL), and it was running the Windows desktop at the same time. In these tests it did 1.4 to 2.7 times the total work of the A100, and 47 to 76% of the work of one H100. Going from 50 to 100 agents didn't get more work done, it only made everyone slower. The memory it keeps conversations in was about 90% full by then, which may be why.</p>
-  <p>From 10 users up, it had the shortest typical wait for the first word of all five machines, or was within 5% of it. That doesn't make it the faster card: it gets less done than the H100, and its slowest 5% waited longer than on two H100s. Why the typical wait is so short isn't known. The PC's processor or the way this test sends its requests may play a part.</p>
+  <p>From 10 users up, it had the shortest typical wait for the first word of all five machines, or was within 5% of it. That doesn't make it the faster card: it gets less done than the H100, and its slowest 5% waited longer than on two H100s. The likely reason is a setting vLLM picks by itself. On the RTX 5090 and the A100 it works through 2,048 tokens per step, on the H100s and the GH200 through 8,192. With smaller steps, the first people in line get their first word early and the last ones wait longer. That fits these numbers, but it wasn't tested on its own.</p>
   <h3>Is this each card at its best?</h3>
-  <p>Not necessarily. Every machine gets the same model file, not the one that suits it best. This file is in a 4-bit format (NVFP4) made for NVIDIA's newer Blackwell cards, which can calculate with it directly. The RTX 5090 is one of those. The file asks for full 4-bit math only in part of the model (its feed-forward layers), and there the RTX 5090 did it natively. The other layers are stored in 4 bits but meant to be calculated with 16-bit inputs, and for those vLLM used its Humming code. The A100, H100 and GH200 can't do 4-bit math themselves. On the A100, vLLM used its Marlin code, which stores the model in 4 bits and does the math in 16. On the H100s and the GH200 it chose Humming for every layer. On those four machines, vLLM's log says that part of the math runs "as unquantized", so none of it is full 4-bit math.</p>
+  <p>Not necessarily. Every machine gets the same model file, not the one that suits it best. This file is in a 4-bit format (NVFP4) made for NVIDIA's newer Blackwell cards, which can calculate with it directly. The RTX 5090 is one of those. The file asks for full 4-bit math only in part of the model (its feed-forward layers), and there the RTX 5090 did it natively. The other layers are stored in 4 bits but meant to be calculated with 16-bit inputs, and for those vLLM used its Humming code.</p>
+  <p>The A100, H100 and GH200 can't do 4-bit math themselves. On the A100, vLLM used its Marlin code, which stores the model in 4 bits and does the math in 16. On the H100s and the GH200 it chose Humming for every layer. On those four machines, vLLM's log says that part of the math runs "as unquantized", so none of it is full 4-bit math.</p>
   <h3>Limits</h3>
   <p>The prompts are random words of a fixed length, which is good for comparing machines but isn't real conversation. Draft-model speed-ups are switched off. Everyone starts at the same moment, so with 10 or more users the slowest waits are mostly that first rush. Each point is one run.</p>
 </template>
@@ -285,7 +286,8 @@ cd vllm-bench
       for (let t = n.x.s.short; t.length > 4 && name.getComputedTextLength() > W - 30;) { t = t.slice(0, -1); name.textContent = t.trim() + '…'; }
       const len = name.getComputedTextLength();
       const x = Math.max(14, Math.min(W - len - 2, start ? px + 24 : px - 14 - len));        // never past the edge of the chart
-      name.setAttribute('x', x); mark(svg, n.x.s, start ? x - 10 : x + len + 10, n.y - 6, 5, n.x.s.c);
+      // the marker goes left of the name: on the right it would look like one more data point
+      name.setAttribute('x', x); mark(svg, n.x.s, x - 10, n.y - 6, 5, n.x.s.c);
     });
     const tip = el('div', null, 'tip'); tip.hidden = true;
     const move = e => {
@@ -311,7 +313,7 @@ cd vllm-bench
     $('setup').replaceChildren(...[...sets.flatMap(s => [
       `${s.label}: ${s.gpus}x ${s.gpu}, driver ${s.driver}, ${s.date}${s.usd_per_hour ? `, $${s.usd_per_hour.toFixed(2)} an hour` : ', not rented'}.`,
       `4-bit math: ${PATH[s.math_path] || 'not known'}. Up to ${Math.max(64, ...s.runs.map(r => r.users))} requests at a time${Math.max(...s.runs.map(r => r.users)) < 64 ? `. It was tested with ${Math.max(...s.runs.map(r => r.users))} users at most, so that limit never came into play` : ''}.`,
-    ]), ...[...new Set(sets.map(s => `Model: ${s.model}. vLLM image: ${s.image}.`))], 'Settings: up to 16,384 tokens per request, 90% of GPU memory for vLLM. One run per point.'].map(t => el('p', t)));
+    ]), ...[...new Set(sets.map(s => `Model: ${s.model}. vLLM image: ${s.image}.`))], 'Settings: up to 16,384 tokens per request, 90% of GPU memory for vLLM. The rest is vLLM\'s own default, and one of those differs by card: 2,048 tokens per step on the A100 and the RTX 5090, 8,192 on the H100s and the GH200. One run per point.'].map(t => el('p', t)));
   }
   function show(all) {
     sets = all.slice(0, MAX_MACHINES);
