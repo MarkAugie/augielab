@@ -64,9 +64,10 @@
   .plot { position: relative; }
   svg { display: block; width: 100%; height: auto; touch-action: pan-y; }
   svg text { font: 500 17px "IBM Plex Sans", sans-serif; fill: #B4C1CF; }
-  .tip { position: absolute; top: 8px; pointer-events: none; background: #1C2230; border: 1px solid #45566A; border-radius: 10px; padding: 10px 12px; min-width: 200px; }
+  .tip { position: absolute; top: 8px; pointer-events: none; background: #1C2230; border: 1px solid #45566A; border-radius: 10px; padding: 10px 12px; width: max-content; min-width: 200px; max-width: 100%; }
   .tip div { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
-  .tip b { font-family: "IBM Plex Mono", monospace; margin-left: auto; padding-left: 12px; }
+  .tip b { font-family: "IBM Plex Mono", monospace; margin-left: auto; padding-left: 12px; white-space: nowrap; }
+  @media (max-width: 420px) { .tip { padding: 10px 8px; } .tip div { gap: 6px; } .tip b { padding-left: 4px; } .tip .key { width: 20px; } }
   .scroll { overflow-x: auto; }
   table { width: 100%; border-collapse: collapse; margin-top: 8px; font-variant-numeric: tabular-nums; }
   th, td { text-align: right; padding: 10px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
@@ -114,7 +115,7 @@
     <section class="card">
       <h2 id="ttitle"></h2>
       <div class="scroll" tabindex="0" role="region" aria-labelledby="ttitle"><table id="tbl"></table></div>
-      <p class="note">Memory reserved is what vLLM claims for itself: about 90% of each card, whatever the load. It isn't what the model needs. For two cards, it's both added up. On the RTX 5090, it also has what Windows itself was using.</p>
+      <p class="note">Memory reserved is what vLLM claims for itself: about 90% of each card, whatever the load. It isn't what the model needs. For two cards, it's both added up. On the RTX 5090, it also has what Windows itself was using, so it shows more than 90%.</p>
       <div class="note" id="setup" style="overflow-wrap:anywhere"></div>
     </section>
   </div>
@@ -212,6 +213,12 @@ cd vllm-bench
     else if (best.length > 1) { win = 'Tie: ' + list(best.map(x => x.s.short)); why = `With ${who()}, they're within 5% of the best: ${list(best.map(x => `${M.f(x.v)} for the ${x.s.short}`))} (${M.t.toLowerCase()}).`; }
     else { win = best[0].s.short; why = `With ${who()}, ${M.why(M.f(best[0].v))}${next.length ? `, against ${list(next.map(x => `${M.f(x.v)} for the ${x.s.short}`))}` : ''}.`; }
     box.replaceChildren(el('div', win, 'win'), el('p', why));
+    // The typical wait can hide a slow end: say so when another machine is clearly better there.
+    if (met === 'ttft_ms_p50') {
+      const p95 = x => runOf(x.s, users).ttft_ms_p95, low = ok.filter(x => has(p95(x))).sort((a, b) => p95(a) - p95(b))[0];
+      best.filter(x => low && has(p95(x)) && p95(x) > p95(low) * (1 + TIE)).forEach(x => box.append(el('p', `But on the ${x.s.short}, the slowest 5% waited ${M.f(p95(x))} or longer, against ${M.f(p95(low))} on the ${low.s.short}.`, 'out')));
+    }
+    best.filter(x => !x.s.usd_per_hour).forEach(x => box.append(el('p', `The ${x.s.short} is my own PC, not a rented machine.`, 'out')));
     // Cost per token isn't the bill: also give the hourly price of every machine in the ranking.
     if (met.startsWith('usd') && ok.length) box.append(el('p', `Rent per hour: ${list(ok.map(x => x.s).sort((a, b) => a.usd_per_hour - b.usd_per_hour).map(s => `$${s.usd_per_hour.toFixed(2)} for the ${s.short}`))}. The cost per token only holds while the machine stays this busy.`, 'out'));
     const groups = {}; out.forEach(x => (groups[x.why] ||= []).push(x.s.short));
@@ -270,7 +277,7 @@ cd vllm-bench
     // Names go next to the start (falling lines) or the end (rising lines), at least 22 apart.
     // On a narrow screen they would cover the points, so there the buttons above the chart are the only key.
     const used = []; box.append(svg);       // on the page already, so the names can be measured
-    if (W >= 600) shown.map(x => { const a = x.pts[0], z = x.pts[x.pts.length - 1], p = a[met] > z[met] ? a : z; return { x, p, y: Y(p[met]) - 14 }; }).sort((a, b) => b.y - a.y).forEach(n => {
+    if (W >= 900) shown.map(x => { const a = x.pts[0], z = x.pts[x.pts.length - 1], p = a[met] > z[met] ? a : z; return { x, p, y: Y(p[met]) - 14 }; }).sort((a, b) => b.y - a.y).forEach(n => {
       while (used.some(y => Math.abs(y - n.y) < 22)) n.y -= 1;
       if (n.y < 16) { n.y = 16; while (used.some(y => Math.abs(y - n.y) < 22)) n.y += 1; }
       used.push(n.y); const px = X(n.p.users), start = px < (L + W - R) / 2;
