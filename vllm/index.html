@@ -89,7 +89,7 @@
 <div class="wrap">
   <a class="home" href="/">← AugieLab</a>
   <h1>vLLM Bench</h1>
-  <p class="sub">One AI model on seven machines. Six are rented: two budget cards (an NVIDIA A10 and an RTX A6000), an A100, an H100, two H100s working together, and a GH200. The seventh is an RTX 5090 in my own Windows PC. More and more people use it at once. Which machine should you pick? The GH200 has an Arm processor, so check that your own software runs on Arm.</p>
+  <p class="sub">One AI model on seven machines. Six are rented: two budget cards (an NVIDIA A10 and an RTX A6000), an A100, an H100, a pair of H100s, and a GH200. The seventh is an RTX 5090 in my own Windows PC. The pair of H100s is one machine set up two ways: the model split over both cards, or a copy on each. More and more people use it at once. Which machine should you pick? The GH200 has an Arm processor, so check that your own software runs on Arm.</p>
 
   <div class="banner" id="wait" hidden><b>The results didn't load.</b> Please reload the page.</div>
 
@@ -107,6 +107,7 @@
       <h2 id="btitle"></h2>
       <ol class="bars" id="bars"></ol>
       <p class="note" id="bnote"></p>
+      <p class="note">The 2x H100 is one machine set up two ways. Split: one copy of the model over both cards. 2 copies: one on each card.</p>
       <p id="bprice" style="margin-top:12px;max-width:75ch">A lower hourly price doesn't always save money: the A10 rents for less than the A100, but each token cost 1.4 to 2.1 times as much.</p>
     </section>
     <section class="card">
@@ -148,12 +149,14 @@ cd vllm-bench
   <h3>How is the best machine chosen?</h3>
   <p>Only by numbers measured here, for the number of users you pick. Nothing is estimated. A machine that wasn't tested with that many users is left out. The RTX 5090 is left out of the cost ranking, because this one is my own and has no hourly price. Buying the PC and its electricity cost money too, but that isn't counted here. Results within 5% of each other count as a tie.</p>
   <h3>Why aren't two H100s twice as fast?</h3>
-  <p>The model is split across both cards, and they have to swap results for every word. In these tests, two cards did 1.2 to 1.6 times the work of one, for about twice the price. People get faster answers, but each word costs more. The test on this page splits one model over both cards. This model fits on one card, so <a href="https://recipes.vllm.ai/meta-models/Muse-Glimmer-1.5-30B">vLLM's own recipe</a> runs a separate copy on each card instead. I tried that later, one run. With 100 users it got about 7% more done than the split version. With 25 or 50 users it got a little less done (2 to 7%), and with 1 or 10 clearly less (9 to 22%). Its numbers aren't on this page yet.</p>
+  <p>In the split version, the model is spread over both cards, and they have to swap results for every word. In these tests that did 1.2 to 1.6 times the work of one card, for about twice the price. People get faster answers, but each word costs more.</p>
+  <p>This model fits on one card, so <a href="https://recipes.vllm.ai/meta-models/Muse-Glimmer-1.5-30B">vLLM's own recipe</a> runs a separate copy on each card instead. I tried that too. That's why the 2x H100 is here twice: it's one machine, set up two ways. With 100 users, the copies got about 7% more done than the split version. With 25 or 50 users they got a little less done (2 to 7%), and with 1 or 10 clearly less (9 to 22%).</p>
+  <p>The second card pays off when you have twice the users. With 100 chat users, two copies serve about 50 people per card. That did 1.97 times the work of one H100 serving 50, at about the same cost per token. It's one run each, so small differences may be chance.</p>
   <h3>What is a GH200?</h3>
   <p>One NVIDIA module with a GPU from the same family as the H100 and an Arm processor, instead of the usual Intel or AMD one. The "480GB" in its name is the processor's memory. The GPU has 96 GB of its own. It ran the Arm version of the same vLLM image. In these tests its total speed was within about 4% of one H100, the first word typically took 3 to 6% longer (19% with 10 chat users), and it cost $2.59 an hour on the day, against $4.89. It was one run each, so small differences may partly be chance.</p>
   <h3>How does the RTX 5090 at home do?</h3>
   <p>It's a gaming card with 32 GB of memory, in a Windows PC (through WSL), and it was running the Windows desktop at the same time. In these tests it did 1.4 to 2.7 times the total work of the A100, and 47 to 76% of the work of one H100. Going from 50 to 100 agents didn't get more work done, it only made everyone slower. The memory it keeps conversations in was about 90% full by then, which may be why.</p>
-  <p>From 10 users up, it had the shortest typical wait for the first word of all seven machines, or was within 5% of it. That doesn't make it the faster card: it gets less done than the H100, and its slowest 5% waited longer than on two H100s. The likely reason is a setting vLLM picks by itself. On the RTX 5090, the A100, the A10 and the A6000 it works through 2,048 tokens per step, on the H100s and the GH200 through 8,192. With smaller steps, the first people in line get their first word early and the last ones wait longer. That fits these numbers, but it wasn't tested on its own.</p>
+  <p>From 25 users up, it had the shortest typical wait for the first word of all seven machines, or was within 5% of it. That doesn't make it the faster card: it gets less done than the H100, and its slowest 5% waited longer than on two H100s. The likely reason is a setting vLLM picks by itself. On the RTX 5090, the A100, the A10 and the A6000 it works through 2,048 tokens per step, on the H100s and the GH200 through 8,192. With smaller steps, the first people in line get their first word early and the last ones wait longer. That fits these numbers, but it wasn't tested on its own.</p>
   <h3>Are the budget cards worth it?</h3>
   <p>The A10 ($1.29 an hour on the day) and the RTX A6000 ($1.09) cost less per hour than the A100 ($1.99), but they are slower too. The A6000 did 52 to 59% of the A100's total work, so each token cost about the same, within about 6%. The A10 did 32 to 45% of it, so each token cost 1.4 to 2.1 times as much.</p>
   <p>The model file is 17.4 GB and the A10 has 24 GB. It fits, but little room is left for conversations: about 115,000 tokens, against 875,000 on the A6000. With 100 chat users that room was full, and more than 40 of them had to wait in line. The typical wait for the first word was then 90 seconds. With 50 agents it was already 101 seconds, and with 100 agents almost five minutes.</p>
@@ -167,9 +170,9 @@ cd vllm-bench
 <script>
 (() => {
   const $ = id => document.getElementById(id);
-  const MAX_MACHINES = 8, TIE = .05;
-  const COLORS = ['#e24d8b', '#d28e05', '#00a888', '#338ced', '#e76624', '#9887ef', '#0aac23', '#eb6263'], GRAY = '#7D8DA0';   // one for each machine, in the order of index.json
-  const SHAPES = ['circle', 'square', 'diamond', 'triangle', 'circle', 'square', 'triangle', 'diamond'];      // so the lines can be told apart without color. From the 5th machine on they're hollow
+  const MAX_LINES = 8, TIE = .05;
+  const COLORS = ['#e24d8b', '#d28e05', '#00a888', '#338ced', '#e76624', '#9887ef', '#0aac23', '#f2e85c'], GRAY = '#7D8DA0';   // one for each line, in the order of index.json
+  const SHAPES = ['circle', 'square', 'diamond', 'triangle', 'circle', 'square', 'triangle', 'cross'];      // so the lines can be told apart without color. From the 5th on they're hollow, and the 8th is a cross
   const START = ['Lambda 1x A10 (24 GB PCIe)', 'Lambda 1x A100 (40 GB SXM4)', 'RTX 5090 on WSL', 'Lambda 1x H100 (80 GB SXM5)'];      // the lines showing when the page opens. The buttons add the others
   const PATH = { native: 'native, stored and calculated in 4 bits', marlin: 'Marlin, stored in 4 bits but not fully calculated in 4 bits', humming: 'Humming, stored in 4 bits but not fully calculated in 4 bits', 'native+humming': 'native (stored and calculated in 4 bits) in the layers where the model file asks for it, Humming in the others', emulation: 'emulation, a slow fallback' };
   const USERS = [1, 10, 25, 50, 100];
@@ -231,7 +234,7 @@ cd vllm-bench
     }
     best.filter(x => !x.s.usd_per_hour).forEach(x => box.append(el('p', `The ${x.s.short} is my own PC, not a rented machine.`, 'out')));
     // Cost per token isn't the bill: also give the hourly price of every machine in the ranking.
-    if (met.startsWith('usd') && ok.length) box.append(el('p', `Rent per hour: ${list(ok.map(x => x.s).sort((a, b) => a.usd_per_hour - b.usd_per_hour).map(s => `$${s.usd_per_hour.toFixed(2)} for the ${s.short}`))}. The cost per token only holds while the machine stays this busy.`, 'out'));
+    if (met.startsWith('usd') && ok.length) box.append(el('p', `Rent per hour: ${list([...new Set(ok.map(x => x.s).sort((a, b) => a.usd_per_hour - b.usd_per_hour).map(s => `$${s.usd_per_hour.toFixed(2)} for the ${s.base}`))])}. The cost per token only holds while the machine stays this busy.`, 'out'));
     const groups = {}; out.forEach(x => (groups[x.why] ||= []).push(x.s.short));
     if (ok.length === 1) box.append(el('p', 'It is the only machine with this number, so there is nothing to compare it with.', 'out'));
     Object.entries(groups).forEach(([w, names]) => box.append(el('p', `${cap(w)}${w === 'not tested' ? ` with ${who()}` : ''}, so left out: ${list(names)}.${w === 'no hourly price' ? ' Not rented.' : ''}`, 'out')));
@@ -251,6 +254,7 @@ cd vllm-bench
   const NS = 'http://www.w3.org/2000/svg';
   const add = (p, tag, at, txt) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); if (txt != null) e.textContent = txt; p.append(e); return e; };
   function mark(p, s, x, y, r, fill, stroke = 'none') {
+    if (s.shape === 'cross') { const d = `M${x - r},${y - r}L${x + r},${y + r}M${x - r},${y + r}L${x + r},${y - r}`; add(p, 'path', { d, stroke: '#111821', 'stroke-width': 6, fill: 'none' }); return add(p, 'path', { d, stroke: fill, 'stroke-width': 3, 'stroke-linecap': 'round', fill: 'none' }); }
     if (s.hollow) { stroke = fill; fill = '#111821'; }
     const at = { fill, stroke, 'stroke-width': 2, 'stroke-linejoin': 'round' }, q = r * .9, d = r * 1.3;
     if (s.shape === 'circle') return add(p, 'circle', { ...at, cx: x, cy: y, r });
@@ -265,7 +269,7 @@ cd vllm-bench
     const M = MET[met]; $('ctitle').textContent = M.t + ', as more ' + (prof === 'chat' ? 'people' : 'agents') + ' join'; $('cnote').textContent = M.n; $('cskip').hidden = !M.skip1;
     [...$('picks').children].forEach((b, i) => { b.setAttribute('aria-pressed', sets[i].on); b.firstChild.replaceWith(key(sets[i], sets[i].on)); });
     const on = sets.filter(s => s.on), more = sets.length - on.length, none = on.filter(s => !s.runs.some(r => r.profile === prof && has(r[met]))).map(s => s.short);
-    $('pcount').textContent = (more ? `${on.length} of ${sets.length} are on, ${more} more to add.` : `All ${sets.length} are on.`) + (none.length ? ` No line here for the ${list(none)}: ${met.startsWith('usd') ? 'no hourly price' : 'not measured'}.` : '');
+    $('pcount').textContent = (more ? `${on.length} of ${sets.length} lines are on, ${more} more to add.` : `All ${sets.length} lines are on.`) + (none.length ? ` No line here for the ${list(none)}: ${met.startsWith('usd') ? 'no hourly price' : 'not measured'}.` : '');
     chart(sets.filter(s => s.on).map(s => ({ s, pts: s.runs.filter(r => r.profile === prof && has(r[met]) && !(M.skip1 && r.users === 1)).sort((a, b) => a.users - b.users) })).filter(x => x.pts.length), M);
   }
   function chart(shown, M) {
@@ -332,13 +336,14 @@ cd vllm-bench
     // bench.sh lets vLLM work on 64 requests at a time, or on as many as the most users tested, if that's more
     $('setup').replaceChildren(...[...sets.flatMap(s => [
       `${s.label}: ${s.gpus}x ${s.gpu}, driver ${s.driver}, ${s.date}${s.usd_per_hour ? `, $${s.usd_per_hour.toFixed(2)} an hour` : ', not rented'}.`,
-      `4-bit math: ${PATH[s.math_path] || 'not known'}. Up to ${Math.max(64, ...s.runs.map(r => r.users))} requests at a time${Math.max(...s.runs.map(r => r.users)) < 64 ? `. It was tested with ${Math.max(...s.runs.map(r => r.users))} users at most, so that limit never came into play` : ''}.`,
+      `${s.gpus < 2 ? '' : s.copies > 1 ? `${s.copies} copies of the model, one on each card. ` : `One copy of the model, split over ${s.gpus} cards. `}4-bit math: ${PATH[s.math_path] || 'not known'}. Up to ${Math.max(64, ...s.runs.map(r => r.users))} requests at a time${s.copies > 1 ? ' for each copy' : ''}${Math.max(...s.runs.map(r => r.users)) < 64 ? `. It was tested with ${Math.max(...s.runs.map(r => r.users))} users at most, so that limit never came into play` : ''}.`,
     ]), ...[...new Set(sets.map(s => `Model: ${s.model}. vLLM image: ${s.image}.`))], 'Settings: up to 16,384 tokens per request, 90% of GPU memory for vLLM. The rest is vLLM\'s own default, and one of those differs by card: 2,048 tokens per step on the A10, the A6000, the A100 and the RTX 5090, 8,192 on the H100s and the GH200. Machines with a driver older than 580 ran in vLLM\'s CUDA compatibility mode. One run per point. Dates are from each machine\'s own clock, which is UTC on the rented ones.'].map(t => el('p', t)));
   }
   function show(all) {
-    sets = all.slice(0, MAX_MACHINES);
-    // "Lambda 1x A100 (40 GB SXM4)" becomes "1x A100", unless two machines would then share a name
-    const short = s => s.label.replace(/^Lambda /, '').replace(/ \(.*\)$/, '');
+    sets = all.slice(0, MAX_LINES);
+    // "Lambda 1x A100 (40 GB SXM4)" becomes "1x A100", unless two machines would then share a name. Two cards: also say how the model runs on them.
+    sets.forEach(s => s.base = s.label.replace(/^Lambda /, '').replace(/ \([^)]*\)/, '').replace(/, \d copies$/, ''));
+    const short = s => s.base + (s.gpus < 2 ? '' : s.copies > 1 ? ` (${s.copies} copies)` : ' (split)');
     sets.forEach(s => s.short = sets.filter(t => short(t) === short(s)).length > 1 ? s.label.replace(/^Lambda /, '') : short(s));
     sets.forEach((s, i) => { s.c = COLORS[i]; s.shape = SHAPES[i]; s.hollow = i >= 4; s.on = START.includes(s.label); });
     if (!sets.some(s => s.on)) sets.forEach(s => s.on = true);

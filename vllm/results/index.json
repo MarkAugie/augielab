@@ -5,5 +5,6 @@
  "lambda-1x-gh200-96-gb.json",
  "rtx-5090-on-wsl.json",
  "lambda-1x-a10-24-gb-pcie.json",
- "lambda-1x-a6000-48-gb.json"
+ "lambda-1x-a6000-48-gb.json",
+ "lambda-2x-h100-80-gb-sxm5-2-copies.json"
 ]
