@@ -7,9 +7,9 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.ico" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<meta name="description" content="A 30B model served with vLLM on a rented NVIDIA A100, an H100, a pair of H100s and a GH200, and on an RTX 5090 at home, measured with up to 100 users at once. Pick what matters most and see which machine wins.">
+<meta name="description" content="A 30B model served with vLLM on six rented NVIDIA machines, from a budget A10 to a pair of H100s, and on an RTX 5090 at home, measured with up to 100 users at once. Pick what matters most and see which machine wins.">
 <meta property="og:title" content="vLLM Bench: one AI model, many users, which GPU?">
-<meta property="og:description" content="A100, H100, two H100s, a GH200 or an RTX 5090 at home? Speed, wait time and cost as more people and agents share the machine.">
+<meta property="og:description" content="A10, A6000, A100, H100, two H100s, a GH200 or an RTX 5090 at home? Speed, wait time and cost as more people and agents share the machine.">
 <meta property="og:url" content="https://augielab.dev/vllm/">
 <meta name="theme-color" content="#0A0E13">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -53,9 +53,12 @@
   .picks { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
   .picks button { display: inline-flex; align-items: center; gap: 10px; }
   #plot svg text.name { paint-order: stroke; stroke: #111821; stroke-width: 6px; stroke-linejoin: round; }
+  .picks button[aria-pressed=false] { border-style: dashed; border-color: #6F8196; color: #C3CFDC; }
+  .picks button[aria-pressed=false]::after { content: "+"; font-size: 1.3rem; line-height: 1; color: var(--acc); }
   svg.key { width: 28px; height: 16px; flex: none; display: inline-block; }
   svg text.name { fill: var(--ink); font-weight: 600; paint-order: stroke; stroke: var(--panel); stroke-width: 5px; stroke-linejoin: round; }
   @media (max-width: 640px) {
+    .picks button { padding: 9px 11px; gap: 7px; }
     .card { padding: 16px 14px; }
     .bars li { grid-template-columns: 2.4em 1fr auto; padding: 6px 0; }
     .bars .track { grid-column: 1 / -1; grid-row: 2; }
@@ -85,7 +88,7 @@
 <div class="wrap">
   <a class="home" href="/">← AugieLab</a>
   <h1>vLLM Bench</h1>
-  <p class="sub">One AI model on five machines. Four are rented: an NVIDIA A100, an H100, two H100s working together, and a GH200. The fifth is an RTX 5090 in my own Windows PC. More and more people use it at once. Which machine should you pick? The GH200 has an Arm processor, so check that your own software runs on Arm.</p>
+  <p class="sub">One AI model on seven machines. Six are rented: two budget cards (an NVIDIA A10 and an RTX A6000), an A100, an H100, two H100s working together, and a GH200. The seventh is an RTX 5090 in my own Windows PC. More and more people use it at once. Which machine should you pick? The GH200 has an Arm processor, so check that your own software runs on Arm.</p>
 
   <div class="banner" id="wait" hidden><b>The results didn't load.</b> Please reload the page.</div>
 
@@ -106,16 +109,17 @@
     </section>
     <section class="card">
       <h2 id="ctitle"></h2>
-      <p class="note" id="phint">Tap a machine to show or hide its line.</p>
+      <p class="note" id="phint">Tap a machine to add or remove it. <span id="pcount" aria-live="polite"></span></p>
       <div class="picks" id="picks" role="group" aria-labelledby="phint"></div>
       <div class="plot" id="plot"></div>
+      <p class="note" id="cflat" hidden></p>
       <p class="note" id="cskip" hidden>1 user is left out here: it costs far more and would flatten the rest.</p>
       <p class="note" id="cnote"></p>
     </section>
     <section class="card">
       <h2 id="ttitle"></h2>
       <div class="scroll" tabindex="0" role="region" aria-labelledby="ttitle"><table id="tbl"></table></div>
-      <p class="note">Memory reserved is what vLLM claims for itself: about 90% of each card, whatever the load. It isn't what the model needs. For two cards, it's both added up. On the RTX 5090, it also has what Windows itself was using, so it shows more than 90%.</p>
+      <p class="note">Memory reserved is what vLLM claims for itself: about 90% of each card, whatever the load. It isn't what the model needs. For two cards, it's both added up. On the RTX 5090, it also has what Windows itself was using, so it shows more than 90%. On the A10 and the A6000, it's a bit over 80% of the size in the card's name.</p>
       <div class="note" id="setup" style="overflow-wrap:anywhere"></div>
     </section>
   </div>
@@ -147,10 +151,13 @@ cd vllm-bench
   <p>One NVIDIA module with a GPU from the same family as the H100 and an Arm processor, instead of the usual Intel or AMD one. The "480GB" in its name is the processor's memory. The GPU has 96 GB of its own. It ran the Arm version of the same vLLM image. In these tests its total speed was within about 4% of one H100, the first word typically took 3 to 6% longer (19% with 10 chat users), and it cost $2.59 an hour on the day, against $4.89. It was one run each, so small differences may partly be chance.</p>
   <h3>How does the RTX 5090 at home do?</h3>
   <p>It's a gaming card with 32 GB of memory, in a Windows PC (through WSL), and it was running the Windows desktop at the same time. In these tests it did 1.4 to 2.7 times the total work of the A100, and 47 to 76% of the work of one H100. Going from 50 to 100 agents didn't get more work done, it only made everyone slower. The memory it keeps conversations in was about 90% full by then, which may be why.</p>
-  <p>From 10 users up, it had the shortest typical wait for the first word of all five machines, or was within 5% of it. That doesn't make it the faster card: it gets less done than the H100, and its slowest 5% waited longer than on two H100s. The likely reason is a setting vLLM picks by itself. On the RTX 5090 and the A100 it works through 2,048 tokens per step, on the H100s and the GH200 through 8,192. With smaller steps, the first people in line get their first word early and the last ones wait longer. That fits these numbers, but it wasn't tested on its own.</p>
+  <p>From 10 users up, it had the shortest typical wait for the first word of all seven machines, or was within 5% of it. That doesn't make it the faster card: it gets less done than the H100, and its slowest 5% waited longer than on two H100s. The likely reason is a setting vLLM picks by itself. On the RTX 5090, the A100, the A10 and the A6000 it works through 2,048 tokens per step, on the H100s and the GH200 through 8,192. With smaller steps, the first people in line get their first word early and the last ones wait longer. That fits these numbers, but it wasn't tested on its own.</p>
+  <h3>Are the budget cards worth it?</h3>
+  <p>The A10 ($1.29 an hour on the day) and the RTX A6000 ($1.09) cost less per hour than the A100 ($1.99), but they are slower too. The A6000 did 52 to 59% of the A100's total work, so each token cost about the same, within about 6%. The A10 did 32 to 45% of it, so each token cost 1.4 to 2.1 times as much.</p>
+  <p>The model takes 17.4 GB and the A10 has 24 GB. It fits, but little room is left for conversations: about 115,000 tokens, against 875,000 on the A6000. With 100 chat users that room was full and about half of them had to wait in line. The typical wait for the first word was then 90 seconds, and almost five minutes with 100 agents.</p>
   <h3>Is this each card at its best?</h3>
   <p>Not necessarily. Every machine gets the same model file, not the one that suits it best. This file is in a 4-bit format (NVFP4) made for NVIDIA's newer Blackwell cards, which can calculate with it directly. The RTX 5090 is one of those. The file asks for full 4-bit math only in part of the model (its feed-forward layers), and there the RTX 5090 did it natively. The other layers are stored in 4 bits but meant to be calculated with 16-bit inputs, and for those vLLM used its Humming code.</p>
-  <p>The A100, H100 and GH200 can't do 4-bit math themselves. On the A100, vLLM used its Marlin code, which stores the model in 4 bits and does the math in 16. On the H100s and the GH200 it chose Humming for every layer. On those four machines, vLLM's log says that part of the math runs "as unquantized", so none of it is full 4-bit math.</p>
+  <p>The other cards can't do 4-bit math themselves. On the A10, the A6000 and the A100, vLLM used its Marlin code, which stores the model in 4 bits and does the math in 16. On the H100s and the GH200 it chose Humming for every layer. On those six machines, vLLM's log says that part of the math runs "as unquantized", so none of it is full 4-bit math.</p>
   <h3>Limits</h3>
   <p>The prompts are random words of a fixed length, which is good for comparing machines but isn't real conversation. Draft-model speed-ups are switched off. Everyone starts at the same moment, so with 10 or more users the slowest waits are mostly that first rush. Each point is one run.</p>
 </template>
@@ -160,7 +167,8 @@ cd vllm-bench
   const $ = id => document.getElementById(id);
   const MAX_MACHINES = 8, TIE = .05;
   const COLORS = ['#e24d8b', '#d28e05', '#00a888', '#338ced', '#e76624', '#9887ef', '#0aac23', '#eb6263'], GRAY = '#7D8DA0';   // one for each machine, in the order of index.json
-  const SHAPES = ['circle', 'square', 'diamond', 'triangle'];      // so the lines can be told apart without color. From the 5th machine on they repeat, but hollow
+  const SHAPES = ['circle', 'square', 'diamond', 'triangle', 'circle', 'square', 'triangle', 'diamond'];      // so the lines can be told apart without color. From the 5th machine on they're hollow
+  const START = ['1x A10', '1x A100', 'RTX 5090 on WSL', '1x H100'];      // the lines showing when the page opens. The buttons add the others
   const PATH = { native: 'native, stored and calculated in 4 bits', marlin: 'Marlin, stored in 4 bits but not fully calculated in 4 bits', humming: 'Humming, stored in 4 bits but not fully calculated in 4 bits', 'native+humming': 'native (stored and calculated in 4 bits) in the layers where the model file asks for it, Humming in the others', emulation: 'emulation, a slow fallback' };
   const USERS = [1, 10, 25, 50, 100];
   const PROF = { chat: 'Chat users', agent: 'Agents' };
@@ -177,7 +185,7 @@ cd vllm-bench
       n: 'Higher is better. A token is about three quarters of a word.' },
   };
 
-  let sets = [], prof = 'chat', met = 'usd_per_million_output_tokens', users = 50;   // each machine: s.c color, s.shape, s.on = its line is showing
+  let sets = [], prof = 'chat', met = 'tokens_per_s', users = 50;   // each machine: s.c color, s.shape, s.on = its line is showing
   const el = (tag, txt, cls) => { const e = document.createElement(tag); if (txt != null) e.textContent = txt; if (cls) e.className = cls; return e; };
   const has = v => typeof v === 'number' && isFinite(v);
   const runOf = (s, u) => s.runs.find(r => r.profile === prof && r.users === u);
@@ -253,14 +261,19 @@ cd vllm-bench
   function chartCard() {
     const M = MET[met]; $('ctitle').textContent = M.t + ', as more ' + (prof === 'chat' ? 'people' : 'agents') + ' join'; $('cnote').textContent = M.n; $('cskip').hidden = !M.skip1;
     [...$('picks').children].forEach((b, i) => { b.setAttribute('aria-pressed', sets[i].on); b.firstChild.replaceWith(key(sets[i], sets[i].on)); });
+    const on = sets.filter(s => s.on), more = sets.length - on.length, none = on.filter(s => !s.runs.some(r => r.profile === prof && has(r[met]))).map(s => s.short);
+    $('pcount').textContent = (more ? `${on.length} of ${sets.length} are on, ${more} more to add.` : `All ${sets.length} are on.`) + (none.length ? ` No line here for the ${list(none)}: ${met.startsWith('usd') ? 'no hourly price' : 'not measured'}.` : '');
     chart(sets.filter(s => s.on).map(s => ({ s, pts: s.runs.filter(r => r.profile === prof && has(r[met]) && !(M.skip1 && r.users === 1)).sort((a, b) => a.users - b.users) })).filter(x => x.pts.length), M);
   }
   function chart(shown, M) {
-    const box = $('plot'); box.replaceChildren();
+    const box = $('plot'); box.replaceChildren(); $('cflat').hidden = true;
     if (!shown.length) { box.append(el('p', sets.some(s => s.on) ? 'None of the machines you picked has this number.' : 'Tap a machine above to show its line.', 'note')); return; }
     const W = Math.max(280, Math.min(1040, box.clientWidth)), H = 400, L = 74, R = 20, T = 34, B = 58;
     const us = [...new Set(shown.flatMap(x => x.pts.map(p => p.users)))].sort((a, b) => a - b);
     const top = Math.max(...shown.flatMap(x => x.pts.map(p => p[met]))) || 1;
+    // One very high line squeezes the rest together at the bottom: say so, and how to fix it.
+    const peaks = shown.map(x => ({ s: x.s, v: Math.max(...x.pts.map(p => p[met])) })).sort((a, b) => b.v - a.v);
+    if (peaks.length > 2 && peaks[0].v > 4 * peaks[1].v) { $('cflat').textContent = `The ${peaks[0].s.short} is so far above the others that they look flat. Tap its button to take it out and see them better.`; $('cflat').hidden = false; }
     const mag = 10 ** Math.floor(Math.log10(top / 4)), step = [1, 2, 2.5, 5, 7.5, 10].map(m => m * mag).find(s => s * 4 >= top), max = step * 4;
     const X = u => us.length === 1 ? (L + W - R) / 2 : L + 24 + us.indexOf(u) * (W - L - R - 48) / (us.length - 1), Y = v => H - B - v / max * (H - T - B);
     const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', M.t + ', by number of users. The table below has every number.');
@@ -313,14 +326,15 @@ cd vllm-bench
     $('setup').replaceChildren(...[...sets.flatMap(s => [
       `${s.label}: ${s.gpus}x ${s.gpu}, driver ${s.driver}, ${s.date}${s.usd_per_hour ? `, $${s.usd_per_hour.toFixed(2)} an hour` : ', not rented'}.`,
       `4-bit math: ${PATH[s.math_path] || 'not known'}. Up to ${Math.max(64, ...s.runs.map(r => r.users))} requests at a time${Math.max(...s.runs.map(r => r.users)) < 64 ? `. It was tested with ${Math.max(...s.runs.map(r => r.users))} users at most, so that limit never came into play` : ''}.`,
-    ]), ...[...new Set(sets.map(s => `Model: ${s.model}. vLLM image: ${s.image}.`))], 'Settings: up to 16,384 tokens per request, 90% of GPU memory for vLLM. The rest is vLLM\'s own default, and one of those differs by card: 2,048 tokens per step on the A100 and the RTX 5090, 8,192 on the H100s and the GH200. One run per point.'].map(t => el('p', t)));
+    ]), ...[...new Set(sets.map(s => `Model: ${s.model}. vLLM image: ${s.image}.`))], 'Settings: up to 16,384 tokens per request, 90% of GPU memory for vLLM. The rest is vLLM\'s own default, and one of those differs by card: 2,048 tokens per step on the A10, the A6000, the A100 and the RTX 5090, 8,192 on the H100s and the GH200. One run per point.'].map(t => el('p', t)));
   }
   function show(all) {
     sets = all.slice(0, MAX_MACHINES);
     // "Lambda 1x A100 (40 GB SXM4)" becomes "1x A100", unless two machines would then share a name
     const short = s => s.label.replace(/^Lambda /, '').replace(/ \(.*\)$/, '');
     sets.forEach(s => s.short = sets.filter(t => short(t) === short(s)).length > 1 ? s.label.replace(/^Lambda /, '') : short(s));
-    sets.forEach((s, i) => { s.c = COLORS[i]; s.shape = SHAPES[i % SHAPES.length]; s.hollow = i >= SHAPES.length; s.on = true; });
+    sets.forEach((s, i) => { s.c = COLORS[i]; s.shape = SHAPES[i]; s.hollow = i >= 4; s.on = START.includes(s.short); });
+    if (!sets.some(s => s.on)) sets.forEach(s => s.on = true);
     buttons('users', USERS.map(u => [u, u]), () => users, v => users = v);
     buttons('met', Object.entries(MET).map(([k, v]) => [k, v.b]), () => met, v => met = v);
     buttons('prof', Object.entries(PROF), () => prof, v => prof = v);

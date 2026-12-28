@@ -436,7 +436,7 @@
   <h2 id="startTitle">Start here: GPU-cloud tools</h2>
   <div class="start-row">
     <a class="pick" href="/runbook/"><b>Triage Runbook</b><span>Tick the symptoms on a GPU-node ticket and get the right commands in order, what good output looks like, and the ticket note.</span><em>Open →</em></a>
-    <a class="pick" href="/vllm/"><b>vLLM Bench</b><span>One AI model on five machines, from a rented A100 to the RTX 5090 at home. Pick your number of users and what matters most, and see which one wins, with real measurements.</span><em>Open →</em></a>
+    <a class="pick" href="/vllm/"><b>vLLM Bench</b><span>One AI model on seven machines, from a rented A100 to the RTX 5090 at home. Pick your number of users and what matters most, and see which one wins, with real measurements.</span><em>Open →</em></a>
     <a class="pick" href="/broken/"><b>Broken Node Lab</b><span>Triage practice for a GPU-cloud support shift: spot the log line that matters, sort a ticket queue, fix a broken H100 node.</span><em>Open →</em></a>
   </div>
 </section>
@@ -555,7 +555,7 @@
     <a class="unit live" href="/vllm/">
       <span class="led" aria-hidden="true"></span>
       <span class="tape">vLLM Bench</span>
-      <span class="desc">A100, H100, 2x H100, GH200 or an RTX 5090 at home? One 30B model on five machines, with up to 100 users or agents at once. Pick what matters most and see which one wins, plus the scripts to run it yourself.</span>
+      <span class="desc">A10, A6000, A100, H100, 2x H100, GH200 or an RTX 5090 at home? One 30B model on seven machines, with up to 100 users or agents at once. Pick what matters most and see which one wins, plus the scripts to run it yourself.</span>
       <span class="state">Live</span>
     </a>
 
@@ -969,8 +969,8 @@
       why: 'Will this AI model fit on that GPU?',
       text: 'Pick a model like Llama 70B or DeepSeek, how precisely to store it, how long the conversations are and how many people use it at once. It adds up the model itself, the KV cache (the model\'s short-term memory, which most calculators forget) and the headroom, then shows which GPUs can hold it and how many you\'d need. It also covers fine-tuning and full training, and uses each model\'s real design.' },
     { s: 0, href: '/vllm/', name: 'vLLM Bench', tags: ['GPU clusters'],
-      why: 'A100, H100, 2x H100 or GH200: which one should you rent? And how close does a gaming card get?',
-      text: 'A 30B AI model, served with vLLM on five machines. Four are rented: an NVIDIA A100, an H100, two H100s together, and a GH200 (a GPU and an Arm processor in one). The fifth is an RTX 5090 in a Windows PC at home. Measured with 1, 10, 25, 50 and 100 users or agents at once. Say how many users you have and what matters most, cost, speed or waiting time, and it names the best machine with its real numbers. The scripts are on GitHub: one runs the test on your own card, the other rents a cloud GPU, runs it, copies the results home and terminates the machine.' },
+      why: 'A10, A6000, A100, H100, 2x H100 or GH200: which one should you rent? And how close does a gaming card get?',
+      text: 'A 30B AI model, served with vLLM on seven machines. Six are rented: two budget cards (an NVIDIA A10 and an RTX A6000), an A100, an H100, two H100s together, and a GH200 (a GPU and an Arm processor in one). The seventh is an RTX 5090 in a Windows PC at home. Measured with 1, 10, 25, 50 and 100 users or agents at once. Say how many users you have and what matters most, cost, speed or waiting time, and it names the best machine with its real numbers. The scripts are on GitHub: one runs the test on your own card, the other rents a cloud GPU, runs it, copies the results home and terminates the machine.' },
     { s: 0, href: '/redfish/', name: 'Out-of-band commands', tags: ['GPU clusters'],
       why: 'Talk to a dead server through its back door.',
       text: 'Every big server has a tiny side computer (the BMC) that works even when the server is frozen or off. This tool writes the exact commands to power-cycle it, read its hardware logs and sensors, check inventory, change the boot order, or mount a rescue disk, in Redfish, ipmitool, Python and more. It knows each vendor\'s quirks and has recovery playbooks. Press a ▶ Demo button to try it on a pretend broken server with six hidden problems.' },
