@@ -68,6 +68,7 @@
   svg { display: block; width: 100%; height: auto; touch-action: pan-y; }
   svg text { font: 500 17px "IBM Plex Sans", sans-serif; fill: #B4C1CF; }
   .tip { position: absolute; z-index: 1; top: 8px; pointer-events: none; background: #1C2230; border: 1px solid #45566A; border-radius: 10px; padding: 10px 12px; width: max-content; min-width: 200px; max-width: 100%; }
+  .tip.under { position: static; max-width: 100%; margin-top: 8px; }
   .tip div { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
   .tip b { font-family: "IBM Plex Mono", monospace; margin-left: auto; padding-left: 12px; white-space: nowrap; }
   @media (max-width: 420px) { .tip { padding: 10px 8px; } .tip div { gap: 6px; } .tip b { padding-left: 4px; } .tip .key { width: 20px; } }
@@ -245,6 +246,7 @@ cd vllm-bench
     $('bnote').textContent = `Best at the top. ${M.low ? 'Here a shorter bar is better.' : 'Here a longer bar is better.'}${ok.some(x => x.tie) ? ' "=" means a tie, within 5%.' : ''}`;
   }
 
+  let hideTip = () => {};       // set by chart(): a tap outside the chart hides its pop-up
   const NS = 'http://www.w3.org/2000/svg';
   const add = (p, tag, at, txt) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); if (txt != null) e.textContent = txt; p.append(e); return e; };
   function mark(p, s, x, y, r, fill, stroke = 'none') {
@@ -302,16 +304,19 @@ cd vllm-bench
       // the marker goes left of the name: on the right it would look like one more data point
       name.setAttribute('x', x); mark(svg, n.x.s, x - 10, n.y - 6, 5, n.x.s.c);
     });
-    const tip = el('div', null, 'tip'); tip.hidden = true;
+    const phone = W < 650, tip = el('div', null, phone ? 'tip under' : 'tip'); tip.hidden = true;
     const move = e => {
       const r = svg.getBoundingClientRect(), mx = (e.clientX - r.left) * W / r.width, u = us.reduce((a, b) => Math.abs(X(b) - mx) < Math.abs(X(a) - mx) ? b : a);
       cross.setAttribute('x1', X(u)); cross.setAttribute('x2', X(u)); cross.setAttribute('visibility', 'visible');
       tip.replaceChildren(el('strong', u + ' at once'), ...shown.map(x => { const p = x.pts.find(q => q.users === u), d = el('div'); d.append(key(x.s), el('span', x.s.short), el('b', p ? M.f(p[met]) : 'not tested')); return d; }));
-      tip.hidden = false; if (W < 650) tip.style.top = r.height + 'px';      // on a phone it would cover the lines, so it goes under the chart
+      tip.hidden = false; if (phone) return;      // on a phone it sits under the chart (class under), so it covers nothing
       const px = X(u) / W * r.width; tip.style.left = Math.max(0, Math.min(r.width - tip.offsetWidth, px < r.width / 2 ? px + 14 : px - tip.offsetWidth - 14)) + 'px';
     };
     svg.addEventListener('pointermove', move); svg.addEventListener('pointerdown', move);
-    svg.addEventListener('pointerleave', () => { tip.hidden = true; cross.setAttribute('visibility', 'hidden'); });
+    // Lifting a finger also counts as leaving, so then the numbers stay. On a phone they stay until the chart is drawn again: hiding them would move the page under your finger.
+    const hide = () => { tip.hidden = true; cross.setAttribute('visibility', 'hidden'); };
+    svg.addEventListener('pointerleave', e => { if (!phone && e.pointerType !== 'touch') hide(); });
+    hideTip = e => { if (!phone && !svg.contains(e.target)) hide(); };
     box.append(tip);
   }
   function table() {
@@ -343,6 +348,7 @@ cd vllm-bench
     $('data').hidden = false; draw();
     document.fonts?.ready.then(chartCard);     // the names are measured, so once more when the font is there
   }
+  addEventListener('pointerdown', e => hideTip(e));
   let w = innerWidth; addEventListener('resize', () => { if (innerWidth !== w && !$('data').hidden) { w = innerWidth; chartCard(); } });
   (async () => {
     try {
