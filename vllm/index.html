@@ -67,7 +67,7 @@
   .plot { position: relative; }
   svg { display: block; width: 100%; height: auto; touch-action: pan-y; }
   svg text { font: 500 17px "IBM Plex Sans", sans-serif; fill: #B4C1CF; }
-  .tip { position: absolute; top: 8px; pointer-events: none; background: #1C2230; border: 1px solid #45566A; border-radius: 10px; padding: 10px 12px; width: max-content; min-width: 200px; max-width: 100%; }
+  .tip { position: absolute; z-index: 1; top: 8px; pointer-events: none; background: #1C2230; border: 1px solid #45566A; border-radius: 10px; padding: 10px 12px; width: max-content; min-width: 200px; max-width: 100%; }
   .tip div { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
   .tip b { font-family: "IBM Plex Mono", monospace; margin-left: auto; padding-left: 12px; white-space: nowrap; }
   @media (max-width: 420px) { .tip { padding: 10px 8px; } .tip div { gap: 6px; } .tip b { padding-left: 4px; } .tip .key { width: 20px; } }
@@ -168,7 +168,7 @@ cd vllm-bench
   const MAX_MACHINES = 8, TIE = .05;
   const COLORS = ['#e24d8b', '#d28e05', '#00a888', '#338ced', '#e76624', '#9887ef', '#0aac23', '#eb6263'], GRAY = '#7D8DA0';   // one for each machine, in the order of index.json
   const SHAPES = ['circle', 'square', 'diamond', 'triangle', 'circle', 'square', 'triangle', 'diamond'];      // so the lines can be told apart without color. From the 5th machine on they're hollow
-  const START = ['1x A10', '1x A100', 'RTX 5090 on WSL', '1x H100'];      // the lines showing when the page opens. The buttons add the others
+  const START = ['Lambda 1x A10 (24 GB PCIe)', 'Lambda 1x A100 (40 GB SXM4)', 'RTX 5090 on WSL', 'Lambda 1x H100 (80 GB SXM5)'];      // the lines showing when the page opens. The buttons add the others
   const PATH = { native: 'native, stored and calculated in 4 bits', marlin: 'Marlin, stored in 4 bits but not fully calculated in 4 bits', humming: 'Humming, stored in 4 bits but not fully calculated in 4 bits', 'native+humming': 'native (stored and calculated in 4 bits) in the layers where the model file asks for it, Humming in the others', emulation: 'emulation, a slow fallback' };
   const USERS = [1, 10, 25, 50, 100];
   const PROF = { chat: 'Chat users', agent: 'Agents' };
@@ -289,9 +289,9 @@ cd vllm-bench
       x.pts.forEach(p => mark(svg, x.s, X(p.users), Y(p[met]), 5.5, x.s.c, '#111821'));
     });
     // Names go next to the start (falling lines) or the end (rising lines), at least 22 apart.
-    // On a narrow screen they would cover the points, so there the buttons above the chart are the only key.
+    // On a narrow screen, or with more than 5 lines, they would cover the points, so there the buttons above the chart are the only key.
     const used = []; box.append(svg);       // on the page already, so the names can be measured
-    if (W >= 900) shown.map(x => { const a = x.pts[0], z = x.pts[x.pts.length - 1], p = a[met] > z[met] ? a : z; return { x, p, y: Y(p[met]) - 14 }; }).sort((a, b) => b.y - a.y).forEach(n => {
+    if (W >= 900 && shown.length <= 5) shown.map(x => { const a = x.pts[0], z = x.pts[x.pts.length - 1], p = a[met] > z[met] ? a : z; return { x, p, y: Y(p[met]) - 14 }; }).sort((a, b) => b.y - a.y).forEach(n => {
       while (used.some(y => Math.abs(y - n.y) < 22)) n.y -= 1;
       if (n.y < 16) { n.y = 16; while (used.some(y => Math.abs(y - n.y) < 22)) n.y += 1; }
       used.push(n.y); const px = X(n.p.users), start = px < (L + W - R) / 2;
@@ -307,7 +307,8 @@ cd vllm-bench
       const r = svg.getBoundingClientRect(), mx = (e.clientX - r.left) * W / r.width, u = us.reduce((a, b) => Math.abs(X(b) - mx) < Math.abs(X(a) - mx) ? b : a);
       cross.setAttribute('x1', X(u)); cross.setAttribute('x2', X(u)); cross.setAttribute('visibility', 'visible');
       tip.replaceChildren(el('strong', u + ' at once'), ...shown.map(x => { const p = x.pts.find(q => q.users === u), d = el('div'); d.append(key(x.s), el('span', x.s.short), el('b', p ? M.f(p[met]) : 'not tested')); return d; }));
-      tip.hidden = false; const px = X(u) / W * r.width; tip.style.left = Math.max(0, Math.min(r.width - tip.offsetWidth, px < r.width / 2 ? px + 14 : px - tip.offsetWidth - 14)) + 'px';
+      tip.hidden = false; if (W < 650) tip.style.top = r.height + 'px';      // on a phone it would cover the lines, so it goes under the chart
+      const px = X(u) / W * r.width; tip.style.left = Math.max(0, Math.min(r.width - tip.offsetWidth, px < r.width / 2 ? px + 14 : px - tip.offsetWidth - 14)) + 'px';
     };
     svg.addEventListener('pointermove', move); svg.addEventListener('pointerdown', move);
     svg.addEventListener('pointerleave', () => { tip.hidden = true; cross.setAttribute('visibility', 'hidden'); });
@@ -326,14 +327,14 @@ cd vllm-bench
     $('setup').replaceChildren(...[...sets.flatMap(s => [
       `${s.label}: ${s.gpus}x ${s.gpu}, driver ${s.driver}, ${s.date}${s.usd_per_hour ? `, $${s.usd_per_hour.toFixed(2)} an hour` : ', not rented'}.`,
       `4-bit math: ${PATH[s.math_path] || 'not known'}. Up to ${Math.max(64, ...s.runs.map(r => r.users))} requests at a time${Math.max(...s.runs.map(r => r.users)) < 64 ? `. It was tested with ${Math.max(...s.runs.map(r => r.users))} users at most, so that limit never came into play` : ''}.`,
-    ]), ...[...new Set(sets.map(s => `Model: ${s.model}. vLLM image: ${s.image}.`))], 'Settings: up to 16,384 tokens per request, 90% of GPU memory for vLLM. The rest is vLLM\'s own default, and one of those differs by card: 2,048 tokens per step on the A10, the A6000, the A100 and the RTX 5090, 8,192 on the H100s and the GH200. One run per point. Dates are from each machine\'s own clock, which is UTC on the rented ones.'].map(t => el('p', t)));
+    ]), ...[...new Set(sets.map(s => `Model: ${s.model}. vLLM image: ${s.image}.`))], 'Settings: up to 16,384 tokens per request, 90% of GPU memory for vLLM. The rest is vLLM\'s own default, and one of those differs by card: 2,048 tokens per step on the A10, the A6000, the A100 and the RTX 5090, 8,192 on the H100s and the GH200. Machines with a driver older than 580 ran in vLLM\'s CUDA compatibility mode. One run per point. Dates are from each machine\'s own clock, which is UTC on the rented ones.'].map(t => el('p', t)));
   }
   function show(all) {
     sets = all.slice(0, MAX_MACHINES);
     // "Lambda 1x A100 (40 GB SXM4)" becomes "1x A100", unless two machines would then share a name
     const short = s => s.label.replace(/^Lambda /, '').replace(/ \(.*\)$/, '');
     sets.forEach(s => s.short = sets.filter(t => short(t) === short(s)).length > 1 ? s.label.replace(/^Lambda /, '') : short(s));
-    sets.forEach((s, i) => { s.c = COLORS[i]; s.shape = SHAPES[i]; s.hollow = i >= 4; s.on = START.includes(s.short); });
+    sets.forEach((s, i) => { s.c = COLORS[i]; s.shape = SHAPES[i]; s.hollow = i >= 4; s.on = START.includes(s.label); });
     if (!sets.some(s => s.on)) sets.forEach(s => s.on = true);
     buttons('users', USERS.map(u => [u, u]), () => users, v => users = v);
     buttons('met', Object.entries(MET).map(([k, v]) => [k, v.b]), () => met, v => met = v);
