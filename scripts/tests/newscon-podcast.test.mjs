@@ -42,6 +42,7 @@ const one = await press();
 ok(one.ok && one.segs.length === 12 && calls === 1, 'first press writes a show', JSON.stringify(one).slice(0, 200));
 const shown = await (await M.onRequestGet({ request: new Request('https://augielab.dev/api/news?podcast=1'), env })).json();
 ok(shown.made === one.made && shown.segs.length === 12 && calls === 1, 'the last show can be read without making one');
+ok(shown.from.length === 12 && shown.from.every(f => f.src.length && f.src[0][1]) && !one.from, 'the headlines it was written from are kept with it');
 ok(!/[<>]|https?:/.test(JSON.stringify(one.segs.map(g => g.lines))) && /3\.7 million/.test(one.segs[0].lines[0].t), 'plain text only');
 ok(/teaser: Teaser/.test(sent.messages[0].content) && /<stories>/.test(sent.messages[0].content), 'Claude gets the headlines and teasers');
 ok((await press()).made === one.made && calls === 1, 'pressed again: same show, no new call');
