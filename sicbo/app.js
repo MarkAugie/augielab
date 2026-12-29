@@ -25,7 +25,7 @@ const stage = Promise.all([import('./scene/dome.js'), import('./scene/shake.js')
 }).catch(() => { dome = null; });
 let pose = null;                                              // where the dice lie now
 function plan() {                                             // works out the next shake ahead of time, when nothing else is going on
-  if (!dome || ready || calm()) return; pose ||= shakes.resting(dice); dome.set(pose, phase === 'paid');
+  if (!dome || ready || calm() || phase === 'rolling') return; pose ||= shakes.resting(dice); dome.set(pose, phase === 'paid');
   setTimeout(() => { if (!ready && dome) ready = shakes.rehearse(pose); }, 900);
 }
 async function show(numbers) {
@@ -71,25 +71,27 @@ function tapSpot(id, spot) {
   save(); draw(); if (!why) fly(id, spot);
 }
 async function roll() {
-  if (phase === 'rolling') { skipped = true; dome?.skip(); flat.skip(); return; }
+  if (phase === 'rolling') { if (performance.now() - began < 450) return; skipped = true;   // a double tap on Roll is not a Skip
+    dome?.skip(); flat.skip(); return; }
   if (R.isBroke(game)) { R.rebuy(game); fresh(); save(); draw(); say('Here are <b>1,000 free chips</b>. Good luck!'); return; }
   if (!R.staked(game.bets)) { if (phase !== 'paid' || R.same(game)) { fresh(); draw(); say('Put a chip on the table first: <b>tap a spot</b>.'); return; } }
-  fresh(); phase = 'rolling'; skipped = false; if ($('stage').getBoundingClientRect().top < 0) scrollTo({ top: 0, behavior: calm() ? 'auto' : 'smooth' }); view = { parts: game.parts, bets: game.bets }; draw(); say('The dice are shaking…');
+  fresh(); phase = 'rolling'; skipped = false; began = performance.now(); if ($('stage').getBoundingClientRect().top < 0) scrollTo({ top: 0, behavior: calm() ? 'auto' : 'smooth' }); view = { parts: game.parts, bets: game.bets }; draw(); say('Asking the quantum generator…');
   const got = await quantumRoll();                            // the roll is fixed and paid here, before anything moves
   const bets = game.bets, r = R.settle(game, got.dice), from = dice; dice = got.dice; save();
+  say('The dice are shaking…');
   try { if (skipped) await showNow(got.dice); else await show(got.dice); } catch (e) { console.error(e); dome = null; document.body.classList.remove('has3d'); $('flat').hidden = false; flat.show(got.dice); }
   phase = 'paid'; view = null; result = { bets, lit: new Set(R.winners(got.dice)), wins: new Map(r.wins.map(w => [w.id, w.win])) };
   $('sourceText').textContent = got.source === 'quantum' ? 'Rolled with quantum random numbers.' : 'The quantum generator is offline, so your browser rolled the dice.';
-  draw(); say(outcome(r)); window.labTrack?.('roll'); plan();
+  draw(); say(outcome(r)); window.labTrack?.('roll'); plan(); if ($('setup').open) drawSetup();
 }
-let skipped = false;
+let skipped = false, began = 0;
 async function showNow(numbers) { ready = null; if (dome) { pose = shakes.resting(numbers); dome.set(pose, true); } else flat.show(numbers); }
 function outcome(r) {
-  const what = r.triple ? 'a triple' : r.total <= 10 ? 'Small' : 'Big', net = r.net > 0 ? `You won ${chipText(r.net)}` : r.net < 0 ? `You lost ${chipText(-r.net)}` : 'You broke even';
+  const what = r.triple ? 'triple' : r.total <= 10 ? 'Small' : 'Big', net = r.net > 0 ? `You won ${chipText(r.net)}` : r.net < 0 ? `You lost ${chipText(-r.net)}` : 'You broke even';
   const best = [...r.wins].sort((a, b) => b.win - a.win), list = best.slice(0, 2).map(w => `${bet(w.id).name} +${chipText(w.win)}`).join(', ') + (best.length > 2 ? `, ${best.length - 2} more` : '');
   return `<span class="rolled"><span class="mini" role="img" aria-label="${r.dice.join(', ')}">${r.dice.map(n => die(n)).join('')}</span><span><b>${r.total}</b> ${what}</span></span><span class="net ${r.net > 0 ? 'up' : ''}">${R.isBroke(game) ? 'Out of chips. The next 1,000 are free.' : net}</span>${list && !R.isBroke(game) ? `<span class="list">${list}</span>` : ''}`;
 }
-const act = (fn, text) => () => { if (phase === 'rolling') return; const was = phase; fresh(); const why = fn(game); if (why && was === 'paid') phase = 'bet'; save(); draw(); if (!why && text) say(text()); else hello(); };
+const act = (fn, text) => () => { if (phase === 'rolling') return; fresh(); const why = fn(game); save(); draw(); if (!why && text) say(text()); else hello(); };
 
 // ---------- setting up the page ----------
 buildBoard($('tabs'), $('panels'), tapSpot, t => { tab = t; draw(); });

@@ -7,7 +7,7 @@ export const roll = nextByte => [die(nextByte), die(nextByte), die(nextByte)];
 
 const BYTES = 32;   // a roll uses 3, or a few more; running out of 32 is practically impossible
 // If the generator is offline, slow or sends something odd, the whole roll comes from the browser, and `source` says so.
-export async function quantumRoll({ endpoint = '/api/qrng', timeoutMs = 2500, fetcher = globalThis.fetch } = {}) {
+export async function quantumRoll({ endpoint = '/api/qrng', timeoutMs = 1500, fetcher = globalThis.fetch } = {}) {
   try {
     const res = await fetcher(`${endpoint}?n=${BYTES}`, { cache: 'no-store', signal: AbortSignal.timeout(timeoutMs) });
     const j = await res.json(), v = j.values;

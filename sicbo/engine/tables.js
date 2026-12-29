@@ -40,9 +40,9 @@ export function chipText(parts, { down = false } = {}) {
 export function holdText(parts) {
   const n = Math.floor(parts / PARTS); return n >= 1e7 ? `${(Math.floor(n / 1e5) / 10).toLocaleString('en-US')}M` : chipText(n >= 1e4 ? n * PARTS : parts, { down: true });
 }
-// The same in at most five signs, for the little spots on the table: '9.3', '46', '1.5k', '90k'. The message has the exact amount.
+// The same in at most five signs, for the little spots on the table: '9.2', '46', '1.5k', '90k'. Rounded down; the message has the exact amount.
 export function shortText(parts) {
-  const n = parts / PARTS; return n >= 999.5 ? `${Math.round(n / (n < 9950 ? 100 : 1000)) / (n < 9950 ? 10 : 1)}k` : String(n < 9.95 ? Math.round(n * 10) / 10 : Math.round(n));
+  const n = parts / PARTS, tenths = x => Math.floor(x * 10 + 1e-9) / 10; return n >= 1e4 ? `${Math.floor(n / 1000)}k` : n >= 1000 ? `${tenths(n / 1000)}k` : String(n < 10 ? tenths(n) : Math.floor(n));
 }
 // What the table says it pays: '60', '1, 2 or 3', '12.5'
 export function paysText(tableId, b) {

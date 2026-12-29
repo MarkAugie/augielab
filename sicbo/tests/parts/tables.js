@@ -22,7 +22,7 @@ for (const [id, [a, m]] of Object.entries(edges)) { same((odds(bet(id), 'ac').ed
 same([350, 370, 0, -350, 1234 * 350, -371].map(p => chipText(p)), ['1', '1.06', '0', '−1', '1,234', '−1.06'], 'chip amounts');
 same([349, 349999, 350, 370, 0, 350 * 1234 + 175].map(p => chipText(p, { down: true })), ['0.99', '999.99', '1', '1.05', '0', '1,234.50'], 'chips you hold are rounded down');
 same([paysText('ac', bet('n1')), paysText('fair', bet('n1')), paysText('fair', bet('small')), paysText('fair', bet('d1')), paysText('ac', bet('s4'))], ['1, 2 or 3', '1, 3 or 5', '1.06', '12.5', '60'], 'what it pays');
-same([1, 1.06, 9.29, 9.96, 46.43, 999.4, 999.6, 1500, 9949, 9951, 90000].map(n => shortText(n * PARTS)), ['1', '1.1', '9.3', '10', '46', '999', '1k', '1.5k', '9.9k', '10k', '90k'], 'short amounts');
+same([1, 1.06, 9.29, 9.96, 46.43, 999.4, 999.6, 1500, 9949, 9951, 90000].map(n => shortText(n * PARTS)), ['1', '1', '9.2', '9.9', '46', '999', '999', '1.5k', '9.9k', '9.9k', '90k'], 'short amounts');
 same([349, 1234.5 * PARTS, 24814857 * 3.5, 12399999 * PARTS].map(holdText), ['0.99', '1,234.50', '248,148', '12.3M'], 'chips in the bar');
 throws(() => winParts('vegas', bet('small')), 'unknown table');
 done('Atlantic City and Macau match the sources; Fair has no edge at all.');
