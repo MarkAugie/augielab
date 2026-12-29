@@ -9,3 +9,7 @@
 # Dave Card's Ultimate Poker is made of several files that must match: always check for the newest ones.
 /dave/*
   Cache-Control: no-cache
+
+# Sic Bo is made of several files that must match, too.
+/sicbo/*
+  Cache-Control: no-cache

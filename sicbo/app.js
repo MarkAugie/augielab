@@ -1,0 +1,116 @@
+// Sic Bo: ties the engine, the betting table and the dome together.
+import { BETS, bet } from './engine/bets.js';
+import { TABLES, chipText, holdText, paysText } from './engine/tables.js';
+import { quantumRoll } from './engine/roll.js';
+import * as R from './engine/round.js';
+import { buildBoard, drawBoard } from './ui/board.js';
+import { chip as chipPic, die } from './ui/draw.js';
+import { createFlat } from './scene/flat.js';
+
+const $ = id => document.getElementById(id), KEY = 'sic-bo';
+const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
+const saved = load(), game = R.unpack(saved);
+let chip = R.CHIPS.includes(saved.chip) ? saved.chip : 5, tab = 'main', shake = saved.shake === 'calm' ? 'calm' : 'full';
+let dice = Array.isArray(saved.dice) && saved.dice.length === 3 && saved.dice.every(d => [1, 2, 3, 4, 5, 6].includes(d)) ? saved.dice : [2, 5, 6];
+let phase = 'bet', result = null, view = null;                // view = what the table shows while the dice are still in the air
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ ...R.pack(game), chip, shake, dice })); } catch { /* private window: play on without saving */ } };
+const quiet = matchMedia('(prefers-reduced-motion: reduce)'), calm = () => shake === 'calm' || quiet.matches;
+const chips = n => `${n.toLocaleString('en-US')} chip${n === 1 ? '' : 's'}`;
+
+// ---------- the stage: 3D if it can, flat dice if not ----------
+let dome = null, shakes = null, ready = null; const flat = createFlat($('flat'));
+flat.show(dice); $('flat').hidden = false;
+const stage = Promise.all([import('./scene/dome.js'), import('./scene/shake.js')]).then(([d, s]) => {
+  const made = d.createDome($('dome')); made.set(s.resting(dice), false); dome = made; shakes = s; document.body.classList.add('has3d'); $('flat').hidden = true; if (phase !== 'rolling') plan();
+}).catch(() => { dome = null; });
+let pose = null;                                              // where the dice lie now
+function plan() {                                             // works out the next shake ahead of time, when nothing else is going on
+  if (!dome || ready || calm()) return; pose ||= shakes.resting(dice); dome.set(pose, phase === 'paid');
+  setTimeout(() => { if (!ready && dome) ready = shakes.rehearse(pose); }, 900);
+}
+async function show(numbers) {
+  if (dome) {
+    pose ||= shakes.resting(dice);
+    const run = calm() ? null : ready || shakes.rehearse(pose); ready = null;
+    if (!run) { pose = shakes.resting(numbers); dome.set(pose, true); return; }
+    const frames = shakes.land(run.frames, numbers); pose = frames.at(-1); await dome.play(frames); return;
+  }
+  if (calm()) flat.show(numbers); else await flat.play(numbers);
+}
+
+// ---------- drawing ----------
+const say = html => { $('msg').innerHTML = html.startsWith('<span') ? html : `<span>${html}</span>`; };
+function draw() {
+  const locked = phase === 'rolling', v = view || { parts: game.parts, bets: phase === 'paid' && result ? result.bets : game.bets }, down = R.staked(v.bets);
+  drawBoard({ table: game.table, bets: v.bets, tab, result: phase === 'paid' ? result : null, locked });
+  $('hand').textContent = holdText(v.parts); $('hand').classList.toggle('long', $('hand').textContent.length > 6); $('bet').textContent = (phase === 'paid' ? 0 : down).toLocaleString('en-US'); $('tableName').textContent = TABLES[game.table].name;
+  for (const b of $('chips').children) b.setAttribute('aria-pressed', +b.dataset.chip === chip);
+  const can = R.staked(game.last) > 0 && R.staked(game.last) <= R.inHand(game) + R.staked(game.bets);
+  $('undo').disabled = locked || !game.undo.length; $('clear').disabled = locked || !R.staked(game.bets); $('same').disabled = locked || !can;
+  const again = phase === 'paid' && !R.staked(game.bets) && can; $('roll').textContent = locked ? 'Skip' : R.isBroke(game) ? 'Free chips' : again ? 'Roll again' : 'Roll';
+  $('roll').classList.toggle('wait', !locked && !R.isBroke(game) && !again && !R.staked(game.bets)); document.body.dataset.phase = phase;
+}
+function hello() { say(R.isBroke(game) ? '<b>Out of chips.</b> The next 1,000 are free.' : R.staked(game.bets) ? 'Your bets are down. Press <b>Roll</b>.' : `Pick a chip, then <b>tap a spot</b> to bet.`); }
+function fresh() { if (phase === 'paid') { phase = 'bet'; result = null; } }
+
+function fly(id, spot) {                                      // the chip slides from your row to the spot
+  if (calm() || !spot.animate) return; const a = $('chips').querySelector(`[data-chip="${chip}"]`).getBoundingClientRect(), pile = spot.querySelector('.pile'); if (!pile) return; const b = pile.getBoundingClientRect();
+  const c = document.createElement('div'); c.className = 'flying'; c.innerHTML = chipPic(chip); document.body.append(c);
+  const x = b.left + b.width / 2 - 22, y = b.top + b.height / 2 - 22; pile.style.opacity = 0;
+  c.animate([{ transform: `translate(${a.left + a.width / 2 - 22}px, ${a.top}px) scale(1.1)` }, { transform: `translate(${(a.left + x) / 2}px, ${Math.min(a.top, y) - 26}px) scale(1.2) rotate(120deg)`, offset: .55 }, { transform: `translate(${x}px, ${y}px) scale(.72) rotate(200deg)` }], { duration: 260, easing: 'cubic-bezier(.3,.6,.4,1)' }).onfinish = () => { c.remove(); pile.style.opacity = ''; };
+}
+
+// ---------- playing ----------
+function tapSpot(id, spot) {
+  if (phase === 'rolling') return;
+  if (R.isBroke(game)) { fresh(); draw(); hello(); return; }
+  fresh(); const why = R.place(game, id, chip), left = R.inHand(game);
+  if (why === 'chips') say(left ? `You have ${chips(left)} left. <b>Pick a smaller chip.</b>` : 'All your chips are on the table. Press <b>Roll</b>.');
+  else if (why === 'limit') say(`${bet(id).name} is full: ${chips(R.SPOT_LIMIT)} at most on one spot.`);
+  else say(`<b>${bet(id).name}</b> pays ${paysText(game.table, bet(id))}. You have ${chips(game.bets[id])} on it.`);
+  save(); draw(); if (!why) fly(id, spot);
+}
+async function roll() {
+  if (phase === 'rolling') { skipped = true; dome?.skip(); flat.skip(); return; }
+  if (R.isBroke(game)) { R.rebuy(game); fresh(); save(); draw(); say('Here are <b>1,000 free chips</b>. Good luck!'); return; }
+  if (!R.staked(game.bets)) { if (phase !== 'paid' || R.same(game)) { fresh(); draw(); say('Put a chip on the table first: <b>tap a spot</b>.'); return; } }
+  fresh(); phase = 'rolling'; skipped = false; if ($('stage').getBoundingClientRect().top < 0) scrollTo({ top: 0, behavior: calm() ? 'auto' : 'smooth' }); view = { parts: game.parts, bets: game.bets }; draw(); say('The dice are shaking…');
+  const got = await quantumRoll();                            // the roll is fixed and paid here, before anything moves
+  const bets = game.bets, r = R.settle(game, got.dice), from = dice; dice = got.dice; save();
+  try { if (skipped) await showNow(got.dice); else await show(got.dice); } catch (e) { console.error(e); dome = null; document.body.classList.remove('has3d'); $('flat').hidden = false; flat.show(got.dice); }
+  phase = 'paid'; view = null; result = { bets, lit: new Set(R.winners(got.dice)), wins: new Map(r.wins.map(w => [w.id, w.win])) };
+  $('sourceText').textContent = got.source === 'quantum' ? 'Rolled with quantum random numbers.' : 'The quantum generator is offline, so your browser rolled the dice.';
+  draw(); say(outcome(r)); window.labTrack?.('roll'); plan();
+}
+let skipped = false;
+async function showNow(numbers) { ready = null; if (dome) { pose = shakes.resting(numbers); dome.set(pose, true); } else flat.show(numbers); }
+function outcome(r) {
+  const what = r.triple ? 'a triple' : r.total <= 10 ? 'Small' : 'Big', net = r.net > 0 ? `You won ${chipText(r.net)}` : r.net < 0 ? `You lost ${chipText(-r.net)}` : 'You broke even';
+  const best = [...r.wins].sort((a, b) => b.win - a.win), list = best.slice(0, 2).map(w => `${bet(w.id).name} +${chipText(w.win)}`).join(', ') + (best.length > 2 ? `, ${best.length - 2} more` : '');
+  return `<span class="rolled"><span class="mini" role="img" aria-label="${r.dice.join(', ')}">${r.dice.map(n => die(n)).join('')}</span><span><b>${r.total}</b> ${what}</span></span><span class="net ${r.net > 0 ? 'up' : ''}">${R.isBroke(game) ? 'Out of chips. The next 1,000 are free.' : net}</span>${list && !R.isBroke(game) ? `<span class="list">${list}</span>` : ''}`;
+}
+const act = (fn, text) => () => { if (phase === 'rolling') return; const was = phase; fresh(); const why = fn(game); if (why && was === 'paid') phase = 'bet'; save(); draw(); if (!why && text) say(text()); else hello(); };
+
+// ---------- setting up the page ----------
+buildBoard($('tabs'), $('panels'), tapSpot, t => { tab = t; draw(); });
+$('chips').innerHTML = R.CHIPS.map(v => `<button type="button" data-chip="${v}" aria-label="${v} chip">${chipPic(v)}</button>`).join('');
+$('chips').addEventListener('click', e => { const b = e.target.closest('[data-chip]'); if (b) { chip = +b.dataset.chip; save(); draw(); } });
+$('undo').onclick = act(R.undo); $('clear').onclick = act(R.clear, () => 'The table is clear.'); $('same').onclick = act(R.same, () => `Same bets again: ${chips(R.staked(game.bets))}. Press <b>Roll</b>.`); $('roll').onclick = roll;
+
+const WHAT = { small: ['Small', 'The total is 4 to 10, but not a triple'], big: ['Big', 'The total is 11 to 17, but not a triple'], n1: ['One number', 'It shows on one, two or three dice'], s4: ['Total', 'The exact total of the three dice'], p12: ['Two dice', 'Both of these numbers show'], d1: ['Double', 'At least two dice show this number'], t1: ['Triple', 'All three dice show this number'], any: ['Any triple', 'All three dice are alike, any number'] };
+function drawRules() { $('betList').innerHTML = Object.entries(WHAT).map(([id, [name, when]]) => `<div><dt>${name}</dt><dd>${when}. <b>Pays ${id === 's4' ? `${paysText(game.table, bet('s10'))} to ${paysText(game.table, bet('s4'))}` : paysText(game.table, bet(id))}</b></dd></div>`).join(''); }
+function drawSetup() {
+  $('tables').innerHTML = Object.values(TABLES).map(t => `<button type="button" data-table="${t.id}" aria-pressed="${t.id === game.table}"><b>${t.name}</b><span>${t.note}</span></button>`).join('');
+  $('shakes').innerHTML = [['full', 'Full shake', 'The dice tumble under the dome.'], ['calm', 'Calm', 'No shaking: the dice are just there.']].map(([id, n, t]) => `<button type="button" data-shake="${id}" aria-pressed="${id === (calm() ? 'calm' : 'full')}"><b>${n}</b><span>${t}</span></button>`).join('');
+  $('setupNote').textContent = quiet.matches ? 'Your device asks for less motion, so the shake stays calm.' : ''; $('rebuy').disabled = phase === 'rolling'; for (const b of $('tables').children) b.disabled = phase === 'rolling';
+}
+$('openRules').onclick = () => { drawRules(); $('rules').showModal(); }; $('openSetup').onclick = () => { drawSetup(); $('setup').showModal(); };
+$('setup').addEventListener('click', e => {
+  const t = e.target.closest('[data-table]'), s = e.target.closest('[data-shake]');
+  if (t && phase !== 'rolling') { game.table = t.dataset.table; fresh(); hello(); } else if (s && !quiet.matches) { shake = s.dataset.shake; ready = null; plan(); }
+  else if (e.target.id === 'rebuy' && phase !== 'rolling') { R.rebuy(game); fresh(); hello(); save(); draw(); $('setupNote').textContent = 'Done. You have 1,000 chips.'; return; } else return;
+  save(); draw(); drawSetup(); $('setup').querySelector(t ? `[data-table="${t.dataset.table}"]` : `[data-shake="${s.dataset.shake}"]`)?.focus();
+});
+for (const d of document.querySelectorAll('dialog')) d.addEventListener('click', e => { if (e.target.closest('[data-close]')) return d.close(); if (e.target !== d) return; const r = d.getBoundingClientRect(); if (e.clientX && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) d.close(); });
+draw(); hello();
+window.__sicbo = { game, stage, get phase() { return phase; }, get kind() { return dome ? '3d' : 'flat'; } };   // for the tests

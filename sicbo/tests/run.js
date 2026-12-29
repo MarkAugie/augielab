@@ -1,5 +1,5 @@
 // Sic Bo tests:  node sicbo/tests/run.js            (everything, parts run side by side)
-//                node sicbo/tests/run.js odds    (only the parts whose name contains "odds")
+//                node sicbo/tests/run.js round   (only the parts whose name contains "round")
 import { readdirSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';

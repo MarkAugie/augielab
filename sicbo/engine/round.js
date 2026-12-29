@@ -3,7 +3,7 @@
 import { BETS, bet, hits, isBet, total, isTriple } from './bets.js';
 import { DEFAULT_TABLE, PARTS, TABLES, winParts } from './tables.js';
 
-export const START = 1000, CHIPS = [1, 5, 25, 100], SPOT_LIMIT = 1000;
+export const START = 1000, CHIPS = [1, 5, 25, 100], SPOT_LIMIT = 500;
 export const newGame = (table = DEFAULT_TABLE) => ({ parts: START * PARTS, bets: {}, last: {}, table, undo: [] });
 
 export const staked = bets => Object.values(bets).reduce((a, b) => a + b, 0);
@@ -32,7 +32,7 @@ export function same(game) {
 
 // Pays every bet for this roll and clears the table. Amounts in parts; win is on top of the chips you bet.
 export function settle(game, dice) {
-  if (dice.length !== 3 || !dice.every(d => Number.isInteger(d) && d >= 1 && d <= 6)) throw new Error(`Not a roll: ${dice}`);
+  if (!Array.isArray(dice) || dice.length !== 3 || !dice.every(d => Number.isInteger(d) && d >= 1 && d <= 6)) throw new Error(`Not a roll: ${dice}`);
   const chips = staked(game.bets); if (!chips) throw new Error('No bets on the table');
   const wins = [], losses = []; let back = 0;
   for (const [id, n] of Object.entries(game.bets)) {
@@ -49,12 +49,13 @@ export const winners = dice => BETS.filter(b => hits(b, dice)).map(b => b.id);
 export function rebuy(game) { game.parts = START * PARTS; game.bets = {}; game.undo = []; }
 
 // ---------- saving ----------
+const MOST = 1e9 * PARTS;                                                           // more than a billion chips is a broken save
 export const pack = game => ({ parts: game.parts, bets: game.bets, last: game.last, table: game.table });
 const cleanBets = o => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).filter(([id, n]) => isBet(id) && Number.isInteger(n) && n > 0 && n <= SPOT_LIMIT));
 // Reads a saved game. Anything odd is dropped, so a broken save can never break the page.
 export function unpack(saved) {
   const g = newGame(); if (!saved || typeof saved !== 'object') return g;
-  if (Number.isSafeInteger(saved.parts) && saved.parts >= 0) g.parts = saved.parts;
+  if (Number.isSafeInteger(saved.parts) && saved.parts >= 0 && saved.parts <= MOST) g.parts = saved.parts;
   if (typeof saved.table === 'string' && Object.hasOwn(TABLES, saved.table)) g.table = saved.table;
   g.bets = cleanBets(saved.bets); g.last = cleanBets(saved.last); return g;
 }

@@ -17,11 +17,11 @@ g = newGame(); same([undo(g), clear(g), again(g)], ['nothing', 'nothing', 'nothi
 place(g, 'big', 100); place(g, 'big', 5); undo(g); same(g.bets, { big: 100 }, 'undo'); clear(g); same([g.bets, inHand(g)], [{}, 1000], 'clear'); undo(g); same([g.bets, inHand(g)], [{ big: 100 }, 900], 'undo a clear');
 settle(g, [1, 1, 2]); same([undo(g), g.bets], ['nothing', {}], 'no undo after the roll'); place(g, 'any', 1); again(g); same([g.bets, inHand(g)], [{ big: 100 }, 800], 'same again replaces what is there'); undo(g); same([g.bets, inHand(g)], [{ any: 1 }, 899], 'undo same again');
 // limits
-g = newGame(); for (let i = 0; i < 10; i++) same(place(g, 'small', 100), '', 'bet it all'); same([place(g, 'big', 1), inHand(g)], ['chips', 0], 'no chips left');
+g = newGame(); for (let i = 0; i < 10; i++) same(place(g, i % 2 ? 'small' : 'big', 100), '', 'bet it all'); same([place(g, 'any', 1), inHand(g)], ['chips', 0], 'no chips left');
 g.parts = 5000 * PARTS; same([place(g, 'small', 1), g.bets.small], ['limit', SPOT_LIMIT], 'the spot is full');
-g.bets = {}; g.last = { small: 1000 }; g.parts = 999 * PARTS + 349; same(again(g), 'chips', 'same again needs enough chips');
+g.bets = {}; g.last = { small: 500 }; g.parts = 499 * PARTS + 349; same(again(g), 'chips', 'same again needs enough chips');
 throws(() => place(g, 'small', 7), 'a 7 chip'); throws(() => place(g, 'nope', 5), 'a bet that does not exist'); throws(() => settle(newGame(), [1, 2, 3]), 'a roll with no bets');
-for (const d of [[1, 2], [0, 1, 2], [1, 2, 7], [1, 2, 2.5]]) { const x = newGame(); place(x, 'small', 1); throws(() => settle(x, d), `roll ${d}`); same(inHand(x), 999, 'a bad roll changes nothing'); }
+for (const d of [null, '123', [1, 2], [0, 1, 2], [1, 2, 7], [1, 2, 2.5]]) { const x = newGame(); place(x, 'small', 1); throws(() => settle(x, d), `roll ${d}`); same(inHand(x), 999, 'a bad roll changes nothing'); }
 g = newGame(); g.parts = 349; check(isBroke(g), 'less than one chip is broke'); rebuy(g); same(inHand(g), START, 'free chips');
 // every bet, every roll, every table
 for (const t in TABLES) for (const b of BETS) for (const roll of ROLLS) {
@@ -42,5 +42,5 @@ for (let n = 0; n < 60; n++) {
   }
 }
 // odd saves
-for (const s of [null, 5, 'x', [], {}, { parts: -5 }, { parts: 1.5 }, { parts: '9' }, { table: 'constructor' }, { bets: 'x', last: 4 }, { bets: { small: -5, big: 1.5, nope: 5, any: 5000 } }]) { const x = unpack(s); same([x.parts, x.bets, x.last, x.table], [START * PARTS, {}, {}, 'ac'], `odd save ${JSON.stringify(s)}`); }
+for (const s of [null, 5, 'x', [], {}, { parts: -5 }, { parts: 1.5 }, { parts: '9' }, { parts: Number.MAX_SAFE_INTEGER }, { table: 'constructor' }, { bets: 'x', last: 4 }, { bets: { small: -5, big: 1.5, nope: 5, any: 5000 } }]) { const x = unpack(s); same([x.parts, x.bets, x.last, x.table], [START * PARTS, {}, {}, 'ac'], `odd save ${JSON.stringify(s)}`); }
 done(`${rounds} random rounds, no chip lost.`);

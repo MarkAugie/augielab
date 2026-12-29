@@ -1,11 +1,12 @@
 // The dice are fair, and the backup works.
 import { die, roll, quantumRoll } from '../../engine/roll.js';
-import { seeded, check, same, done } from '../helpers.js';
+import { seeded, check, same, throws, done } from '../helpers.js';
 
 // every byte once: 42 of each number, and 252 to 255 are thrown away
 const seen = Array(7).fill(0); for (let b = 0; b < 256; b++) { let used = 0; const d = die(() => (used++ ? 0 : b)); if (used === 1) seen[d]++; else check(b >= 252, `byte ${b} was thrown away`); }
 same(seen, [0, 42, 42, 42, 42, 42, 42], 'each number from the same count of bytes');
 same(roll((v => () => v.shift())([255, 0, 254, 5, 251])), [1, 6, 6], 'thrown-away bytes are skipped');
+for (const x of [undefined, 3.7, -1, 256, '5']) throws(() => die(() => x), `byte ${x}`);
 // all 216 rolls come up equally often, with a seeded generator and with the browser's own
 const rnd = seeded(7), N = 216 * 1000;
 for (const [name, byte] of [['seeded', () => Math.floor(rnd() * 256)], ['browser', undefined]]) {

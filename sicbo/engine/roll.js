@@ -2,7 +2,7 @@
 function browserByte() { const a = new Uint8Array(1); globalThis.crypto.getRandomValues(a); return a[0]; }
 
 // A byte is 0..255. 252 is the last multiple of 6, so 252..255 are thrown away: keeping them would favour 1 to 4.
-export function die(nextByte = browserByte) { let b; do b = nextByte(); while (b >= 252); return b % 6 + 1; }
+export function die(nextByte = browserByte) { let b; do { b = nextByte(); if (!Number.isInteger(b) || b < 0 || b > 255) throw new Error(`Not a byte: ${b}`); } while (b >= 252); return b % 6 + 1; }
 export const roll = nextByte => [die(nextByte), die(nextByte), die(nextByte)];
 
 const BYTES = 32;   // a roll uses 3, or a few more; running out of 32 is practically impossible

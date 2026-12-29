@@ -8,7 +8,7 @@
 export const PARTS = 350;
 
 const low = t => Math.min(t, 21 - t);                  // total 17 pays like 4, 16 like 5, and so on
-const table = (id, name, note, p) => Object.freeze({ id, name, note, ...p });
+const table = (id, name, note, p) => Object.freeze({ id, name, note, ...p, number: Object.freeze(p.number), total: Object.freeze(p.total) });
 export const TABLES = Object.freeze({
   ac: table('ac', 'Atlantic City', 'The usual American table.', {
     small: 1, big: 1, number: [1, 2, 3], two: 5, double: 10, any: 30, triple: 180,
@@ -30,9 +30,19 @@ export function winParts(tableId, b, h = 1) {
 }
 
 // 350 -> '1', 370 -> '1.06', 21000 -> '60', 1234 chips -> '1,234'
-export function chipText(parts) {
+// down: round down, for the chips you hold, so it never shows a chip you don't have.
+export function chipText(parts, { down = false } = {}) {
   const whole = parts % PARTS === 0, sign = parts < 0 ? '−' : '';
-  return sign + (Math.abs(parts) / PARTS).toLocaleString('en-US', whole ? {} : { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const cents = Math.abs(parts) * 100 / PARTS;
+  return sign + ((down ? Math.floor(cents) : Math.round(cents)) / 100).toLocaleString('en-US', whole ? {} : { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+// The chips you hold, short enough for the bar: hundredths only below 10,000, and '12.3M' from ten million.
+export function holdText(parts) {
+  const n = Math.floor(parts / PARTS); return n >= 1e7 ? `${(Math.floor(n / 1e5) / 10).toLocaleString('en-US')}M` : chipText(n >= 1e4 ? n * PARTS : parts, { down: true });
+}
+// The same in at most five signs, for the little spots on the table: '9.3', '46', '1.5k', '90k'. The message has the exact amount.
+export function shortText(parts) {
+  const n = parts / PARTS; return n >= 999.5 ? `${Math.round(n / (n < 9950 ? 100 : 1000)) / (n < 9950 ? 10 : 1)}k` : String(n < 9.95 ? Math.round(n * 10) / 10 : Math.round(n));
 }
 // What the table says it pays: '60', '1, 2 or 3', '12.5'
 export function paysText(tableId, b) {
