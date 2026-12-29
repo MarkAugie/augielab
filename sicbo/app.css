@@ -47,6 +47,10 @@ nav { display: flex; }
 .pile { min-width: 30px; height: 28px; padding: 0 2px; border-radius: 14px; display: grid; place-items: center; font: 700 17px/1 var(--cond); color: var(--t); background: var(--c); border: 2.5px dashed var(--e); box-shadow: 0 1px 0 rgba(0,0,0,.6), 0 3px 0 -1px var(--c), 0 4px 6px rgba(0,0,0,.55); }
 .flying { position: fixed; left: 0; top: 0; width: 44px; height: 44px; z-index: 30; pointer-events: none; filter: drop-shadow(0 8px 6px rgba(0,0,0,.5)); }
 
+/* 'you can tap here' */
+.hint { border-color: #ffe2a0; box-shadow: 0 0 0 2px #ffe2a0; }
+@media (prefers-reduced-motion: no-preference) { .hint { animation: here .8s ease-in-out 3; } @keyframes here { 50% { box-shadow: 0 0 0 4px #ffe2a0, 0 0 26px rgba(255,205,110,.75); background: rgba(255,214,120,.28); } } }
+
 /* after a roll: winning spots glow and carry a star, your lost chips fade */
 .lit { border-color: #ffe2a0; background: linear-gradient(rgba(255,214,120,.34), rgba(255,190,80,.16)); box-shadow: 0 0 0 1.5px #ffe2a0, 0 0 18px rgba(255,205,110,.4); }
 .lit::before { content: "★"; position: absolute; top: -9px; right: -5px; width: 21px; height: 21px; border-radius: 50%; display: grid; place-items: center; font: 17px/1 var(--plex); color: var(--ink); background: #ffe2a0; z-index: 1; } .halves .lit::before { top: 6px; left: 6px; right: auto; } .halves .spot.lit { overflow: hidden; }
