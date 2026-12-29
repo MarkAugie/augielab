@@ -39,6 +39,7 @@
   .bar .onlyS { display: none; }
   .bar .clk { font-variant-numeric: tabular-nums; }
   .bar button, .bar a.btn { background: var(--barink); color: var(--bar); border: 0; border-radius: 4px; padding: 6px 10px; min-height: 44px; min-width: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; font-weight: 600; }
+  .bar.top button, .bar.top a.btn { flex: none; }
   .bar button[aria-pressed=true] { background: #FFF; color: var(--barink); }
   .bar.bottom { background: #221E16; color: var(--dim); font-weight: 500; flex-wrap: wrap; white-space: normal; gap: 6px 14px; }
   .bar.bottom .tab { color: var(--bar); }
@@ -170,7 +171,9 @@
   :focus-visible { outline: 3px solid #FFD36E; outline-offset: 2px; }
 
   /* phone and small screens: one topic at a time, tabs on top, full summaries */
-  @media (max-width: 1320px) { .bar.top .lab .pre { display: none; } }   /* room for the buttons */
+  @media (max-width: 1600px) { .bar.top .lab .pre { display: none; } }   /* room for the buttons */
+  @media (max-width: 1365px) { .bar.top #clk, .bar.top #upd:not(.stale) { display: none; } .bar.top { gap: 8px; } }
+  @media (max-width: 1200px) { .bar.top #bFull { display: none; } }   /* the F key still does it */
   @media (max-width: 1100px) {
     html { font-size: calc(18px * var(--scale)); }
     body { height: auto; min-height: 100vh; }
