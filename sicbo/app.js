@@ -41,6 +41,7 @@ async function show(numbers) {
 // ---------- drawing ----------
 const say = html => { $('msg').innerHTML = html.startsWith('<span') ? html : `<span>${html}</span>`; };
 function draw() {
+  dim();
   const locked = phase === 'rolling', v = view || { parts: game.parts, bets: phase === 'paid' && result ? result.bets : game.bets }, down = R.staked(v.bets);
   drawBoard({ table: game.table, bets: v.bets, tab, result: phase === 'paid' ? result : null, locked });
   $('hand').textContent = holdText(v.parts); $('hand').classList.toggle('long', $('hand').textContent.length > 6); $('bet').textContent = (phase === 'paid' ? 0 : down).toLocaleString('en-US'); $('tableName').textContent = TABLES[game.table].name;
@@ -52,11 +53,14 @@ function draw() {
 }
 function hello() { say(R.isBroke(game) ? '<b>Out of chips.</b> The next 1,000 are free.' : R.staked(game.bets) ? 'Your bets are down. Press <b>Roll</b>.' : `To bet, ${where()}.`); }
 // Shows where a chip can go: says it, and makes those boxes glow for a moment.
-const where = () => (tab === 'main' || $('tabs').offsetParent === null ? 'tap the box <b>Small</b> or <b>Big</b>' : 'tap any <b>box</b> with dice or a number');
+const where = () => (tab === 'main' || $('tabs').offsetParent === null ? 'tap the box <b>Small</b> or <b>Big</b>' : 'tap any <b>box</b>');
+let hintTimer = 0;
+function dim() { clearTimeout(hintTimer); for (const b of document.querySelectorAll('.hint')) b.classList.remove('hint'); }
 function hint(text) {
   say(text); const boxes = document.querySelectorAll(tab === 'main' || $('tabs').offsetParent === null ? '.halves .spot' : '.panel.on .spot');
-  for (const b of boxes) { b.classList.remove('hint'); void b.offsetWidth; b.classList.add('hint'); setTimeout(() => b.classList.remove('hint'), 2400); }
+  dim(); void document.body.offsetWidth; for (const b of boxes) b.classList.add('hint'); hintTimer = setTimeout(dim, 2400);
 }
+function tooBig() { const left = R.inHand(game); say(left ? `You have ${chips(left)} left. <b>Pick a smaller chip.</b>` : 'All your chips are down. Press <b>Roll</b>.'); }
 function fresh() { if (phase === 'paid') { phase = 'bet'; result = null; } }
 
 function fly(id, spot) {                                      // the chip slides from your row to the spot
@@ -70,9 +74,9 @@ function fly(id, spot) {                                      // the chip slides
 function tapSpot(id, spot) {
   if (phase === 'rolling') return;
   if (R.isBroke(game)) { fresh(); draw(); hello(); return; }
-  fresh(); const why = R.place(game, id, chip), left = R.inHand(game);
-  if (why === 'chips') say(left ? `You have ${chips(left)} left. <b>Pick a smaller chip.</b>` : 'All your chips are on the table. Press <b>Roll</b>.');
-  else if (why === 'limit') say(`${bet(id).name} is full: ${chips(R.SPOT_LIMIT)} at most on one spot.`);
+  fresh(); const why = R.place(game, id, chip);
+  if (why === 'chips') tooBig();
+  else if (why === 'limit') say(`${bet(id).name} is full: ${chips(R.SPOT_LIMIT)} at most in one box.`);
   else say(`${chips(game.bets[id])} on <b>${bet(id).name}</b>, pays ${paysText(game.table, bet(id))}. Now press <b>Roll</b>, or bet more.`);
   save(); draw(); if (!why) fly(id, spot);
 }
@@ -102,8 +106,9 @@ const act = (fn, text) => () => { if (phase === 'rolling') return; fresh(); cons
 // ---------- setting up the page ----------
 buildBoard($('tabs'), $('panels'), tapSpot, t => { tab = t; draw(); });
 $('chips').innerHTML = R.CHIPS.map(v => `<button type="button" data-chip="${v}" aria-label="${v} chip">${chipPic(v)}</button>`).join('');
-$('chips').addEventListener('click', e => { const b = e.target.closest('[data-chip]'); if (!b) return; chip = +b.dataset.chip; if (phase !== 'rolling' && !R.isBroke(game)) { fresh(); hint(`You hold a <b>${chip}</b> chip. Now ${where()}.`); } save(); draw(); });
-$('stage').addEventListener('click', () => { if (phase === 'bet' && !R.isBroke(game)) hint(`This is where the dice roll. To bet, ${where()}.`); });
+$('chips').addEventListener('click', e => { const b = e.target.closest('[data-chip]'); if (!b) return; chip = +b.dataset.chip; save(); draw(); if (phase !== 'bet' || R.isBroke(game)) return;   // after a roll the result stays
+  if (chip > R.inHand(game)) tooBig(); else if (R.staked(game.bets)) say(`You hold a <b>${chip}</b> chip. Tap a box to bet more, or press <b>Roll</b>.`); else hint(`You hold a <b>${chip}</b> chip. Now ${where()}.`); });
+$('stage').addEventListener('click', () => { if (phase !== 'bet' || R.isBroke(game)) return; if (R.staked(game.bets)) hello(); else hint(`This is where the dice roll. To bet, ${where()}.`); });
 $('undo').onclick = act(R.undo); $('clear').onclick = act(R.clear, () => 'The table is clear.'); $('same').onclick = act(R.same, () => `Same bets again: ${chips(R.staked(game.bets))}. Press <b>Roll</b>.`); $('roll').onclick = roll;
 
 const WHAT = { small: ['Small', 'The total is 4 to 10, but not a triple'], big: ['Big', 'The total is 11 to 17, but not a triple'], n1: ['One number', 'It shows on one, two or three dice'], s4: ['Total', 'The exact total of the three dice'], p12: ['Two dice', 'Both of these numbers show'], d1: ['Double', 'At least two dice show this number'], t1: ['Triple', 'All three dice show this number'], any: ['Any triple', 'All three dice are alike, any number'] };
