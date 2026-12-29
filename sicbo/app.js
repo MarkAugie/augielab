@@ -71,8 +71,8 @@ function tapSpot(id, spot) {
   save(); draw(); if (!why) fly(id, spot);
 }
 async function roll() {
-  if (phase === 'rolling') { if (performance.now() - began < 450) return; skipped = true;   // a double tap on Roll is not a Skip
-    dome?.skip(); flat.skip(); return; }
+  if (performance.now() - began < 450) return;                // a double tap on Roll is not a Skip, and one on Skip is not a new roll
+  if (phase === 'rolling') { skipped = true; dome?.skip(); flat.skip(); return; }
   if (R.isBroke(game)) { R.rebuy(game); fresh(); save(); draw(); say('Here are <b>1,000 free chips</b>. Good luck!'); return; }
   if (!R.staked(game.bets)) { if (phase !== 'paid' || R.same(game)) { fresh(); draw(); say('Put a chip on the table first: <b>tap a spot</b>.'); return; } }
   fresh(); phase = 'rolling'; skipped = false; began = performance.now(); if ($('stage').getBoundingClientRect().top < 0) scrollTo({ top: 0, behavior: calm() ? 'auto' : 'smooth' }); view = { parts: game.parts, bets: game.bets }; draw(); say('Asking the quantum generator…');
@@ -80,9 +80,9 @@ async function roll() {
   const bets = game.bets, r = R.settle(game, got.dice), from = dice; dice = got.dice; save();
   say('The dice are shaking…');
   try { if (skipped) await showNow(got.dice); else await show(got.dice); } catch (e) { console.error(e); dome = null; document.body.classList.remove('has3d'); $('flat').hidden = false; flat.show(got.dice); }
-  phase = 'paid'; view = null; result = { bets, lit: new Set(R.winners(got.dice)), wins: new Map(r.wins.map(w => [w.id, w.win])) };
+  phase = 'paid'; began = performance.now(); view = null; result = { bets, lit: new Set(R.winners(got.dice)), wins: new Map(r.wins.map(w => [w.id, w.win])) };
   $('sourceText').textContent = got.source === 'quantum' ? 'Rolled with quantum random numbers.' : 'The quantum generator is offline, so your browser rolled the dice.';
-  draw(); say(outcome(r)); window.labTrack?.('roll'); plan(); if ($('setup').open) drawSetup();
+  draw(); say(outcome(r)); window.labTrack?.('roll'); plan(); $('rebuy').disabled = false; for (const b of $('tables').children) b.disabled = false;
 }
 let skipped = false, began = 0;
 async function showNow(numbers) { ready = null; if (dome) { pose = shakes.resting(numbers); dome.set(pose, true); } else flat.show(numbers); }
