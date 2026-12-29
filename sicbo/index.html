@@ -34,7 +34,7 @@
     </section>
     <div class="talk">
       <div class="msg" id="msg" role="status"></div>
-      <button type="button" class="teach" id="teach">New here? <b>Teach me</b></button>
+      <div class="helps"><button type="button" class="teach" id="teach">New here? <b>Teach me</b></button><button type="button" class="ask" id="openCoach"><b>Coach</b><span id="coachLine"></span></button></div>
       <section class="lesson" id="lesson" aria-labelledby="lessonStep" tabindex="-1" hidden>
         <p class="step" id="lessonStep"></p>
         <div class="says" id="lessonText" role="status"></div>
@@ -84,6 +84,22 @@
   <div class="foot"><button type="button" class="btn" data-close>Done</button></div>
 </dialog>
 
+<dialog id="coach" aria-labelledby="coachTitle">
+  <h2 id="coachTitle">The coach</h2>
+  <label class="field">Which bet? <select id="coachBet"></select></label>
+  <dl class="facts" id="facts" aria-live="polite"></dl>
+  <h3 id="manyTitle">Play 10,000 rounds</h3>
+  <p>You get 1,000 practice chips and make this one bet again and again. Your own chips stay where they are.</p>
+  <div class="stakes" id="stakes" role="group" aria-label="Chips on each round"></div>
+  <button type="button" class="btn" id="runMany">Play 10,000 rounds</button>
+  <div id="many" hidden>
+    <p id="manyStory" role="status"></p>
+    <div class="chart" id="chart"></div>
+    <details><summary>Show the numbers</summary><table><thead><tr><th>Rounds</th><th>Your chips</th></tr></thead><tbody id="manyRows"></tbody></table></details>
+  </div>
+  <div class="foot"><button type="button" class="btn" data-close>Close</button></div>
+</dialog>
+
 <template id="explain">
   <h2>What's happening?</h2>
   <h3>New here? Start with this</h3>
@@ -97,6 +113,10 @@
   <p>The three numbers are picked first, when you press Roll. Then your phone works out how three dice would tumble and bounce under the dome, and turns each die so it stops on its number. The show can't change the result, and every number is equally likely.</p>
   <h3>The house always has an edge</h3>
   <p>In a casino, every bet pays a little less than it should. On Small and Big the house keeps about 2.8% of what you bet in the long run. On the exciting long shots it keeps 10 to 19%, and in Macau up to 47%. Under Setup you can pick the <strong>Fair</strong> table, where nobody has an edge.</p>
+  <h3>The coach</h3>
+  <p>Tap a box and then <strong>Coach</strong>. It counts all 216 ways three dice can land and tells you how often that bet wins, what it pays, what a fair table would pay, and what the house keeps. Those are exact counts, not guesses.</p>
+  <h3>Play 10,000 rounds</h3>
+  <p>In the coach's box you can also play one bet <strong>10,000 times</strong> in a moment and see what happens to 1,000 chips. Any single roll is luck, but over thousands of rolls the house's small edge usually wins. Your browser picks these rolls itself, not the quantum generator, because it takes about 30,000 dice.</p>
   <p>The chips are pretend. There is no money here and nothing to buy.</p>
 </template>
 <script src="/lab/explain.js?v=3" defer></script>

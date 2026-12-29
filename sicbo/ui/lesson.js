@@ -8,5 +8,5 @@ export const STEPS = [
   { tab: 'totals', boxes: Array.from({ length: 14 }, (_, i) => `s${i + 4}`), text: 'Now guess the <b>exact total</b>. That is harder, so it pays more: ×60 means you win 60 for each chip. Tap a total.', after: '4 and 17 pay the most because they almost never come. 10 and 11 come most often.' },
   { tab: 'alike', boxes: six('d'), text: 'A <b>double</b> means at least two dice show the same number. Tap the pair you want.', after: 'A double pays 10 for each chip, but the one you pick comes only about 1 time in 14.' },
   { tab: 'alike', boxes: [...six('t'), 'any'], text: 'A <b>triple</b> means all three dice are alike. Pick one, or <b>Any triple</b>. It almost never comes, so it pays a lot.', after: 'Any triple comes 1 time in 36, one exact triple 1 time in 216. On a triple, Small and Big both lose.' },
-  { tab: 'main', text: '<b>That’s it, you know the game.</b> Now you play with your own chips. Pick a chip at the bottom, tap a box, press Roll. Small and Big are the best bets to start with.' },
+  { tab: 'main', text: '<b>That’s it, you know the game.</b> Now you play with your own chips. Pick a chip at the bottom, tap a box, press Roll. Small and Big are the best bets to start with. Not sure about a bet? Ask the <b>Coach</b>.' },
 ];

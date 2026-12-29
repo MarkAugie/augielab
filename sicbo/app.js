@@ -7,12 +7,15 @@ import { why } from './engine/why.js';
 import { buildBoard, drawBoard } from './ui/board.js';
 import { chip as chipPic, die } from './ui/draw.js';
 import { STEPS } from './ui/lesson.js';
+import { betChoices, drawChart, facts, rowsOf, shortLine, story } from './ui/coach.js';
+import { playMany } from './engine/many.js';
 import { createFlat } from './scene/flat.js';
 
 const $ = id => document.getElementById(id), KEY = 'sic-bo';
 const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
 const saved = load(), own = R.unpack(saved);                  // own = your chips and bets
 let game = own;                                              // what the table plays with: your own chips, or practice chips in the lesson
+let asked = 'small';                                         // the bet the coach talks about: the last box you tapped
 let lesson = null;                                           // { step, done, chip } while the lesson runs
 let all = saved.all === true, learned = saved.learned === true;   // all = every bet is shown, not only the Main tab
 let chip = R.CHIPS.includes(saved.chip) ? saved.chip : 5, tab = 'main', shake = saved.shake === 'calm' ? 'calm' : 'full';
@@ -55,7 +58,7 @@ function draw() {
   $('undo').disabled = locked || !game.undo.length; $('clear').disabled = locked || !R.staked(game.bets); $('same').disabled = locked || !can;
   const again = phase === 'paid' && !R.staked(game.bets) && can; $('roll').textContent = locked ? 'Skip' : R.isBroke(game) ? 'Free chips' : again ? 'Roll again' : 'Roll';
   $('roll').classList.toggle('wait', !locked && !R.isBroke(game) && !again && !R.staked(game.bets)); document.body.dataset.phase = phase;
-  $('teach').hidden = !!lesson || learned || (all && R.staked(own.last) > 0); $('showAll').hidden = all || !!lesson; $('tabs').hidden = !all || !!lesson;
+  $('teach').hidden = !!lesson || learned || (all && R.staked(own.last) > 0); $('openCoach').hidden = !!lesson || !all; $('coachLine').textContent = $('teach').hidden ? shortLine(asked, game.table) : ''; $('showAll').hidden = all || !!lesson; $('tabs').hidden = !all || !!lesson;
   document.body.classList.toggle('simple', !all || !!lesson); document.body.classList.toggle('learning', !!lesson); $('purseName').textContent = lesson ? 'Practice' : 'Chips';
   drawLesson();
 }
@@ -84,7 +87,7 @@ function tapSpot(id, spot) {
   if (phase === 'rolling') return;
   if (R.isBroke(game)) { fresh(); draw(); hello(); return; }
   if (lesson && !STEPS[lesson.step].boxes?.includes(id)) { say(STEPS[lesson.step].boxes ? 'Not that one yet. Tap a <b>bright box</b>.' : 'First press <b>Next</b>.'); return; }
-  fresh(); const no = R.place(game, id, chip);
+  fresh(); if (!lesson) asked = id; const no = R.place(game, id, chip);
   if (no === 'chips') tooBig();
   else if (no === 'limit') say(`${bet(id).name} is full: ${chips(R.SPOT_LIMIT)} at most in one box.`);
   else if (lesson) say(`You put ${chips(game.bets[id])} on <b>${bet(id).name}</b>. Now press <b>Roll</b>.`);
@@ -140,6 +143,23 @@ document.addEventListener('click', e => { if (e.target.closest('[data-teach]')) 
 $('teach').onclick = startLesson; $('teachAgain').onclick = () => { $('rules').close(); startLesson(); }; $('lessonQuit').onclick = endLesson;
 $('lessonNext').onclick = () => { if (phase === 'rolling') return; if (lesson.step === STEPS.length - 1) endLesson(); else goTo(lesson.step + 1); };
 $('showAll').onclick = () => { all = true; save(); draw(); hello(); $('tab-main').focus({ preventScroll: true }); };
+
+// ---------- the coach ----------
+let stake = 5, ran = null;                                    // ran = the last 10,000 rounds, to draw again if the screen turns
+function drawCoach() {
+  const f = facts(asked, game.table); $('coachBet').value = asked;
+  $('facts').innerHTML = [['It wins', f.chance], [`${TABLES[game.table].name} pays`, f.pays], ['A fair table would pay', f.fair], ['The house keeps', f.house]].map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('') + `<div class="verdict"><dt>In short</dt><dd>${f.verdict}</dd></div>`;
+  $('stakes').innerHTML = R.CHIPS.map(v => `<button type="button" data-stake="${v}" aria-pressed="${v === stake}">${v} chip${v === 1 ? '' : 's'}</button>`).join('');
+}
+const forget = () => { ran = null; $('many').hidden = true; $('runMany').textContent = 'Play 10,000 rounds'; };
+$('coachBet').innerHTML = betChoices(); $('coachBet').onchange = () => { asked = $('coachBet').value; forget(); drawCoach(); draw(); };
+$('openCoach').onclick = () => { stake = chip; forget(); drawCoach(); $('coach').showModal(); window.labTrack?.('coach'); };
+$('stakes').addEventListener('click', e => { const b = e.target.closest('[data-stake]'); if (!b) return; stake = +b.dataset.stake; forget(); drawCoach(); $('stakes').querySelector(`[data-stake="${stake}"]`).focus(); });
+$('runMany').onclick = () => {
+  const how = { id: asked, chips: stake, table: game.table }; ran = [playMany(how), how]; $('many').hidden = false; $('manyStory').innerHTML = story(...ran); $('manyRows').innerHTML = rowsOf(ran[0]); drawChart($('chart'), ...ran);
+  $('runMany').textContent = 'Play 10,000 more'; $('runMany').scrollIntoView({ block: 'start', behavior: calm() ? 'auto' : 'smooth' }); window.labTrack?.('simulate');
+};
+addEventListener('resize', () => { if (ran && $('coach').open) drawChart($('chart'), ...ran); });
 
 // ---------- setting up the page ----------
 buildBoard($('tabs'), $('panels'), tapSpot, t => { tab = t; draw(); if (phase === 'bet' && !R.staked(game.bets)) hello(); });
