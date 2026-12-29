@@ -39,6 +39,7 @@
   .bar .onlyS { display: none; }
   .bar .clk { font-variant-numeric: tabular-nums; }
   .bar button, .bar a.btn { background: var(--barink); color: var(--bar); border: 0; border-radius: 4px; padding: 6px 10px; min-height: 44px; min-width: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; font-weight: 600; }
+  .bar.top button, .bar.top a.btn { flex: none; }
   .bar button[aria-pressed=true] { background: #FFF; color: var(--barink); }
   .bar.bottom { background: #221E16; color: var(--dim); font-weight: 500; flex-wrap: wrap; white-space: normal; gap: 6px 14px; }
   .bar.bottom .tab { color: var(--bar); }
@@ -159,6 +160,10 @@
   #player .what { max-width: 40vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dim); font-size: max(var(--min), .9rem); }
   #player button { background: var(--bar); color: var(--barink); border: 0; border-radius: 999px; min-width: 44px; min-height: 44px; padding: 0 12px; font-weight: 700; cursor: pointer; }
 
+  #podNote { position: fixed; left: 50%; bottom: 58px; transform: translateX(-50%); z-index: 20; width: max-content; max-width: 94vw; background: #221E16; border: 1px solid var(--bar); border-radius: 12px; padding: 12px 18px; font-size: max(var(--min), 1rem); text-align: center; box-shadow: 0 6px 30px #000a; }
+  body:has(#player:not([hidden])) #podNote { margin-bottom: 68px; }      /* above the player */
+  #bPod:disabled { opacity: 1; cursor: progress; }
+
   #feedlist { padding: 8px 12px; background: #17140F; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: max(var(--min), .85rem); color: var(--dim); max-height: 30vh; overflow: auto; }
   .feed { display: inline-flex; align-items: center; gap: 6px; }
   .feed i { width: 10px; height: 10px; border-radius: 50%; background: #34D58A; display: inline-block; }
@@ -167,7 +172,9 @@
   :focus-visible { outline: 3px solid #FFD36E; outline-offset: 2px; }
 
   /* phone and small screens: one topic at a time, tabs on top, full summaries */
-  @media (max-width: 1320px) { .bar.top .lab .pre { display: none; } }   /* room for the buttons */
+  @media (max-width: 1600px) { .bar.top .lab .pre { display: none; } }   /* room for the buttons */
+  @media (max-width: 1365px) { .bar.top #clk, .bar.top #upd:not(.stale) { display: none; } .bar.top { gap: 8px; } }
+  @media (max-width: 1200px) { .bar.top #bFull { display: none; } }   /* the F key still does it */
   @media (max-width: 1100px) {
     html { font-size: calc(18px * var(--scale)); }
     body { height: auto; min-height: 100vh; }
@@ -194,7 +201,8 @@
     .row .dek { -webkit-line-clamp: unset; }
     .row .sum { display: block; }
     .row .sum p { font: 1.02rem/1.5 "Source Serif 4", Georgia, serif; color: #E4DCCB; margin-top: 6px; }
-    #player { bottom: 12px; }
+    #player, #podNote { bottom: 12px; }
+    #player { gap: 6px; padding: 6px; }
     #player .what { display: none; }
     .rd { padding: 14px 16px 18px; }
     .rd h2 { font-size: 1.45rem; }
@@ -210,6 +218,7 @@
   <span id="upd">loading…</span><span class="sr" id="live" aria-live="polite"></span>
   <span class="clk hideS" id="clk">--:--</span>
   <button id="bListen" title="Read the news to me (L)">▶ Listen</button>
+  <button id="bPod" title="A fresh two-host podcast of the news right now (P)">Podcast</button>
   <button id="bCalm" aria-pressed="false" title="Calm mode: hide stories mainly about death, violence or disaster">Calm</button>
   <button id="bMute" title="Mute words: hide stories that mention them">Mute</button>
   <button id="bSmall" title="Smaller text" aria-label="Smaller text">A−</button>
@@ -229,15 +238,17 @@
   </section>
 </main>
 
+<div id="podNote" role="status" hidden></div>
 <div id="player" hidden role="region" aria-label="Listening">
   <span class="what" id="plWhat"></span>
   <button id="plPause" title="Pause or resume" aria-label="Pause">❚❚</button>
   <button id="plNext" title="Next story" aria-label="Next story">⏭</button>
   <button id="plSpeed" title="Reading speed">1×</button>
+  <button id="plSend" title="Send the podcast's text to another app, like a read-aloud app" hidden>Send</button>
   <button id="plStop" title="Stop" aria-label="Stop">■</button>
 </div>
 
-<div class="bar bottom" id="status"><span class="tab">[newscon]</span><span class="keys">keys 0–6: jump to topic · L: listen · F: full screen · Esc: close</span><a class="lab onlyS" href="/"><img src="/favicon.svg" alt="" width="30" height="30"><span>No ads. Compliments of <b>AugieLab.dev</b></span></a><span class="sp"></span>
+<div class="bar bottom" id="status"><span class="tab">[newscon]</span><span class="keys">keys 0–6: jump to topic · L: listen · P: podcast · F: full screen · Esc: close</span><a class="lab onlyS" href="/"><img src="/favicon.svg" alt="" width="30" height="30"><span>No ads. Compliments of <b>AugieLab.dev</b></span></a><span class="sp"></span>
   <span id="edn"></span><button id="bFeeds" aria-expanded="false">sources</button></div>
 <div id="feedlist" hidden></div>
 
@@ -263,6 +274,9 @@
   <p>Claude (Anthropic's AI) reads each new story group and writes a plain headline, a one-line takeaway and a one- or two-paragraph summary in its own words. It only sees the outlets' headlines and teasers, not the full articles, and is told to state no more than they do and to use "says" for claims. Opinion and question pieces are marked "Analysis:". It also writes the three-sentence "big picture" at the top about once an hour. Each story is written once and shared by everyone. AI summaries can be wrong: open a story to see every outlet's headline and teaser, with a link to the original.</p>
   <h3>Listen</h3>
   <p>Press Listen (or L) and your device reads the big picture and the stories aloud, one after another, like a radio bulletin. On a phone it reads the topic you're looking at. Pause, skip to the next story or change the speed from the little player. It uses your device's own voice, so nothing extra is sent anywhere.</p>
+  <h3>Podcast</h3>
+  <p>Press Podcast (or P) and Claude writes a new show, for two hosts, from the outlets' headlines and teasers at that moment. It takes about 20 seconds, then your device reads it with its own voices: two different ones if it has them, or one voice at two pitches. The biggest stories come first, then something from every topic, Oregon included, and good news to finish. If somebody made a show in the last 15 minutes, or the same stories still lead, you get that one right away. Calm and Mute apply here too. The script is written by AI and can be wrong.</p>
+  <p>Phones usually stop a web page's voice when the screen goes dark, so the page keeps the screen on while it talks. To listen with the screen off, press Send and pick a read-aloud app.</p>
   <h3>Calm mode and good news</h3>
   <p>Calm hides stories that are mainly about death, violence or disaster, for when you want to know what's going on without the worst of it. "Good news" shows only the uplifting stories. "Since last visit" shows what's new since you last had the page open. All three settings, and the text size, are remembered on this device only.</p>
   <h3>Mute words</h3>
@@ -500,14 +514,26 @@ document.addEventListener('click', e => {
 
 // ---------- listen (the device's own voice) ----------
 const synth = window.speechSynthesis;
+let pod = null, podBusy = false;                       // the show being played; a show being written
 let speaking = false, paused = false, queue = [], qAt = 0, parts = [], pAt = 0, rate = store.get('nc-rate', 1), curId = null;
-if (!synth) $('bListen').hidden = true;
+if (!synth) { $('bListen').hidden = true; $('bPod').hidden = true; }
 $('plSpeed').textContent = rate + '×';
 function pickVoice() {
   const vs = synth.getVoices().filter(v => /^en(-|_|$)/i.test(v.lang));
   return vs.find(v => /natural|neural|online/i.test(v.name) && /en-US/i.test(v.lang)) || vs.find(v => /google us english/i.test(v.name)) || vs.find(v => /en-US/i.test(v.lang) && v.localService) || vs[0] || null;
 }
-const chunks = text => (String(text).replace(/\s+/g, ' ').match(/[^.!?]+[.!?]+["”’)]*|\S[^.!?]*$/g) || []).map(x => x.trim()).filter(Boolean);
+// the second host: another English voice if the device has one, otherwise the same voice a little lower
+function pickSecond(first) {
+  const vs = synth.getVoices().filter(v => /^en(-|_|$)/i.test(v.lang) && first && v.voiceURI !== first.voiceURI && v.localService === first.localService);
+  const same = l => String(l).replace('_', '-').toLowerCase() === String(first.lang).replace('_', '-').toLowerCase();
+  return vs.find(v => same(v.lang) && /\b(guy|david|mark|christopher|eric|roger|alex|daniel|male)\b/i.test(v.name) && !/female/i.test(v.name)) || vs.find(v => same(v.lang)) || vs[0] || null;
+}
+// one sentence at a time; the dots in "U.S.", "Mr." and "3.7 million" don't end one
+const chunks = text => { const out = [];
+  String(text).replace(/\s+/g, ' ').trim().split(/([.!?]+["”’)]*) (?=["“‘(]?[\p{Lu}\d])/u).forEach((x, k) => { if (k % 2) out[out.length - 1] += x; else out.push(x); });
+  const full = []; for (const x of out) { const p = full[full.length - 1];
+    if (p && /(^|[\s.(“"])(\p{Lu}|Mr|Mrs|Ms|Dr|St|Gov|Sen|Rep|Gen|Lt|Sgt|Col|Jr|Sr|No|vs)\.$/u.test(p) && p.length < 220) full[full.length - 1] = p + ' ' + x; else full.push(x); }
+  return full.filter(x => /[\p{L}\d]/u.test(x)); };
 function startListen(stories, withBrief) {
   if (!synth) return;
   stopListen(true);
@@ -515,9 +541,12 @@ function startListen(stories, withBrief) {
   if (withBrief && D && D.brief && D.brief.status === 'ok') queue.push({ id: null, label: 'The big picture', text: 'The big picture. ' + D.brief.text });
   stories.forEach(s => queue.push({ id: s.id, label: s.h, text: `${NAME[s.topic] || ''}. ${s.h}. ${s.ai ? s.s : 'No summary yet.'}` }));
   if (!queue.length) return;
-  speaking = true; paused = false; qAt = 0;
+  track('listen'); startItems(queue);
+}
+function startItems(items) {
+  queue = items; speaking = true; paused = false; qAt = 0;
   $('player').hidden = false; $('bListen').textContent = '■ Stop';
-  wakeLock(true); track('listen');
+  wakeLock(true);
   playItem();
 }
 function playItem() {
@@ -525,13 +554,15 @@ function playItem() {
   if (qAt >= queue.length) { stopListen(); return; }
   const it = queue[qAt]; curId = it.id; markSpeaking();
   $('plWhat').textContent = it.label;
-  parts = chunks(it.text); pAt = 0; speakPart();
+  parts = it.lines ? it.lines.flatMap(l => chunks(l.t).map(t => ({ t, v: l.v }))) : chunks(it.text).map(t => ({ t, v: 'A' }));
+  pAt = 0; speakPart();
 }
 function speakPart() {
   if (!speaking) return;
   if (pAt >= parts.length) { qAt++; setTimeout(playItem, 700); return; }
-  const u = new SpeechSynthesisUtterance(parts[pAt]);
-  const v = pickVoice(); if (v) u.voice = v;
+  const part = parts[pAt], u = new SpeechSynthesisUtterance(part.t);
+  const a = pickVoice(), b = part.v === 'B' ? pickSecond(a) : null, v = b || a; if (v) u.voice = v;
+  if (part.v === 'B' && !b) u.pitch = 0.75;
   u.rate = rate; u.lang = v ? v.lang : 'en-US';
   const mine = qAt;
   u.onend = () => { if (speaking && mine === qAt && !paused) { pAt++; speakPart(); } };
@@ -539,6 +570,7 @@ function speakPart() {
   synth.speak(u);
 }
 function stopListen(quiet) {
+  pod = null; $('plSend').hidden = true; $('bPod').textContent = podBusy ? 'Writing…' : 'Podcast';
   speaking = false; paused = false; curId = null;
   try { synth && synth.cancel(); } catch (e) {}
   $('player').hidden = true; $('bListen').textContent = '▶ Listen'; $('plPause').textContent = '❚❚';
@@ -552,11 +584,62 @@ function markSpeaking() {
   if (el) { el.classList.add('speaking'); if (speaking) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
 }
 function listenNow() {
-  if (speaking) { stopListen(); return; }
+  if (speaking) { const was = pod; stopListen(); if (!was) return; }      // during a podcast, Listen switches over
   const code = isPhone() ? tab : 'top';
   const list = (lists[code] || []).slice(0, code === 'top' ? 12 : 10);
   startListen(list, code === 'top' && filter === 'all');
 }
+// ---------- podcast ----------
+let noteT = 0;
+function podNote(text, secs) { clearTimeout(noteT); $('podNote').textContent = text; $('podNote').hidden = !text; if (text && secs) noteT = setTimeout(() => { $('podNote').hidden = true; }, secs * 1000); }
+async function getShow() {
+  for (let i = 0; i < 20; i++) {
+    const r = await fetch('/api/news', { method: 'POST', cache: 'no-store' }).then(r => r.json()).catch(() => null);
+    if (!r || !r.busy) return r;
+    await new Promise(res => setTimeout(res, 4000));       // another visitor's show is being written: it's ours too
+  }
+  return null;
+}
+const clock = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+async function podcast() {
+  if (podBusy) return;
+  if (pod) { stopListen(); return; }
+  stopListen();
+  podBusy = true; $('bPod').textContent = 'Writing…'; $('bPod').disabled = true; wakeLock(true);
+  podNote('Writing your podcast from the news right now. About 20 seconds…');
+  // said inside the tap: phones only let a page talk later if it already spoke when it was tapped
+  try { const u = new SpeechSynthesisUtterance('One moment. Getting the latest news.'); const v = pickVoice(); if (v) u.voice = v; u.rate = rate; synth.speak(u); } catch (e) {}
+  const r = await getShow();
+  podBusy = false; $('bPod').textContent = 'Podcast'; $('bPod').disabled = false; podNote('');
+  if (speaking) return;                                      // Listen was pressed in the meantime
+  // this reader's Calm and Mute settings apply to the shared show
+  const all = r && r.ok ? r.segs : [];
+  const segs = all.filter(g => { const s = byId.get(g.id); return !(calm && g.heavy) && !(s && muted(s)) && !(muteRe && muteRe.test([g.h, ...g.lines.map(l => l.t)].join(' \n '))); });
+  if (!segs.length) {
+    wakeLock(!!document.fullscreenElement);
+    podNote(all.length ? `Every story in this show is hidden by ${hideWhy()}.` : r && r.error === 'limit' ? 'That\'s all the new podcasts for today. Listen still works.' : 'Couldn\'t make the podcast just now. Try again in a minute, or press Listen.', 9);
+    return;
+  }
+  const d = new Date(r.made), day = d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+  const intro = `This is Newscon, with the news as of ${clock(r.made)}, ${day}. The script is written by A.I. from news headlines, so check anything important.`;
+  synth.cancel(); await new Promise(res => setTimeout(res, 150)); startItems([{ id: null, label: `Podcast, ${clock(r.made)}`, text: intro },
+    ...segs.map(g => ({ id: g.id, label: g.h, lines: g.lines })),
+    { id: null, label: 'The end', text: 'That\'s the news from Newscon. No ads, compliments of AugieLab dot dev.' }]);
+  pod = { made: r.made, text: `Newscon podcast, ${day}, ${clock(r.made)}\n\n${intro}\n\n${segs.map(g => g.lines.map(l => l.t).join('\n')).join('\n\n')}` };
+  $('bPod').textContent = '■ Stop'; $('bListen').textContent = '▶ Listen';
+  $('plSend').hidden = false; track('podcast');
+  if (r.old) podNote(`No new show right now, so this is the one from ${clock(r.made)}.`, 8);
+}
+$('bPod').onclick = podcast;
+$('plSend').onclick = async () => {
+  if (!pod) return;
+  const text = pod.text;
+  if (speaking && !paused) $('plPause').click();             // so two voices don't talk over each other
+  try {
+    if (navigator.share) await navigator.share({ title: 'Newscon podcast', text });
+    else { await navigator.clipboard.writeText(text); podNote('Copied. Paste it into your read-aloud app.', 6); }
+  } catch (e) { if (!e || e.name !== 'AbortError') podNote('Couldn\'t send it from this browser.', 6); }
+};
 $('bListen').onclick = listenNow;
 $('plStop').onclick = () => stopListen();
 $('plNext').onclick = () => { if (!speaking) return; const keep = qAt + 1; synth.cancel(); qAt = keep; paused = false; $('plPause').textContent = '❚❚'; setTimeout(playItem, 150); };
@@ -593,6 +676,7 @@ addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey || /input|textarea|select/i.test(e.target.tagName) || $('reader').open || $('mute').open) return;
   if (e.key === 'f' || e.key === 'F') $('bFull').click();
   if (e.key === 'l' || e.key === 'L') listenNow();
+  if ((e.key === 'p' || e.key === 'P') && synth) podcast();
   const n = '0123456'.indexOf(e.key);
   if (n >= 0) { const code = ['top', ...AREAS][n]; if (isPhone()) setTab(code); const el = $('p-' + code); el.scrollIntoView({ block: 'nearest' }); el.focus({ preventScroll: true }); }
 });
