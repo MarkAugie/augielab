@@ -2,6 +2,7 @@
 //   GET /api/news            ->  { ok, generated, brief{}, stories[], top[], ticker[], topics[], feeds[] }
 //   GET /api/news?edition=1  ->  the page calls this when a new Claude edition is due; it waits for Claude.
 //   POST /api/news           ->  the Podcast button: a two-host script of the news right now; it waits for Claude.
+//   GET /api/news?podcast=1  ->  the last show made (same shape). Never makes a new one, so it costs nothing.
 //        { ok, made, segs: [{ id, h, topic, heavy, lines: [{ v: 'A'|'B', t }] }] }  or  { ok: false, busy | error }
 //
 // How it works
@@ -544,6 +545,10 @@ export async function onRequestGet(ctx) {
 }
 async function handle({ request, env }) {
   const origin = request.url;
+  if (new URL(origin).searchParams.get('podcast') === '1') {
+    const r = dbOf(env) && await dbOf(env).prepare(`SELECT made, body FROM news_meta WHERE k = 'podcast'`).first().catch(() => null);
+    return json(r ? { ok: true, made: r.made, segs: JSON.parse(r.body).segs } : { ok: false, error: 'none yet' });
+  }
   const raw = await rawNow(origin);
   const DB = dbOf(env);
   const aiOn = !!(DB && env.ANTHROPIC_API_KEY && capOf(env) !== 0);

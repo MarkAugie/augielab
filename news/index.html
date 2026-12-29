@@ -161,6 +161,7 @@
   #player button { background: var(--bar); color: var(--barink); border: 0; border-radius: 999px; min-width: 44px; min-height: 44px; padding: 0 12px; font-weight: 700; cursor: pointer; }
 
   #podNote { position: fixed; left: 50%; bottom: 58px; transform: translateX(-50%); z-index: 20; width: max-content; max-width: 94vw; background: #221E16; border: 1px solid var(--bar); border-radius: 12px; padding: 12px 18px; font-size: max(var(--min), 1rem); text-align: center; box-shadow: 0 6px 30px #000a; }
+  body:has(#player:not([hidden])) #podNote { margin-bottom: 68px; }      /* above the player */
   #bPod:disabled { opacity: 1; cursor: progress; }
 
   #feedlist { padding: 8px 12px; background: #17140F; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: max(var(--min), .85rem); color: var(--dim); max-height: 30vh; overflow: auto; }
