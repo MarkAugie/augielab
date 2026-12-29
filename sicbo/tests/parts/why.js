@@ -1,0 +1,29 @@
+// The one-line reason after a roll never says the wrong thing: read back and compared with the engine, for every bet and roll.
+import { BETS, bet, hits } from '../../engine/bets.js';
+import { ROLLS } from '../../engine/odds.js';
+import { why } from '../../engine/why.js';
+import { STEPS } from '../../ui/lesson.js';
+import { seeded, check, same, done } from '../helpers.js';
+
+const say = (d, ...ids) => why(d, ids);
+same(say([6, 2, 2], 'small'), '6 + 2 + 2 = 10. That is Small, so Small pays.', 'Mark’s example');
+same(say([6, 5, 2], 'small'), '6 + 5 + 2 = 13. That is Big, so Small loses.', 'small loses');
+same(say([2, 2, 2], 'small'), '2 + 2 + 2 = 6, but that is a triple, so Small loses.', 'triple');
+same(say([5, 1, 5], 'n5'), 'Two dice show 5, so Number 5 pays.', 'number'); same(say([5, 1, 5], 'n2'), 'No die shows 2, so Number 2 loses.', 'no number');
+same(say([4, 4, 1], 's9'), '4 + 4 + 1 = 9, so Total 9 pays.', 'total'); same(say([4, 4, 2], 's9'), '4 + 4 + 2 = 10, not 9, so Total 9 loses.', 'not that total');
+same(say([4, 4, 2], 'd2'), 'Only one die shows 2, so Double 2 loses.', 'double'); same(say([4, 4, 2], 't4'), 'Only two dice show 4, so Triple 4 loses.', 'triple 4'); same(say([4, 4, 4], 'any'), 'All three dice show 4, so Any triple pays.', 'any');
+same(say([1, 2, 5], 'p25'), 'There is a 2 and a 5, so 2 and 5 pays.', 'two'); same(say([1, 5, 5], 'p25'), 'There is a 5 but no 2, so 2 and 5 loses.', 'one of two'); same(say([1, 1, 3], 'p25'), 'There is no 2 and no 5, so 2 and 5 loses.', 'none of two');
+same(say([1, 2, 5], 'small', 'big'), '1 + 2 + 5 = 8. That is Small. Small pays, Big loses.', 'two bets'); same(say([1, 2, 5], 'big', 'n6'), '1 + 2 + 5 = 8. That is Small. Both of your bets lose.', 'both lose');
+same(say([1, 2, 5], 'small', 'p25', 's8', 'big'), '1 + 2 + 5 = 8. That is Small. 3 bets pay, Big loses.', 'many'); same(say([3, 3, 3], 'n3', 'any'), '3 + 3 + 3 = 9. That is a triple. Number 3 and Any triple pay.', 'both pay');
+for (const b of BETS) for (const r of ROLLS) {
+  const s = why(r, [b.id]), won = hits(b, r) > 0; check(s.endsWith(won ? `so ${b.name} pays.` : `so ${b.name} loses.`) && !/undefined|NaN/.test(s), `${b.id} on ${r}: ${s}`);
+  const sum = s.match(/^(\d) \+ (\d) \+ (\d) = (\d+)/); if (sum) check(+sum[1] + +sum[2] + +sum[3] === +sum[4], `sum: ${s}`);
+}
+const rnd = seeded(5); for (let i = 0; i < 4000; i++) {
+  const ids = BETS.map(b => b.id).filter(() => rnd() < .02 + rnd() * .3), r = ROLLS[Math.floor(rnd() * 216)]; if (ids.length < 2) continue; const s = why(r, ids), won = ids.filter(id => hits(bet(id), r)).length;
+  check(won ? /pays?[.,]/.test(s) : /of your bets lose\.$/.test(s), `${ids} on ${r}: ${s}`); check(/undefined|NaN/.test(s) === false && s.length < 80, `short: ${s}`); const m = s.match(/(\d+) bets pay/); if (won > 2) check(m && +m[1] === won, `count: ${s}`);
+}
+// the lesson: real boxes, on the right tab, and the numbers it teaches are true
+for (const st of STEPS) for (const id of st.boxes || []) { const b = bet(id); check(st.tab === { small: 'main', big: 'main', number: 'main', total: 'totals' }[b.kind] || st.tab === 'alike' && ['double', 'triple', 'any'].includes(b.kind), `${id} is on tab ${st.tab}`); }
+const ways = id => ROLLS.filter(r => hits(bet(id), r)).length; same([Math.round(216 / ways('d3')), 216 / ways('any'), 216 / ways('t2')], [14, 36, 216], 'the lesson’s "1 time in"');
+done('Every reason matches the engine.');

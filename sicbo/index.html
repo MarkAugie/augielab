@@ -32,13 +32,22 @@
       <canvas id="dome" aria-hidden="true"></canvas>
       <div class="flat" id="flat" aria-hidden="true" hidden></div>
     </section>
-    <div class="msg" id="msg" role="status"></div>
+    <div class="talk">
+      <div class="msg" id="msg" role="status"></div>
+      <button type="button" class="teach" id="teach">New here? <b>Teach me</b></button>
+      <section class="lesson" id="lesson" aria-labelledby="lessonStep" tabindex="-1" hidden>
+        <p class="step" id="lessonStep"></p>
+        <div class="says" id="lessonText" role="status"></div>
+        <div class="row"><button type="button" id="lessonQuit">Skip the lesson</button><button type="button" class="next" id="lessonNext">Next</button></div>
+      </section>
+    </div>
     <section class="board" aria-label="The betting table">
       <div class="tabs" id="tabs" role="tablist" aria-label="Kinds of bets"></div>
       <div class="panels" id="panels"></div>
+      <button type="button" class="more" id="showAll">Show all bets</button>
     </section>
-    <section class="bar" aria-label="Your chips">
-      <div class="purse"><span>Chips <b id="hand"></b></span><span>Bet <b id="bet"></b></span></div>
+    <section class="bar" id="bar" aria-label="Your chips">
+      <div class="purse"><span><span id="purseName">Chips</span> <b id="hand"></b></span><span>Bet <b id="bet"></b></span></div>
       <div class="chips" id="chips" role="group" aria-label="Which chip to put down"></div>
       <div class="acts">
         <button type="button" id="undo">Undo</button>
@@ -58,6 +67,8 @@
   <h3>The bets</h3>
   <dl id="betList"></dl>
   <p>In a triple all three dice are alike. Small and Big both lose then. At a casino table, that is where the house gets its edge on those two.</p>
+  <h3>New to this game?</h3>
+  <button type="button" class="plain" id="teachAgain">Teach me on the table, step by step</button>
   <div class="foot"><button type="button" class="btn" data-close>Close</button></div>
 </dialog>
 
@@ -75,6 +86,9 @@
 
 <template id="explain">
   <h2>What's happening?</h2>
+  <h3>New here? Start with this</h3>
+  <p><strong>You are guessing how three dice will land.</strong> Small means the three dice add up to 4 to 10, and Big means 11 to 17. Guess right and you win as many chips as you bet, but if all three dice are the same, both lose.</p>
+  <p><button type="button" class="teach" data-teach>Teach me on the table</button></p>
   <h3>An old game with three dice</h3>
   <p><strong>Sic Bo</strong> comes from China, and the name means something like "precious dice". You guess what three dice will show: a small or a big total, a certain number, a pair, or all three alike. One roll settles every bet on the table.</p>
   <h3>Where the rolls come from</h3>
