@@ -4,7 +4,7 @@ import { playMany } from '../../engine/many.js';
 import { odds, ROLLS } from '../../engine/odds.js';
 import { roll } from '../../engine/roll.js';
 import { PARTS, TABLES, winParts } from '../../engine/tables.js';
-import { facts, shortLine, story } from '../../ui/coach.js';
+import { facts, shortLine, story, usual } from '../../ui/coach.js';
 import { seeded, check, same, throws, done } from '../helpers.js';
 
 for (const t of Object.keys(TABLES)) for (const b of BETS) {
@@ -29,4 +29,10 @@ for (let s = 0; s < 60; s++) {
 let sum = 0; const N = 40; for (let i = 0; i < N; i++) sum += 1000 - playMany({ id: 'small', chips: 1, table: 'ac', nextByte: bytes(900 + i) }).parts / PARTS;
 const want = odds(bet('small'), 'ac').edge * 10000; check(Math.abs(sum / N - want) < 4 * 100 / Math.sqrt(N), `average loss ${sum / N}, the odds say ${want}`);
 const real = playMany({ id: 'big', chips: 1, table: 'ac' }); check(real.rounds === 10000 && Math.abs(real.wins - 4861) < 300, `the browser generator: ${real.wins} wins`); throws(() => playMany({ id: 'nope', chips: 1, table: 'ac' }), 'no such bet');
+// what the story calls usual is what most runs really do
+for (const [id, chips, table] of [['t1', 100, 'ac'], ['s4', 100, 'macau'], ['t1', 25, 'ac'], ['any', 100, 'ac'], ['small', 100, 'ac'], ['small', 5, 'ac'], ['n3', 25, 'ac'], ['t2', 5, 'ac'], ['p12', 5, 'macau'], ['t1', 100, 'fair']]) {
+  const how = { id, chips, table }, text = usual(how), ends = Array.from({ length: 150 }, (_, i) => playMany({ ...how, nextByte: bytes(5000 + i) }).rounds), num = +(text.match(/(?:just|about) ([\d,]+)/)?.[1] || '0').replace(/,/g, '');
+  if (/^Most runs/.test(text)) check(ends.filter(n => n === num).length > 75, `${id} ${chips}: ${text}`); else if (/More than half/.test(text)) check(ends.filter(n => n < num).length > 66, `${id} ${chips}: ${text} (${ends.filter(n => n < num).length} of 150 sooner)`); else check(false, `${id} ${chips} ${table}: ${text}`);
+}
+const tell = (parts, rounds, table = 'ac') => story({ rounds, wins: 5, parts, broke: rounds < 10000 }, { id: 'small', chips: 100, table }); check(tell(0, 80).startsWith('<b>Out of chips after 80'), 'out'); check(/^<b>Too few chips.*25\.71 left/.test(tell(9000, 80, 'fair')), `too few: ${tell(9000, 80, 'fair')}`); check(/just what you started/.test(tell(349920, 10000, 'fair')), 'a hair less is the same');
 done('The coach agrees with a second count, and 10,000 rounds add up.');

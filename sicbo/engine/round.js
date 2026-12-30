@@ -3,6 +3,7 @@
 import { BETS, bet, hits, isBet, total, isTriple } from './bets.js';
 import { DEFAULT_TABLE, PARTS, TABLES, winParts } from './tables.js';
 
+export { PARTS };
 export const START = 1000, CHIPS = [1, 5, 25, 100], SPOT_LIMIT = 500;
 export const newGame = (table = DEFAULT_TABLE) => ({ parts: START * PARTS, bets: {}, last: {}, table, undo: [] });
 

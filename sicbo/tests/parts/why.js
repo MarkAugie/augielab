@@ -14,7 +14,7 @@ same(say([4, 4, 1], 's9'), '4 + 4 + 1 = 9, so Total 9 pays.', 'total'); same(say
 same(say([4, 4, 2], 'd2'), 'Only one die shows 2, so Double 2 loses.', 'double'); same(say([4, 4, 2], 't4'), 'Only two dice show 4, so Triple 4 loses.', 'triple 4'); same(say([4, 4, 4], 'any'), 'All three dice show 4, so Any triple pays.', 'any');
 same(say([1, 2, 5], 'p25'), 'There is a 2 and a 5, so 2 and 5 pays.', 'two'); same(say([1, 5, 5], 'p25'), 'There is a 5 but no 2, so 2 and 5 loses.', 'one of two'); same(say([1, 1, 3], 'p25'), 'There is no 2 and no 5, so 2 and 5 loses.', 'none of two');
 same(say([1, 2, 5], 'small', 'big'), '1 + 2 + 5 = 8. That is Small. Small pays, Big loses.', 'two bets'); same(say([1, 2, 5], 'big', 'n6'), '1 + 2 + 5 = 8. That is Small. Both of your bets lose.', 'both lose');
-same(say([1, 2, 5], 'small', 'p25', 's8', 'big'), '1 + 2 + 5 = 8. That is Small. 3 bets pay, Big loses.', 'many'); same(say([3, 3, 3], 'n3', 'any'), '3 + 3 + 3 = 9. That is a triple. Number 3 and Any triple pay.', 'both pay');
+same(say([1, 2, 5], 'small', 'p25', 's8', 'big'), '1 + 2 + 5 = 8. That is Small. 3 bets pay, Big loses.', 'many'); same(say([3, 3, 3], 'n3', 'any'), '3 + 3 + 3 = 9. Number 3 and Any triple pay.', 'both pay');
 for (const b of BETS) for (const r of ROLLS) {
   const s = why(r, [b.id]), won = hits(b, r) > 0; check(s.endsWith(won ? `so ${b.name} pays.` : `so ${b.name} loses.`) && !/undefined|NaN/.test(s), `${b.id} on ${r}: ${s}`);
   const sum = s.match(/^(\d) \+ (\d) \+ (\d) = (\d+)/); if (sum) check(+sum[1] + +sum[2] + +sum[3] === +sum[4], `sum: ${s}`);

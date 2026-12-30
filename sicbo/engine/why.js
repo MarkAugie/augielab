@@ -24,5 +24,5 @@ export function why(dice, ids) {
   const t = total(dice), won = bets.filter(b => hits(b, dice)), lost = bets.filter(b => !hits(b, dice));
   const part = (a, single, many) => (a.length > 2 || (bets.length > 3 && a.length > 1) ? `${a.length} bets ${many}` : `${list(a.map(label))} ${a.length === 1 ? single : many}`);
   const end = !lost.length ? `${part(won, 'pays', 'pay')}.` : !won.length ? `${bets.length === 2 ? 'Both' : `All ${bets.length}`} of your bets lose.` : `${part(won, 'pays', 'pay')}, ${part(lost, 'loses', 'lose')}.`;
-  return `${dice.join(' + ')} = ${t}. That is ${isTriple(dice) ? 'a triple' : t <= 10 ? 'Small' : 'Big'}. ${end}`;
+  return `${dice.join(' + ')} = ${t}. ${bets.some(b => b.kind === 'small' || b.kind === 'big') ? `That is ${isTriple(dice) ? 'a triple' : t <= 10 ? 'Small' : 'Big'}. ` : ''}${end}`;
 }
