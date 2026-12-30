@@ -28,6 +28,7 @@ if (!all) {                                                  // an older save ca
 }
 let record = readRecord(saved.record, R.worth(own), isBet), sound = saved.sound === true;
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ ...R.pack(own), chip: lesson ? lesson.chip : chip, shake, dice, all, learned, sound, record })); } catch { /* private window: play on without saving */ } };
+const noTabs = matchMedia('(min-width: 1000px) and (min-height: 521px)');   // the same line as in app.css
 const quiet = matchMedia('(prefers-reduced-motion: reduce)'), calm = () => shake === 'calm' || quiet.matches;
 const chips = n => `${n.toLocaleString('en-US')} chip${n === 1 ? '' : 's'}`;
 
@@ -68,7 +69,7 @@ function draw() {
   document.body.classList.toggle('simple', !all || !!lesson); document.body.classList.toggle('learning', !!lesson); $('purseName').textContent = lesson ? 'Practice' : 'Chips';
   drawLesson(); drawPast();
 }
-function hello() { if (lesson) say(R.staked(game.bets) ? 'Your chips are down. Now press <b>Roll</b>.' : words(STEPS[lesson.step].text, game.table)); else say(R.isBroke(game) ? '<b>Out of chips.</b> Press <b>Free chips</b> for 1,000 more.' : R.staked(game.bets) ? 'Your bets are down. Press <b>Roll</b>.' : `To bet, ${where()}.`); }
+function hello() { if (lesson) say(R.staked(game.bets) ? 'Your chips are down. Now press <b>Roll</b>.' : words(STEPS[lesson.step].text, game.table, noTabs.matches)); else say(R.isBroke(game) ? '<b>Out of chips.</b> Press <b>Free chips</b> for 1,000 more.' : R.staked(game.bets) ? 'Your bets are down. Press <b>Roll</b>.' : `To bet, ${where()}.`); }
 // Shows where a chip can go: says it, and makes those boxes glow for a moment.
 const where = () => (lesson ? 'tap a <b>bright box</b>' : tab === 'main' || $('tabs').offsetParent === null ? 'tap the box <b>Small</b> or <b>Big</b>' : 'tap any <b>box</b>');
 let hintTimer = 0;
@@ -164,7 +165,7 @@ function drawPast() {                                         // not while the d
 function drawScores() {
   const r = record, n = r.rolls.length, t = tally(r.rolls), tile = (a, b, c = '') => `<div><dt>${a}</dt><dd>${b}${c && `<span>${c}</span>`}</dd></div>`;
   $('tiles').innerHTML = tile('Rounds played', r.rounds.toLocaleString('en-US')) + tile('Rounds won', r.rounds ? `${Math.round(100 * r.won / r.rounds)}%` : '0%', `${r.won.toLocaleString('en-US')} of ${r.rounds.toLocaleString('en-US')}`)
-    + tile('Biggest win', holdText(r.bestWin), r.bestOn && `won on ${bet(r.bestOn).name}`) + tile('Most chips', holdText(r.most)) + tile('Longest winning run', r.bestStreak, r.bestStreak === 1 ? 'round' : 'rounds') + tile('Free refills', r.refills);
+    + tile('Biggest win', holdText(r.bestWin), r.bestOn && `${r.bestBets > 1 ? 'mostly' : 'won'} on ${bet(r.bestOn).name}`) + tile('Most chips', holdText(r.most)) + tile('Longest winning run', r.bestStreak, r.bestStreak === 1 ? 'round' : 'rounds') + tile('Free refills', r.refills);
   $('tallyTitle').textContent = n ? `Your last ${n === 1 ? 'roll' : `${n} rolls`}` : 'No rolls yet'; const odds = { small: 105 / 216, big: 105 / 216, triple: 6 / 216 }, most = Math.max(...Object.values(t), .55 * n, 1);
   $('tally').innerHTML = n ? Object.keys(t).map(k => `<div class="bar-row"><span>${NAME[k]}</span><span class="track"><i style="width:${100 * t[k] / most}%"></i><u style="left:${100 * odds[k] * n / most}%"></u></span><b>${t[k]}</b></div>`).join('') + '<p class="keys"><span class="key"><i class="solid"></i>What you rolled</span><span class="key"><u></u>What the odds expect</span></p>' : '';
   $('log').innerHTML = [...r.rolls].reverse().map(d => `<li><span class="mini" role="img" aria-label="${d.join(', ')}">${d.map(x => die(x)).join('')}</span><b>${sum(d)}</b> ${NAME[kindOf(d)]}</li>`).join(''); $('wipe').disabled = !r.rounds || phase === 'rolling';
@@ -203,7 +204,7 @@ $('stage').addEventListener('click', () => { if (phase !== 'bet' || R.isBroke(ga
 $('undo').onclick = act(R.undo); $('clear').onclick = act(R.clear, () => 'The table is clear.'); $('same').onclick = act(R.same, () => `Same bets again: ${chips(R.staked(game.bets))}. Press <b>Roll</b>.`); $('roll').onclick = roll;
 
 const WHAT = { small: ['Small', 'The total is 4 to 10, but not a triple'], big: ['Big', 'The total is 11 to 17, but not a triple'], n1: ['One number', 'It shows on one, two or three dice'], s4: ['Total', 'The exact total of the three dice'], p12: ['Two dice', 'Both of these numbers show'], d1: ['Double', 'At least two dice show this number'], t1: ['Triple', 'All three dice show this number'], any: ['Any triple', 'All three dice are alike, any number'] };
-function drawRules() { $('edges').innerHTML = where3and18(game.table); $('teachAgain').disabled = phase === 'rolling' || !!lesson; $('betList').innerHTML = Object.entries(WHAT).map(([id, [name, when]]) => `<div><dt>${name}</dt><dd>${when}. <b>Pays ${id === 's4' ? `${paysText(game.table, bet('s10'))} to ${paysText(game.table, bet('s4'))}` : paysText(game.table, bet(id))}</b></dd></div>`).join(''); }
+function drawRules() { $('edges').innerHTML = where3and18(game.table, noTabs.matches); $('teachAgain').disabled = phase === 'rolling' || !!lesson; $('betList').innerHTML = Object.entries(WHAT).map(([id, [name, when]]) => `<div><dt>${name}</dt><dd>${when}. <b>Pays ${id === 's4' ? `${paysText(game.table, bet('s10'))} to ${paysText(game.table, bet('s4'))}` : paysText(game.table, bet(id))}</b></dd></div>`).join(''); }
 function drawSetup() {
   $('tables').innerHTML = Object.values(TABLES).map(t => `<button type="button" data-table="${t.id}" aria-pressed="${t.id === game.table}"><b>${t.name}</b><span>${t.note}</span></button>`).join('');
   $('shakes').innerHTML = [['full', 'Full shake', 'The dice tumble under the dome.'], ['calm', 'Calm', 'No shaking: the dice are just there.']].map(([id, n, t]) => `<button type="button" data-shake="${id}" aria-pressed="${id === (calm() ? 'calm' : 'full')}"><b>${n}</b><span>${t}</span></button>`).join('');
