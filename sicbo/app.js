@@ -69,6 +69,7 @@ function draw() {
   document.body.classList.toggle('simple', !all || !!lesson); document.body.classList.toggle('learning', !!lesson); $('purseName').textContent = lesson ? 'Practice' : 'Chips';
   drawLesson(); drawPast();
 }
+noTabs.addEventListener('change', () => { if (lesson && phase === 'bet') hello(); });   // the lesson's words follow a turned tablet
 function hello() { if (lesson) say(R.staked(game.bets) ? 'Your chips are down. Now press <b>Roll</b>.' : words(STEPS[lesson.step].text, game.table, noTabs.matches)); else say(R.isBroke(game) ? '<b>Out of chips.</b> Press <b>Free chips</b> for 1,000 more.' : R.staked(game.bets) ? 'Your bets are down. Press <b>Roll</b>.' : `To bet, ${where()}.`); }
 // Shows where a chip can go: says it, and makes those boxes glow for a moment.
 const where = () => (lesson ? 'tap a <b>bright box</b>' : tab === 'main' || $('tabs').offsetParent === null ? 'tap the box <b>Small</b> or <b>Big</b>' : 'tap any <b>box</b>');
@@ -204,7 +205,7 @@ $('stage').addEventListener('click', () => { if (phase !== 'bet' || R.isBroke(ga
 $('undo').onclick = act(R.undo); $('clear').onclick = act(R.clear, () => 'The table is clear.'); $('same').onclick = act(R.same, () => `Same bets again: ${chips(R.staked(game.bets))}. Press <b>Roll</b>.`); $('roll').onclick = roll;
 
 const WHAT = { small: ['Small', 'The total is 4 to 10, but not a triple'], big: ['Big', 'The total is 11 to 17, but not a triple'], n1: ['One number', 'It shows on one, two or three dice'], s4: ['Total', 'The exact total of the three dice'], p12: ['Two dice', 'Both of these numbers show'], d1: ['Double', 'At least two dice show this number'], t1: ['Triple', 'All three dice show this number'], any: ['Any triple', 'All three dice are alike, any number'] };
-function drawRules() { $('edges').innerHTML = where3and18(game.table, !noTabs.matches ? 'tabs' : lesson ? 'lesson' : all ? 'full' : 'button'); $('teachAgain').disabled = phase === 'rolling' || !!lesson; $('betList').innerHTML = Object.entries(WHAT).map(([id, [name, when]]) => `<div><dt>${name}</dt><dd>${when}. <b>Pays ${id === 's4' ? `${paysText(game.table, bet('s10'))} to ${paysText(game.table, bet('s4'))}` : paysText(game.table, bet(id))}</b></dd></div>`).join(''); }
+function drawRules() { $('edges').innerHTML = where3and18(game.table, lesson ? 'lesson' : noTabs.matches ? (all ? 'full' : 'button') : all ? 'tabs' : 'tabsButton'); $('teachAgain').disabled = phase === 'rolling' || !!lesson; $('betList').innerHTML = Object.entries(WHAT).map(([id, [name, when]]) => `<div><dt>${name}</dt><dd>${when}. <b>Pays ${id === 's4' ? `${paysText(game.table, bet('s10'))} to ${paysText(game.table, bet('s4'))}` : paysText(game.table, bet(id))}</b></dd></div>`).join(''); }
 function drawSetup() {
   $('tables').innerHTML = Object.values(TABLES).map(t => `<button type="button" data-table="${t.id}" aria-pressed="${t.id === game.table}"><b>${t.name}</b><span>${t.note}</span></button>`).join('');
   $('shakes').innerHTML = [['full', 'Full shake', 'The dice tumble under the dome.'], ['calm', 'Calm', 'No shaking: the dice are just there.']].map(([id, n, t]) => `<button type="button" data-shake="${id}" aria-pressed="${id === (calm() ? 'calm' : 'full')}"><b>${n}</b><span>${t}</span></button>`).join('');

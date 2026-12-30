@@ -98,6 +98,9 @@ h2:focus { outline: 0; } .tiles { display: grid; grid-template-columns: 1fr 1fr;
 .picks { display: grid; gap: 8px; } .picks button, .plain { min-height: 52px; padding: 9px 14px; border-radius: 10px; border: 1.5px solid rgba(255,255,255,.3); text-align: left; background: rgba(0,0,0,.16); } .picks span { display: block; color: var(--dim); font-size: 17px; } .picks [aria-pressed=true] { border-color: var(--brass); background: rgba(230,185,95,.18); } .picks [aria-pressed=true] b::after { content: " ✓"; color: var(--brass); }
 .note { min-height: 26px; color: var(--dim); } .foot { position: sticky; bottom: 0; padding: 12px 0 16px; background: linear-gradient(transparent, #0b353c 30%); } .btn { width: 100%; min-height: 48px; border-radius: 10px; font: 700 19px var(--cond); color: var(--ink); background: var(--brass); }
 
+/* "What's happening?" sits under the table at every size: floating, it covered the chip bar */
+body .lab-why { position: static; display: block; margin: 24px auto; min-height: 44px; font-size: 17px; }
+
 /* a phone on its side: dice left, bets right */
 @media (orientation: landscape) and (max-height: 520px) and (min-width: 640px) {
   .wrap { max-width: 940px; } .game { display: grid; grid-template-columns: 38% 1fr; grid-template-rows: auto 1fr auto; column-gap: 12px; } .stage { margin: 0; } .talk { grid-row: 2; } .msg { align-content: start; } .board { grid-column: 2; grid-row: 1 / 3; } .stage { height: 126px; } .panel { min-height: 0; }
@@ -111,7 +114,6 @@ h2:focus { outline: 0; } .tiles { display: grid; grid-template-columns: 1fr 1fr;
 @media (min-width: 1000px) and (max-width: 1199px) and (min-height: 521px) { body .wrap { padding: 0 14px; } body .game { column-gap: 12px; } }
 /* a wide screen: everything at once, no tabs */
 @media (min-width: 1000px) and (min-height: 521px) {
-  body .lab-why { position: static; display: block; margin: 24px auto; }   /* under the table, as on a phone: floating, it covered the chip bar */
   .wrap { max-width: 1240px; padding: 0 24px; } .top { min-height: 60px; } h1 { font-size: 32px; } h1 .han { font-size: 24px; }
   .game { display: grid; grid-template-columns: minmax(380px, 5fr) 7fr; grid-template-rows: auto auto 1fr; column-gap: 24px; } .stage { height: clamp(280px, 52vh, 540px); margin: 0; } .seven { gap: 5px; margin: 0; } .msg { min-height: 86px; font-size: 20px; } .board { grid-column: 2; grid-row: 1 / 4; } .tabs { display: none; }
   .panels { border: 1.5px solid rgba(224,180,94,.6); border-radius: 16px; padding: 12px; background: rgba(4,28,33,.38); display: grid; gap: 4px; } .simple .panel:not(.on) { display: none; } .panel, .simple .panel { display: block; border: 0; padding: 0; min-height: 0; background: none; } .panel h2, .panel h2:first-child { margin: 8px 2px 5px; } #panel-main { order: 0; }
