@@ -29,7 +29,7 @@ export function usual({ id, chips, table }) {
   const o = odds(bet(id), table), cost = o.edge * chips, tries = Math.floor(1000 / chips);
   if ((1 - o.chance) ** tries > .5) return `Most runs of this bet end after just ${tries} rounds, without one win.`;
   if (!o.lost) return 'On average nobody gains or loses here, but bad luck can still empty your pile.';
-  return 1000 / cost < 10000 ? `On average, 1,000 chips last about ${two(1000 / cost)} rounds at this bet. More than half of all runs end sooner, and a few lucky ones go on much longer.` : `On average, 10,000 rounds of this bet cost ${Math.round(cost * 10000).toLocaleString('en-US')} chips. The rest is luck.`;
+  return cost * 10000 > 900 ? `On average, 1,000 chips last about ${two(1000 / cost)} rounds at this bet. Often it is fewer, because a few lucky runs go on much longer.` : `On average, 10,000 rounds of this bet cost ${Math.round(cost * 10000).toLocaleString('en-US')} chips. The rest is luck.`;
 }
 export function story(r, how) {                                // what happened this time, and what usually happens
   const n = r.rounds.toLocaleString('en-US'), left = Math.round(r.parts / PARTS), gain = left - 1000;

@@ -6,7 +6,7 @@ An old Chinese game with three dice, for play chips only. You guess what the dic
 
 **[augielab.dev/sicbo](https://augielab.dev/sicbo/)**, on your phone or computer.
 
-<img src="table.png" width="309" alt="The table on a phone: three dice under a glass dome, the boxes Small and Big, the six numbers, and chips to bet with">
+<img src="table.jpg" width="309" alt="The table on a phone: three dice under a glass dome, the boxes Small and Big, the six numbers, and chips to bet with">
 
 Never heard of it? Press **Teach me**. You learn the game on the real table, one step at a time, with practice chips that don't count.
 
