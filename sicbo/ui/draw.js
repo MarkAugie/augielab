@@ -1,0 +1,5 @@
+// Small drawings: flat dice and chips.
+const P = { 1: [[0, 0]], 2: [[-1, -1], [1, 1]], 3: [[-1, -1], [0, 0], [1, 1]], 4: [[-1, -1], [1, -1], [-1, 1], [1, 1]], 5: [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]], 6: [[-1, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [1, 1]] };
+export const die = (n, cls = '') => `<svg class="die ${cls}" viewBox="0 0 40 40" aria-hidden="true"><rect x="1" y="1" width="38" height="38" rx="8.5" class="face"/>${P[n].map(([x, y]) => `<circle cx="${20 + x * 10}" cy="${20 + y * 10}" r="${n === 1 ? 7 : 4.3}"${n === 1 || n === 4 ? ' class="red"' : ''}/>`).join('')}</svg>`;
+export const chip = v => `<svg class="disc c${v}" viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="29" class="body"/><circle cx="30" cy="30" r="25.5" class="edge" pathLength="48"/><circle cx="30" cy="30" r="20" class="line"/><text x="30" y="31" dominant-baseline="central" text-anchor="middle">${v}</text></svg>`;
+export const chipFor = n => (n >= 100 ? 100 : n >= 25 ? 25 : n >= 5 ? 5 : 1);   // which colour a pile of n chips gets
