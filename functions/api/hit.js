@@ -37,7 +37,7 @@ export async function onRequestPost({ request, env }) {
     if (!fam && !sameSite && !/^https:\/\/([a-z0-9-]+\.)?augielab\.(dev|pages\.dev)$/.test(origin)) return done;
     const ceiling = kind === 'view' ? 1 : kind[0] === 'k' ? 5000 : 500;
     const n = Math.min(ceiling, Math.max(1, parseInt(b.n, 10) || 1));
-    const country = page === 'fam:amail' ? '' : (request.cf && request.cf.country) || '??';   // the family message board: totals only, no country
+    const country = page === 'fam:amail' ? '' : (request.cf && request.cf.country) || '??';   // this page: totals only, no country
     let ref = '';
     if (kind === 'view' && b.ref && page !== 'fam:amail') {
       try { const h = new URL(b.ref).hostname.replace(/^www\./, ''); if (!OWN_HOST.test(h)) ref = h.slice(0, 60); } catch (e) {}
