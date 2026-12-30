@@ -35,7 +35,7 @@ export function summarize(hits, t, since) {
     totals: group(lab, ['page', 'kind']), todayRows: group(lab.filter(r => r.day === t), ['page', 'kind']),
     daily: group(labV.filter(r => r.day >= since), ['day', 'page']), countries: group(labV, ['country'], 60), refs: group(labV.filter(r => r.ref), ['ref'], 12),
     fam: { totals: group(famV, ['page']), today: group(famV.filter(r => r.day === t), ['page']), daily: group(famV.filter(r => r.day >= since), ['day']),
-      countries: group(famV, ['country'], 12), refs: group(famV.filter(r => r.ref), ['ref'], 12) },
+      countries: group(famV.filter(r => r.country), ['country'], 12), refs: group(famV.filter(r => r.ref), ['ref'], 12) },
   };
 }
 
