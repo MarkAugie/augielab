@@ -28,7 +28,7 @@ const two = n => { const p = 10 ** Math.max(0, Math.floor(Math.log10(n)) - 1); r
 export function usual({ id, chips, table }) {
   const o = odds(bet(id), table), cost = o.edge * chips, tries = Math.floor(1000 / chips);
   if ((1 - o.chance) ** tries > .5) return `Most runs of this bet end after just ${tries} rounds, without one win.`;
-  if (!o.lost) return 'On average nobody gains or loses here, but bad luck can still empty your pile.';
+  if (!o.lost) return chips >= 25 ? 'On average nobody gains or loses here, but with bets this big most runs still run out of chips.' : 'On average nobody gains or loses here, but bad luck can still empty your pile.';
   return cost * 10000 > 900 ? `On average, 1,000 chips last about ${two(1000 / cost)} rounds at this bet. Often it is fewer, because a few lucky runs go on much longer.` : `On average, 10,000 rounds of this bet cost ${Math.round(cost * 10000).toLocaleString('en-US')} chips. The rest is luck.`;
 }
 export function story(r, how) {                                // what happened this time, and what usually happens

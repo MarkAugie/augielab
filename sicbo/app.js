@@ -91,7 +91,7 @@ function fly(id, spot) {                                      // the chip slides
 // ---------- playing ----------
 const pressNext = () => (lesson.step ? 'Press <b>Start playing</b>. Then you can bet and roll.' : 'First press <b>Next</b>. Then you get to bet and roll.');
 function tapSpot(id, spot) {
-  if (phase === 'rolling' || performance.now() - ended < 450) return;
+  if (phase === 'rolling') return;
   if (R.isBroke(game)) { fresh(); draw(); hello(); return; }
   if (lesson && performance.now() - lesson.since < 450) return;   // the second half of a double tap on Next
   if (lesson && !STEPS[lesson.step].boxes?.includes(id)) { say(!STEPS[lesson.step].boxes ? pressNext() : lesson.done ? 'Press <b>Next</b>, or tap one of the clear boxes to try again.' : 'Not that one yet. Tap a <b>bright box</b>.'); return; }
@@ -150,6 +150,7 @@ function endLesson() {                                        // back to your ow
   if (phase === 'rolling' || !lesson) return; fresh(); chip = lesson.chip; lesson = null; ended = performance.now(); game = own; all = learned = true; tab = 'main'; save(); draw(); unlock(); hello(); scrollTo({ top: 0 });
 }
 document.addEventListener('click', e => { if (e.target.closest('[data-teach]')) { document.querySelector('.lab-x')?.click(); startLesson(); } });   // the button in "What's happening?"
+document.addEventListener('click', e => { if (performance.now() - ended < 450) { e.stopPropagation(); e.preventDefault(); } }, true);   // whatever slid under the finger when the lesson closed
 $('teach').onclick = startLesson; $('teachAgain').onclick = () => { $('rules').close(); startLesson(); }; $('lessonQuit').onclick = endLesson;
 $('lessonNext').onclick = () => { if (phase === 'rolling' || performance.now() - lesson.since < 450) return; if (lesson.step === STEPS.length - 1) endLesson(); else goTo(lesson.step + 1); };
 $('showAll').onclick = () => { all = true; save(); draw(); hello(); $('tab-main').focus({ preventScroll: true }); };
@@ -163,7 +164,7 @@ function drawPast() {                                         // not while the d
 function drawScores() {
   const r = record, n = r.rolls.length, t = tally(r.rolls), tile = (a, b, c = '') => `<div><dt>${a}</dt><dd>${b}${c && `<span>${c}</span>`}</dd></div>`;
   $('tiles').innerHTML = tile('Rounds played', r.rounds.toLocaleString('en-US')) + tile('Rounds won', r.rounds ? `${Math.round(100 * r.won / r.rounds)}%` : '0%', `${r.won.toLocaleString('en-US')} of ${r.rounds.toLocaleString('en-US')}`)
-    + tile('Biggest win', holdText(r.bestWin), r.bestOn && `best bet: ${bet(r.bestOn).name}`) + tile('Most chips', holdText(r.most)) + tile('Longest winning run', r.bestStreak, r.bestStreak === 1 ? 'round' : 'rounds') + tile('Free refills', r.refills);
+    + tile('Biggest win', holdText(r.bestWin), r.bestOn && `won on ${bet(r.bestOn).name}`) + tile('Most chips', holdText(r.most)) + tile('Longest winning run', r.bestStreak, r.bestStreak === 1 ? 'round' : 'rounds') + tile('Free refills', r.refills);
   $('tallyTitle').textContent = n ? `Your last ${n === 1 ? 'roll' : `${n} rolls`}` : 'No rolls yet'; const odds = { small: 105 / 216, big: 105 / 216, triple: 6 / 216 }, most = Math.max(...Object.values(t), .55 * n, 1);
   $('tally').innerHTML = n ? Object.keys(t).map(k => `<div class="bar-row"><span>${NAME[k]}</span><span class="track"><i style="width:${100 * t[k] / most}%"></i><u style="left:${100 * odds[k] * n / most}%"></u></span><b>${t[k]}</b></div>`).join('') + '<p class="keys"><span class="key"><i class="solid"></i>What you rolled</span><span class="key"><u></u>What the odds expect</span></p>' : '';
   $('log').innerHTML = [...r.rolls].reverse().map(d => `<li><span class="mini" role="img" aria-label="${d.join(', ')}">${d.map(x => die(x)).join('')}</span><b>${sum(d)}</b> ${NAME[kindOf(d)]}</li>`).join(''); $('wipe').disabled = !r.rounds || phase === 'rolling';
@@ -194,7 +195,7 @@ $('runMany').onclick = () => {
 addEventListener('resize', () => { if (ran && $('coach').open) drawChart($('chart'), ...ran); });
 
 // ---------- setting up the page ----------
-buildBoard($('tabs'), $('panels'), tapSpot, t => { if (performance.now() - ended < 450) return; tab = t; draw(); if (phase === 'bet' && !R.staked(game.bets)) hello(); });
+buildBoard($('tabs'), $('panels'), tapSpot, t => { tab = t; draw(); if (phase === 'bet' && !R.staked(game.bets)) hello(); });
 $('chips').innerHTML = R.CHIPS.map(v => `<button type="button" data-chip="${v}" aria-label="${v} chip">${chipPic(v)}</button>`).join('');
 $('chips').addEventListener('click', e => { const b = e.target.closest('[data-chip]'); if (!b) return; chip = +b.dataset.chip; save(); draw(); if (phase !== 'bet' || R.isBroke(game)) return;   // after a roll the result stays
   if (chip > R.inHand(game)) tooBig(); else if (R.staked(game.bets)) say(`You hold a <b>${chip}</b> chip. Tap a box to bet more, or press <b>Roll</b>.`); else hint(`You hold a <b>${chip}</b> chip. Now ${where()}.`); });
@@ -207,14 +208,14 @@ function drawSetup() {
   $('tables').innerHTML = Object.values(TABLES).map(t => `<button type="button" data-table="${t.id}" aria-pressed="${t.id === game.table}"><b>${t.name}</b><span>${t.note}</span></button>`).join('');
   $('shakes').innerHTML = [['full', 'Full shake', 'The dice tumble under the dome.'], ['calm', 'Calm', 'No shaking: the dice are just there.']].map(([id, n, t]) => `<button type="button" data-shake="${id}" aria-pressed="${id === (calm() ? 'calm' : 'full')}"><b>${n}</b><span>${t}</span></button>`).join('');
   $('sounds').innerHTML = [[false, 'Off', 'Quiet. This is how it starts.'], [true, 'On', 'Dice, chips, and a chime when you win.']].map(([v, n, t]) => `<button type="button" data-sound="${v}" aria-pressed="${v === sound}"><b>${n}</b><span>${t}</span></button>`).join('');
-  $('setupNote').textContent = quiet.matches ? 'Your device asks for less motion, so the shake stays calm.' : lesson ? 'You can change the pay table and your chips after the lesson.' : ''; unlock();
+  $('setupNote').textContent = [quiet.matches && 'Your device asks for less motion, so the shake stays calm.', lesson && 'You can change the pay table and your chips after the lesson.'].filter(Boolean).join(' '); unlock();
 }
 function unlock() { const no = phase === 'rolling' || !!lesson; $('rebuy').disabled = no; for (const b of $('tables').children) b.disabled = no; $('teachAgain').disabled = no; }   // not in mid-roll, not in the lesson
 $('openRules').onclick = () => { drawRules(); $('rules').showModal(); }; $('openSetup').onclick = () => { drawSetup(); $('setup').showModal(); };
 $('setup').addEventListener('click', e => {
   const t = e.target.closest('[data-table]'), s = e.target.closest('[data-shake]'), q = e.target.closest('[data-sound]');
   if (q) { sound = q.dataset.sound === 'true'; setSound(sound); save(); drawSetup(); if (sound) chipSound(); $('sounds').querySelector(`[data-sound="${sound}"]`).focus(); return; }
-  if (t && phase !== 'rolling') { game.table = t.dataset.table; fresh(); hello(); } else if (s && !quiet.matches) { shake = s.dataset.shake; ready = null; plan(); }
+  if (t && phase !== 'rolling' && !lesson) { game.table = t.dataset.table; fresh(); hello(); } else if (s && !quiet.matches) { shake = s.dataset.shake; ready = null; plan(); }
   else if (e.target.id === 'rebuy' && phase !== 'rolling' && !lesson) { R.rebuy(game); record.refills++; fresh(); hello(); save(); draw(); $('setupNote').textContent = 'Done. You have 1,000 chips.'; return; } else return;
   save(); draw(); drawSetup(); $('setup').querySelector(t ? `[data-table="${t.dataset.table}"]` : `[data-shake="${s.dataset.shake}"]`)?.focus();
 });
