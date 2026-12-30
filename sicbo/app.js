@@ -6,7 +6,7 @@ import * as R from './engine/round.js';
 import { why } from './engine/why.js';
 import { buildBoard, drawBoard, groupOf } from './ui/board.js';
 import { chip as chipPic, die } from './ui/draw.js';
-import { STEPS } from './ui/lesson.js';
+import { STEPS, where3and18, words } from './ui/lesson.js';
 import { betChoices, drawChart, facts, rowsOf, shortLine, story } from './ui/coach.js';
 import { playMany } from './engine/many.js';
 import { addRound, kindOf, newRecord, readRecord, tally } from './engine/record.js';
@@ -68,7 +68,7 @@ function draw() {
   document.body.classList.toggle('simple', !all || !!lesson); document.body.classList.toggle('learning', !!lesson); $('purseName').textContent = lesson ? 'Practice' : 'Chips';
   drawLesson(); drawPast();
 }
-function hello() { if (lesson) say(R.staked(game.bets) ? 'Your chips are down. Now press <b>Roll</b>.' : STEPS[lesson.step].text); else say(R.isBroke(game) ? '<b>Out of chips.</b> Press <b>Free chips</b> for 1,000 more.' : R.staked(game.bets) ? 'Your bets are down. Press <b>Roll</b>.' : `To bet, ${where()}.`); }
+function hello() { if (lesson) say(R.staked(game.bets) ? 'Your chips are down. Now press <b>Roll</b>.' : words(STEPS[lesson.step].text, game.table)); else say(R.isBroke(game) ? '<b>Out of chips.</b> Press <b>Free chips</b> for 1,000 more.' : R.staked(game.bets) ? 'Your bets are down. Press <b>Roll</b>.' : `To bet, ${where()}.`); }
 // Shows where a chip can go: says it, and makes those boxes glow for a moment.
 const where = () => (lesson ? 'tap a <b>bright box</b>' : tab === 'main' || $('tabs').offsetParent === null ? 'tap the box <b>Small</b> or <b>Big</b>' : 'tap any <b>box</b>');
 let hintTimer = 0;
@@ -115,7 +115,7 @@ async function roll() {
   try { if (skipped) await showNow(got.dice); else await show(got.dice); } catch (e) { console.error(e); dome = null; document.body.classList.remove('has3d'); $('flat').hidden = false; flat.show(got.dice); }
   phase = 'paid'; if (lesson) lesson.done = true; began = performance.now(); view = null; result = { bets, lit: new Set(R.winners(got.dice)), wins: new Map(r.wins.map(w => [w.id, w.win])) };
   $('sourceText').textContent = got.source === 'quantum' ? 'Rolled with quantum random numbers.' : 'The quantum generator is offline, so your browser rolled the dice.';
-  draw(); if (r.net > 0) winSound(r.net >= 10 * r.staked * R.PARTS); if (lesson) $('lessonText').innerHTML = `${outcome(r)}<p>${STEPS[lesson.step].after}</p>`; else say(outcome(r)); window.labTrack?.('roll'); plan(); unlock(); if (wanted) { wanted = false; startLesson(); say(`Your own roll first: ${netText(r)}. Now the lesson.<br>${STEPS[0].text}`); }
+  draw(); if (r.net > 0) winSound(r.net >= 10 * r.staked * R.PARTS); if (lesson) $('lessonText').innerHTML = `${outcome(r)}<p>${words(STEPS[lesson.step].after, game.table)}</p>`; else say(outcome(r)); window.labTrack?.('roll'); plan(); unlock(); if (wanted) { wanted = false; startLesson(); say(`Your own roll first: ${netText(r)}. Now the lesson.<br>${words(STEPS[0].text, game.table)}`); }
 }
 let skipped = false, began = -1e9, ended = -1e9;               // ended = when the lesson closed: the second half of a double tap there does nothing
 async function showNow(numbers) { ready = null; if (dome) { pose = shakes.resting(numbers); dome.set(pose, true); } else flat.show(numbers); }
@@ -144,7 +144,7 @@ let wanted = false;                                           // Teach me was pr
 function startLesson() {
   if (lesson) return; if (phase === 'rolling') { wanted = skipped = true; hush(); dome?.skip(); flat.skip(); return; }   // let the roll finish first
   for (const d of document.querySelectorAll('dialog[open]')) d.close();
-  fresh(); lesson = { step: 0, done: false, chip }; chip = 5; game = R.newGame(); goTo(0); unlock(); window.labTrack?.('learn');
+  fresh(); lesson = { step: 0, done: false, chip }; chip = 5; game = R.newGame(own.table); goTo(0); unlock(); window.labTrack?.('learn');
 }
 function endLesson() {                                        // back to your own chips, just as you left them
   if (phase === 'rolling' || !lesson) return; fresh(); chip = lesson.chip; lesson = null; ended = performance.now(); game = own; all = learned = true; tab = 'main'; save(); draw(); unlock(); hello(); scrollTo({ top: 0 });
@@ -203,7 +203,7 @@ $('stage').addEventListener('click', () => { if (phase !== 'bet' || R.isBroke(ga
 $('undo').onclick = act(R.undo); $('clear').onclick = act(R.clear, () => 'The table is clear.'); $('same').onclick = act(R.same, () => `Same bets again: ${chips(R.staked(game.bets))}. Press <b>Roll</b>.`); $('roll').onclick = roll;
 
 const WHAT = { small: ['Small', 'The total is 4 to 10, but not a triple'], big: ['Big', 'The total is 11 to 17, but not a triple'], n1: ['One number', 'It shows on one, two or three dice'], s4: ['Total', 'The exact total of the three dice'], p12: ['Two dice', 'Both of these numbers show'], d1: ['Double', 'At least two dice show this number'], t1: ['Triple', 'All three dice show this number'], any: ['Any triple', 'All three dice are alike, any number'] };
-function drawRules() { $('teachAgain').disabled = phase === 'rolling' || !!lesson; $('betList').innerHTML = Object.entries(WHAT).map(([id, [name, when]]) => `<div><dt>${name}</dt><dd>${when}. <b>Pays ${id === 's4' ? `${paysText(game.table, bet('s10'))} to ${paysText(game.table, bet('s4'))}` : paysText(game.table, bet(id))}</b></dd></div>`).join(''); }
+function drawRules() { $('edges').innerHTML = where3and18(game.table); $('teachAgain').disabled = phase === 'rolling' || !!lesson; $('betList').innerHTML = Object.entries(WHAT).map(([id, [name, when]]) => `<div><dt>${name}</dt><dd>${when}. <b>Pays ${id === 's4' ? `${paysText(game.table, bet('s10'))} to ${paysText(game.table, bet('s4'))}` : paysText(game.table, bet(id))}</b></dd></div>`).join(''); }
 function drawSetup() {
   $('tables').innerHTML = Object.values(TABLES).map(t => `<button type="button" data-table="${t.id}" aria-pressed="${t.id === game.table}"><b>${t.name}</b><span>${t.note}</span></button>`).join('');
   $('shakes').innerHTML = [['full', 'Full shake', 'The dice tumble under the dome.'], ['calm', 'Calm', 'No shaking: the dice are just there.']].map(([id, n, t]) => `<button type="button" data-shake="${id}" aria-pressed="${id === (calm() ? 'calm' : 'full')}"><b>${n}</b><span>${t}</span></button>`).join('');

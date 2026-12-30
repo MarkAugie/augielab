@@ -66,11 +66,12 @@
 </div>
 
 <dialog id="rules" aria-labelledby="rulesTitle">
-  <h2 id="rulesTitle">How to play</h2>
+  <h2 id="rulesTitle" tabindex="-1" autofocus>How to play</h2>
   <ol><li>Pick a chip at the bottom: 1, 5, 25 or 100.</li><li>Tap any box you like, such as <b>Small</b> or <b>Big</b>. Each tap puts one chip in that box.</li><li>Press <b>Roll</b>. Three dice shake under the dome.</li><li>Winning boxes light up and pay. All the others lose. Then you bet again.</li></ol>
   <p>There are no turns and no skill, only which bets you pick. If a bet pays 5 and you put down 2 chips, you win 10 and get your 2 back.</p>
   <h3>The bets</h3>
   <dl id="betList"></dl>
+  <p id="edges"></p>
   <p>In a triple all three dice are alike. Small and Big both lose then. At a casino table, that is where the house gets its edge on those two.</p>
   <h3>New to this game?</h3>
   <button type="button" class="plain" id="teachAgain">Teach me on the table, step by step</button>
