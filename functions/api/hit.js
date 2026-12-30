@@ -4,7 +4,7 @@
 const PAGES = ['/', '/split/', '/darts/', '/passwords/', '/dice/', '/pomodoro/', '/opscon/', '/jukebox/', '/monkeys/', '/future/', '/glitch/', '/train/', '/nopeek/', '/dave/', '/sicbo/', '/mexican/', '/dominoes/', '/benford/', '/fibonacci/', '/refinery/', '/muons/', '/gps/', '/chaos/', '/coast/', '/lightning/', '/mt/', '/showdown/', '/puzzle/', '/bridge/', '/ss/', '/triplets/', '/feelings/', '/norad/', '/cluster/', '/triage/', '/bkm/', '/redfish/', '/scanner/', '/traverse/', '/inside/', '/chess/', '/dots/', '/radar/', '/gpumem/', '/vllm/', '/broken/', '/credits/', '/keyforge/', '/scaleout/', '/threatcon/', '/sched/', '/linerate/', '/scc/', '/news/', '/8ball/', '/drill/', '/virt/', '/runbook/', '/casestudy/', '/drift/'];
 const KINDS = ['view', 'split', 'darts', 'password', 'roll', 'flip', 'lotto', 'round', 'minute', 'kkeys', 'phrase', 'guess', 'deal', 'hand', 'draw', 'kdigits', 'kbytes', 'muon', 'fix', 'kdots', 'flame', 'measure', 'growth', 'kparticles', 'solve', 'count', 'kbits', 'puzzle', 'solved', 'klives', 'named', 'photo', 'run', 'shift', 'analyze', 'bkm', 'bkmsave', 'quiz', 'cmd', 'demo', 'guide', 'drive', 'blunder', 'traverse', 'export', 'look', 'proof', 'share', 'dots', 'calc', 'hint', 'coach', 'launch', 'story', 'forge', 'seal', 'check', 'infer', 'ring', 'nccl', 'nccluse', 'open', 'alerts', 'listen', 'podcast', 'mute', 'shake', 'observe', 'fairrun', 'reply', 'drill', 'pick', 'copy', 'mark', 'script', 'note', 'paste', 'sample', 'report', 'learn', 'order', 'rollout', 'csv', 'rack', 'simulate', 'fixall'];
 // The family site (aughenbaugh.com) reports here too, with pages kept apart under "fam:".
-const FAM_PAGES = ['fam:/', 'fam:tree', 'fam:person', 'fam:album', 'fam:esmond', 'fam:trail', 'fam:about', 'fam:a', 'fam:museum'];
+const FAM_PAGES = ['fam:/', 'fam:tree', 'fam:person', 'fam:album', 'fam:esmond', 'fam:trail', 'fam:about', 'fam:a', 'fam:museum', 'fam:amail', 'fam:send'];
 const FAM_ORIGIN = /^https:\/\/((www\.)?aughenbaugh\.com|([a-z0-9-]+\.)?aughenbaugh-family\.pages\.dev)$/;
 const OWN_HOST = /(augielab\.(dev|pages\.dev)|aughenbaugh\.com|aughenbaugh-family\.pages\.dev)$/;
 let ready = false, netsReady = false;
@@ -37,9 +37,9 @@ export async function onRequestPost({ request, env }) {
     if (!fam && !sameSite && !/^https:\/\/([a-z0-9-]+\.)?augielab\.(dev|pages\.dev)$/.test(origin)) return done;
     const ceiling = kind === 'view' ? 1 : kind[0] === 'k' ? 5000 : 500;
     const n = Math.min(ceiling, Math.max(1, parseInt(b.n, 10) || 1));
-    const country = (request.cf && request.cf.country) || '??';
+    const country = page === 'fam:amail' ? '' : (request.cf && request.cf.country) || '??';   // the family message board: totals only, no country
     let ref = '';
-    if (kind === 'view' && b.ref) {
+    if (kind === 'view' && b.ref && page !== 'fam:amail') {
       try { const h = new URL(b.ref).hostname.replace(/^www\./, ''); if (!OWN_HOST.test(h)) ref = h.slice(0, 60); } catch (e) {}
     }
     await ensureTable(DB);
