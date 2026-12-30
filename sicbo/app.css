@@ -111,6 +111,7 @@ h2:focus { outline: 0; } .tiles { display: grid; grid-template-columns: 1fr 1fr;
 @media (min-width: 1000px) and (max-width: 1199px) and (min-height: 521px) { body .wrap { padding: 0 14px; } body .game { column-gap: 12px; } }
 /* a wide screen: everything at once, no tabs */
 @media (min-width: 1000px) and (min-height: 521px) {
+  body .lab-why { position: static; display: block; margin: 24px auto; }   /* under the table, as on a phone: floating, it covered the chip bar */
   .wrap { max-width: 1240px; padding: 0 24px; } .top { min-height: 60px; } h1 { font-size: 32px; } h1 .han { font-size: 24px; }
   .game { display: grid; grid-template-columns: minmax(380px, 5fr) 7fr; grid-template-rows: auto auto 1fr; column-gap: 24px; } .stage { height: clamp(280px, 52vh, 540px); margin: 0; } .seven { gap: 5px; margin: 0; } .msg { min-height: 86px; font-size: 20px; } .board { grid-column: 2; grid-row: 1 / 4; } .tabs { display: none; }
   .panels { border: 1.5px solid rgba(224,180,94,.6); border-radius: 16px; padding: 12px; background: rgba(4,28,33,.38); display: grid; gap: 4px; } .simple .panel:not(.on) { display: none; } .panel, .simple .panel { display: block; border: 0; padding: 0; min-height: 0; background: none; } .panel h2, .panel h2:first-child { margin: 8px 2px 5px; } #panel-main { order: 0; }
