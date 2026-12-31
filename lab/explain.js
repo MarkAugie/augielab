@@ -15,8 +15,8 @@
     .lab-why.idle { opacity: 0; pointer-events: none; }
     @media (max-width: 820px) { body[data-explain-inline] .lab-why { position: static; display: block; margin: 24px auto 0; } }
     .lab-info { position: fixed; inset: 0; z-index: 41; display: flex; align-items: center; justify-content: center; padding: 18px;
-      background: rgba(5,8,12,.8); opacity: 0; pointer-events: none; transition: opacity .3s; }
-    .lab-info.open { opacity: 1; pointer-events: auto; }
+      background: rgba(5,8,12,.8); opacity: 0; pointer-events: none; visibility: hidden; transition: opacity .3s, visibility 0s .3s; }   /* hidden: the Tab key skips the closed box */
+    .lab-info.open { opacity: 1; pointer-events: auto; visibility: visible; transition: opacity .3s; }
     .lab-box { position: relative; width: min(660px, 100%); max-height: 88vh; overflow-y: auto; background: #1C2230; color: #E9EDF4;
       border: 1px solid rgba(255,255,255,.22); border-radius: 10px; padding: 2rem 1.7rem 1.6rem; font: 18px/1.6 "IBM Plex Sans", system-ui, sans-serif; }
     .lab-box h2 { font: 700 1.6em/1.2 "IBM Plex Sans Condensed", "IBM Plex Sans", sans-serif; margin: 0 0 .5em; padding-right: 3rem; }

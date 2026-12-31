@@ -368,7 +368,7 @@
     body .lab-info { padding: 8px; } body .lab-box { padding: 16px; } body .lab-box h2 { font-size: 1.25rem; padding-right: 44px; }
   }
 </style>
-<script src="/lab/explain.js?v=3" defer></script>
+<script src="/lab/explain.js?v=4" defer></script>
 
 <script>
 {
@@ -535,7 +535,11 @@
   document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { if (!busy) setMode(b.dataset.mode); });
   let pending = null;
   addEventListener('hashchange', () => { const h = location.hash.slice(1); if (!h || h === mode) return; if (busy) pending = h; else setMode(h); });
-  function done() { busy = false; $('shakeBtn').disabled = false; $('run1').disabled = $('run5').disabled = false; if (pending) { const h = pending; pending = null; if (h !== mode) setMode(h); } }
+  // A button switched off during a shake loses the highlight: if it was pressed with a key, give it back afterwards
+  let back = null; const hold = e => { back = e && e.detail === 0 ? document.activeElement : null; };
+  function done() { busy = false; $('shakeBtn').disabled = false; $('run1').disabled = $('run5').disabled = false;
+    if (back && (document.activeElement === document.body || document.activeElement === back)) back.focus({ preventScroll: true }); back = null;
+    if (pending) { const h = pending; pending = null; if (h !== mode) setMode(h); } }
 
   // Superposition: flicker through every answer until observed
   const amps = $('amps'); amps.innerHTML = CLASSIC.map((_, i) => `<i style="animation-delay:${-(i * 173) % 1100}ms"></i>`).join('');
@@ -569,12 +573,12 @@
   }
 
   // ================= Shake =================
-  async function shake() {
+  async function shake(e) {
     if (busy) return;
     if (mode === 'super' && collapsed) { startSuper(); return; }
     const d = deck();
     if (d.length < 2) { $('ansText').textContent = 'Type at least two choices first.'; $('ansKind').hidden = true; $('opts').focus(); return; }
-    busy = true; $('shakeBtn').disabled = true;
+    hold(e); busy = true; $('shakeBtn').disabled = true;
     if (tiny.matches && (ball.getBoundingClientRect().top < 0 || document.querySelector('.answer').getBoundingClientRect().bottom > innerHeight)) document.querySelector('.ballbox').scrollIntoView();
     const useQ = mode !== 'classic';
     if (useQ) await topUp(32);
@@ -673,8 +677,8 @@
   function normCdf(z) { const t = 1 / (1 + .2316419 * Math.abs(z)), d = .3989423 * Math.exp(-z * z / 2);
     const p = d * t * (.3193815 + t * (-.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274)))); return z > 0 ? 1 - p : p; }
   function chiP(x, k) { const z = (Math.cbrt(x / k) - (1 - 2 / (9 * k))) / Math.sqrt(2 / (9 * k)); return 1 - normCdf(z); }
-  async function runFair(N) {
-    if (busy) return; busy = true; $('run1').disabled = $('run5').disabled = true;
+  async function runFair(N, ev) {
+    if (busy) return; hold(ev); busy = true; $('run1').disabled = $('run5').disabled = true;
     $('fairOut').innerHTML = '<p class="note" style="margin-top:12px">Shaking…</p>';
     let bytes = [], note = '';
     if (fairSrc === 'q') {
@@ -700,7 +704,7 @@
     if (window.labTrack) labTrack('fairrun');
     done();
   }
-  $('run1').onclick = () => runFair(1000); $('run5').onclick = () => runFair(5000);
+  $('run1').onclick = e => runFair(1000, e); $('run5').onclick = e => runFair(5000, e);
 
   setMode(location.hash.slice(1) || 'classic');
 }
